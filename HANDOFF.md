@@ -98,6 +98,10 @@ Owner's "small bug fixes" list (Nov 29), not started yet except where noted:
 11. Footer (ads/credits area) a bit taller so its text sits centred.
 12. Public profile "Playing lately": also include PlayStation and Xbox games played in the past 2 weeks
     (use lastPlayed from psnLibrary/xboxLibrary for that user's linked accounts in people.ts; show platform badge).
+13. New **Manga** theme: greyscale / warm paper (grey-beige-off-white), line-art look, comic print shading with
+    halftone dots (screentone circles). Backdrop idea: ink line-art scenery, speed lines / screentone panels,
+    ink-splash click effect; keep it calm. Show the owner a preview HTML first (like previews/anime-theme.html).
+    Remember: add to BackdropKind, LOADERS, theme.ts, themes.css, and the profiles.page_theme check migration.
 On hold (owner idea): profile badges / site achievements (e.g. glitch the Cyberpunk save point, get eaten by the
 anglerfish).
 Answered: a game's About text = Steam store description (developer-written) or IGDB summary; not AI.
