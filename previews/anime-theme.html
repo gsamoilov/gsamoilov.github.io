@@ -1,0 +1,528 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Anime theme preview · samoilov.org</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0e0a1f;--ink:#fff4f9;--soft:#e6d8f0;--muted:#a995c4;--acc:linear-gradient(100deg,#ff8fb7,#ffb3cf 45%,#b69cff);--card:rgba(30,20,58,.42);--bd:rgba(255,170,205,.22)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Space Grotesk",system-ui,sans-serif;min-height:100vh;overflow-x:hidden}
+canvas{position:fixed;inset:0;width:100vw;height:100vh;z-index:0}
+.nav{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:22px;height:60px;padding:0 32px;background:rgba(14,10,31,.55);backdrop-filter:blur(12px);border-bottom:1px solid var(--bd)}
+.nav b{font-family:"Chakra Petch";display:flex;align-items:center;gap:8px}.nav b svg{width:28px}.nav a{color:var(--muted);text-decoration:none;font-size:15px}.nav a.on{color:var(--ink)}
+main{position:relative;z-index:1;padding:12vh 32px 40px;max-width:1200px;margin:0 auto}
+.eyebrow{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+h1{font-family:"Chakra Petch";font-size:clamp(40px,7vw,84px);line-height:.98;margin:10px 0 18px;letter-spacing:-.03em}
+.grad{background:var(--acc);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lede{max-width:44ch;color:var(--soft);font-size:18px}
+.box{display:inline-block;margin-top:22px;padding:14px 18px;border-radius:16px;background:var(--card);border:1px solid var(--bd);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.btns{display:flex;gap:10px;margin-top:22px}.btn{padding:11px 18px;border-radius:99px;font-weight:700;border:1px solid var(--bd);background:rgba(30,20,58,.5);backdrop-filter:blur(8px);color:var(--ink)}.btn.p{background:var(--acc);color:#2a0f25;border:0}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-top:38vh}
+.card{padding:16px;border-radius:16px;background:var(--card);border:1px solid var(--bd);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.card h3{font-family:"Chakra Petch";margin:0 0 6px}.card p{margin:0;color:var(--soft);font-size:14px}
+.note{position:fixed;right:16px;bottom:16px;z-index:3;max-width:330px;font-size:13px;padding:12px 14px;border-radius:12px;background:rgba(14,10,31,.8);border:1px solid var(--bd);color:var(--soft)}
+.crystal{position:absolute;right:6%;top:13vh;width:min(28vw,300px);filter:drop-shadow(0 0 30px rgba(255,143,183,.45));animation:bob 4s ease-in-out infinite}@keyframes bob{50%{transform:translateY(-10px)}}
+@media(max-width:800px){.crystal{position:static;width:120px;display:block;margin-bottom:10px}}
+</style></head><body>
+<canvas id="c"></canvas>
+<div class="nav"><b><svg viewBox="0 0 64 64"><defs><radialGradient id="g"><stop offset="0" stop-color="#ff8fb7" stop-opacity=".5"/><stop offset="1" stop-color="#ff8fb7" stop-opacity="0"/></radialGradient></defs><circle cx="32" cy="32" r="31" fill="url(#g)"/><polygon points="32,3 46,15 46,49 32,61 18,49 18,15" fill="#e8669a" stroke="#ffe0ee" stroke-width="1.5" stroke-linejoin="round"/><polygon points="32,3 46,15 32,32" fill="#fff" fill-opacity=".2"/><polygon points="32,22 36,32 32,42 28,32" fill="#fff4c2"/></svg>samoilov<span style="color:var(--muted);font-weight:400">.org</span></b><a class="on">Home</a><a>Trending</a><a>Popular</a><a>Playing</a><a>Profile</a></div>
+<main>
+  <div class="crystal"><svg viewBox="0 0 64 64"><defs><radialGradient id="g"><stop offset="0" stop-color="#ff8fb7" stop-opacity=".5"/><stop offset="1" stop-color="#ff8fb7" stop-opacity="0"/></radialGradient></defs><circle cx="32" cy="32" r="31" fill="url(#g)"/><polygon points="32,3 46,15 46,49 32,61 18,49 18,15" fill="#e8669a" stroke="#ffe0ee" stroke-width="1.5" stroke-linejoin="round"/><polygon points="32,3 46,15 32,32" fill="#fff" fill-opacity=".2"/><polygon points="32,22 36,32 32,42 28,32" fill="#fff4c2"/></svg></div>
+  <p class="eyebrow">A companion for the game you're playing</p>
+  <h1>Your save point<br><span class="grad">for every game.</span></h1>
+  <p class="lede">Open samoilov.org next to your PC and go straight to your game: its wiki, the achievements you've missed, your notes and the latest patch notes.</p>
+  <div class="btns"><span class="btn">Sign in through Steam</span><span class="btn p">Browse games →</span></div>
+  <div class="box">A text box with the new blurred background, so text stays readable over the sky.</div>
+  <div class="cards">
+    <div class="card"><h3>The real wiki</h3><p>Independent wiki in a clean panel.</p></div>
+    <div class="card"><h3>Missed achievements</h3><p>Only the ones you still need.</p></div>
+    <div class="card"><h3>Where I left off</h3><p>Private notes that save as you type.</p></div>
+    <div class="card"><h3>Patch notes</h3><p>Latest updates for your game.</p></div>
+  </div>
+</main>
+<div class="note"><b>Anime · "Sakura Dusk"</b><br>Move the mouse to blow the petals, brush the cherry tree on the left, click for petals + sparkles. A little train crosses the far hills every minute or so. (The 3D save point will be a pink hexagonal crystal; here it's just the icon.)</div>
+<script>
+const rand = (a, b)=>a + Math.random() * (b - a);
+const pick = (xs)=>xs[Math.floor(Math.random() * xs.length)];
+const clamp = (v, a, b)=>Math.max(a, Math.min(b, v));
+const dist = (ax, ay, bx, by)=>Math.hypot(ax - bx, ay - by);
+const bit = (o)=>({
+        vx: 0,
+        vy: 0,
+        life: 1,
+        decay: 0.01,
+        r: 2,
+        c: '#fff',
+        rot: 0,
+        vr: 0,
+        kind: 0,
+        ...o
+    });
+function stepBits(bits, gravity = 0, drag = 0.99) {
+    for (const b of bits){
+        b.vx *= drag;
+        b.vy = b.vy * drag + gravity;
+        b.x += b.vx;
+        b.y += b.vy;
+        b.rot += b.vr;
+        b.life -= b.decay;
+    }
+    return bits.filter((b)=>b.life > 0);
+}
+class Swayer {
+    x;
+    baseY;
+    height;
+    width;
+    seed;
+    angle = 0;
+    vel = 0;
+    constructor(x, baseY, height, width, seed = Math.random() * 100){
+        this.x = x;
+        this.baseY = baseY;
+        this.height = height;
+        this.width = width;
+        this.seed = seed;
+    }
+    update(m, t) {
+        let hit = 0;
+        if (m.active && Math.abs(m.x - this.x) < this.width * 0.6 && m.y > this.baseY - this.height && m.y < this.baseY) {
+            const push = clamp(m.vx * 0.0012, -0.012, 0.012);
+            if (Math.abs(push) > 0.0012) {
+                this.vel += push;
+                hit = Math.abs(push) * 4;
+            }
+        }
+        const breeze = Math.sin(t * 0.9 + this.seed) * 0.004;
+        this.vel += -this.angle * 0.09 + breeze * 0.03;
+        this.vel *= 0.85;
+        this.angle += this.vel;
+        return hit;
+    }
+}
+const SCENERY_ALPHA = 0.85;
+
+
+function anime(colors) {
+    let w = 0, h = 0;
+    const [petalPink, petalLight, glowC] = colors;
+    let stars = [];
+    let clouds = [];
+    let petals = [];
+    let sparkles = [];
+    let hills = [];
+    let tree = {
+        x: 0,
+        base: 0,
+        size: 1,
+        shake: 0
+    };
+    let blossoms = [];
+    let poles = [];
+    let train = null;
+    let nextTrain = rand(15, 30);
+    let shoot = null;
+    let wind = 0;
+    const horizon = ()=>h * 0.78;
+    const newPetal = (x, y, vx = 0, vy = 0)=>bit({
+            x,
+            y,
+            vx: vx + rand(-0.3, 0.3),
+            vy: vy + rand(0.2, 0.6),
+            decay: rand(0.0012, 0.0025),
+            r: rand(3, 5.5),
+            c: Math.random() < 0.6 ? petalPink : petalLight,
+            rot: rand(0, 6.28),
+            vr: rand(-0.05, 0.05),
+            kind: Math.random() * 100
+        });
+    const puffPath = (ctx, c, dy, shrink)=>{
+        ctx.beginPath();
+        for (const [dx, py, r] of c.puffs){
+            const rr = Math.max(1, (r - shrink) * c.s);
+            ctx.moveTo(c.x + dx * c.s + rr, c.y + py * c.s + dy);
+            ctx.arc(c.x + dx * c.s, c.y + py * c.s + dy, rr, 0, Math.PI * 2);
+        }
+    };
+    const drawCloud = (ctx, c)=>{
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(c.x - 400 * c.s, c.y - 300 * c.s, 800 * c.s, 300 * c.s + 26 * c.s);
+        ctx.clip();
+        puffPath(ctx, c, 0, 0);
+        ctx.fillStyle = 'rgba(255,170,180,0.85)';
+        ctx.fill();
+        const g = ctx.createLinearGradient(0, c.y - 120 * c.s, 0, c.y + 20 * c.s);
+        g.addColorStop(0, '#3a2c6e');
+        g.addColorStop(0.7, '#6b4485');
+        g.addColorStop(1, '#a85a8a');
+        puffPath(ctx, c, -7 * c.s, 2);
+        ctx.fillStyle = g;
+        ctx.fill();
+        puffPath(ctx, c, -14 * c.s, 14);
+        ctx.globalAlpha = 0.18;
+        ctx.fillStyle = '#ffd0e0';
+        ctx.translate(8 * c.s, 0);
+        ctx.fill();
+        ctx.restore();
+        ctx.globalAlpha = 1;
+    };
+    const drawTree = (ctx, t)=>{
+        const { x, base, size: S } = tree;
+        const sway = Math.sin(t * 0.7) * 0.01 + tree.shake * Math.sin(t * 18) * 0.02;
+        ctx.save();
+        ctx.translate(x, base);
+        ctx.rotate(sway);
+        ctx.fillStyle = '#140b1c';
+        ctx.strokeStyle = '#140b1c';
+        ctx.lineCap = 'round';
+        ctx.lineWidth = 16 * S;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(-10 * S, -80 * S, 6 * S, -150 * S);
+        ctx.stroke();
+        ctx.lineWidth = 7 * S;
+        for (const [ex, ey] of [
+            [
+                -90,
+                -190
+            ],
+            [
+                70,
+                -200
+            ],
+            [
+                -40,
+                -230
+            ],
+            [
+                120,
+                -160
+            ]
+        ]){
+            ctx.beginPath();
+            ctx.moveTo(4 * S, -140 * S);
+            ctx.quadraticCurveTo(ex * 0.4 * S, (ey - 10) * S, ex * S, ey * S);
+            ctx.stroke();
+        }
+        for (const [tone, dx, dy, k] of [
+            [
+                '#9c3f6e',
+                0,
+                6,
+                1
+            ],
+            [
+                '#e07aa3',
+                -2,
+                0,
+                0.82
+            ],
+            [
+                '#ffc2d6',
+                -5,
+                -6,
+                0.45
+            ]
+        ]){
+            ctx.fillStyle = tone;
+            ctx.beginPath();
+            for (const [bx, by, br] of blossoms){
+                ctx.moveTo((bx + dx) * S + br * k * S, (by + dy) * S);
+                ctx.arc((bx + dx) * S, (by + dy) * S, br * k * S, 0, Math.PI * 2);
+            }
+            ctx.fill();
+        }
+        ctx.restore();
+    };
+    return {
+        resize (nw, nh) {
+            w = nw;
+            h = nh;
+            stars = Array.from({
+                length: 70
+            }, ()=>({
+                    x: rand(0, w),
+                    y: rand(0, h * 0.35),
+                    r: rand(0.4, 1.3),
+                    seed: rand(0, 50)
+                }));
+            const puffs = ()=>{
+                const list = [];
+                for(let i = 0; i < 9; i++)list.push([
+                    rand(-110, 110),
+                    rand(-30, 10) - Math.max(0, 50 - Math.abs(i - 4) * 14),
+                    rand(30, 55)
+                ]);
+                return list;
+            };
+            clouds = [
+                {
+                    x: w * 0.18,
+                    y: h * 0.32,
+                    s: Math.min(1.4, w / 900),
+                    speed: 0.04,
+                    puffs: puffs()
+                },
+                {
+                    x: w * 0.62,
+                    y: h * 0.22,
+                    s: Math.min(1.8, w / 700),
+                    speed: 0.025,
+                    puffs: puffs()
+                },
+                {
+                    x: w * 0.95,
+                    y: h * 0.42,
+                    s: Math.min(1.1, w / 1100),
+                    speed: 0.05,
+                    puffs: puffs()
+                }
+            ];
+            hills = [];
+            for(let x = -20; x <= w + 40; x += 40)hills.push([
+                x,
+                horizon() - 18 - Math.sin(x * 0.006) * 22 - Math.sin(x * 0.017) * 8
+            ]);
+            const S = clamp(h / 560, 0.8, 1.7);
+            tree = {
+                x: w > 700 ? w * 0.09 : w * 0.12,
+                base: h + 4,
+                size: S,
+                shake: 0
+            };
+            blossoms = [];
+            for (const [cx, cy] of [
+                [
+                    -90,
+                    -195
+                ],
+                [
+                    70,
+                    -205
+                ],
+                [
+                    -40,
+                    -238
+                ],
+                [
+                    120,
+                    -165
+                ],
+                [
+                    10,
+                    -175
+                ],
+                [
+                    -130,
+                    -160
+                ],
+                [
+                    40,
+                    -250
+                ]
+            ]){
+                for(let i = 0; i < 9; i++)blossoms.push([
+                    cx + rand(-38, 38),
+                    cy + rand(-24, 20),
+                    rand(10, 20)
+                ]);
+            }
+            poles = [
+                w * 0.34,
+                w * 0.58,
+                w * 0.82,
+                w * 1.06
+            ];
+            petals = Array.from({
+                length: Math.min(45, Math.round(w / 30))
+            }, ()=>newPetal(rand(0, w), rand(0, h)));
+        },
+        click (x, y) {
+            for(let i = 0; i < 18; i++){
+                const a = rand(0, Math.PI * 2), s = rand(0.8, 3);
+                petals.push(newPetal(x, y, Math.cos(a) * s, Math.sin(a) * s - 0.8));
+            }
+            for(let i = 0; i < 5; i++)sparkles.push(bit({
+                x: x + rand(-40, 40),
+                y: y + rand(-40, 30),
+                decay: rand(0.015, 0.025),
+                r: rand(4, 9),
+                c: glowC
+            }));
+        },
+        frame ({ ctx, t, mouse: m }) {
+            const hy = horizon();
+            const sky = ctx.createLinearGradient(0, 0, 0, hy);
+            sky.addColorStop(0, '#120e2c');
+            sky.addColorStop(0.55, '#2f2257');
+            sky.addColorStop(0.85, '#7a3f74');
+            sky.addColorStop(1, '#d97a8c');
+            ctx.globalAlpha = 0.9;
+            ctx.fillStyle = sky;
+            ctx.fillRect(0, 0, w, hy);
+            const sun = ctx.createRadialGradient(w * 0.68, hy, 0, w * 0.68, hy, Math.max(w, h) * 0.45);
+            sun.addColorStop(0, 'rgba(255,200,170,0.55)');
+            sun.addColorStop(0.35, 'rgba(255,140,160,0.18)');
+            sun.addColorStop(1, 'rgba(255,140,160,0)');
+            ctx.fillStyle = sun;
+            ctx.fillRect(0, 0, w, hy);
+            ctx.fillStyle = '#fff6fb';
+            for (const s of stars){
+                ctx.globalAlpha = 0.25 + Math.sin(t * 1.5 + s.seed) * 0.2;
+                ctx.fillRect(s.x, s.y, s.r, s.r);
+            }
+            if (!shoot && Math.random() < 0.0015) shoot = {
+                x: rand(w * 0.2, w),
+                y: rand(0, h * 0.2),
+                life: 1
+            };
+            if (shoot) {
+                ctx.globalAlpha = shoot.life * 0.8;
+                ctx.strokeStyle = '#fff';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.moveTo(shoot.x, shoot.y);
+                ctx.lineTo(shoot.x + 50, shoot.y - 18);
+                ctx.stroke();
+                shoot.x -= 8;
+                shoot.y += 3;
+                shoot.life -= 0.025;
+                if (shoot.life <= 0) shoot = null;
+            }
+            ctx.globalAlpha = 1;
+            for (const c of clouds){
+                c.x += c.speed;
+                if (c.x - 200 * c.s > w) c.x = -200 * c.s;
+                drawCloud(ctx, c);
+            }
+            ctx.globalAlpha = 1;
+            ctx.fillStyle = '#26173a';
+            ctx.beginPath();
+            ctx.moveTo(0, h);
+            for (const [x, y] of hills)ctx.lineTo(x, y);
+            ctx.lineTo(w, h);
+            ctx.closePath();
+            ctx.fill();
+            const trackY = (x)=>horizon() - 18 - Math.sin(x * 0.006) * 22 - Math.sin(x * 0.017) * 8 - 3;
+            nextTrain -= 1 / 60;
+            if (!train && nextTrain <= 0) {
+                const dir = Math.random() < 0.5 ? 1 : -1;
+                train = {
+                    x: dir > 0 ? -160 : w + 160,
+                    dir,
+                    cars: 4 + Math.floor(rand(0, 3))
+                };
+                nextTrain = rand(40, 75);
+            }
+            if (train) {
+                train.x += train.dir * 1.1;
+                for(let k = 0; k < train.cars; k++){
+                    const cx = train.x - train.dir * k * 30;
+                    const cy = trackY(cx);
+                    ctx.fillStyle = '#1a1028';
+                    ctx.fillRect(cx - 13, cy - 9, 26, 9);
+                    ctx.fillStyle = '#ffd9a0';
+                    ctx.globalAlpha = 0.85;
+                    for(let wdw = 0; wdw < 4; wdw++)ctx.fillRect(cx - 11 + wdw * 6, cy - 7, 3, 3);
+                    ctx.globalAlpha = 1;
+                }
+                if (train.x < -300 || train.x > w + 300) train = null;
+            }
+            ctx.fillStyle = '#170d22';
+            ctx.fillRect(0, hy + 10, w, h - hy);
+            ctx.beginPath();
+            ctx.moveTo(0, hy + 14);
+            ctx.quadraticCurveTo(w * 0.5, hy - 6, w, hy + 14);
+            ctx.lineTo(w, h);
+            ctx.lineTo(0, h);
+            ctx.fill();
+            ctx.strokeStyle = '#120a1a';
+            ctx.fillStyle = '#120a1a';
+            const poleTop = hy - h * 0.3;
+            for (const px of poles){
+                ctx.fillRect(px - 3, poleTop, 6, h - poleTop);
+                ctx.fillRect(px - 22, poleTop + 14, 44, 4);
+                ctx.fillRect(px - 16, poleTop + 30, 32, 3);
+            }
+            ctx.lineWidth = 1.2;
+            for(let i = 0; i < poles.length - 1; i++){
+                for (const [dy, half] of [
+                    [
+                        16,
+                        20
+                    ],
+                    [
+                        16,
+                        -20
+                    ],
+                    [
+                        31,
+                        14
+                    ]
+                ]){
+                    const x1 = poles[i] + half, x2 = poles[i + 1] + half, y = poleTop + dy;
+                    ctx.beginPath();
+                    ctx.moveTo(x1, y);
+                    ctx.quadraticCurveTo((x1 + x2) / 2, y + 26 + Math.sin(t * 0.8 + i) * 1.5, x2, y);
+                    ctx.stroke();
+                }
+            }
+            ctx.beginPath();
+            ctx.moveTo(poles[0] - 20, poleTop + 16);
+            ctx.quadraticCurveTo(poles[0] * 0.5, poleTop + 50, -10, poleTop + 30);
+            ctx.stroke();
+            const nearTree = m.active && Math.abs(m.x - tree.x) < 170 * tree.size && m.y > tree.base - 260 * tree.size;
+            const brush = nearTree ? Math.min(1, Math.hypot(m.vx, m.vy) / 25) : 0;
+            tree.shake = Math.max(brush, tree.shake * 0.94);
+            if (brush > 0.2 && Math.random() < brush * 0.5) petals.push(newPetal(tree.x + rand(-120, 120) * tree.size, tree.base - rand(150, 250) * tree.size));
+            drawTree(ctx, t);
+            if (Math.random() < 0.05) petals.push(newPetal(tree.x + rand(-120, 120) * tree.size, tree.base - rand(150, 240) * tree.size));
+            if (Math.random() < 0.025) petals.push(newPetal(rand(0, w), -10));
+            wind = wind * 0.97 + clamp(m.active ? m.vx : 0, -25, 25) * 0.012;
+            for (const p of petals){
+                const near = m.active ? Math.max(0, 1 - Math.hypot(p.x - m.x, p.y - m.y) / 160) : 0;
+                p.vx += 0.012 + wind * 0.02 + m.vx * near * 0.03 + Math.sin(t * 1.3 + p.kind) * 0.015;
+                p.vy += m.vy * near * 0.02;
+                p.vy = Math.min(p.vy, 1.1);
+                if (p.y > h + 10 || p.x > w + 20) p.life = 0;
+            }
+            petals = stepBits(petals, 0.006, 0.985);
+            if (petals.length > 160) petals.splice(0, petals.length - 160);
+            for (const p of petals){
+                ctx.save();
+                ctx.translate(p.x, p.y);
+                ctx.rotate(p.rot);
+                ctx.scale(1, Math.abs(Math.sin(t * 2 + p.kind)) * 0.6 + 0.4);
+                ctx.globalAlpha = Math.min(1, p.life * 3) * 0.85;
+                ctx.fillStyle = p.c;
+                ctx.beginPath();
+                ctx.moveTo(0, -p.r);
+                ctx.quadraticCurveTo(p.r * 0.9, -p.r * 0.2, 0, p.r);
+                ctx.quadraticCurveTo(-p.r * 0.9, -p.r * 0.2, 0, -p.r);
+                ctx.fill();
+                ctx.restore();
+            }
+            sparkles = stepBits(sparkles, 0, 1);
+            for (const s of sparkles){
+                const r = s.r * (0.6 + Math.sin((1 - s.life) * Math.PI) * 0.6);
+                ctx.globalAlpha = s.life;
+                ctx.fillStyle = s.c;
+                ctx.beginPath();
+                ctx.moveTo(s.x, s.y - r);
+                ctx.quadraticCurveTo(s.x, s.y, s.x + r, s.y);
+                ctx.quadraticCurveTo(s.x, s.y, s.x, s.y + r);
+                ctx.quadraticCurveTo(s.x, s.y, s.x - r, s.y);
+                ctx.quadraticCurveTo(s.x, s.y, s.x, s.y - r);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+        }
+    };
+}
+
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');let w,h,eff=anime(['#ffa6c9','#ffe3ee','#fff4c2']);
+const mouse={x:-9999,y:-9999,vx:0,vy:0,down:false,active:false,nx:0,ny:0};let lx=0,ly=0;
+function rs(){const d=Math.min(devicePixelRatio||1,1.5);w=innerWidth;h=innerHeight;cv.width=w*d;cv.height=h*d;ctx.setTransform(d,0,0,d,0,0);eff.resize(w,h)}
+addEventListener('resize',rs);rs();
+addEventListener('pointermove',e=>{if(!mouse.active){lx=e.clientX;ly=e.clientY}mouse.x=e.clientX;mouse.y=e.clientY;mouse.vx=mouse.vx*.6+(e.clientX-lx)*.4;mouse.vy=mouse.vy*.6+(e.clientY-ly)*.4;lx=e.clientX;ly=e.clientY;mouse.active=true;mouse.nx=e.clientX/w-.5;mouse.ny=e.clientY/h-.5});
+addEventListener('pointerdown',e=>{if(e.target.closest('.btn,.card,.box,.note'))return;eff.click(e.clientX,e.clientY)});
+const t0=performance.now();(function loop(){requestAnimationFrame(loop);mouse.vx*=.9;mouse.vy*=.9;ctx.clearRect(0,0,w,h);eff.frame({ctx,w,h,t:(performance.now()-t0)/1000,dt:1/60,mouse})})();
+</script></body></html>
