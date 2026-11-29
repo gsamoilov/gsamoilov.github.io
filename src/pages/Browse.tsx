@@ -1,4 +1,4 @@
-import { useEffect } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { useLocation, useRoute } from 'preact-iso';
 import { GameSearch } from '../components/GameSearch';
 import { Poster } from '../components/Poster';
@@ -8,10 +8,10 @@ import { formatCount, useAsync } from '../lib/useAsync';
 import { useAuth } from '../lib/auth';
 import { setPlayingGame, usePlaying } from '../lib/playing';
 import { Wiki, useWikiMatch } from '../components/game/Wiki';
-import { Notes } from '../components/game/Notes';
-import { IconBook, IconNote, IconPlay } from '../components/Icons';
+import { IconPlay } from '../components/Icons';
 import { NotFound } from './NotFound';
-import { ConsoleProgress } from '../components/Consoles';
+import { CompanionLayout, ConsolePanel, ConsoleStats, useConsoleGame, type CompanionPlatform } from '../components/companion/Companion';
+import { GameTitle } from '../components/GameTitle';
 
 /** /search?q=… — full results from every platform. */
 export function SearchPage() {
@@ -126,6 +126,13 @@ export function IgdbCompanionPage() {
   const playing = usePlaying();
   const name = g.status === 'ok' ? g.data.name : null;
   const match = useWikiMatch(name, 0);
+  const psn = useConsoleGame('psn', userId, name);
+  const xbox = useConsoleGame('xbox', userId, name);
+  const [platform, setPlatform] = useState<CompanionPlatform>('psn');
+  // start on whichever console you've actually played it on
+  useEffect(() => {
+    if (xbox.game && !psn.game) setPlatform('xbox');
+  }, [!!xbox.game, !!psn.game]);
 
   useEffect(() => {
     if (g.status === 'ok' && g.data.appid) route(`/game/${g.data.appid}/play`, true);
@@ -137,56 +144,44 @@ export function IgdbCompanionPage() {
   if (g.status !== 'ok' || g.data.appid) return <div class="wrap empty-page"><div class="spinner" aria-hidden="true" /></div>;
   const d = g.data;
   const on = playing.isPlayingGame('igdb', String(id));
+  const why = (c: ReturnType<typeof useConsoleGame>) => (!userId ? 'sign in' : !c.linked ? 'not linked' : c.loading ? '…' : !c.game ? 'not played' : undefined);
+  const view = platform === 'xbox' ? xbox : psn;
+  const consolePlatform = platform === 'xbox' ? 'xbox' : 'psn';
 
   return (
-    <>
-      <section class="game-hero">
-        <div class="game-hero-art" aria-hidden="true" />
-        <div class="wrap game-head">
-          <div class="game-cover"><Poster appid={0} src={d.cover} name={d.name} caption={false} eager /></div>
-          <div class="game-meta">
-            <p class="eyebrow">Companion · {d.platforms.slice(0, 4).join(' · ')}</p>
-            <h1>{d.name}</h1>
-            {d.developers.length > 0 && <p class="muted small">by {d.developers.slice(0, 2).join(', ')}</p>}
-            <div class="game-actions">
-              {userId ? (
-                <button
-                  class="btn btn-ghost btn-sm"
-                  aria-pressed={on}
-                  disabled={playing.status !== 'ok'}
-                  onClick={() => setPlayingGame(userId, { platform: 'igdb', id: String(id), name: d.name, cover: d.cover }, !on)}
-                >
-                  <IconPlay class="ic" /> {on ? 'Playing' : 'Mark as Playing'}
-                </button>
-              ) : (
-                <button class="btn btn-ghost btn-sm" aria-disabled="true" title="Sign in to mark games as Playing"><IconPlay class="ic" /> Mark as Playing</button>
-              )}
-              <a class="btn btn-ghost btn-sm" href={`/g/${id}`}>Game info</a>
-            </div>
-          </div>
-        </div>
-      </section>
-      <div class="wrap igdb-grid">
-        <section class="panel is-active wiki" aria-label="Wiki">
-          <div class="panel-head"><IconBook class="ic" /><h2>Wiki</h2></div>
-          <Wiki gameName={d.name} match={match} />
-        </section>
-        <aside class="igdb-side">
-          <div class="panel is-active" aria-label="Where I left off">
-            <div class="panel-head"><IconNote class="ic" /><h2>Where I left off</h2></div>
-            <Notes appid={id} platform="igdb" userId={userId} />
-          </div>
+    <CompanionLayout
+      cover={<Poster appid={0} src={d.cover} name={d.name} caption={false} eager />}
+      title={<GameTitle appid={null} name={d.name} />}
+      platformsText={d.platforms.slice(0, 5).join(' · ')}
+      platform={consolePlatform}
+      setPlatform={setPlatform}
+      available={{
+        pc: { ok: false, why: 'not on Steam' },
+        // views are always selectable here: they explain what's missing (link your account, etc.)
+        psn: { ok: true, ...(why(psn) ? { why: why(psn) } : {}) },
+        xbox: { ok: true, ...(why(xbox) ? { why: why(xbox) } : {}) },
+      }}
+      stats={<ConsoleStats c={view} platform={consolePlatform} />}
+      actions={
+        <>
           {userId ? (
-            <div class="panel is-active" aria-label="Your progress">
-              <div class="panel-head"><h2>Your progress</h2></div>
-              <ConsoleProgress userId={userId} gameName={d.name} />
-              <p class="muted small">Shows PlayStation / Xbox progress if you've linked those accounts on your profile and played this game.</p>
-            </div>
+            <button
+              class="btn btn-ghost btn-sm"
+              aria-pressed={on}
+              disabled={playing.status !== 'ok'}
+              onClick={() => setPlayingGame(userId, { platform: 'igdb', id: String(id), name: d.name, cover: d.cover }, !on)}
+            >
+              <IconPlay class="ic" /> {on ? 'Playing' : 'Mark as Playing'}
+            </button>
           ) : (
-            <p class="muted small">Sign in and link PlayStation or Xbox on your profile to see your progress here.</p>
+            <button class="btn btn-ghost btn-sm" aria-disabled="true" title="Sign in to mark games as Playing"><IconPlay class="ic" /> Mark as Playing</button>
           )}
-        </aside>
-      </div>
-    </>
+          <a class="btn btn-ghost btn-sm" href={`/g/${id}`}>Game info</a>
+        </>
+      }
+      achievements={<ConsolePanel c={view} platform={consolePlatform} />}
+      wiki={<Wiki gameName={d.name} match={match} />}
+      notes={{ gameId: id, platform: 'igdb', userId }}
+    />
   );
 }

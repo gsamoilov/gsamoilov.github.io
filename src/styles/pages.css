@@ -533,3 +533,62 @@
 .fact em { font-style: normal; font-size: .75rem; color: var(--faint); }
 .score > span { display: block; font-size: .74rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .score > span.score-sub { font-size: .66rem; color: var(--faint); }
+
+/* wiki: respect the wiki's own centring */
+.wiki-content center, .wiki-content [align='center'], .wiki-content .center, .wiki-content .tcenter, .wiki-content .mw-halign-center { text-align: center; }
+.wiki-content [align='center'] > *, .wiki-content .center > *, .wiki-content .tcenter, .wiki-content .mw-halign-center, .wiki-content .wk-center-block, .wiki-content table[align='center'] { margin-left: auto; margin-right: auto; }
+.wiki-content center img, .wiki-content .center img, .wiki-content .mw-halign-center img { display: inline-block; }
+.wiki-content .thumbinner, .wiki-content figure { max-width: 100%; }
+
+/* ---------- companion layout ---------- */
+.companion-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 6px; font-size: .82rem; }
+.companion-badge { font-family: var(--font-head); font-weight: 700; letter-spacing: .18em; text-transform: uppercase; font-size: .85rem; padding: 5px 14px; border-radius: var(--pill);
+  background: var(--acc); color: var(--accink); box-shadow: 0 0 22px rgba(var(--acc-rgb), .45); }
+.platform-picker { display: flex; gap: 4px; margin-top: 16px; padding: 4px; border-radius: var(--pill); background: var(--card); border: 1px solid var(--bd); width: fit-content; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.platform-picker button { flex: none; display: grid; justify-items: center; line-height: 1.15; padding: 8px 18px; border-radius: var(--pill); font-weight: 600; font-size: .88rem; color: var(--muted); transition: background .2s, color .2s; }
+.platform-picker button small { font-size: .64rem; font-weight: 500; color: var(--faint); }
+.platform-picker button[aria-selected='true'] { background: rgba(var(--acc-rgb), .16); color: var(--ink); box-shadow: inset 0 0 0 1px rgba(var(--acc-rgb), .5); }
+.platform-picker button:disabled { opacity: .5; cursor: not-allowed; }
+.game-tabs { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); }
+
+.companion-grid { display: grid; gap: 16px; margin-top: 16px; grid-template-columns: minmax(0, 1fr); }
+.c-panel { display: none; min-width: 0; padding: 16px; border-radius: var(--rad); background: var(--card); border: 1px solid var(--bd); }
+.c-panel.is-active { display: block; animation: fadein .25s var(--ease); }
+.c-ach-scroll { max-height: 70vh; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding-right: 4px; }
+.wide-btn { display: none; margin-left: auto; font-size: .76rem; font-weight: 600; color: var(--muted); padding: 4px 10px; border-radius: var(--pill); border: 1px solid var(--bd); text-transform: none; letter-spacing: 0; }
+.wide-btn:hover, .wide-btn[aria-pressed='true'] { color: var(--ink); border-color: var(--acc-solid); }
+@media (min-width: 1000px) {
+  .c-panel { display: block; }
+  .companion-grid { grid-template-columns: minmax(0, 1fr) 360px; grid-template-areas: 'wiki ach' 'news news'; align-items: start; }
+  .c-wiki { grid-area: wiki; } .c-ach { grid-area: ach; } .c-news { grid-area: news; }
+  .c-ach-scroll { max-height: calc(100vh - var(--nav-h) - 150px); }
+  .companion-grid.wide { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'wiki' 'ach' 'news'; }
+  .companion-grid.wide .c-ach .ach-list { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+  .companion-grid.wide .c-ach-scroll { max-height: 560px; }
+  .wide-btn { display: inline-block; }
+}
+
+/* ---------- floating notes ---------- */
+.notes-dock { position: fixed; right: 16px; bottom: calc(var(--tab-h) + 16px + env(safe-area-inset-bottom)); z-index: 45; display: grid; justify-items: end; gap: 10px; }
+@media (min-width: 860px) { .notes-dock { right: 24px; bottom: 24px; } }
+.notes-fab { display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 18px; border-radius: var(--pill); background: var(--acc); color: var(--accink); font-weight: 700; box-shadow: 0 10px 30px rgba(var(--acc-rgb), .4); }
+.notes-fab svg { width: 20px; height: 20px; }
+.notes-dock.open .notes-fab { opacity: .85; }
+.notes-card { width: min(380px, calc(100vw - 32px)); padding: 14px; border-radius: var(--rad); background: var(--bg-2); border: 1px solid var(--bd); box-shadow: var(--sh); display: grid; gap: 10px; animation: fadein .15s; }
+.notes-card-head { display: flex; align-items: center; gap: 8px; }
+.notes-card-head b { display: flex; align-items: center; gap: 6px; margin-right: auto; font-family: var(--font-head); }
+.pin-btn { font-size: .76rem; padding: 4px 10px; border-radius: var(--pill); border: 1px solid var(--bd); color: var(--muted); }
+.pin-btn.on { color: var(--ink); border-color: var(--acc-solid); background: rgba(var(--acc-rgb), .14); }
+.notes-card .notes { min-height: 180px; }
+
+/* phone header: cover on the left, badge/eyebrow + title beside it, then stats, actions, price */
+@media (max-width: 639px) {
+  .game-head { grid-template-areas: 'cover line' 'cover title' 'stats stats' 'actions actions' 'price price'; grid-template-rows: 1fr auto; }
+  .game-meta > .eyebrow, .game-meta > .companion-line { grid-area: line; grid-column: auto; grid-row: auto; align-self: end; margin-bottom: 6px; }
+  .game-meta > h1 { grid-area: title; align-self: start; }
+  .game-meta > .price-line { grid-area: price; }
+  .companion-line .muted { display: none; }
+  .notes-fab { width: 52px; padding: 0; justify-content: center; }
+  .notes-fab span { display: none; }
+}
+.companion-badge { white-space: nowrap; }

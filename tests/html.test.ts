@@ -71,3 +71,13 @@ describe('cleanArticleHtml', () => {
     expect(out).toContain('<div class="table-scroll"><table>');
   });
 });
+
+describe('cleanArticleHtml keeps centring', () => {
+  it('keeps text-align from inline styles but drops everything else', () => {
+    const out = cleanArticleHtml('<p style="text-align:center;color:red;background:url(x)">Title</p><center>Old</center><div style="margin-left:auto;margin-right:auto;width:300px">box</div>', terraria);
+    expect(out).toContain('style="text-align: center;"');
+    expect(out).not.toMatch(/color|background|width/);
+    expect(out).toContain('<center>Old</center>');
+    expect(out).toContain('class="wk-center-block"');
+  });
+});

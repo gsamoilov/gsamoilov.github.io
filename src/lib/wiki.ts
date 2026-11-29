@@ -125,9 +125,19 @@ const absolutize = (src: string, wiki: WikiEntry) => {
 export function cleanArticleHtml(html: string, wiki: WikiEntry): string {
   const clean = DOMPurify.sanitize(html, {
     FORBID_TAGS: ['style', 'script', 'iframe', 'form', 'input', 'button', 'svg', 'math'],
-    FORBID_ATTR: ['style', 'onerror', 'onclick'],
+    FORBID_ATTR: ['onerror', 'onclick'],
+    ADD_TAGS: ['center'],
     RETURN_DOM_FRAGMENT: true,
   }) as DocumentFragment;
+
+  // keep only text alignment from the wiki's inline styles (so centred text stays centred); drop the rest
+  clean.querySelectorAll<HTMLElement>('[style]').forEach((el) => {
+    const align = el.style.textAlign;
+    const centredBlock = el.style.marginLeft === 'auto' && el.style.marginRight === 'auto';
+    el.removeAttribute('style');
+    if (align === 'center' || align === 'right' || align === 'left') el.style.textAlign = align;
+    if (centredBlock) el.classList.add('wk-center-block');
+  });
 
   clean.querySelectorAll(REMOVE).forEach((el) => el.remove());
 

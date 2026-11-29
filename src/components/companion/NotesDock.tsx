@@ -1,0 +1,55 @@
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { Notes } from '../game/Notes';
+import { IconNote } from '../Icons';
+
+const PIN_KEY = 'samoilov:notes-pinned';
+
+/**
+ * "Where I left off" as a floating button. Opens a small notes card; pinned, it stays open while you click
+ * around the page (and stays pinned next time); unpinned, it closes when you click elsewhere.
+ */
+export function NotesDock({ gameId, platform, userId }: { gameId: number | string; platform: 'steam' | 'igdb'; userId: string | null }) {
+  const [pinned, setPinned] = useState(() => localStorage.getItem(PIN_KEY) === '1');
+  const [open, setOpen] = useState(pinned);
+  const box = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open || pinned) return;
+    const away = (e: Event) => !box.current?.contains(e.target as Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('pointerdown', away);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('pointerdown', away);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [open, pinned]);
+
+  const togglePin = () => {
+    const next = !pinned;
+    setPinned(next);
+    localStorage.setItem(PIN_KEY, next ? '1' : '0');
+    if (next) setOpen(true);
+  };
+
+  return (
+    <div class={`notes-dock ${open ? 'open' : ''} ${pinned ? 'pinned' : ''}`} ref={box}>
+      {open && (
+        <div class="notes-card" role="dialog" aria-label="Where I left off">
+          <div class="notes-card-head">
+            <b><IconNote class="ic" /> Where I left off</b>
+            <button class={`pin-btn ${pinned ? 'on' : ''}`} onClick={togglePin} aria-pressed={pinned} title={pinned ? 'Unpin (closes when you click elsewhere)' : 'Pin (stays open while you use the page)'}>
+              📌 {pinned ? 'Pinned' : 'Pin'}
+            </button>
+            <button class="picker-x" aria-label="Close notes" onClick={() => setOpen(false)}>✕</button>
+          </div>
+          <Notes appid={gameId} platform={platform} userId={userId} />
+        </div>
+      )}
+      <button class="notes-fab" aria-expanded={open} aria-label={open ? 'Hide notes' : 'Open your notes for this game'} onClick={() => setOpen(!open)}>
+        <IconNote />
+        <span>Notes</span>
+      </button>
+    </div>
+  );
+}

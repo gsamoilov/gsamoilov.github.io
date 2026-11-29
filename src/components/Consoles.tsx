@@ -20,7 +20,7 @@ const HOW_TO_EDIT: Record<ConsolePlatform, string> = {
   psn: 'PlayStation app → your profile → Edit profile → About me (or on the console: Profile → Edit profile).',
   xbox: 'Xbox app or console → your profile → Customize / Edit profile → Bio.',
 };
-const PRIVACY_HELP: Record<ConsolePlatform, string> = {
+export const PRIVACY_HELP: Record<ConsolePlatform, string> = {
   psn: 'On PlayStation: Settings → Privacy → Gaming | Media → set Trophies and Games to “Anyone”.',
   xbox: 'At account.xbox.com/settings → Privacy: set “Others can see your game and app history” and achievements to “Everyone”.',
 };
@@ -166,7 +166,7 @@ function TrophyRow({ a }: { a: ConsoleAchievement }) {
   );
 }
 
-function MissedList({ platform, g }: { platform: ConsolePlatform; g: ConsoleGame }) {
+export function MissedList({ platform, g }: { platform: ConsolePlatform; g: ConsoleGame }) {
   const list = useAsync(() => getConsoleAchievements(platform, g.trophyRef!), [platform, g.trophyRef?.id]);
   if (list.status === 'loading' || list.status === 'idle') return <div class="skel" style={{ height: '44px' }} />;
   if (list.status === 'error') return <p class="muted small">{list.error}</p>;

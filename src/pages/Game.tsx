@@ -7,23 +7,14 @@ import { useAuth } from '../lib/auth';
 import { setPlaying, usePlaying } from '../lib/playing';
 import { formatPlaytime, useAsync } from '../lib/useAsync';
 import { Poster } from '../components/Poster';
-import { IconBook, IconClock, IconNews, IconNote, IconPlay, IconTrophy, IconUsers } from '../components/Icons';
+import { IconPlay, IconUsers } from '../components/Icons';
 import { Wiki, useWikiMatch } from '../components/game/Wiki';
 import { Achievements, Diagnostics } from '../components/game/Achievements';
-import { Notes } from '../components/game/Notes';
 import { News } from '../components/game/News';
 import { FriendsHere } from '../components/Friends';
-import { ConsoleProgress } from '../components/Consoles';
 import { NotFound } from './NotFound';
+import { CompanionLayout, ConsolePanel, ConsoleStats, useConsoleGame, type CompanionPlatform } from '../components/companion/Companion';
 import { GameTitle } from '../components/GameTitle';
-
-type Tab = 'wiki' | 'achievements' | 'notes' | 'news';
-const TABS: { id: Tab; label: string; Icon: (p: { class?: string }) => preact.JSX.Element }[] = [
-  { id: 'wiki', label: 'Wiki', Icon: IconBook },
-  { id: 'achievements', label: 'Missed', Icon: IconTrophy },
-  { id: 'notes', label: 'Notes', Icon: IconNote },
-  { id: 'news', label: 'Patches', Icon: IconNews },
-];
 
 export function PlayingToggle({ appid, name, userId }: { appid: number; name: string; userId: string | null }) {
   const playing = usePlaying();
@@ -53,7 +44,7 @@ export function PlayingToggle({ appid, name, userId }: { appid: number; name: st
   );
 }
 
-/** /game/:appid/play — the companion page (wiki, missed achievements, notes, patch notes). */
+/** /game/:appid/play — the companion page: wiki, missed achievements (PC / PlayStation / Xbox), notes, patch notes. */
 export function Game() {
   const { params } = useRoute();
   const appid = Number(params.appid);
@@ -61,12 +52,11 @@ export function Game() {
   const { session } = useAuth();
   const userId = session?.user.id ?? null;
 
-  const [tab, setTab] = useState<Tab>('wiki');
-  const [heroOk, setHeroOk] = useState(false);
   const [heroFailed, setHeroFailed] = useState(false);
+  const [platform, setPlatform] = useState<CompanionPlatform>('pc');
   useEffect(() => {
-    setHeroOk(false);
     setHeroFailed(false);
+    setPlatform('pc');
   }, [appid]);
 
   const game = useAsync(valid ? () => getGame(appid) : null, [appid]);
@@ -76,6 +66,8 @@ export function Game() {
   const known = findFeatured(appid);
   const name = game.status === 'ok' ? game.data.name : known?.name ?? null;
   const match = useWikiMatch(name, appid);
+  const psn = useConsoleGame('psn', userId, name);
+  const xbox = useConsoleGame('xbox', userId, name);
 
   useEffect(() => {
     document.title = name ? `${name} · companion · samoilov.org` : 'samoilov.org';
@@ -85,7 +77,6 @@ export function Game() {
   if (game.status === 'error' && /not a steam game/i.test(game.error)) return <NotFound />;
 
   const art = steamArt(appid);
-  const show = (t: Tab) => (tab === t ? 'panel is-active' : 'panel');
   const stats = me.status === 'ok' ? me.data : null;
   const pct = stats && stats.achievementsTotal ? Math.round((stats.achievementsEarned / stats.achievementsTotal) * 100) : null;
   const dash = <span class="muted">—</span>;
@@ -113,100 +104,76 @@ export function Game() {
               ? "This game isn't in your Steam library."
               : null;
 
-  return (
-    <>
-      <section class="game-hero">
-        <div class="game-hero-art" aria-hidden="true">
-          {!heroFailed ? (
-            <img src={art.hero} alt="" class={heroOk ? 'loaded' : ''} onLoad={() => setHeroOk(true)} onError={() => setHeroFailed(true)} />
-          ) : (
-            game.status === 'ok' && game.data.background && <img src={game.data.background} alt="" class="loaded" />
-          )}
-        </div>
-        <div class="wrap game-head">
-          <div class="game-cover">
-            <Poster key={appid} appid={appid} name={name ?? ''} tint={known?.tint} caption={false} eager />
-          </div>
-          <div class="game-meta">
-            <p class="eyebrow">Companion · Steam</p>
-            <GameTitle appid={appid} name={name ?? ''} />
-            <div class="stat-row">
-              {playtimeTip ? (
-                <div class="stat has-tip">
-                  <button type="button" class="tip-trigger" aria-describedby="playtime-tip">
-                    <b><IconClock class="ic" /> {stats?.playtimeKnown ? formatPlaytime(stats.playtimeMinutes) : dash}</b>
-                    <span>{playtimeLabel} <i class="tip-i" aria-hidden="true">i</i></span>
-                  </button>
-                  <div role="tooltip" id="playtime-tip" class="tip">{playtimeTip}</div>
-                </div>
-              ) : (
-                <div class="stat" title="Your total playtime">
-                  <b><IconClock class="ic" /> {stats?.playtimeKnown ? formatPlaytime(stats.playtimeMinutes) : dash}</b>
-                  <span>{playtimeLabel}</span>
-                </div>
-              )}
-              <div class="stat" title={stats ? `${stats.achievementsEarned} of ${stats.achievementsTotal} achievements` : ''}>
-                <b><IconTrophy class="ic" /> {pct !== null ? `${pct}%` : dash}</b>
-                <span>complete</span>
-              </div>
-            </div>
-            <div class="game-actions">
-              <PlayingToggle appid={appid} name={name ?? ''} userId={userId} />
-              <a class="btn btn-ghost btn-sm" href={`/game/${appid}`}>Game info</a>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <div class="game-tabs" role="tablist" aria-label="Game sections">
-        {TABS.map(({ id, label, Icon }) => (
-          <button
-            role="tab"
-            aria-selected={tab === id}
-            onClick={(e) => {
-              setTab(id);
-              // if we've scrolled into a long panel, jump back to the top of the panels
-              const bar = (e.currentTarget as HTMLElement).parentElement!;
-              const grid = bar.nextElementSibling as HTMLElement;
-              const navH = bar.getBoundingClientRect().height + 60;
-              if (grid.getBoundingClientRect().top < navH) window.scrollTo({ top: window.scrollY + grid.getBoundingClientRect().top - navH - 8 });
-            }}
-          >
-            <Icon class="ic" />
-            {label}
+  const pcStats = (
+    <div class="stat-row">
+      {playtimeTip ? (
+        <div class="stat has-tip">
+          <button type="button" class="tip-trigger" aria-describedby="playtime-tip">
+            <b>{stats?.playtimeKnown ? formatPlaytime(stats.playtimeMinutes) : dash}</b>
+            <span>{playtimeLabel} <i class="tip-i" aria-hidden="true">i</i></span>
           </button>
-        ))}
+          <div role="tooltip" id="playtime-tip" class="tip">{playtimeTip}</div>
+        </div>
+      ) : (
+        <div class="stat" title="Your total playtime">
+          <b>{stats?.playtimeKnown ? formatPlaytime(stats.playtimeMinutes) : dash}</b>
+          <span>{playtimeLabel}</span>
+        </div>
+      )}
+      <div class="stat" title={stats ? `${stats.achievementsEarned} of ${stats.achievementsTotal} achievements` : ''}>
+        <b>{pct !== null ? `${pct}%` : dash}</b>
+        <span>{stats ? `${stats.achievementsEarned}/${stats.achievementsTotal} achievements` : 'complete'}</span>
       </div>
+    </div>
+  );
 
-      <div class="wrap game-grid">
-        <aside class={show('achievements')} aria-label="Missed achievements">
-          <div class="panel-head"><IconTrophy class="ic" /><h2>Missed achievements</h2></div>
-          <Achievements signedIn={!!userId} me={me} />
-          {userId && name && <ConsoleProgress userId={userId} gameName={name} />}
-          <Diagnostics me={me} />
-        </aside>
+  const consoleWhy = (c: ReturnType<typeof useConsoleGame>) => (!userId ? 'sign in' : !c.linked ? 'not linked' : c.loading ? '…' : !c.game ? 'not played' : undefined);
 
-        <section class={`${show('wiki')} wiki`} aria-label="Wiki">
-          <div class="panel-head"><IconBook class="ic" /><h2>Wiki</h2></div>
-          {name ? <Wiki gameName={name} match={match} /> : game.status === 'error' ? <p class="panel-empty muted">{game.error}</p> : <div class="pending"><div class="skel" style={{ height: '44px' }} /></div>}
-        </section>
-
-        <aside class={show('notes')} aria-label="Where I left off">
-          <div class="panel-head"><IconNote class="ic" /><h2>Where I left off</h2></div>
-          <Notes appid={appid} userId={userId} />
-          {userId && (
-            <div class="friends-here">
-              <h3 class="sub-head"><IconUsers class="ic" /> Friends playing this now</h3>
-              <FriendsHere appid={appid} userId={userId} />
-            </div>
-          )}
-        </aside>
-
-        <section class={`${show('news')} news`} aria-label="Patch notes">
-          <div class="panel-head"><IconNews class="ic" /><h2>Latest patch notes</h2></div>
-          <News news={news} />
-        </section>
-      </div>
-    </>
+  return (
+    <CompanionLayout
+      cover={<Poster key={appid} appid={appid} name={name ?? ''} tint={known?.tint} caption={false} eager />}
+      title={<GameTitle appid={appid} name={name ?? ''} />}
+      platformsText="PC (Steam)"
+      platform={platform}
+      setPlatform={setPlatform}
+      available={{
+        pc: { ok: true },
+        psn: { ok: !!psn.game, why: consoleWhy(psn) },
+        xbox: { ok: !!xbox.game, why: consoleWhy(xbox) },
+      }}
+      stats={platform === 'pc' ? pcStats : <ConsoleStats c={platform === 'psn' ? psn : xbox} platform={platform} />}
+      actions={
+        <>
+          <PlayingToggle appid={appid} name={name ?? ''} userId={userId} />
+          <a class="btn btn-ghost btn-sm" href={`/game/${appid}`}>Game info</a>
+        </>
+      }
+      heroArt={
+        !heroFailed ? (
+          <img src={art.hero} alt="" class="loaded" onError={() => setHeroFailed(true)} />
+        ) : (
+          game.status === 'ok' && game.data.background && <img src={game.data.background} alt="" class="loaded" />
+        )
+      }
+      achievements={
+        platform === 'pc' ? (
+          <>
+            <Achievements signedIn={!!userId} me={me} />
+            <Diagnostics me={me} />
+            {userId && (
+              <div class="friends-here">
+                <h3 class="sub-head"><IconUsers class="ic" /> Friends playing this now</h3>
+                <FriendsHere appid={appid} userId={userId} />
+              </div>
+            )}
+          </>
+        ) : (
+          <ConsolePanel c={platform === 'psn' ? psn : xbox} platform={platform} />
+        )
+      }
+      wiki={name ? <Wiki gameName={name} match={match} /> : game.status === 'error' ? <p class="panel-empty muted">{game.error}</p> : <div class="pending"><div class="skel" style={{ height: '44px' }} /></div>}
+      news={<News news={news} />}
+      notes={{ gameId: appid, platform: 'steam', userId }}
+    />
   );
 }
