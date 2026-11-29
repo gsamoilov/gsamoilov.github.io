@@ -59,7 +59,15 @@ Name stays **samoilov** (owner's surname; domain is samoilov.org).
 Phases 1–6: site, Steam login, companion page, Playing/Now playing, profile (stats card, friends, price watch),
 search/trending/popular, PSN/Xbox linking, landing pages, themes, save point, D20, favicon.
 
-## Open to-dos
-See the bottom of this file (kept current by whoever works on the project).
-- Remind owner about **SteamGridDB** (logos for non-Steam games; needs a free API key) after the current batch.
-- After current batch: do a bug hunt and list findings to the owner before fixing.
+## Open to-dos (as of the themes/companion overhaul)
+- Remind owner about **SteamGridDB** (logos for non-Steam games; free API key, ~2 min setup) — done in chat, awaiting answer.
+- Xbox linking: owner's Xbox account had no bio field → consider Location field or unverified linking.
+- Bug list reported to owner (see chat); fix the ones they pick:
+  pages crash on malformed API data (profile stats, friends), free games show "No price info", data never
+  refreshes within a session (memo cache), lightbox doesn't lock page scroll, background click effects also fire on
+  buttons/links, notes are shared across platforms (by design?).
+
+## Themes (current)
+Crimson (default, maroon), Abyss, Void, Frost (winter forest), Autumn, Synthwave, Cyberpunk, Terminal.
+Each: CSS tokens in `src/styles/themes.css`, save-point look + D20 + backdrop in `src/lib/theme.ts`,
+animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/backdrop.ts`).
