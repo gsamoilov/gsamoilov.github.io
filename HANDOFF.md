@@ -72,10 +72,34 @@ Polish round (Nov 29): theme icons in the menu, notes strip + friends pill on th
 home hero reveal, background tweaks per theme, logo trimming + SteamGridDB, public profiles, people search,
 currency picker, unverified Xbox linking.
 
-## Open to-dos
-- Owner to test: Xbox one-step linking, public page + theme, people search, currency picker, notes strip,
-  friends pill, home hero reveal, logo trimming (Cyberpunk/Phasmophobia should look bigger now).
-- Data never refreshes within a session (memo cache in steamClient) — reported, not changed.
+## Open to-dos (NEXT SESSION: do these, then push to main)
+Owner's "small bug fixes" list (Nov 29), not started yet except where noted:
+1. Cyberpunk favicon → **option C** from `previews/cyberpunk-favicon.html` (yellow hex cube, thin cyan outline,
+   white 20% top face, right face black 22%, cyan diamond core, cyan glow; NO inner Y lines — owner: "no outlines
+   inside like others"). Replace `cubeSvg` in `src/lib/crystalIcon.ts`.
+2. Cyberpunk save gem glitch: threshold too low (raise `GLITCH_SPIN` in src/three/saveCrystal.ts, e.g. 7 → ~12)
+   and tone the effect down (fewer/shorter tears, weaker CSS clip/drop-shadow in pages.css `.is-glitching`).
+3. "Playing" page too short: make it fill at least the screen height.
+4. All text boxes (cards, panels, pills/buttons on backgrounds) get a slight backdrop blur for readability.
+5. Home: "Trending & more" hint (`.hero-more`) still overlaps the search bar — move it / give the hero room.
+6. Landing page: replace the eyebrow above the logo (developer — release — genres) with the **platforms**, each
+   with a small logo (Windows, Apple/macOS, Linux, PlayStation, Xbox, Switch/others). Keep genres where they are.
+7. Autumn too barren: add a squirrel on the ground that now and then digs a hole and hops out. Calm, not busy.
+8. Companion: "Where I left off" strip must go BELOW the platform selector (Companion.tsx).
+9. Cyberpunk billboards: some text overflows the ads — clip to the ad rect / shrink text to fit (cyberpunk.ts drawAd).
+10. New **Anime** theme ("Sakura Dusk") — backdrop already written in `src/backdrops/anime.ts`, preview in
+    `previews/anime-theme.html` (rebuild with the scratch script approach: strip TS types + inline). Owner feedback:
+    - cloud bottoms are cut off (the flat-base clip rect in drawCloud is too high / too hard; lower it or soften)
+    - populate it more: e.g. cars passing on a road (headlights), maybe more life. Keep it calm.
+    Then wire it in: BackdropKind 'anime' + LOADERS in backdrop.ts, theme entry in theme.ts (crystal: hex,
+    body 0xe8669a, edge 0xffe0ee, core '#fff4c2', light 0xff8fb7; die body 0x2a1f4a edge 0xff8fb7 num '#ffe0ee';
+    colors ['#ffa6c9','#ffe3ee','#fff4c2']), tokens in themes.css (bg #0e0a1f, acc gradient #ff8fb7→#ffb3cf→#b69cff),
+    add 'anime' to the profiles.page_theme check (new migration).
+11. Footer (ads/credits area) a bit taller so its text sits centred.
+On hold (owner idea): profile badges / site achievements (e.g. glitch the Cyberpunk save point, get eaten by the
+anglerfish).
+Answered: a game's About text = Steam store description (developer-written) or IGDB summary; not AI.
+Also still open: data never refreshes within a session (memo cache in steamClient).
 
 ## Local dev notes
 - Deno isn't preinstalled in fresh cloud sessions: `curl -fsSL https://deno.land/install.sh | sh -s -- -y`, then
