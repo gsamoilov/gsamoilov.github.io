@@ -1,0 +1,39 @@
+/** 2D icon of a theme's save point: used for the favicon and the top-bar logo. */
+import type { CrystalShape, Theme } from './theme';
+
+const OUTLINES: Record<CrystalShape, string> = {
+  octa: '32,3 49,32 32,61 15,32',
+  hex: '32,3 46,15 46,49 32,61 18,49 18,15',
+  geode: '32,4 50,17 53,40 34,60 13,47 12,22',
+  icicle: '32,2 41,34 32,62 23,34',
+};
+const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
+
+export function crystalSvg(t: Theme, opts: { glow?: boolean } = {}): string {
+  const c = t.crystal;
+  const pts = OUTLINES[c.shape];
+  const [first, ...rest] = pts.split(' ');
+  const body = hex(c.body);
+  const edge = hex(c.edge);
+  // light facet: from the top point to the centre and the right side
+  const top = first;
+  const right = rest[0];
+  const fill = c.wire ? 'none' : body;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${
+    opts.glow ? `<defs><radialGradient id="g"><stop offset="0" stop-color="${hex(c.light)}" stop-opacity=".5"/><stop offset="1" stop-color="${hex(c.light)}" stop-opacity="0"/></radialGradient></defs><circle cx="32" cy="32" r="31" fill="url(#g)"/>` : ''
+  }<polygon points="${pts}" fill="${fill}" stroke="${edge}" stroke-width="${c.wire ? 3 : 1.5}" stroke-linejoin="round"/>${
+    c.wire ? '' : `<polygon points="${top} ${right} 32,32" fill="#fff" fill-opacity=".2"/>`
+  }<polygon points="32,22 36,32 32,42 28,32" fill="${c.core}"/></svg>`;
+}
+
+export function setFavicon(t: Theme) {
+  const url = 'data:image/svg+xml,' + encodeURIComponent(crystalSvg(t, { glow: true }));
+  let link = document.querySelector<HTMLLinkElement>('link[rel="icon"][type="image/svg+xml"]');
+  if (!link) {
+    link = document.createElement('link');
+    link.rel = 'icon';
+    link.type = 'image/svg+xml';
+    document.head.appendChild(link);
+  }
+  link.href = url;
+}

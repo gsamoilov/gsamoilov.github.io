@@ -7,11 +7,13 @@ import { formatCount, formatPlaytime, timeAgo, useAsync } from '../lib/useAsync'
 import { useAuth } from '../lib/auth';
 import { setPlayingGame, usePlaying } from '../lib/playing';
 import { Poster } from '../components/Poster';
+import { PosterRow } from '../components/PosterRow';
 import { PriceLine } from '../components/Price';
 import { FriendsHere } from '../components/Friends';
 import { ConsoleProgress } from '../components/Consoles';
 import { IconArrow, IconPlay } from '../components/Icons';
 import { PlayingToggle } from './Game';
+import { GameTitle } from '../components/GameTitle';
 import { NotFound } from './NotFound';
 
 function Score({ value, label, sub, tone }: { value: string; label: string; sub?: string; tone?: 'good' | 'mid' | 'bad' }) {
@@ -131,11 +133,11 @@ function GameRow({ title, list, note }: { title: string; list: Landing['dlcs']; 
   return (
     <section class="section">
       <div class="section-head"><h2>{title}</h2>{note && <span class="eyebrow">{note}</span>}</div>
-      <div class="poster-row">
+      <PosterRow>
         {list.map((g) => (
           <Poster appid={g.appid ?? 0} src={g.cover || (g.appid ? undefined : '')} name={g.name} href={hitHref(g)} />
         ))}
-      </div>
+      </PosterRow>
     </section>
   );
 }
@@ -185,7 +187,7 @@ function LandingView({ d, appid, igdbId }: { d: Landing; appid: number | null; i
           </div>
           <div class="game-meta">
             <p class="eyebrow">{[d.developers[0], d.release, d.genres.slice(0, 2).join(' · ')].filter(Boolean).join(' — ')}</p>
-            <h1>{d.name}</h1>
+            <GameTitle appid={appid} name={d.name} />
             <div class="stat-row score-row">
               {d.steam?.players !== null && d.steam?.players !== undefined && <Score value={formatCount(d.steam.players)} label="playing now" />}
               {d.steam?.reviews && <Score value={`${d.steam.reviews.percent}%`} label="Steam reviews" sub={d.steam.reviews.desc} tone={toneOf(d.steam.reviews.percent)} />}
@@ -217,21 +219,30 @@ function LandingView({ d, appid, igdbId }: { d: Landing; appid: number | null; i
 
       <div class="wrap landing">
         <section class="section about">
-          <div class="section-head"><h2>About</h2>{d.platforms.length > 0 && <span class="eyebrow">{d.platforms.slice(0, 6).join(' · ')}</span>}</div>
-          <p class="lede-sm">{d.summary}</p>
-          {d.aboutHtml && (
-            <>
-              {aboutOpen && <div class="rich about-more" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(d.aboutHtml, { FORBID_TAGS: ['style', 'script', 'iframe', 'video'], FORBID_ATTR: ['style'] }) }} />}
-              <button class="link-btn" onClick={() => setAboutOpen(!aboutOpen)}>{aboutOpen ? 'Show less' : 'Read the full description'}</button>
-            </>
-          )}
-          <dl class="facts">
-            {d.developers.length > 0 && <><dt>Developer</dt><dd>{d.developers.join(', ')}</dd></>}
-            {d.publishers.length > 0 && <><dt>Publisher</dt><dd>{d.publishers.join(', ')}</dd></>}
-            {d.release && <><dt>Released</dt><dd>{d.release}</dd></>}
-            {d.genres.length > 0 && <><dt>Genres</dt><dd>{d.genres.join(', ')}</dd></>}
-            {d.igdb?.userScore !== null && d.igdb?.userScore !== undefined && d.steam && <><dt>Player rating</dt><dd>{d.igdb.userScore}/100 from {d.igdb.userCount.toLocaleString()} IGDB ratings</dd></>}
-          </dl>
+          <div class="about-main">
+            <h2>About</h2>
+            <p class="about-summary">{d.summary}</p>
+            {(d.genres.length > 0 || d.platforms.length > 0) && (
+              <div class="chips">
+                {d.genres.map((g) => <span class="chip">{g}</span>)}
+                {d.platforms.map((p) => <span class="chip chip-plat">{p}</span>)}
+              </div>
+            )}
+            {d.aboutHtml && (
+              <>
+                <button class="link-btn" onClick={() => setAboutOpen(!aboutOpen)}>{aboutOpen ? 'Hide the full description' : 'Read the full description'}</button>
+                {aboutOpen && <div class="rich about-more card pad" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(d.aboutHtml, { FORBID_TAGS: ['style', 'script', 'iframe', 'video'], FORBID_ATTR: ['style'] }) }} />}
+              </>
+            )}
+          </div>
+          <div class="fact-cards">
+            {d.developers.length > 0 && <div class="fact"><span>Developer</span><b>{d.developers.join(', ')}</b></div>}
+            {d.publishers.length > 0 && <div class="fact"><span>Publisher</span><b>{d.publishers.join(', ')}</b></div>}
+            {d.release && <div class="fact"><span>Released</span><b>{d.release}</b></div>}
+            {d.igdb?.userScore !== null && d.igdb?.userScore !== undefined && (
+              <div class="fact"><span>Player rating</span><b>{d.igdb.userScore}/100</b><em>{d.igdb.userCount.toLocaleString()} IGDB ratings</em></div>
+            )}
+          </div>
         </section>
 
         <Trailers list={d.media.trailers} />

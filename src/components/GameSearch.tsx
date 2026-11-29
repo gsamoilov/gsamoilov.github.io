@@ -17,7 +17,7 @@ export function HitMeta({ h }: { h: SearchHit }) {
 }
 
 /** Search box: live suggestions from every platform; Enter opens the full results page. */
-export function GameSearch({ initial = '' }: { initial?: string }) {
+export function GameSearch({ initial = '', id = 'game-q', compact = false, autoFocus = false, onPick }: { initial?: string; id?: string; compact?: boolean; autoFocus?: boolean; onPick?: () => void }) {
   const [q, setQ] = useState(initial);
   const [hits, setHits] = useState<SearchHit[] | null>(null);
   const [corrected, setCorrected] = useState<string | null>(null);
@@ -48,19 +48,22 @@ export function GameSearch({ initial = '' }: { initial?: string }) {
 
   if (!authEnabled()) return null;
   return (
-    <div class="game-search" onFocusIn={() => setOpen(true)} onFocusOut={(e) => !(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node) && setOpen(false)}>
+    <div class={`game-search ${compact ? 'compact' : ''}`} onFocusIn={() => setOpen(true)} onFocusOut={(e) => !(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node) && setOpen(false)}>
       <form
-        class="search search-lg"
+        class={`search ${compact ? 'search-sm' : 'search-lg'}`}
         role="search"
         onSubmit={(e) => {
           e.preventDefault();
           const t = q.trim();
-          if (t.length >= 2) route(`/search?q=${encodeURIComponent(t)}`);
+          if (t.length >= 2) {
+            route(`/search?q=${encodeURIComponent(t)}`);
+            onPick?.();
+          }
         }}
       >
         <IconSearch class="ic" />
-        <label class="sr-only" for="game-q">Find a game</label>
-        <input id="game-q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Find any game…" value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
+        <label class="sr-only" for={id}>Find a game</label>
+        <input id={id} autoFocus={autoFocus} type="search" enterkeyhint="search" autocomplete="off" placeholder="Find any game…" value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
       </form>
       {open && (hits || err) && (
         <ul class="search-hits" aria-live="polite">
@@ -69,7 +72,7 @@ export function GameSearch({ initial = '' }: { initial?: string }) {
           {hits?.length === 0 && <li class="muted">No games match “{q.trim()}”.</li>}
           {hits?.slice(0, 8).map((h) => (
             <li>
-              <a href={hitHref(h)}>
+              <a href={hitHref(h)} onClick={() => onPick?.()}>
                 <HitThumb h={h} />
                 <span class="hit-text">
                   <span>{h.name}</span>
@@ -80,7 +83,7 @@ export function GameSearch({ initial = '' }: { initial?: string }) {
           ))}
           {hits && hits.length > 0 && (
             <li>
-              <a class="hit-all" href={`/search?q=${encodeURIComponent(q.trim())}`}>See all results for “{q.trim()}” →</a>
+              <a class="hit-all" href={`/search?q=${encodeURIComponent(q.trim())}`} onClick={() => onPick?.()}>See all results for “{q.trim()}” →</a>
             </li>
           )}
         </ul>

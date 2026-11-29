@@ -15,6 +15,7 @@ import { News } from '../components/game/News';
 import { FriendsHere } from '../components/Friends';
 import { ConsoleProgress } from '../components/Consoles';
 import { NotFound } from './NotFound';
+import { GameTitle } from '../components/GameTitle';
 
 type Tab = 'wiki' | 'achievements' | 'notes' | 'news';
 const TABS: { id: Tab; label: string; Icon: (p: { class?: string }) => preact.JSX.Element }[] = [
@@ -128,7 +129,7 @@ export function Game() {
           </div>
           <div class="game-meta">
             <p class="eyebrow">Companion · Steam</p>
-            <h1>{name ?? <span class="skel" style={{ display: 'inline-block', width: '8ch', height: '1em' }} />}</h1>
+            <GameTitle appid={appid} name={name ?? ''} />
             <div class="stat-row">
               {playtimeTip ? (
                 <div class="stat has-tip">

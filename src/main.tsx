@@ -5,6 +5,7 @@ import './styles/base.css';
 import './styles/pages.css';
 import { TopNav, TabBar, Footer } from './components/Chrome';
 import { Backdrop } from './components/Backdrop';
+import { applyTheme, getTheme } from './lib/theme';
 import { Home } from './pages/Home';
 import { Game } from './pages/Game';
 import { Playing, About } from './pages/Simple';
@@ -42,4 +43,6 @@ function App() {
   );
 }
 
+// favicon + theme colour for the saved theme (the theme itself was applied in index.html before paint)
+applyTheme(getTheme());
 render(<App />, document.getElementById('app')!);

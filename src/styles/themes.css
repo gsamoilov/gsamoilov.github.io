@@ -68,5 +68,7 @@
   --hero-a: #062a12; --pop-bg: #06180c; --tint: #0a4a1e;
   --good: #47ff86; --warn: #e6ff47; --bad: #ff5f5f;
   --font: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --font-head: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --font-num: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --rad: 6px; --rad-sm: 4px; --pill: 6px;
 }

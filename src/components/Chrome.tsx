@@ -3,6 +3,11 @@ import { IconFlame, IconHome, IconPlay, IconTrend, IconUser } from './Icons';
 import { SteamButton } from './SteamButton';
 import { useAuth } from '../lib/auth';
 import { ThemeSwitcher } from './ThemeSwitcher';
+import { useTheme } from '../lib/theme';
+import { crystalSvg } from '../lib/crystalIcon';
+import { GameSearch } from './GameSearch';
+import { IconSearch } from './Icons';
+import { useState } from 'preact/hooks';
 
 const NAV = [
   { href: '/', label: 'Home', Icon: IconHome, match: (p: string) => p === '/' },
@@ -14,16 +19,12 @@ const NAV = [
 
 export function TopNav() {
   const { path } = useLocation();
+  const theme = useTheme();
   return (
     <header class="topnav">
       <div class="wrap">
         <a class="brand" href="/">
-          <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true">
-            <path d="M32 3 L49 32 L32 61 L15 32 Z" fill="var(--acc-2)" />
-            <path d="M32 3 L49 32 L32 32 Z" fill="#fff" fill-opacity=".2" />
-            <path d="M15 32 L32 61 L32 32 Z" fill="#000" fill-opacity=".25" />
-            <path d="M32 21 L37 32 L32 43 L27 32 Z" fill="var(--ink)" />
-          </svg>
+          <span class="brand-mark" aria-hidden="true" dangerouslySetInnerHTML={{ __html: crystalSvg(theme) }} />
           <span>samoilov<small>.org</small></span>
         </a>
         <nav class="links" aria-label="Main">
@@ -32,10 +33,28 @@ export function TopNav() {
           ))}
         </nav>
         <div class="spacer" />
+        <NavSearch />
         <ThemeSwitcher />
         <AccountChip />
       </div>
     </header>
+  );
+}
+
+/** Search in the top bar: a box on desktop, an icon that opens a full-width search on phones. */
+function NavSearch() {
+  const [open, setOpen] = useState(false);
+  const { path } = useLocation();
+  if (path.startsWith('/search')) return null;
+  return (
+    <div class={`nav-search ${open ? 'open' : ''}`}>
+      <button class="nav-search-btn" aria-label="Search games" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <IconSearch />
+      </button>
+      <div class="nav-search-box">
+        <GameSearch id="nav-q" compact autoFocus={open} onPick={() => setOpen(false)} />
+      </div>
+    </div>
   );
 }
 

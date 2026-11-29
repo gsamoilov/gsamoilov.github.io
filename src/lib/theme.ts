@@ -76,6 +76,7 @@ const listeners = new Set<(t: Theme) => void>();
 
 export function applyTheme(t: Theme) {
   document.documentElement.dataset.theme = t.id;
+  void import('./crystalIcon').then((m) => m.setFavicon(t));
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t.metaColor);
 }
 

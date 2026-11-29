@@ -35,7 +35,7 @@ export interface Stage {
 export function createStage(
   el: HTMLElement,
   build: (s: Stage) => StageHooks,
-  opts: { idleSpin?: number; damping?: number; fov?: number; z?: number; /** bigger area that starts a drag (defaults to el) */ dragEl?: HTMLElement; /** rim light colour */ rim?: number } = {},
+  opts: { idleSpin?: number; damping?: number; fov?: number; z?: number; /** bigger area that starts a drag (defaults to el) */ dragEl?: HTMLElement; /** rim light colour */ rim?: number; /** seconds after the last touch before easing back upright */ realignAfter?: number } = {},
 ): Stage {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -84,6 +84,7 @@ export function createStage(
   let downAt = 0;
   let moved = 0;
   let samples: { t: number; dx: number; dy: number }[] = [];
+  let lastTouch = -Infinity;
   const onMove = (e: PointerEvent) => {
     if (!stage.dragging || !last) return;
     const dx = (e.clientX - last[0]) * 0.012;
@@ -98,6 +99,7 @@ export function createStage(
   const onUp = () => {
     if (!stage.dragging) return;
     stage.dragging = false;
+    lastTouch = performance.now();
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('pointerup', onUp);
     window.removeEventListener('pointercancel', onUp);
@@ -146,6 +148,7 @@ export function createStage(
   const io = new IntersectionObserver(([e]) => (visible = e.isIntersecting));
   io.observe(el);
 
+  const upright = new THREE.Quaternion();
   const clock = new THREE.Clock();
   renderer.setAnimationLoop(() => {
     const dt = Math.min(clock.getDelta(), 0.05);
@@ -157,6 +160,12 @@ export function createStage(
       stage.vel.y *= stage.damping;
       if (Math.hypot(stage.vel.x, stage.vel.y) < 0.0005) stage.vel.x = stage.vel.y = 0;
       if (stage.vel.x === 0 && stage.vel.y === 0 && stage.idleSpin) root.rotateY(dt * stage.idleSpin);
+      // ease back upright (keeping the direction it faces) once it's been left alone for a bit
+      if (opts.realignAfter && stage.vel.x === 0 && stage.vel.y === 0 && performance.now() - lastTouch > opts.realignAfter * 1000) {
+        const e = new THREE.Euler().setFromQuaternion(root.quaternion, 'YXZ');
+        upright.setFromEuler(new THREE.Euler(0, e.y, 0, 'YXZ'));
+        root.quaternion.slerp(upright, Math.min(1, dt * 2.2));
+      }
     }
     hooks.tick?.(t, dt, stage);
     renderer.render(scene, camera);

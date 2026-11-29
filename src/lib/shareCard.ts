@@ -5,6 +5,8 @@ type OkStats = Extract<ProfileStats, { state: 'ok' }>;
 const W = 1080;
 const H = 1350;
 const FONT = '"Space Grotesk", system-ui, sans-serif';
+const HEAD = '"Chakra Petch", "Space Grotesk", sans-serif';
+const NUM = '"Unbounded", "Space Grotesk", sans-serif';
 
 const hours = (min: number) => Math.round(min / 60).toLocaleString('en-US');
 
@@ -38,7 +40,11 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 }
 
 export async function drawStatsCard(stats: OkStats, name: string, avatarUrl: string): Promise<Blob> {
-  await Promise.all(['400', '600', '700'].map((w) => document.fonts?.load(`${w} 40px "Space Grotesk"`).catch(() => null)));
+  await Promise.all([
+    ...['400', '600', '700'].map((w) => document.fonts?.load(`${w} 40px "Space Grotesk"`).catch(() => null)),
+    document.fonts?.load('700 40px "Chakra Petch"').catch(() => null),
+    document.fonts?.load('600 40px "Unbounded"').catch(() => null),
+  ]);
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
@@ -86,7 +92,7 @@ export async function drawStatsCard(stats: OkStats, name: string, avatarUrl: str
   ctx.font = `600 26px ${FONT}`;
   ctx.fillText('MY STEAM STATS', ax + as + 36, ay + 44);
   ctx.fillStyle = '#f6eaeb';
-  ctx.font = `700 58px ${FONT}`;
+  ctx.font = `700 58px ${HEAD}`;
   ctx.fillText(fit(ctx, name, W - (ax + as + 36) - 80), ax + as + 36, ay + 106);
 
   // big numbers
@@ -107,7 +113,7 @@ export async function drawStatsCard(stats: OkStats, name: string, avatarUrl: str
     ctx.lineWidth = 2;
     ctx.stroke();
     ctx.fillStyle = i === 0 ? acc : '#f6eaeb';
-    ctx.font = `700 76px ${FONT}`;
+    ctx.font = `600 64px ${NUM}`;
     ctx.fillText(v, x + 32, y + 96);
     ctx.fillStyle = '#a8898d';
     ctx.font = `500 28px ${FONT}`;

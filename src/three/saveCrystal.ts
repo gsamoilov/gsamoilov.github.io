@@ -101,7 +101,7 @@ export function mountSaveCrystal(el: HTMLElement, onTap: () => void, look: Cryst
         },
       };
     },
-    { idleSpin: 0.35, z: look.shape === 'icicle' ? 7 : 6.4, rim: look.light },
+    { idleSpin: 0.35, z: look.shape === 'icicle' ? 7 : 6.4, rim: look.light, realignAfter: 2.5 },
   );
   return { stage, setActive: (on) => (active = on) };
 }

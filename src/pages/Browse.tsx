@@ -2,6 +2,7 @@ import { useEffect } from 'preact/hooks';
 import { useLocation, useRoute } from 'preact-iso';
 import { GameSearch } from '../components/GameSearch';
 import { Poster } from '../components/Poster';
+import { PosterRow } from '../components/PosterRow';
 import { getCharts, getIgdbGame, hitHref, searchGames, type ChartEntry } from '../platform/steamClient';
 import { formatCount, useAsync } from '../lib/useAsync';
 import { useAuth } from '../lib/auth';
@@ -102,13 +103,13 @@ export function ChartRow({ kind, count = 10 }: { kind: 'popular' | 'trending'; c
         <h2>{kind === 'trending' ? 'Trending on Steam' : 'Popular on Steam'}</h2>
         <a class="eyebrow" href={`/${kind}`}>See all →</a>
       </div>
-      <div class="poster-row">
+      <PosterRow>
         {chart.status === 'ok'
           ? chart.data.slice(0, count).map((e, i) => (
               <Poster appid={e.appid} name={e.name || `Steam app ${e.appid}`} href={`/game/${e.appid}`} eager={i < 4} badge={<ChartBadge e={e} kind={kind} />} />
             ))
           : Array.from({ length: 6 }, () => <div class="poster skel" />)}
-      </div>
+      </PosterRow>
     </section>
   );
 }

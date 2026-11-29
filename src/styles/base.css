@@ -1,6 +1,6 @@
 /* Design tokens. Names match src/styles/themes.css so saved themes can be switched in later. */
-/* Colour tokens live in themes.css. Layout tokens: */
-:root {
+/* Colour tokens live in themes.css. Layout tokens (zero specificity so themes can override them): */
+:where(:root) {
   --bw: 1px;
   --blur: blur(18px) saturate(160%);
   --rad: 16px;
@@ -8,6 +8,10 @@
   --pill: 99px;
   --sh: 0 10px 40px rgba(0, 0, 0, 0.5);
   --font: 'Space Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* titles and headings */
+  --font-head: 'Chakra Petch', 'Space Grotesk', system-ui, sans-serif;
+  /* big, short numbers (player counts, %, scores) */
+  --font-num: 'Unbounded', 'Space Grotesk', system-ui, sans-serif;
   --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --nav-h: 60px;
   --tab-h: 64px;
@@ -124,7 +128,8 @@ main {
   font-size: 1.05rem;
 }
 .brand-mark {
-  width: 26px;
+  display: block;
+  width: 30px;
   height: 30px;
   filter: drop-shadow(0 0 10px rgba(var(--acc-rgb), 0.55));
 }
@@ -332,7 +337,6 @@ main {
   grid-auto-columns: minmax(118px, 1fr);
   gap: 12px;
   overflow-x: auto;
-  scroll-snap-type: x mandatory;
   scroll-padding-inline: clamp(16px, 4vw, 32px);
   padding-bottom: 6px;
   margin: 0 calc(-1 * clamp(16px, 4vw, 32px));
@@ -344,7 +348,7 @@ main {
   display: none;
 }
 .poster-row > * {
-  scroll-snap-align: start;
+  min-width: 0;
 }
 @media (min-width: 860px) {
   .poster-row {
@@ -447,3 +451,16 @@ main {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ---------- type roles ---------- */
+h1, h2, h3, .brand, .page-title, .section-head h2, .wiki-title, .lucky-body h2, .np-body h3, .picker-head h2 {
+  font-family: var(--font-head);
+  letter-spacing: -0.01em;
+}
+.stat b, .big-stat b, .score b, .lucky-n, .poster .badge .pill {
+  font-family: var(--font-num);
+  letter-spacing: -0.02em;
+  font-weight: 600;
+}
+
+.brand-mark svg { width: 100%; height: 100%; display: block; }
