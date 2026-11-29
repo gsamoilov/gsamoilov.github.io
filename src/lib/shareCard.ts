@@ -45,23 +45,23 @@ export async function drawStatsCard(stats: OkStats, name: string, avatarUrl: str
   const ctx = canvas.getContext('2d')!;
 
   // background
-  ctx.fillStyle = '#07080d';
+  ctx.fillStyle = '#0c0607';
   ctx.fillRect(0, 0, W, H);
   const g1 = ctx.createRadialGradient(W * 0.85, 0, 0, W * 0.85, 0, W * 0.9);
-  g1.addColorStop(0, 'rgba(91,140,255,0.35)');
-  g1.addColorStop(1, 'rgba(91,140,255,0)');
+  g1.addColorStop(0, 'rgba(226,50,63,0.38)');
+  g1.addColorStop(1, 'rgba(226,50,63,0)');
   ctx.fillStyle = g1;
   ctx.fillRect(0, 0, W, H);
   const g2 = ctx.createRadialGradient(0, H * 0.75, 0, 0, H * 0.75, W * 0.8);
-  g2.addColorStop(0, 'rgba(124,245,196,0.18)');
-  g2.addColorStop(1, 'rgba(124,245,196,0)');
+  g2.addColorStop(0, 'rgba(255,90,78,0.16)');
+  g2.addColorStop(1, 'rgba(255,90,78,0)');
   ctx.fillStyle = g2;
   ctx.fillRect(0, 0, W, H);
 
   const acc = ctx.createLinearGradient(80, 0, W - 80, 0);
-  acc.addColorStop(0, '#7cf5c4');
-  acc.addColorStop(0.6, '#5b8cff');
-  acc.addColorStop(1, '#a678ff');
+  acc.addColorStop(0, '#ff7a52');
+  acc.addColorStop(0.6, '#e2323f');
+  acc.addColorStop(1, '#a3122a');
 
   // header: avatar + name
   const avatar = await loadImage(avatarUrl);
@@ -73,7 +73,7 @@ export async function drawStatsCard(stats: OkStats, name: string, avatarUrl: str
   else {
     ctx.fillStyle = acc;
     ctx.fillRect(ax, ay, as, as);
-    ctx.fillStyle = '#04120c';
+    ctx.fillStyle = '#1a0406';
     ctx.font = `700 60px ${FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -82,10 +82,10 @@ export async function drawStatsCard(stats: OkStats, name: string, avatarUrl: str
   ctx.restore();
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = '#8b92a8';
+  ctx.fillStyle = '#a8898d';
   ctx.font = `600 26px ${FONT}`;
   ctx.fillText('MY STEAM STATS', ax + as + 36, ay + 44);
-  ctx.fillStyle = '#eef1fa';
+  ctx.fillStyle = '#f6eaeb';
   ctx.font = `700 58px ${FONT}`;
   ctx.fillText(fit(ctx, name, W - (ax + as + 36) - 80), ax + as + 36, ay + 106);
 
@@ -106,23 +106,23 @@ export async function drawStatsCard(stats: OkStats, name: string, avatarUrl: str
     ctx.strokeStyle = 'rgba(255,255,255,0.1)';
     ctx.lineWidth = 2;
     ctx.stroke();
-    ctx.fillStyle = i === 0 ? acc : '#eef1fa';
+    ctx.fillStyle = i === 0 ? acc : '#f6eaeb';
     ctx.font = `700 76px ${FONT}`;
     ctx.fillText(v, x + 32, y + 96);
-    ctx.fillStyle = '#8b92a8';
+    ctx.fillStyle = '#a8898d';
     ctx.font = `500 28px ${FONT}`;
     ctx.fillText(l, x + 32, y + 140);
   });
 
   // rarest achievements
   let y = 720;
-  ctx.fillStyle = '#8b92a8';
+  ctx.fillStyle = '#a8898d';
   ctx.font = `600 26px ${FONT}`;
   ctx.fillText('RAREST ACHIEVEMENTS', 80, y);
   y += 30;
   const rare = stats.rarest.slice(0, 3);
   if (!rare.length) {
-    ctx.fillStyle = '#5a6076';
+    ctx.fillStyle = '#6e5558';
     ctx.font = `500 30px ${FONT}`;
     ctx.fillText('None yet. Go get some!', 80, y + 50);
   }
@@ -137,17 +137,17 @@ export async function drawStatsCard(stats: OkStats, name: string, avatarUrl: str
     ctx.fillText(pct, W - 112, y + 70);
     const pctW = ctx.measureText(pct).width;
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#eef1fa';
+    ctx.fillStyle = '#f6eaeb';
     ctx.font = `600 34px ${FONT}`;
     ctx.fillText(fit(ctx, r.name, W - 160 - 64 - pctW - 40), 112, y + 50);
-    ctx.fillStyle = '#8b92a8';
+    ctx.fillStyle = '#a8898d';
     ctx.font = `500 26px ${FONT}`;
     ctx.fillText(fit(ctx, r.game, W - 160 - 64 - pctW - 40), 112, y + 88);
     y += 128;
   }
 
   // footer
-  ctx.fillStyle = '#5a6076';
+  ctx.fillStyle = '#6e5558';
   ctx.font = `500 24px ${FONT}`;
   ctx.fillText(`Completion & rarity from my ${stats.sampledGames} most-played games`, 80, H - 120);
   ctx.fillStyle = acc;

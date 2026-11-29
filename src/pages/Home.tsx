@@ -5,6 +5,8 @@ import { SteamButton } from '../components/SteamButton';
 import { GameSearch } from '../components/GameSearch';
 import { JumpBackIn, NowPlaying } from '../components/NowPlaying';
 import { ChartRow } from './Browse';
+import { SaveCrystal } from '../components/SaveCrystal';
+import { LuckyD20 } from '../components/LuckyD20';
 import { IconArrow, IconBook, IconNote, IconTrophy, IconNews } from '../components/Icons';
 
 const FEATURES = [
@@ -36,11 +38,12 @@ export function Home() {
           />
         </div>
         <div class="wrap hero-inner">
+          <SaveCrystal />
           <p class="eyebrow">A companion for the game you're playing</p>
           <h1>
-            Your game,
+            Your save point
             <br />
-            <span class="grad">one tap away.</span>
+            <span class="grad">for every game.</span>
           </h1>
           <p class="lede">
             Open samoilov.org next to your PC and go straight to your game: its wiki, the achievements you've missed, your
@@ -61,6 +64,7 @@ export function Home() {
 
         <div id="popular">
           <ChartRow kind="trending" />
+          <LuckyD20 />
           <ChartRow kind="popular" />
         </div>
 

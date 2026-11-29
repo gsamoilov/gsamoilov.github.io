@@ -1,26 +1,27 @@
 /* Design tokens. Names match src/styles/themes.css so saved themes can be switched in later. */
 :root,
-[data-theme='midnight'] {
-  --bg: #07080d;
-  --bg-2: #0d0f17;
-  --ink: #eef1fa;
-  --muted: #8b92a8;
-  --faint: #5a6076;
-  --card: rgba(255, 255, 255, 0.035);
-  --card-hi: rgba(255, 255, 255, 0.06);
-  --bd: rgba(255, 255, 255, 0.09);
+[data-theme='crimson'] {
+  /* samoilov: dark red */
+  --bg: #0c0607;
+  --bg-2: #140a0c;
+  --ink: #f6eaeb;
+  --muted: #a8898d;
+  --faint: #6e5558;
+  --card: rgba(255, 70, 80, 0.04);
+  --card-hi: rgba(255, 90, 100, 0.075);
+  --bd: rgba(255, 110, 115, 0.13);
   --bw: 1px;
   --blur: blur(18px) saturate(160%);
   --rad: 16px;
   --rad-sm: 10px;
   --pill: 99px;
-  --sh: 0 10px 40px rgba(0, 0, 0, 0.45);
-  --spec: rgba(124, 245, 196, 0.16);
-  --acc: linear-gradient(100deg, #7cf5c4, #5b8cff 60%, #a678ff);
-  --acc-solid: #7cf5c4;
-  --acc-2: #5b8cff;
-  --accink: #04120c;
-  --good: #7cf5c4;
+  --sh: 0 10px 40px rgba(0, 0, 0, 0.5);
+  --spec: rgba(255, 90, 78, 0.18);
+  --acc: linear-gradient(100deg, #ff7a52, #e2323f 55%, #a3122a);
+  --acc-solid: #ff5a4e;
+  --acc-2: #e2323f;
+  --accink: #1a0406;
+  --good: #8fdc9d;
   --warn: #ffc857;
   --bad: #ff6b7a;
   --font: 'Space Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -41,7 +42,7 @@
 html {
   background: var(--bg);
   -webkit-text-size-adjust: 100%;
-  scrollbar-color: #2a2e3d transparent;
+  scrollbar-color: #3a1e22 transparent;
 }
 body {
   color: var(--ink);
@@ -76,7 +77,7 @@ button {
   border-radius: 6px;
 }
 ::selection {
-  background: rgba(124, 245, 196, 0.3);
+  background: rgba(255, 90, 78, 0.3);
 }
 .sr-only {
   position: absolute;
@@ -94,8 +95,8 @@ button {
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(60vw 40vh at 85% -10%, rgba(91, 140, 255, 0.13), transparent 70%),
-    radial-gradient(50vw 40vh at -10% 20%, rgba(124, 245, 196, 0.08), transparent 70%);
+    radial-gradient(60vw 40vh at 85% -10%, rgba(226, 50, 63, 0.16), transparent 70%),
+    radial-gradient(50vw 40vh at -10% 20%, rgba(255, 90, 78, 0.06), transparent 70%);
 }
 
 /* ---------- layout ---------- */
@@ -120,7 +121,7 @@ main {
   top: 0;
   z-index: 30;
   height: var(--nav-h);
-  background: rgba(7, 8, 13, 0.72);
+  background: rgba(12, 6, 7, 0.74);
   backdrop-filter: var(--blur);
   -webkit-backdrop-filter: var(--blur);
   border-bottom: 1px solid var(--bd);
@@ -149,7 +150,7 @@ main {
   color: var(--accink);
   font-weight: 800;
   font-size: 0.95rem;
-  box-shadow: 0 0 18px rgba(124, 245, 196, 0.35);
+  box-shadow: 0 0 18px rgba(255, 90, 78, 0.35);
 }
 .brand small {
   color: var(--muted);
@@ -193,7 +194,7 @@ main {
   padding-bottom: env(safe-area-inset-bottom);
   display: grid;
   grid-template-columns: repeat(5, 1fr);
-  background: rgba(10, 11, 18, 0.86);
+  background: rgba(16, 8, 10, 0.88);
   backdrop-filter: var(--blur);
   -webkit-backdrop-filter: var(--blur);
   border-top: 1px solid var(--bd);
@@ -242,10 +243,10 @@ main {
 .btn-primary {
   background: var(--acc);
   color: var(--accink);
-  box-shadow: 0 6px 24px rgba(124, 245, 196, 0.22);
+  box-shadow: 0 6px 24px rgba(255, 90, 78, 0.22);
 }
 .btn-primary:hover {
-  box-shadow: 0 8px 32px rgba(124, 245, 196, 0.35);
+  box-shadow: 0 8px 32px rgba(255, 90, 78, 0.35);
 }
 .btn-ghost {
   background: var(--card-hi);
@@ -395,8 +396,8 @@ main {
 }
 .poster:hover {
   transform: translateY(-4px);
-  border-color: rgba(124, 245, 196, 0.55);
-  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(124, 245, 196, 0.25);
+  border-color: rgba(255, 90, 78, 0.55);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 90, 78, 0.25);
 }
 .poster .fallback {
   position: absolute;

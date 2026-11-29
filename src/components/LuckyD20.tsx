@@ -1,0 +1,74 @@
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { getCharts, type ChartEntry } from '../platform/steamClient';
+import { Poster } from './Poster';
+import { IconArrow } from './Icons';
+import type { D20Controls } from '../three/d20';
+
+/** "I'm feeling lucky": flick the D20 (or tap Roll). The number picks a game from Steam's Trending list. */
+export function LuckyD20() {
+  const el = useRef<HTMLDivElement>(null);
+  const ctl = useRef<D20Controls | null>(null);
+  const [state, setState] = useState<{ kind: 'ready' } | { kind: 'rolling' } | { kind: 'result'; n: number; game: ChartEntry | null }>({ kind: 'ready' });
+
+  useEffect(() => {
+    let cancelled = false;
+    const io = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      io.disconnect();
+      import('../three/d20').then(({ mountD20 }) => {
+        if (cancelled || !el.current) return;
+        ctl.current = mountD20(
+          el.current,
+          async (n) => {
+            let list: ChartEntry[] = [];
+            try {
+              list = await getCharts('trending');
+              if (list.length < 5) list = await getCharts('popular');
+            } catch {
+              /* show the number without a game */
+            }
+            setState({ kind: 'result', n, game: list.length ? list[(n - 1) % list.length] : null });
+          },
+          () => setState({ kind: 'rolling' }),
+        );
+      });
+    }, { rootMargin: '200px' });
+    if (el.current) io.observe(el.current);
+    return () => {
+      cancelled = true;
+      io.disconnect();
+      ctl.current?.stage.dispose();
+    };
+  }, []);
+
+  return (
+    <section class="section lucky" aria-label="I'm feeling lucky">
+      <div class="lucky-die" ref={el}>
+        <span class="crystal-hint">Flick to roll</span>
+      </div>
+      <div class="lucky-body">
+        <p class="eyebrow">I'm feeling lucky</p>
+        <h2>Roll for your next game.</h2>
+        {state.kind === 'ready' && <p class="muted">Flick the die, or tap Roll. Whatever it lands on picks a game from this week's Trending list.</p>}
+        {state.kind === 'rolling' && <p class="muted" aria-live="polite">Rolling…</p>}
+        {state.kind === 'result' && (
+          <div class="lucky-result" aria-live="polite">
+            <p>
+              You rolled a <b class="lucky-n">{state.n}</b>
+              {state.game ? <> → <b>{state.game.name || `Steam app ${state.game.appid}`}</b></> : '.'}
+            </p>
+            {state.game && (
+              <a class="lucky-card" href={`/game/${state.game.appid}`}>
+                <Poster appid={state.game.appid} name={state.game.name} caption={false} />
+                <span class="btn btn-primary btn-sm">Open companion <IconArrow class="ic" /></span>
+              </a>
+            )}
+          </div>
+        )}
+        <button class="btn btn-ghost" onClick={() => ctl.current?.roll()} disabled={state.kind === 'rolling'}>
+          🎲 Roll
+        </button>
+      </div>
+    </section>
+  );
+}
