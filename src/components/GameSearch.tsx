@@ -20,6 +20,7 @@ export function HitMeta({ h }: { h: SearchHit }) {
 export function GameSearch({ initial = '' }: { initial?: string }) {
   const [q, setQ] = useState(initial);
   const [hits, setHits] = useState<SearchHit[] | null>(null);
+  const [corrected, setCorrected] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const { route } = useLocation();
@@ -31,7 +32,11 @@ export function GameSearch({ initial = '' }: { initial?: string }) {
     let live = true;
     const timer = setTimeout(() => {
       searchGames(t).then(
-        (h) => live && setHits(h),
+        (r) => {
+          if (!live) return;
+          setHits(r.results);
+          setCorrected(r.correctedTo ?? null);
+        },
         (e: Error) => live && setErr(e.message),
       );
     }, 250);
@@ -60,6 +65,7 @@ export function GameSearch({ initial = '' }: { initial?: string }) {
       {open && (hits || err) && (
         <ul class="search-hits" aria-live="polite">
           {err && <li class="muted">{err}</li>}
+          {corrected && hits && hits.length > 0 && <li class="muted did-you-mean">Showing results for <b>{corrected}</b></li>}
           {hits?.length === 0 && <li class="muted">No games match “{q.trim()}”.</li>}
           {hits?.slice(0, 8).map((h) => (
             <li>

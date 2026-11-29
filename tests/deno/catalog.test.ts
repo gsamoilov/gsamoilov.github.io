@@ -1,6 +1,6 @@
 // Run: deno test tests/deno/ — IGDB search and Steam charts against canned responses
 import { assertEquals } from 'jsr:@std/assert@1';
-import { popular, rankSearch, searchGames, trending, trendingFrom } from '../../supabase/functions/steam/catalog.ts';
+import { buildVocab, correctTerm, editDistance, popular, rankSearch, searchGames, trending, trendingFrom } from '../../supabase/functions/steam/catalog.ts';
 
 Deno.env.set('STEAM_API_KEY', 'TESTKEY');
 
@@ -74,11 +74,12 @@ Deno.test('search: IGDB results with Steam appid when the game is on Steam', asy
     ]],
   ]);
   const db = fakeDb();
-  const r = await searchGames(db, 'souls "quote');
+  const r = (await searchGames(db, 'souls "quote')).results;
   assertEquals(r.map((x) => [x.igdbId, x.appid, x.name, x.year, x.platforms]), [[1, null, 'Bloodborne', 2015, ['PS4']], [2, 367520, 'Hollow Knight', 2017, ['PC', 'Switch']]]);
   assertEquals(r[0].cover, 'https://images.igdb.com/igdb/image/upload/t_cover_big/abc.jpg');
   const igdbCall = calls.find((c) => c.url.includes('api.igdb.com'))!;
-  assertEquals(igdbCall.body?.startsWith('search "souls  quote";'), true); // quotes can't break out of the query
+  assertEquals(igdbCall.body?.startsWith('search "souls  quote";'), true);
+  assertEquals(calls.some((c) => c.body?.includes('where name ~ *"souls  quote"*')), true); // contains-search too // quotes can't break out of the query
   // second search reuses the cached Twitch token
   await searchGames(db, 'another');
   assertEquals(calls.filter((c) => c.url.includes('twitch')).length, 1);
@@ -88,7 +89,7 @@ Deno.test('search: IGDB results with Steam appid when the game is on Steam', asy
 
 Deno.test('search: falls back to Steam store search without IGDB keys', async () => {
   stubFetch([[/storesearch/, 200, { items: [{ id: 413150, name: 'Stardew Valley', type: 'app' }] }]]);
-  const r = await searchGames(fakeDb(), 'stardew');
+  const r = (await searchGames(fakeDb(), 'stardew')).results;
   assertEquals(r, [{ igdbId: null, appid: 413150, name: 'Stardew Valley', cover: '', year: null, platforms: ['PC'] }]);
 });
 
@@ -117,6 +118,67 @@ Deno.test('search query excludes adult-only games and asks for a wide net', asyn
   const body = calls.find((c) => c.url.includes('api.igdb.com'))!.body!;
   assertEquals(body.includes('themes != (42)'), true);
   assertEquals(body.includes('limit 50'), true);
+  Deno.env.delete('IGDB_CLIENT_ID');
+  Deno.env.delete('IGDB_CLIENT_SECRET');
+});
+
+Deno.test('editDistance handles typos and swaps', () => {
+  assertEquals(editDistance('witchr', 'witcher', 2), 1);
+  assertEquals(editDistance('zledа'.slice(0, 4), 'zelda', 2) <= 2, true);
+  assertEquals(editDistance('hlao', 'halo', 1), 1); // adjacent swap
+  assertEquals(editDistance('minecraft', 'terraria', 2), 3); // stops early past max
+});
+
+Deno.test('correctTerm fixes misspelled words using popular game names', () => {
+  const vocab = buildVocab([
+    { name: 'The Witcher 3: Wild Hunt', count: 5000 },
+    { name: 'Elden Ring', count: 4000 },
+    { name: 'Witchery Academy', count: 3 },
+    { name: 'Halo Infinite', count: 1500 },
+  ]);
+  assertEquals(correctTerm('witchr', vocab), 'witcher');
+  assertEquals(correctTerm('eldn rnig', vocab), 'elden ring');
+  assertEquals(correctTerm('hlao', vocab), 'halo');
+  assertEquals(correctTerm('elden ring', vocab), 'elden ring'); // correct words stay
+  assertEquals(correctTerm('qqqqzz', vocab), 'qqqqzz'); // nothing close: unchanged
+});
+
+Deno.test('search: a typo with no real matches is corrected and re-searched', async () => {
+  Deno.env.set('IGDB_CLIENT_ID', 'cid');
+  Deno.env.set('IGDB_CLIENT_SECRET', 'secret');
+  globalThis.fetch = (async (input: string | URL, init?: RequestInit) => {
+    const url = String(input);
+    const body = String(init?.body ?? '');
+    const ok = (b: unknown) => new Response(JSON.stringify(b), { status: 200 });
+    if (url.includes('twitch')) return ok({ access_token: 'tok', expires_in: 5000000 });
+    if (body.includes('offset 0;')) return ok([{ name: 'The Witcher 3: Wild Hunt', total_rating_count: 5000 }, { name: 'The Witcher 2', total_rating_count: 1200 }]);
+    if (body.includes('offset')) return ok([]);
+    if (body.includes('witcher')) return ok([{ id: 9, name: 'The Witcher 3: Wild Hunt', total_rating_count: 5000, game_type: 0 }, { id: 8, name: 'The Witcher 2', total_rating_count: 1200, game_type: 0 }]);
+    return ok([{ id: 1, name: 'Witch It', total_rating_count: 40, game_type: 0 }]); // what IGDB says for "witchr"
+  }) as typeof fetch;
+  const r = await searchGames(fakeDb(), 'witchr');
+  assertEquals(r.correctedTo, 'witcher');
+  assertEquals(r.results.map((x) => x.name), ['The Witcher 3: Wild Hunt', 'The Witcher 2']);
+  Deno.env.delete('IGDB_CLIENT_ID');
+  Deno.env.delete('IGDB_CLIENT_SECRET');
+});
+
+Deno.test('search: "souls" also finds games that contain souls, popular first', async () => {
+  Deno.env.set('IGDB_CLIENT_ID', 'cid');
+  Deno.env.set('IGDB_CLIENT_SECRET', 'secret');
+  globalThis.fetch = (async (input: string | URL, init?: RequestInit) => {
+    const url = String(input);
+    const body = String(init?.body ?? '');
+    const ok = (b: unknown) => new Response(JSON.stringify(b), { status: 200 });
+    if (url.includes('twitch')) return ok({ access_token: 'tok', expires_in: 5000000 });
+    if (body.startsWith('search')) return ok([{ id: 1, name: 'Souls of Chronos', total_rating_count: 4 }, { id: 2, name: 'Soulstice', total_rating_count: 60 }]);
+    if (body.includes('name ~ *"souls"*')) return ok([{ id: 3, name: 'Dark Souls III', total_rating_count: 3000 }, { id: 4, name: "Demon's Souls", total_rating_count: 1500 }, { id: 1, name: 'Souls of Chronos', total_rating_count: 4 }]);
+    return ok([]);
+  }) as typeof fetch;
+  const r = await searchGames(fakeDb(), 'souls');
+  assertEquals(r.correctedTo, undefined);
+  assertEquals(r.results.map((x) => x.name).slice(0, 2), ['Dark Souls III', "Demon's Souls"]);
+  assertEquals(r.results.length, 4); // merged without duplicates
   Deno.env.delete('IGDB_CLIENT_ID');
   Deno.env.delete('IGDB_CLIENT_SECRET');
 });

@@ -359,3 +359,4 @@
 .cp-line { font-size: .9rem; }
 .trophy-kind { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; margin-left: 4px; }
 .trophy-kind.platinum { color: #b6c7ff; } .trophy-kind.gold { color: #ffc857; } .trophy-kind.silver { color: #c9ced9; } .trophy-kind.bronze { color: #d89a6a; }
+.search-hits li.did-you-mean { padding: 6px 10px; font-size: .82rem; }

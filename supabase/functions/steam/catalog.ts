@@ -15,7 +15,16 @@ const STEAM_SOURCE = 1; // IGDB external game source id for Steam
 
 export const igdbConfigured = () => !!(Deno.env.get('IGDB_CLIENT_ID') && Deno.env.get('IGDB_CLIENT_SECRET'));
 
-async function igdbToken(db: Db): Promise<string> {
+// parallel IGDB calls share one token request
+let tokenInflight: Promise<string> | null = null;
+function igdbToken(db: Db): Promise<string> {
+  tokenInflight ??= fetchIgdbToken(db).finally(() => {
+    tokenInflight = null;
+  });
+  return tokenInflight;
+}
+
+async function fetchIgdbToken(db: Db): Promise<string> {
   const id = Deno.env.get('IGDB_CLIENT_ID')!;
   const secret = Deno.env.get('IGDB_CLIENT_SECRET')!;
   const t = await cached(db, 'igdb:token', 30 * 24 * HOUR, async () => {
@@ -31,7 +40,7 @@ async function igdbToken(db: Db): Promise<string> {
   if (t.expiresAt - Date.now() < 24 * 3600e3) {
     // about to expire: drop it and fetch a fresh one
     await db.from('steam_cache').delete().eq('key', 'igdb:token');
-    return igdbToken(db);
+    return fetchIgdbToken(db);
   }
   return t.token;
 }
@@ -83,21 +92,115 @@ function toResult(g: any): SearchResult {
   };
 }
 
-/** Search every platform via IGDB (main games, no editions/ports). Falls back to Steam store search. */
-export async function searchGames(db: Db, term: string): Promise<SearchResult[]> {
+export interface SearchResponse {
+  results: SearchResult[];
+  /** set when we fixed a typo, e.g. "witchr" -> "witcher" */
+  correctedTo?: string;
+}
+
+const FILTER = 'version_parent = null & themes != (42)'; // main entries only; no adult-only games (theme 42 = Erotic)
+
+/** IGDB full-text search + "name contains" search (sorted by popularity), merged and re-ranked. */
+async function igdbSearchRaw(db: Db, t: string): Promise<any[]> {
+  const q = t.replace(/["\\*]/g, ' ').trim();
+  const [byText, byContains] = await Promise.all([
+    igdb(db, 'games', `search "${q}"; fields ${GAME_FIELDS}; where ${FILTER}; limit 50;`),
+    igdb(db, 'games', `fields ${GAME_FIELDS}; where name ~ *"${q}"* & ${FILTER}; sort total_rating_count desc; limit 40;`).catch(() => []),
+  ]);
+  const seen = new Set<number>();
+  return [...byText, ...byContains].filter((g) => !seen.has(g.id) && seen.add(g.id));
+}
+
+/** How many results actually contain every word typed. */
+const relevant = (rows: any[], t: string) => {
+  const words = norm(t).split(' ').filter((w) => w.length >= 2);
+  return rows.filter((g) => {
+    const n = norm(String(g.name ?? ''));
+    return words.every((w) => n.includes(w));
+  }).length;
+};
+
+/** Search every platform via IGDB, popular first, with typo correction. Falls back to Steam store search. */
+export async function searchGames(db: Db, term: string): Promise<SearchResponse> {
   const t = term.trim().slice(0, 80);
-  if (t.length < 2) return [];
+  if (t.length < 2) return { results: [] };
   if (!igdbConfigured()) {
     const hits = await steamSearch(db, t);
-    return hits.map((h) => ({ igdbId: null, appid: h.appid, name: h.name, cover: '', year: null, platforms: ['PC'] }));
+    return { results: hits.map((h) => ({ igdbId: null, appid: h.appid, name: h.name, cover: '', year: null, platforms: ['PC'] })) };
   }
-  return cached(db, `igdbsearch2:${t.toLowerCase()}`, 6 * HOUR, async () => {
-    const q = t.replace(/["\\]/g, ' ');
-    // IGDB's text search ranks by name match only, so fetch a wide net (no adult-only games: theme 42 = Erotic)
-    // and re-rank by popularity.
-    const rows = await igdb(db, 'games', `search "${q}"; fields ${GAME_FIELDS}; where version_parent = null & themes != (42); limit 50;`);
-    return rankSearch(rows, t).slice(0, 20).map(toResult);
+  return cached(db, `igdbsearch3:${t.toLowerCase()}`, 6 * HOUR, async () => {
+    let rows = await igdbSearchRaw(db, t);
+    let correctedTo: string | undefined;
+    if (relevant(rows, t) < 3) {
+      const fixed = correctTerm(t, await spellingVocab(db));
+      if (fixed && fixed !== norm(t)) {
+        const rows2 = await igdbSearchRaw(db, fixed);
+        if (relevant(rows2, fixed) > relevant(rows, t)) {
+          rows = rows2;
+          correctedTo = fixed;
+        }
+      }
+    }
+    return { results: rankSearch(rows, correctedTo ?? t).slice(0, 24).map(toResult), ...(correctedTo ? { correctedTo } : {}) };
   });
+}
+
+// ---------------------------------------------------------------- spelling correction
+
+/** Words from the ~5000 most-rated games, weighted by how popular the games using them are. Cached a week. */
+async function spellingVocab(db: Db): Promise<Record<string, number>> {
+  return cached(db, 'igdb:vocab', 7 * 24 * HOUR, async () => {
+    const pages = await mapLimit([0, 500, 1000, 1500, 2000, 2500, 3000, 3500, 4000, 4500], 3, (offset) =>
+      igdb(db, 'games', `fields name,total_rating_count; where total_rating_count > 5 & ${FILTER}; sort total_rating_count desc; limit 500; offset ${offset};`).catch(() => []),
+    );
+    return buildVocab(pages.flat().map((g: any) => ({ name: String(g.name ?? ''), count: Number(g.total_rating_count ?? 0) })));
+  });
+}
+
+export function buildVocab(games: { name: string; count: number }[]): Record<string, number> {
+  const v: Record<string, number> = {};
+  for (const g of games) {
+    const w = Math.log10(2 + g.count);
+    for (const tok of norm(g.name).split(' ')) if (tok.length >= 3 && !/^\d+$/.test(tok)) v[tok] = (v[tok] ?? 0) + w;
+  }
+  return v;
+}
+
+/** Optimal-string-alignment distance (Levenshtein + adjacent swaps), stopping early past `max`. */
+export function editDistance(a: string, b: string, max: number): number {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  const d: number[][] = Array.from({ length: a.length + 1 }, (_, i) => [i, ...new Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    let rowMin = Infinity;
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+      rowMin = Math.min(rowMin, d[i][j]);
+    }
+    if (rowMin > max) return max + 1;
+  }
+  return d[a.length][b.length];
+}
+
+/** Fix each misspelled word to the closest popular game-name word ("witchr" -> "witcher", "eldn ring" -> "elden ring"). */
+export function correctTerm(term: string, vocab: Record<string, number>): string {
+  const words = norm(term).split(' ').filter(Boolean);
+  const entries = Object.entries(vocab);
+  return words
+    .map((w) => {
+      if (w.length < 3 || /^\d+$/.test(w) || vocab[w]) return w;
+      const max = w.length <= 4 ? 1 : 2;
+      let best: { tok: string; dist: number; weight: number } | null = null;
+      for (const [tok, weight] of entries) {
+        const dist = editDistance(w, tok, max);
+        if (dist > max) continue;
+        if (!best || dist < best.dist || (dist === best.dist && weight > best.weight)) best = { tok, dist, weight };
+      }
+      return best?.tok ?? w;
+    })
+    .join(' ');
 }
 
 // IGDB game types: 0 main game, 4 standalone expansion, 8 remake, 9 remaster, 10 expanded game.

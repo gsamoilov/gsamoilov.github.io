@@ -25,11 +25,16 @@ export function SearchPage() {
       {res.status === 'loading' && <div class="poster-grid">{[0, 1, 2, 3, 4, 5].map(() => <div class="poster skel" />)}</div>}
       {res.status === 'error' && <p class="muted">{res.error}</p>}
       {res.status === 'ok' && (
-        res.data.length ? (
+        res.data.results.length ? (
           <>
-            <p class="muted small">{res.data.length} games for “{q}”, across all platforms</p>
+            <p class="muted small">
+              {res.data.correctedTo ? (
+                <>Showing results for <b>{res.data.correctedTo}</b> (you typed “{q}”) · </>
+              ) : null}
+              {res.data.results.length} {res.data.results.length === 1 ? 'game' : 'games'}, across all platforms
+            </p>
             <div class="poster-grid">
-              {res.data.map((h) => (
+              {res.data.results.map((h) => (
                 <div class="hit-card">
                   <Poster appid={h.appid ?? 0} src={h.cover || (h.appid ? undefined : '')} name={h.name} href={hitHref(h)} />
                   <span class="hit-meta">{[h.year, h.platforms.slice(0, 3).join(' · ')].filter(Boolean).join(' — ')}</span>

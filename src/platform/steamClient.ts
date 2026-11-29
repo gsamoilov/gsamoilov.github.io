@@ -109,7 +109,12 @@ export const getGame = (appid: number) => once(`game:${appid}`, () => callSteam<
 export const getNews = (appid: number) => once(`news:${appid}`, () => callSteam<SteamNewsItem[]>('news', { appid }));
 export const getMyStats = (appid: number, userId: string) =>
   once(`me:${userId}:${appid}`, () => callSteam<MyGameStats>('me', { appid }));
-export const searchGames = (term: string) => once(`search:${term.toLowerCase()}`, () => callSteam<SearchHit[]>('search', { term }));
+export interface SearchResponse {
+  results: SearchHit[];
+  /** set when the server fixed a typo, e.g. "witchr" -> "witcher" */
+  correctedTo?: string;
+}
+export const searchGames = (term: string) => once(`search:${term.toLowerCase()}`, () => callSteam<SearchResponse>('search', { term }));
 
 export interface RecentGame {
   appid: number;
