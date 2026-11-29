@@ -624,3 +624,21 @@
 .friends-faces img { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--bg-2); margin-left: -7px; }
 .friends-faces img:first-child { margin-left: 0; }
 .friends-pop { position: absolute; z-index: 40; top: calc(100% + 8px); left: 0; width: min(300px, calc(100vw - 32px)); padding: 12px; border-radius: var(--rad); background: var(--bg-2); border: 1px solid var(--bd); box-shadow: var(--sh); animation: fadein .15s; }
+
+/* ---------- home: full-screen hero that pins, then the page slides up over it ---------- */
+.hero.hero-full { min-height: calc(100svh - var(--nav-h)); align-items: center; }
+@media (max-width: 859px) { .hero.hero-full { min-height: calc(100svh - var(--nav-h) - var(--tab-h)); } }
+.hero-full .hero-inner { padding-top: 40px; padding-bottom: 64px; }
+.hero-more { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: grid; justify-items: center; gap: 2px;
+  font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); opacity: calc(1 - var(--p, 0) * 3); }
+.hero-more svg { width: 22px; height: 22px; animation: nudge 1.8s ease-in-out infinite; }
+@keyframes nudge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(5px); } }
+.hero-pin.is-pinned { height: calc(100svh - var(--nav-h) + 55vh); }
+.hero-pin.is-pinned .hero { position: sticky; top: var(--nav-h); height: calc(100svh - var(--nav-h)); min-height: 0; }
+@media (max-width: 859px) { .hero-pin.is-pinned .hero { height: calc(100svh - var(--nav-h) - var(--tab-h)); } }
+.hero-pin.is-pinned .hero-inner { transform: translateY(calc(var(--p, 0) * -28px)) scale(calc(1 - var(--p, 0) * .05)); opacity: calc(1 - var(--p, 0) * .8);
+  transform-origin: 50% 40%; will-change: transform, opacity; }
+/* the rest rises over the pinned hero */
+.hero-pin.is-pinned + .home-rest { position: relative; z-index: 2; margin-top: -38vh; }
+.home-rest > :first-child { padding-top: 8px; }
+@media (prefers-reduced-motion: reduce) { .hero-more svg { animation: none; } }

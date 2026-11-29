@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'preact/hooks';
 import { useTitle } from '../lib/useAsync';
 import { SteamButton } from '../components/SteamButton';
 import { GameSearch } from '../components/GameSearch';
@@ -14,12 +15,55 @@ const FEATURES = [
   { Icon: IconNews, title: 'Patch notes', body: 'The latest updates for your game, without a trip to the store page.' },
 ];
 
+/**
+ * Apple-style reveal: the hero fills the first screen and holds still for a moment while you scroll
+ * (fading back a little), then the rest of the page slides up over it. Writes scroll progress to --p.
+ * Only pins when the hero fits on screen; otherwise it scrolls normally (small phones, zoomed text).
+ */
+function useHeroPin() {
+  const pin = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = pin.current;
+    if (!el) return;
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let raf = 0;
+    const measure = () => {
+      const hero = el.querySelector<HTMLElement>('.hero-inner');
+      const nav = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--nav-h')) || 60;
+      const fits = !!hero && hero.offsetHeight <= innerHeight - nav - 8;
+      el.classList.toggle('is-pinned', fits && !reduced);
+      update();
+    };
+    const update = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const range = innerHeight * 0.55;
+        el.style.setProperty('--p', String(Math.min(1, Math.max(0, scrollY / range))));
+      });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el.querySelector('.hero-inner')!);
+    addEventListener('resize', measure);
+    addEventListener('scroll', update, { passive: true });
+    return () => {
+      ro.disconnect();
+      cancelAnimationFrame(raf);
+      removeEventListener('resize', measure);
+      removeEventListener('scroll', update);
+    };
+  }, []);
+  return pin;
+}
+
 export function Home() {
   useTitle('');
+  const pin = useHeroPin();
 
   return (
     <>
-      <section class="hero">
+      <div class="hero-pin" ref={pin}>
+      <section class="hero hero-full">
         <div class="hero-glow" aria-hidden="true" />
         <div class="wrap hero-inner">
           <SaveCrystal />
@@ -41,9 +85,14 @@ export function Home() {
           </div>
           <GameSearch />
         </div>
+        <a class="hero-more" href="#popular" aria-label="Scroll to trending games">
+          <span>Trending &amp; more</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        </a>
       </section>
+      </div>
 
-      <div class="wrap">
+      <div class="wrap home-rest">
 
         <div class="home-jump"><JumpBackIn limit={4} /></div>
         <div id="popular">
