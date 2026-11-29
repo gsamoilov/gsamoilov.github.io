@@ -1,6 +1,6 @@
 // Run: deno test tests/deno/ — IGDB search and Steam charts against canned responses
 import { assertEquals } from 'jsr:@std/assert@1';
-import { popular, searchGames, trending, trendingFrom } from '../../supabase/functions/steam/catalog.ts';
+import { popular, rankSearch, searchGames, trending, trendingFrom } from '../../supabase/functions/steam/catalog.ts';
 
 Deno.env.set('STEAM_API_KEY', 'TESTKEY');
 
@@ -90,4 +90,33 @@ Deno.test('search: falls back to Steam store search without IGDB keys', async ()
   stubFetch([[/storesearch/, 200, { items: [{ id: 413150, name: 'Stardew Valley', type: 'app' }] }]]);
   const r = await searchGames(fakeDb(), 'stardew');
   assertEquals(r, [{ igdbId: null, appid: 413150, name: 'Stardew Valley', cover: '', year: null, platforms: ['PC'] }]);
+});
+
+Deno.test('rankSearch: popular main games beat obscure name matches and DLC', () => {
+  const rows = [
+    { id: 1, name: 'Cyberpunk Sex for Cyberpunk Men', total_rating_count: 0, game_type: 0 },
+    { id: 2, name: 'Cyberpunk', total_rating_count: 3, game_type: 0 },
+    { id: 3, name: 'Cyberpunk 2077: Phantom Liberty', total_rating_count: 400, game_type: 2 },
+    { id: 4, name: 'Cyberpunk 2077', total_rating_count: 2500, hypes: 100, game_type: 0 },
+    { id: 5, name: 'Cyberpunk Red Tabletop Companion', total_rating_count: 1, category: 5 },
+  ];
+  assertEquals(rankSearch(rows, 'cyberpunk').map((g) => g.id), [4, 2, 3, 1, 5]); // 2077 first; the obscure name match last-but-one; mods last
+  // an exact name still wins against a slightly more popular different game
+  const exact = [{ id: 1, name: 'Portal 2', total_rating_count: 3000 }, { id: 2, name: 'Portal', total_rating_count: 2000 }];
+  assertEquals(rankSearch(exact, 'portal').map((g) => g.id), [2, 1]);
+});
+
+Deno.test('search query excludes adult-only games and asks for a wide net', async () => {
+  Deno.env.set('IGDB_CLIENT_ID', 'cid');
+  Deno.env.set('IGDB_CLIENT_SECRET', 'secret');
+  stubFetch([
+    [/id\.twitch\.tv/, 200, { access_token: 'tok', expires_in: 5000000 }],
+    [/api\.igdb\.com/, 200, []],
+  ]);
+  await searchGames(fakeDb(), 'cyberpunk');
+  const body = calls.find((c) => c.url.includes('api.igdb.com'))!.body!;
+  assertEquals(body.includes('themes != (42)'), true);
+  assertEquals(body.includes('limit 50'), true);
+  Deno.env.delete('IGDB_CLIENT_ID');
+  Deno.env.delete('IGDB_CLIENT_SECRET');
 });

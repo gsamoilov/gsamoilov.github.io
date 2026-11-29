@@ -70,7 +70,7 @@ export interface SearchResult {
 
 const GAME_FIELDS =
   'name,slug,first_release_date,cover.image_id,platforms.abbreviation,platforms.name,' +
-  'external_games.uid,external_games.category,external_games.external_game_source,total_rating_count';
+  'external_games.uid,external_games.category,external_games.external_game_source,total_rating_count,hypes,game_type,category';
 
 function toResult(g: any): SearchResult {
   return {
@@ -91,11 +91,34 @@ export async function searchGames(db: Db, term: string): Promise<SearchResult[]>
     const hits = await steamSearch(db, t);
     return hits.map((h) => ({ igdbId: null, appid: h.appid, name: h.name, cover: '', year: null, platforms: ['PC'] }));
   }
-  return cached(db, `igdbsearch:${t.toLowerCase()}`, 6 * HOUR, async () => {
+  return cached(db, `igdbsearch2:${t.toLowerCase()}`, 6 * HOUR, async () => {
     const q = t.replace(/["\\]/g, ' ');
-    const rows = await igdb(db, 'games', `search "${q}"; fields ${GAME_FIELDS}; where version_parent = null; limit 20;`);
-    return rows.map(toResult);
+    // IGDB's text search ranks by name match only, so fetch a wide net (no adult-only games: theme 42 = Erotic)
+    // and re-rank by popularity.
+    const rows = await igdb(db, 'games', `search "${q}"; fields ${GAME_FIELDS}; where version_parent = null & themes != (42); limit 50;`);
+    return rankSearch(rows, t).slice(0, 20).map(toResult);
   });
+}
+
+// IGDB game types: 0 main game, 4 standalone expansion, 8 remake, 9 remaster, 10 expanded game.
+// Everything else (DLC, mods, bundles, episodes, packs, updates…) ranks lower.
+const MAIN_TYPES = new Set([0, 4, 8, 9, 10]);
+const norm = (x: string) => x.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+
+/** Popular games first: rating count (how many people rated it) plus hype, with a nudge for exact / prefix name matches. */
+export function rankSearch(rows: any[], term: string): any[] {
+  const q = norm(term);
+  const score = (g: any) => {
+    const name = norm(String(g.name ?? ''));
+    const popularity = Math.log10(1 + Number(g.total_rating_count ?? 0) + Number(g.hypes ?? 0)); // 0 … ~4
+    const type = g.game_type?.id ?? g.game_type ?? g.category ?? 0;
+    let s = popularity * 10;
+    if (name === q) s += 15;
+    else if (name.startsWith(q + ' ') || name.startsWith(q)) s += 6;
+    if (!MAIN_TYPES.has(Number(type))) s -= 12;
+    return s;
+  };
+  return rows.map((g, i) => ({ g, s: score(g), i })).sort((a, b) => b.s - a.s || a.i - b.i).map((x) => x.g);
 }
 
 export interface IgdbGame extends SearchResult {
