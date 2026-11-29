@@ -1,21 +1,23 @@
 /**
  * Abyss: the deep sea.
  * - light rays from above, drifting bubbles and marine snow
- * - a school of little fish that follows the cursor at a polite distance
+ * - a dark school of little fish drifts slowly across the background now and then
  * - jellyfish drifting up; hover one and it lights up and pulses faster
- * - an anglerfish swims by now and then; bring the cursor near its lure and it lunges for it
+ * - a small anglerfish swims by now and then; bring the cursor near its lure and it snaps at it
  * - click: a burst of bubbles
  */
 import { bit, rand, pick, stepBits, type Bit, type Effect } from './kit';
 
-interface Fish { x: number; y: number; vx: number; vy: number }
+interface Fish { ox: number; oy: number; phase: number; size: number }
+interface School { x: number; y: number; dir: number; speed: number; depth: number; fish: Fish[] }
 interface Jelly { x: number; y: number; r: number; phase: number; hue: string; glow: number }
 
 export default function abyss(colors: string[]): Effect {
   let w = 0, h = 0;
   let bubbles: Bit[] = [];
   let snow: { x: number; y: number; s: number }[] = [];
-  let school: Fish[] = [];
+  let schools: School[] = [];
+  let nextSchool = 3;
   let jellies: Jelly[] = [];
   let angler: { x: number; y: number; dir: number; lunge: number; mouth: number } | null = null;
   let nextAngler = 8;
@@ -42,7 +44,6 @@ export default function abyss(colors: string[]): Effect {
       w = nw;
       h = nh;
       snow = Array.from({ length: Math.round((w * h) / 9000) }, () => ({ x: rand(0, w), y: rand(0, h), s: rand(0.3, 1.2) }));
-      school = Array.from({ length: 14 }, () => ({ x: rand(0, w), y: rand(0, h), vx: rand(-1, 1), vy: rand(-1, 1) }));
       jellies = Array.from({ length: Math.max(2, Math.round(w / 500)) }, () => newJelly(true));
     },
     click(x, y) {
@@ -126,107 +127,97 @@ export default function abyss(colors: string[]): Effect {
         }
       }
 
-      // the school follows the cursor (or wanders when there's no cursor)
-      const tx = m.active ? m.x : w / 2 + Math.cos(t * 0.2) * w * 0.3;
-      const ty = m.active ? m.y : h / 2 + Math.sin(t * 0.3) * h * 0.25;
-      for (const f of school) {
-        const dx = tx - f.x, dy = ty - f.y, d = Math.hypot(dx, dy) || 1;
-        const want = d > 90 ? 0.05 : -0.05; // keep a polite distance
-        f.vx += (dx / d) * want + rand(-0.08, 0.08);
-        f.vy += (dy / d) * want + rand(-0.08, 0.08);
-        const sp = Math.hypot(f.vx, f.vy);
-        if (sp > 3) {
-          f.vx *= 3 / sp;
-          f.vy *= 3 / sp;
+      // fish schools: dark silhouettes in the distance, drifting slowly across (they ignore the cursor)
+      nextSchool -= 1 / 60;
+      if (nextSchool <= 0 && schools.length < 2) {
+        const dir = Math.random() < 0.5 ? 1 : -1;
+        const depth = rand(0.5, 1);
+        const n = Math.round(rand(14, 24));
+        schools.push({
+          x: dir > 0 ? -160 : w + 160, y: rand(h * 0.2, h * 0.75), dir, speed: rand(0.25, 0.45) * depth, depth,
+          fish: Array.from({ length: n }, () => ({ ox: rand(-110, 110), oy: rand(-38, 38), phase: rand(0, 6.28), size: rand(2.6, 4) * depth })),
+        });
+        nextSchool = rand(14, 26);
+      }
+      for (let i = schools.length - 1; i >= 0; i--) {
+        const sc = schools[i];
+        sc.x += sc.dir * sc.speed;
+        const sway = Math.sin(t * 0.35 + sc.depth * 5) * 18;
+        ctx.globalAlpha = 0.28 + sc.depth * 0.2;
+        for (const f of sc.fish) {
+          // each fish weaves a little within the school
+          const fx = sc.x + f.ox + Math.sin(t * 0.6 + f.phase) * 8;
+          const fy = sc.y + sway + f.oy + Math.cos(t * 0.8 + f.phase) * 5;
+          drawFishShape(ctx, fx, fy, sc.dir, f.size, '#061823');
         }
-        f.x += f.vx;
-        f.y += f.vy;
-        ctx.globalAlpha = 0.55;
-        drawFishShape(ctx, f.x, f.y, f.vx >= 0 ? 1 : -1, 5, colors[0]);
+        if (sc.x < -300 || sc.x > w + 300) schools.splice(i, 1);
       }
 
-      // the anglerfish
+      // the anglerfish: small, a simple silhouette with a glowing lure
       nextAngler -= 1 / 60;
       if (!angler && nextAngler <= 0) {
         const dir = Math.random() < 0.5 ? 1 : -1;
-        angler = { x: dir > 0 ? -120 : w + 120, y: rand(h * 0.4, h * 0.85), dir, lunge: 0, mouth: 0 };
-        nextAngler = rand(20, 40);
+        angler = { x: dir > 0 ? -60 : w + 60, y: rand(h * 0.45, h * 0.85), dir, lunge: 0, mouth: 0 };
+        nextAngler = rand(25, 45);
       }
       if (angler) {
         const a = angler;
-        const lureX = a.x + a.dir * 70, lureY = a.y - 48 + Math.sin(t * 3) * 4;
-        const near = m.active && Math.hypot(m.x - lureX, m.y - lureY) < 140;
+        const S = 0.34; // overall size
+        const bob = Math.sin(t * 3) * 4;
+        const lureX = a.x + a.dir * 70 * S, lureY = a.y + (-48 + bob) * S;
+        const near = m.active && Math.hypot(m.x - lureX, m.y - lureY) < 70;
         if (near && a.lunge <= 0) a.lunge = 1;
         if (a.lunge > 0) {
-          a.lunge -= 0.02;
+          a.lunge -= 0.03;
           a.mouth = Math.sin(a.lunge * Math.PI);
-          a.x += a.dir * (1 + a.mouth * 7);
-          if (m.active) a.y += (m.y - a.y) * 0.04;
+          a.x += a.dir * (0.6 + a.mouth * 3);
         } else {
           a.mouth *= 0.9;
-          a.x += a.dir * 0.8;
-          a.y += Math.sin(t * 0.8) * 0.3;
+          a.x += a.dir * 0.5;
+          a.y += Math.sin(t * 0.8) * 0.15;
         }
         ctx.save();
         ctx.translate(a.x, a.y);
-        ctx.scale(a.dir, 1);
-        ctx.globalAlpha = 0.9;
-        ctx.fillStyle = '#0a1a26';
-        ctx.strokeStyle = 'rgba(120,200,240,0.35)';
-        ctx.lineWidth = 1.5;
-        // body
+        ctx.scale(a.dir * S, S);
+        ctx.globalAlpha = 0.85;
+        ctx.fillStyle = '#071722';
         ctx.beginPath();
-        ctx.ellipse(0, 0, 70, 46, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        // tail
-        ctx.beginPath();
+        ctx.ellipse(0, 0, 70, 46, 0, 0, Math.PI * 2); // body
         ctx.moveTo(-60, 0);
-        ctx.lineTo(-110, -30);
-        ctx.lineTo(-100, 0);
-        ctx.lineTo(-110, 30);
+        ctx.lineTo(-108, -30);
+        ctx.lineTo(-108, 30); // tail
         ctx.closePath();
         ctx.fill();
-        ctx.stroke();
-        // jaw (opens on lunge) with teeth
-        const open = 6 + a.mouth * 26;
-        ctx.fillStyle = '#02070c';
+        // mouth: a dark wedge that opens when it snaps
+        const open = 4 + a.mouth * 22;
+        ctx.fillStyle = '#01050a';
         ctx.beginPath();
-        ctx.moveTo(30, -8);
-        ctx.lineTo(74, -8 - open * 0.4);
-        ctx.lineTo(74, 8 + open);
-        ctx.lineTo(30, 10);
+        ctx.moveTo(34, 4);
+        ctx.lineTo(72, 4 - open * 0.5);
+        ctx.lineTo(72, 4 + open);
         ctx.closePath();
         ctx.fill();
-        ctx.fillStyle = '#e8f4ff';
-        for (let k = 0; k < 5; k++) {
-          const tx2 = 38 + k * 8;
-          ctx.beginPath();
-          ctx.moveTo(tx2, -6 - open * 0.25 * (k / 5));
-          ctx.lineTo(tx2 + 3, 2);
-          ctx.lineTo(tx2 + 6, -6 - open * 0.25 * (k / 5));
-          ctx.fill();
-        }
         // eye
-        ctx.fillStyle = '#d6f6ff';
+        ctx.fillStyle = 'rgba(214,246,255,0.8)';
         ctx.beginPath();
-        ctx.arc(30, -18, 5, 0, Math.PI * 2);
+        ctx.arc(32, -16, 5, 0, Math.PI * 2);
         ctx.fill();
-        // lure stalk + light
-        ctx.strokeStyle = 'rgba(120,200,240,0.6)';
+        // lure stalk
+        ctx.strokeStyle = 'rgba(120,200,240,0.45)';
+        ctx.lineWidth = 3;
         ctx.beginPath();
         ctx.moveTo(20, -40);
-        ctx.quadraticCurveTo(50, -80, 70, -48 + Math.sin(t * 3) * 4);
+        ctx.quadraticCurveTo(50, -80, 70, -48 + bob);
         ctx.stroke();
         ctx.restore();
-        const lg = ctx.createRadialGradient(lureX, lureY, 0, lureX, lureY, 50);
-        lg.addColorStop(0, 'rgba(200,255,240,0.9)');
-        lg.addColorStop(0.15, 'rgba(120,255,220,0.5)');
+        const lg = ctx.createRadialGradient(lureX, lureY, 0, lureX, lureY, 22);
+        lg.addColorStop(0, 'rgba(200,255,240,0.95)');
+        lg.addColorStop(0.2, 'rgba(120,255,220,0.45)');
         lg.addColorStop(1, 'rgba(120,255,220,0)');
         ctx.globalAlpha = 0.9;
         ctx.fillStyle = lg;
-        ctx.fillRect(lureX - 50, lureY - 50, 100, 100);
-        if (a.x < -200 || a.x > w + 200) angler = null;
+        ctx.fillRect(lureX - 22, lureY - 22, 44, 44);
+        if (a.x < -120 || a.x > w + 120) angler = null;
       }
       ctx.globalAlpha = 1;
     },

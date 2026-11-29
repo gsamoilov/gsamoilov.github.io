@@ -16,7 +16,7 @@ export default function winter(colors: string[]): Effect {
   let trees: (Swayer & { layer: number; snowCap: number })[] = [];
   let puffs: Bit[] = [];
   let balls: { x: number; y: number; vx: number; vy: number; left: number }[] = [];
-  let rabbit: { x: number; dir: number; hop: number } | null = null;
+  let rabbit: { x: number; dir: number; hop: number; speed: number } | null = null;
   let nextRabbit = 10;
   let wind = 0;
 
@@ -175,15 +175,18 @@ export default function winter(colors: string[]): Effect {
       nextRabbit -= 1 / 60;
       if (!rabbit && nextRabbit <= 0) {
         const dir = Math.random() < 0.5 ? 1 : -1;
-        rabbit = { x: dir > 0 ? -30 : w + 30, dir, hop: 0 };
+        rabbit = { x: dir > 0 ? -30 : w + 30, dir, hop: 0, speed: 2.2 };
         nextRabbit = rand(25, 45);
       }
       if (rabbit) {
         const r = rabbit;
-        r.hop += 0.12;
         const scared = m.active && Math.abs(m.x - r.x) < 120 && m.y > ground() - 120;
-        r.x += r.dir * (scared ? 6 : 2.2);
-        const y = ground() - Math.abs(Math.sin(r.hop)) * (scared ? 30 : 18);
+        // speed eases up when startled and back down after, instead of snapping
+        r.speed += ((scared ? 6 : 2.2) - r.speed) * (scared ? 0.06 : 0.025);
+        const k = (r.speed - 2.2) / 3.8; // 0 calm … 1 running
+        r.hop += 0.12 * (0.85 + k * 0.5);
+        r.x += r.dir * r.speed;
+        const y = ground() - Math.abs(Math.sin(r.hop)) * (18 + k * 12);
         ctx.save();
         ctx.translate(r.x, y);
         ctx.scale(r.dir, 1);

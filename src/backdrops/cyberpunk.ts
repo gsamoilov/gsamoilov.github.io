@@ -1,16 +1,33 @@
 /**
  * Cyberpunk: a digital city at night.
- * - three layers of skyline with flickering windows and neon signs; parallax with the cursor
+ * - three layers of spaced-out towers with flickering windows, vertical Japanese neon signs and animated
+ *   billboard ads; parallax with the cursor
  * - slanted rain with splashes on the street
- * - flying cars / drones zipping between buildings
+ * - busy sky traffic: flying cars (AVs) in lanes at different depths
  * - a holographic scanner follows the cursor and glitches the slices around it
  * - click: a glitch burst with data packets streaking out
  */
 import { bit, pick, rand, stepBits, type Bit, type Effect } from './kit';
 
-interface Building { x: number; w: number; h: number; layer: number; windows: { x: number; y: number; on: boolean; c: string }[]; sign?: { text: string; c: string; y: number } }
+interface Ad { w: number; h: number; y: number; words: string[]; c1: string; c2: string; seed: number; side: number }
+interface Building {
+  x: number; w: number; h: number; layer: number; antenna: boolean;
+  windows: { x: number; y: number; on: boolean; c: string }[];
+  sign?: { text: string; c: string; y: number; side: number };
+  ad?: Ad;
+}
 
-const SIGNS = ['SAVE', '24H', 'サモイロフ', 'RAMEN', 'NEON', 'ゲーム', 'NET', 'BAR'];
+/** Neon signs: Japanese only. */
+const SIGNS = ['サモイロフ', 'ラーメン', 'ゲーム', 'セーブ', 'ネオン', 'バー', '電脳', '夜市', '寿司', 'カラオケ', 'ホテル', '二十四時', '薬', '酒場'];
+/** Billboard ads: a few slides each, cycling. */
+const ADS = [
+  ['ネオコーラ', '新発売', '冷たい!'],
+  ['電脳スシ', '今すぐ', '注文'],
+  ['セーブポイント', 'ゲーム', 'いつでも'],
+  ['ドリーム社', '未来へ', 'ようこそ'],
+  ['クローム', '強化', '安心'],
+  ['夜のラジオ', '88.9', 'ON AIR'],
+];
 
 export default function cyberpunk(colors: string[]): Effect {
   let w = 0, h = 0;
@@ -25,22 +42,103 @@ export default function cyberpunk(colors: string[]): Effect {
   const build = () => {
     buildings = [];
     for (let layer = 0; layer < 3; layer++) {
-      let x = -20;
+      // back layer fairly dense; nearer layers have streets between towers
+      let x = rand(-60, 20);
       while (x < w + 40) {
-        const bw = rand(40, 110) * (1 + layer * 0.2);
-        const bh = h * (0.18 + layer * 0.07) + rand(0, h * (0.12 + layer * 0.06));
+        const bw = rand(36, 90) * (1 + layer * 0.25);
+        const tall = Math.random() < 0.25;
+        const bh = h * (0.16 + layer * 0.06) + rand(0, h * (0.1 + layer * 0.05)) + (tall ? h * 0.12 : 0);
         const windows: Building['windows'] = [];
         for (let wy = 10; wy < bh - 10; wy += 12) {
+          // lit floors come in bands, not a uniform grid of dots
+          const floorLit = Math.random() < 0.45;
           for (let wx = 6; wx < bw - 6; wx += 10) {
-            if (Math.random() < 0.45) windows.push({ x: wx, y: wy, on: Math.random() < 0.7, c: pick(['#ffe9a8', '#7df9ff', '#ff9ad5', '#fff3c4']) });
+            if (floorLit && Math.random() < 0.5) windows.push({ x: wx, y: wy, on: Math.random() < 0.75, c: pick(['#ffe9a8', '#7df9ff', '#ff9ad5', '#fff3c4']) });
           }
         }
-        const b: Building = { x, w: bw, h: bh, layer, windows };
-        if (layer === 2 && Math.random() < 0.35) b.sign = { text: pick(SIGNS), c: pick([yellow, cyan, magenta]), y: rand(20, bh * 0.5) };
+        const b: Building = { x, w: bw, h: bh, layer, windows, antenna: tall && Math.random() < 0.7 };
+        if (layer >= 1 && Math.random() < (layer === 2 ? 0.45 : 0.25)) {
+          b.sign = { text: pick(SIGNS), c: pick([yellow, cyan, magenta]), y: rand(16, Math.max(20, bh * 0.35)), side: Math.random() < 0.5 ? -1 : 1 };
+        }
+        if (layer >= 1 && bw > 60 && Math.random() < 0.4) {
+          const aw = Math.min(bw * 0.85, 120), ah = aw * rand(0.5, 0.65);
+          b.ad = { w: aw, h: ah, y: rand(bh * 0.12, Math.max(bh * 0.13, bh * 0.5 - ah)), words: pick(ADS), c1: pick([magenta, cyan, '#7b2cff']), c2: pick([yellow, cyan, magenta]), seed: rand(0, 100), side: 0 };
+        }
         buildings.push(b);
-        x += bw + rand(2, 14);
+        x += bw + (layer === 0 ? rand(4, 30) : rand(30, 110) * (1 + layer * 0.3));
       }
     }
+  };
+
+  const drawSign = (ctx: CanvasRenderingContext2D, b: Building, bx: number, by: number, t: number) => {
+    const sg = b.sign!;
+    const flick = Math.sin(t * 13 + b.x) > -0.9 || Math.random() < 0.5;
+    const size = 13 + b.layer * 2;
+    const chars = [...sg.text];
+    // a vertical sign hanging off the side of the building
+    const sx = sg.side < 0 ? bx - size * 0.9 : bx + b.w + size * 0.1;
+    const top = by + sg.y;
+    const bh = chars.length * (size + 2) + 8;
+    ctx.globalAlpha = 0.85;
+    ctx.fillStyle = '#05040b';
+    ctx.fillRect(sx - 3, top - 4, size + 6, bh);
+    ctx.globalAlpha = flick ? 0.95 : 0.2;
+    ctx.strokeStyle = sg.c;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(sx - 3, top - 4, size + 6, bh);
+    ctx.font = `700 ${size}px "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = sg.c;
+    ctx.shadowColor = sg.c;
+    ctx.shadowBlur = 12;
+    chars.forEach((ch, i) => ctx.fillText(ch, sx + size / 2, top + i * (size + 2)));
+    ctx.shadowBlur = 0;
+    ctx.textBaseline = 'alphabetic';
+  };
+
+  const drawAd = (ctx: CanvasRenderingContext2D, b: Building, bx: number, by: number, t: number) => {
+    const ad = b.ad!;
+    const ax = bx + (b.w - ad.w) / 2, ay = by + ad.y;
+    const slide = Math.floor((t + ad.seed) / 3.2) % ad.words.length;
+    const intoSlide = ((t + ad.seed) % 3.2) / 3.2;
+    const flick = intoSlide < 0.04 ? Math.random() < 0.5 : true; // stutters when it changes slide
+    // screen
+    const g = ctx.createLinearGradient(ax, ay, ax + ad.w, ay + ad.h);
+    g.addColorStop(0, ad.c1);
+    g.addColorStop(1, '#0a0716');
+    ctx.globalAlpha = flick ? 0.5 + b.layer * 0.12 : 0.15;
+    ctx.fillStyle = g;
+    ctx.fillRect(ax, ay, ad.w, ad.h);
+    // scanlines
+    ctx.globalAlpha = 0.18;
+    ctx.fillStyle = '#000';
+    for (let y = ay; y < ay + ad.h; y += 3) ctx.fillRect(ax, y, ad.w, 1);
+    // pulsing logo circle + the slide's word
+    ctx.globalAlpha = flick ? 0.9 : 0.2;
+    const pulse = 1 + Math.sin(t * 3 + ad.seed) * 0.08;
+    ctx.fillStyle = ad.c2;
+    ctx.shadowColor = ad.c2;
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.arc(ax + ad.h * 0.32, ay + ad.h * 0.45, ad.h * 0.2 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+    const word = ad.words[slide];
+    const fs = Math.max(9, Math.min(ad.h * 0.32, (ad.w - ad.h * 0.6) / Math.max(2, [...word].length) * 1.1));
+    ctx.font = `800 ${fs}px "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif`;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#fff';
+    ctx.shadowColor = ad.c1;
+    ctx.fillText(word, ax + ad.h * 0.6, ay + ad.h * 0.45 + fs * 0.35);
+    ctx.shadowBlur = 0;
+    // ticker bar along the bottom
+    ctx.globalAlpha = 0.7;
+    ctx.fillStyle = ad.c2;
+    ctx.fillRect(ax, ay + ad.h - 4, ad.w * ((t * 0.4 + ad.seed) % 1), 2);
+    ctx.globalAlpha = 0.6;
+    ctx.strokeStyle = ad.c2;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(ax + 0.5, ay + 0.5, ad.w - 1, ad.h - 1);
   };
 
   return {
@@ -74,29 +172,26 @@ export default function cyberpunk(colors: string[]): Effect {
           ctx.fillStyle = win.c;
           ctx.fillRect(bx + win.x, by + win.y, 4, 5);
         }
-        // neon sign
-        if (b.sign) {
-          const flick = Math.sin(t * 13 + b.x) > -0.9 || Math.random() < 0.5;
-          ctx.globalAlpha = flick ? 0.95 : 0.2;
-          ctx.font = '700 14px "Chakra Petch", monospace';
-          ctx.fillStyle = b.sign.c;
-          ctx.shadowColor = b.sign.c;
-          ctx.shadowBlur = 14;
-          ctx.save();
-          ctx.translate(bx + b.w / 2, by + b.sign.y);
-          if (b.sign.text.length > 4) ctx.rotate(Math.PI / 2);
-          ctx.textAlign = 'center';
-          ctx.fillText(b.sign.text, 0, 0);
-          ctx.restore();
-          ctx.shadowBlur = 0;
+        if (b.antenna) {
+          ctx.globalAlpha = 0.7;
+          ctx.fillStyle = ['#0d0b1e', '#0a0917', '#07060f'][b.layer];
+          ctx.fillRect(bx + b.w / 2 - 1, by - 26, 2, 26);
+          ctx.globalAlpha = Math.sin(t * 3 + b.x) > 0.6 ? 0.9 : 0.15;
+          ctx.fillStyle = magenta;
+          ctx.fillRect(bx + b.w / 2 - 1.5, by - 28, 3, 3);
         }
+        if (b.ad) drawAd(ctx, b, bx, by, t);
+        if (b.sign) drawSign(ctx, b, bx, by, t);
       }
 
       // flying cars / drones
-      if (cars.length < 4 && Math.random() < 0.01) {
-        const dir = Math.random() < 0.5 ? 1 : -1;
+      // sky traffic in lanes: each depth has its own lanes and speed
+      if (cars.length < 10 && Math.random() < 0.045) {
         const layer = Math.floor(rand(0, 3));
-        cars.push({ x: dir > 0 ? -40 : w + 40, y: rand(h * 0.15, h * 0.6), vx: dir * rand(2, 5) * (1 + layer * 0.5), layer, c: pick([cyan, magenta, yellow]) });
+        const lane = Math.floor(rand(0, 3));
+        const dir = lane % 2 ? 1 : -1;
+        const y = h * (0.14 + layer * 0.1 + lane * 0.07) + rand(-6, 6);
+        cars.push({ x: dir > 0 ? -40 : w + 40, y, vx: dir * rand(1.6, 3.4) * (1 + layer * 0.6), layer, c: pick([cyan, magenta, yellow]) });
       }
       for (let i = cars.length - 1; i >= 0; i--) {
         const c = cars[i];

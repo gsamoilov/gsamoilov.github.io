@@ -4,7 +4,7 @@
  * - stars near the cursor link up into a constellation
  * - shooting stars; a ringed planet drifting in the corner
  * - click: a supernova shockwave that shoves stars outward (they drift back)
- * - now and then a UFO hovers over the cursor with its tractor beam, then zips off
+ * - rarely, far in the background: a small dark UFO wobbling past in a wave, or a spaceship (sometimes a convoy) cruising by
  */
 import { rand, pick, type Effect } from './kit';
 
@@ -15,8 +15,53 @@ export default function space(colors: string[]): Effect {
   let stars: Star[] = [];
   let shoot: { x: number; y: number; vx: number; vy: number; life: number } | null = null;
   const waves: { x: number; y: number; r: number }[] = [];
-  let ufo: { x: number; y: number; phase: 'in' | 'hover' | 'out'; t: number; dir: number } | null = null;
-  let nextUfo = 18;
+  // distant visitors: rare, small and dark so they stay part of the background
+  let visitor: { kind: 'ufo' | 'ship' | 'convoy'; x: number; y: number; y0: number; dir: number; speed: number; t: number; tilt: number } | null = null;
+  let nextVisitor = rand(20, 40);
+
+  const drawUfo = (ctx: CanvasRenderingContext2D, x: number, y: number, t: number) => {
+    ctx.globalAlpha = 0.75;
+    ctx.fillStyle = '#2a2f47';
+    ctx.beginPath();
+    ctx.ellipse(x, y, 13, 3.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#3d4566';
+    ctx.beginPath();
+    ctx.ellipse(x, y - 2.5, 5.5, 4.5, 0, Math.PI, 0);
+    ctx.fill();
+    for (let k = -1; k <= 1; k++) {
+      ctx.globalAlpha = Math.sin(t * 6 + k * 2) > 0 ? 0.7 : 0.15;
+      ctx.fillStyle = '#9fffd0';
+      ctx.fillRect(x + k * 6 - 0.75, y, 1.5, 1.5);
+    }
+  };
+  const drawShip = (ctx: CanvasRenderingContext2D, x: number, y: number, dir: number, size: number, t: number) => {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(dir * size, size);
+    // engine glow
+    const flick = 0.6 + Math.sin(t * 30) * 0.15;
+    const eg = ctx.createRadialGradient(-14, 0, 0, -14, 0, 9);
+    eg.addColorStop(0, `rgba(150,190,255,${0.8 * flick})`);
+    eg.addColorStop(1, 'rgba(150,190,255,0)');
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = eg;
+    ctx.fillRect(-24, -9, 18, 18);
+    // hull: a dark wedge
+    ctx.globalAlpha = 0.85;
+    ctx.fillStyle = '#262b40';
+    ctx.beginPath();
+    ctx.moveTo(14, 0);
+    ctx.lineTo(-10, -5);
+    ctx.lineTo(-13, -2);
+    ctx.lineTo(-13, 2);
+    ctx.lineTo(-10, 5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#4a5378';
+    ctx.fillRect(-4, -1, 8, 1.2);
+    ctx.restore();
+  };
 
   return {
     resize(nw, nh) {
@@ -47,6 +92,34 @@ export default function space(colors: string[]): Effect {
       ctx.beginPath();
       ctx.ellipse(px, py, 70, 16, -0.35, 0, Math.PI * 2);
       ctx.stroke();
+
+      // distant visitors (drawn before the stars, so they pass behind them)
+      nextVisitor -= 1 / 60;
+      if (!visitor && nextVisitor <= 0) {
+        const dir = Math.random() < 0.5 ? 1 : -1;
+        const r = Math.random();
+        const kind = r < 0.45 ? 'ufo' : r < 0.8 ? 'ship' : 'convoy';
+        const y0 = rand(h * 0.12, h * 0.55);
+        visitor = { kind, x: dir > 0 ? -40 : w + 40, y: y0, y0, dir, speed: kind === 'ufo' ? rand(0.9, 1.3) : rand(1.4, 2.2), t: 0, tilt: rand(-0.12, 0.12) };
+        nextVisitor = rand(45, 90);
+      }
+      if (visitor) {
+        const v = visitor;
+        v.t += 1 / 60;
+        v.x += v.dir * v.speed;
+        if (v.kind === 'ufo') {
+          v.y = v.y0 + Math.sin(v.t * 1.6) * 28; // lazy wave
+          drawUfo(ctx, v.x, v.y, t);
+        } else {
+          v.y = v.y0 + v.tilt * (v.x - (v.dir > 0 ? 0 : w)) * v.dir;
+          drawShip(ctx, v.x, v.y, v.dir, 1, t);
+          if (v.kind === 'convoy') {
+            drawShip(ctx, v.x - v.dir * 34, v.y - 14, v.dir, 0.7, t + 1);
+            drawShip(ctx, v.x - v.dir * 40, v.y + 12, v.dir, 0.7, t + 2);
+          }
+        }
+        if (v.x < -120 || v.x > w + 120) visitor = null;
+      }
 
       // shockwaves push stars
       for (const wv of waves) wv.r += 9;
@@ -123,67 +196,6 @@ export default function space(colors: string[]): Effect {
         if (s.life <= 0) shoot = null;
       }
 
-      // UFO
-      nextUfo -= 1 / 60;
-      if (!ufo && nextUfo <= 0 && m.active) {
-        const dir = Math.random() < 0.5 ? 1 : -1;
-        ufo = { x: dir > 0 ? -60 : w + 60, y: rand(60, h * 0.3), phase: 'in', t: 0, dir };
-        nextUfo = rand(30, 55);
-      }
-      if (ufo) {
-        const u = ufo;
-        u.t += 1 / 60;
-        const target = { x: m.active ? m.x : w / 2, y: Math.max(70, (m.active ? m.y : h / 2) - 170) };
-        if (u.phase === 'in') {
-          u.x += (target.x - u.x) * 0.04;
-          u.y += (target.y - u.y) * 0.04;
-          if (Math.hypot(target.x - u.x, target.y - u.y) < 10 || u.t > 4) {
-            u.phase = 'hover';
-            u.t = 0;
-          }
-        } else if (u.phase === 'hover') {
-          u.x += (target.x - u.x) * 0.06;
-          u.y += (target.y - u.y) * 0.06 + Math.sin(t * 4) * 0.4;
-          // tractor beam
-          const bg = ctx.createLinearGradient(u.x, u.y, u.x, u.y + 170);
-          bg.addColorStop(0, 'rgba(180,255,200,0.4)');
-          bg.addColorStop(1, 'rgba(180,255,200,0)');
-          ctx.globalAlpha = 0.8;
-          ctx.fillStyle = bg;
-          ctx.beginPath();
-          ctx.moveTo(u.x - 12, u.y + 6);
-          ctx.lineTo(u.x + 12, u.y + 6);
-          ctx.lineTo(u.x + 55, u.y + 175);
-          ctx.lineTo(u.x - 55, u.y + 175);
-          ctx.closePath();
-          ctx.fill();
-          if (u.t > 3) {
-            u.phase = 'out';
-            u.t = 0;
-          }
-        } else {
-          u.x += u.dir * (4 + u.t * 14);
-          u.y -= 1 + u.t * 3;
-          if (u.x < -100 || u.x > w + 100 || u.y < -100) ufo = null;
-        }
-        if (ufo) {
-          ctx.globalAlpha = 0.95;
-          ctx.fillStyle = '#9aa3c4';
-          ctx.beginPath();
-          ctx.ellipse(u.x, u.y, 30, 9, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = 'rgba(190,230,255,0.8)';
-          ctx.beginPath();
-          ctx.ellipse(u.x, u.y - 6, 13, 10, 0, Math.PI, 0);
-          ctx.fill();
-          for (let k = -2; k <= 2; k++) {
-            ctx.fillStyle = Math.sin(t * 10 + k) > 0 ? '#ffe46b' : '#6bffb1';
-            ctx.beginPath();
-            ctx.arc(u.x + k * 11, u.y + 2, 2, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        }
-      }
       ctx.globalAlpha = 1;
     },
   };

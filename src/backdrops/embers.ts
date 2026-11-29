@@ -3,7 +3,6 @@
  * - moving the cursor sheds a trail of sparks that fall and fade
  * - hold the mouse button: embers swirl into a vortex around the cursor; release and they scatter
  * - click: an ember firework
- * - now and then a wisp drifts by; get close and it follows you for a moment, then flits away
  */
 import { bit, rand, pick, stepBits, type Bit, type Effect } from './kit';
 
@@ -13,8 +12,6 @@ export default function embers(colors: string[]): Effect {
   let w = 0, h = 0;
   let list: Ember[] = [];
   let sparks: Bit[] = [];
-  let wisp: { x: number; y: number; vx: number; vy: number; follow: number; life: number } | null = null;
-  let nextWisp = 12;
   let wasDown = false;
   const spawn = (initial: boolean): Ember => ({
     x: rand(0, w), y: initial ? rand(0, h) : h + 10, vx: 0, vy: -rand(0.3, 0.9), r: rand(0.8, 2.4), a: rand(0.4, 0.95), seed: Math.random() * 100, c: pick(colors),
@@ -74,37 +71,6 @@ export default function embers(colors: string[]): Effect {
         p.y += p.vy;
         if (p.y < -12 || p.x < -30 || p.x > w + 30) list[i] = spawn(false);
         glowDot(ctx, p.x, p.y, p.r, p.c, p.a * (0.6 + Math.sin(t * 9 + p.seed) * 0.4));
-      }
-
-      // the wisp
-      nextWisp -= 1 / 60;
-      if (!wisp && nextWisp <= 0) {
-        const fromLeft = Math.random() < 0.5;
-        wisp = { x: fromLeft ? -20 : w + 20, y: rand(h * 0.2, h * 0.8), vx: fromLeft ? 1.4 : -1.4, vy: 0, follow: 0, life: 1 };
-        nextWisp = rand(25, 45);
-      }
-      if (wisp) {
-        const wd = Math.hypot(m.x - wisp.x, m.y - wisp.y);
-        if (m.active && wd < 200 && wisp.follow < 4) wisp.follow += 1 / 60;
-        if (wisp.follow > 0 && wisp.follow < 4) {
-          // follow the cursor, orbiting it a little
-          const tx = m.x + Math.cos(t * 3) * 40, ty = m.y + Math.sin(t * 3) * 30;
-          wisp.vx += (tx - wisp.x) * 0.004;
-          wisp.vy += (ty - wisp.y) * 0.004;
-          wisp.vx *= 0.94;
-          wisp.vy *= 0.94;
-        } else if (wisp.follow >= 4) {
-          // bored: dart off upwards
-          wisp.vy -= 0.08;
-          wisp.vx *= 1.01;
-        }
-        wisp.vy += Math.sin(t * 2.3) * 0.03;
-        wisp.x += wisp.vx;
-        wisp.y += wisp.vy;
-        for (let k = 0; k < 2; k++) sparks.push(bit({ x: wisp.x, y: wisp.y, vx: rand(-0.4, 0.4), vy: rand(-0.2, 0.6), decay: 0.03, r: rand(1, 2), c: colors[0] }));
-        glowDot(ctx, wisp.x, wisp.y, 6, '#ffe0e6', 0.95);
-        glowDot(ctx, wisp.x, wisp.y, 12, colors[0], 0.25);
-        if (wisp.x < -60 || wisp.x > w + 60 || wisp.y < -60 || wisp.y > h + 60) wisp = null;
       }
 
       sparks = stepBits(sparks, 0.06, 0.985);

@@ -128,9 +128,10 @@ export default function autumn(colors: string[]): Effect {
         const b = birds;
         b.x += b.dir * 1.6;
         b.flap += 0.2;
-        ctx.strokeStyle = '#1a0d05';
+        // light against the dark sky, like birds catching the sunset
+        ctx.strokeStyle = '#f3c99a';
         ctx.lineWidth = 2;
-        ctx.globalAlpha = 0.8;
+        ctx.globalAlpha = 0.75;
         for (let i = 0; i < 7; i++) {
           const row = Math.ceil(i / 2), side = i % 2 ? 1 : -1;
           const bx = b.x - b.dir * row * 22, by = b.y + side * row * 14;

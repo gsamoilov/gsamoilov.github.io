@@ -76,16 +76,18 @@ export class Swayer {
   update(m: Mouse, t: number): number {
     let hit = 0;
     if (m.active && Math.abs(m.x - this.x) < this.width * 0.6 && m.y > this.baseY - this.height && m.y < this.baseY) {
-      const push = clamp(m.vx * 0.004, -0.06, 0.06);
-      if (Math.abs(push) > 0.004) {
+      // a light rustle, not a swing: small push, stiff spring, heavy damping
+      const push = clamp(m.vx * 0.0012, -0.012, 0.012);
+      if (Math.abs(push) > 0.0012) {
         this.vel += push;
-        hit = Math.abs(push);
+        // reported 4× so shedding (snow/leaves) stays as generous as before
+        hit = Math.abs(push) * 4;
       }
     }
     // gentle idle breeze + spring back
     const breeze = Math.sin(t * 0.9 + this.seed) * 0.004;
-    this.vel += (-this.angle * 0.05) + breeze * 0.05;
-    this.vel *= 0.92;
+    this.vel += (-this.angle * 0.09) + breeze * 0.03;
+    this.vel *= 0.85;
     this.angle += this.vel;
     return hit;
   }
