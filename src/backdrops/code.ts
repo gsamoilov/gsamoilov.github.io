@@ -1,0 +1,87 @@
+/**
+ * Terminal: code rain.
+ * - columns near the cursor brighten and fall faster; a blinking block cursor follows the mouse
+ * - hidden messages occasionally drip down a column
+ * - click: a "hack" ripple that flips characters bright, plus a little terminal message where you clicked
+ */
+import { pick, rand, type Effect } from './kit';
+
+const GLYPHS = [...'アイウエオカキクケコサシスセソタチツテト0123456789ABCDEF<>/*+=$#'];
+const MESSAGES = ['SAVE POINT', 'SAMOILOV', 'WAKE UP', 'GG', 'PRESS START', 'CONTINUE?'];
+const POPUPS = ['> ACCESS GRANTED', '> SAVE LOADED', '> hello, player', '> sudo play', '> 0 bugs found', '> checkpoint reached'];
+
+export default function code(colors: string[]): Effect {
+  let w = 0, h = 0;
+  const colW = 18, rowH = 18;
+  let cols: { y: number; speed: number; chars: string[]; msg: string | null }[] = [];
+  const ripples: { x: number; y: number; r: number }[] = [];
+  const popups: { x: number; y: number; text: string; life: number; shown: number }[] = [];
+
+  return {
+    resize(nw, nh) {
+      w = nw;
+      h = nh;
+      cols = Array.from({ length: Math.ceil(w / colW) }, () => ({ y: rand(-h, h), speed: rand(1.5, 4), chars: Array.from({ length: 26 }, () => pick(GLYPHS)), msg: null }));
+    },
+    click(x, y) {
+      ripples.push({ x, y, r: 0 });
+      popups.push({ x: Math.min(x + 12, w - 220), y: y - 10, text: pick(POPUPS), life: 1, shown: 0 });
+    },
+    frame({ ctx, t, mouse: m }) {
+      ctx.font = `14px ui-monospace, Menlo, monospace`;
+      for (const r of ripples) r.r += 8;
+      for (let i = ripples.length - 1; i >= 0; i--) if (ripples[i].r > Math.max(w, h)) ripples.splice(i, 1);
+
+      cols.forEach((c, i) => {
+        const x = i * colW + 4;
+        const near = m.active ? Math.max(0, 1 - Math.abs(x - m.x) / 140) : 0;
+        c.y += c.speed * (1 + near * 1.8);
+        if (c.y - c.chars.length * rowH > h) {
+          c.y = rand(-200, 0);
+          c.speed = rand(1.5, 4);
+          // now and then, a column carries a hidden message
+          c.msg = Math.random() < 0.06 ? pick(MESSAGES) : null;
+          if (c.msg) c.chars = [...c.msg].reverse().concat(Array.from({ length: 26 - c.msg.length }, () => pick(GLYPHS)));
+        }
+        if (!c.msg && Math.random() < 0.02 + near * 0.1) c.chars[Math.floor(Math.random() * c.chars.length)] = pick(GLYPHS);
+        c.chars.forEach((ch, j) => {
+          const y = c.y - j * rowH;
+          if (y < -rowH || y > h + rowH) return;
+          let bright = 0;
+          for (const r of ripples) {
+            const d = Math.hypot(x - r.x, y - r.y);
+            if (Math.abs(d - r.r) < 30) bright = Math.max(bright, 1 - Math.abs(d - r.r) / 30);
+          }
+          const isMsg = !!c.msg && j < c.msg.length;
+          const fade = 1 - j / c.chars.length;
+          ctx.fillStyle = j === 0 || bright > 0.3 || isMsg ? '#d6ffe4' : colors[0];
+          ctx.globalAlpha = Math.min(1, (j === 0 ? 0.7 : fade * 0.22) * (0.5 + near * 0.9) + bright * 0.8 + (isMsg ? 0.6 : 0));
+          ctx.fillText(bright > 0.5 ? pick(GLYPHS) : ch, x, y);
+        });
+      });
+
+      // block cursor following the mouse
+      if (m.active) {
+        ctx.globalAlpha = Math.sin(t * 6) > 0 ? 0.9 : 0.15;
+        ctx.fillStyle = colors[0];
+        ctx.fillRect(m.x + 10, m.y + 4, 9, 15);
+      }
+      // click popups typed out
+      ctx.font = `600 14px ui-monospace, Menlo, monospace`;
+      for (let i = popups.length - 1; i >= 0; i--) {
+        const p = popups[i];
+        p.shown = Math.min(p.text.length, p.shown + 0.6);
+        if (p.shown >= p.text.length) p.life -= 0.012;
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.fillStyle = 'rgba(2,10,4,0.85)';
+        const shown = p.text.slice(0, Math.floor(p.shown));
+        const tw = ctx.measureText(p.text).width;
+        ctx.fillRect(p.x - 6, p.y - 16, tw + 12, 24);
+        ctx.fillStyle = colors[0];
+        ctx.fillText(shown + (Math.sin(t * 8) > 0 ? '█' : ''), p.x, p.y);
+        if (p.life <= 0) popups.splice(i, 1);
+      }
+      ctx.globalAlpha = 1;
+    },
+  };
+}

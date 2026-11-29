@@ -10,6 +10,19 @@ export function Backdrop() {
     if (!ref.current) return;
     return startBackdrop(ref.current, theme.backdrop.kind, theme.backdrop.colors);
   }, [theme.id]);
+  // the scene is strongest at the top of a page and fades as you scroll into content
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    let raf = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => (el.style.opacity = String(Math.max(0.3, 1 - scrollY / (innerHeight * 0.9)))));
+    };
+    onScroll();
+    addEventListener('scroll', onScroll, { passive: true });
+    return () => removeEventListener('scroll', onScroll);
+  }, []);
   return (
     <>
       <div class="ambient" />

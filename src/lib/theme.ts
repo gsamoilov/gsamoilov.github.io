@@ -1,8 +1,8 @@
 /** Themes: colours (themes.css), the save point's look, the D20, and the animated background. */
 import { useEffect, useState } from 'preact/hooks';
 
-export type BackdropKind = 'embers' | 'bubbles' | 'fireflies' | 'stars' | 'snow' | 'rain';
-export type CrystalShape = 'octa' | 'hex' | 'geode' | 'icicle';
+export type BackdropKind = 'embers' | 'abyss' | 'space' | 'winter' | 'rain' | 'synthwave' | 'autumn' | 'cyberpunk';
+export type CrystalShape = 'octa' | 'hex' | 'geode' | 'icicle' | 'cube';
 export type ShardShape = 'octa' | 'sphere' | 'tetra' | 'cube';
 
 export interface CrystalLook {
@@ -31,37 +31,49 @@ export interface Theme {
 
 export const THEMES: Theme[] = [
   {
-    id: 'crimson', name: 'Crimson', blurb: 'Maroon, a garnet save point and drifting embers', swatch: ['#0b0406', '#a11d3b', '#d9445f'], metaColor: '#0b0406',
+    id: 'crimson', name: 'Crimson', blurb: 'Maroon. Embers, spark trails, hold to swirl', swatch: ['#0b0406', '#a11d3b', '#d9445f'], metaColor: '#0b0406',
     crystal: { shape: 'octa', shards: 'octa', body: 0x9e1730, emissive: 0x3a0010, core: '#ffc2cc', edge: 0xffb0bf, light: 0xd9445f, opacity: 0.93 },
     die: { body: 0x5c0f22, edge: 0xd9445f, num: '#ffd6de' },
     backdrop: { kind: 'embers', colors: ['#ff7a90', '#d9445f', '#a11d3b'] },
   },
   {
-    id: 'abyss', name: 'Abyss', blurb: 'Deep sea, a sapphire and rising bubbles', swatch: ['#030a10', '#1f8fd1', '#3fd6e8'], metaColor: '#030a10',
+    id: 'abyss', name: 'Abyss', blurb: 'Deep sea. Jellyfish, a fish school, an anglerfish', swatch: ['#030a10', '#1f8fd1', '#3fd6e8'], metaColor: '#030a10',
     crystal: { shape: 'octa', shards: 'sphere', body: 0x1f6fd1, emissive: 0x062040, core: '#c8f1ff', edge: 0xa8e6ff, light: 0x3fc8e6, opacity: 0.88 },
     die: { body: 0x0b2f55, edge: 0x3fc8e6, num: '#d6f6ff' },
-    backdrop: { kind: 'bubbles', colors: ['#7fe6ff', '#3fc8e6', '#1f8fd1'] },
+    backdrop: { kind: 'abyss', colors: ['#7fe6ff', '#3fc8e6', '#1f8fd1'] },
   },
   {
-    id: 'grove', name: 'Grove', blurb: 'Night forest, an emerald and fireflies', swatch: ['#040a06', '#2fae6a', '#8be8ad'], metaColor: '#040a06',
-    crystal: { shape: 'hex', shards: 'tetra', body: 0x1f9a55, emissive: 0x05301a, core: '#d6ffe4', edge: 0xb5ffd0, light: 0x57d68c, opacity: 0.9 },
-    die: { body: 0x0f4a26, edge: 0x57d68c, num: '#e0ffe9' },
-    backdrop: { kind: 'fireflies', colors: ['#f4ff9a', '#b6f5a0', '#57d68c'] },
-  },
-  {
-    id: 'void', name: 'Void', blurb: 'Deep space, an amethyst geode and stars', swatch: ['#07040f', '#8a5cf6', '#c9a6ff'], metaColor: '#07040f',
+    id: 'void', name: 'Void', blurb: 'Deep space. Constellations, supernovas, a UFO', swatch: ['#07040f', '#8a5cf6', '#c9a6ff'], metaColor: '#07040f',
     crystal: { shape: 'geode', shards: 'cube', body: 0x7b45e6, emissive: 0x1e0a4a, core: '#efe2ff', edge: 0xd9c2ff, light: 0xb18cff, opacity: 0.9 },
     die: { body: 0x2a1770, edge: 0xb18cff, num: '#f0e6ff' },
-    backdrop: { kind: 'stars', colors: ['#ffffff', '#d9c2ff', '#8a5cf6'] },
+    backdrop: { kind: 'space', colors: ['#ffffff', '#d9c2ff', '#8a5cf6'] },
   },
   {
-    id: 'frost', name: 'Frost', blurb: 'Winter night, an ice spike and snowfall', swatch: ['#070b12', '#6fa7e6', '#eef8ff'], metaColor: '#070b12',
+    id: 'frost', name: 'Frost', blurb: 'Winter forest. Aurora, snowy pines, snowballs', swatch: ['#070b12', '#6fa7e6', '#eef8ff'], metaColor: '#070b12',
     crystal: { shape: 'icicle', shards: 'octa', body: 0xcfe8ff, emissive: 0x0a2340, core: '#ffffff', edge: 0xffffff, light: 0xa9d6ff, opacity: 0.72 },
     die: { body: 0x2a4a75, edge: 0xa9d6ff, num: '#eef7ff' },
-    backdrop: { kind: 'snow', colors: ['#ffffff', '#d5e8ff'] },
+    backdrop: { kind: 'winter', colors: ['#ffffff', '#d5e8ff'] },
   },
   {
-    id: 'terminal', name: 'Terminal', blurb: 'Green on black, a wireframe and code rain', swatch: ['#020a04', '#1fcf5f', '#47ff86'], metaColor: '#020a04',
+    id: 'autumn', name: 'Autumn', blurb: 'Fall forest. Shake the trees, leaves, birds', swatch: ['#120a05', '#e8672a', '#ffb347'], metaColor: '#120a05',
+    crystal: { shape: 'hex', shards: 'tetra', body: 0xd2691e, emissive: 0x3a1200, core: '#ffe1a8', edge: 0xffc27a, light: 0xffa040, opacity: 0.9 },
+    die: { body: 0x6a2f12, edge: 0xffa040, num: '#ffe9cf' },
+    backdrop: { kind: 'autumn', colors: ['#e8672a', '#f2a03c', '#c0392b', '#d4a017'] },
+  },
+  {
+    id: 'synthwave', name: 'Synthwave', blurb: 'Outrun sunset. Neon grid, ripples, a night drive', swatch: ['#0d0221', '#a64dff', '#ff4fd8'], metaColor: '#0d0221',
+    crystal: { shape: 'octa', shards: 'cube', body: 0xff2bd6, emissive: 0x3a0040, core: '#7df9ff', edge: 0x7df9ff, light: 0xff2bd6, opacity: 0.88 },
+    die: { body: 0x3a0a5a, edge: 0xff4fd8, num: '#7df9ff' },
+    backdrop: { kind: 'synthwave', colors: ['#ff4fd8', '#a64dff', '#2de2ff'] },
+  },
+  {
+    id: 'cyberpunk', name: 'Cyberpunk', blurb: 'Neon city. Rain, flying cars, glitches', swatch: ['#07060d', '#00f0ff', '#f5e400'], metaColor: '#07060d',
+    crystal: { shape: 'cube', shards: 'cube', body: 0xf5e400, emissive: 0x2a2600, core: '#ff2a6d', edge: 0x00f0ff, light: 0x00f0ff, opacity: 0.7 },
+    die: { body: 0x14142e, edge: 0x00f0ff, num: '#f5e400' },
+    backdrop: { kind: 'cyberpunk', colors: ['#f5e400', '#00f0ff', '#ff2a6d'] },
+  },
+  {
+    id: 'terminal', name: 'Terminal', blurb: 'Green on black. Code rain, hidden messages', swatch: ['#020a04', '#1fcf5f', '#47ff86'], metaColor: '#020a04',
     crystal: { shape: 'octa', shards: 'cube', body: 0x02140a, emissive: 0x001a08, core: '#47ff86', edge: 0x47ff86, light: 0x47ff86, opacity: 0.35, wire: true },
     die: { body: 0x021a0a, edge: 0x47ff86, num: '#47ff86' },
     backdrop: { kind: 'rain', colors: ['#47ff86', '#1fcf5f'] },

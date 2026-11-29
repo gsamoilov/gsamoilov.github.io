@@ -19,6 +19,13 @@ function crystalGeometry(shape: CrystalLook['shape']): THREE.BufferGeometry {
   if (shape === 'hex' || shape === 'icicle') {
     return new THREE.LatheGeometry(PROFILES[shape].map(([r, h]) => new THREE.Vector2(r, h)), 6);
   }
+  if (shape === 'cube') {
+    // a data cube balanced on its corner
+    const g = new THREE.BoxGeometry(1.35, 1.35, 1.35);
+    g.rotateX(Math.atan(Math.SQRT1_2));
+    g.rotateZ(Math.PI / 4);
+    return g;
+  }
   if (shape === 'geode') {
     const g = new THREE.IcosahedronGeometry(1.15, 0);
     g.scale(1, 1.35, 1);

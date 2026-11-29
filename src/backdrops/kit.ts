@@ -1,0 +1,95 @@
+/** Shared pieces for the animated theme backgrounds. */
+
+export interface Mouse {
+  x: number;
+  y: number;
+  /** pointer velocity in px/frame, smoothed */
+  vx: number;
+  vy: number;
+  down: boolean;
+  active: boolean;
+  /** -0.5 … 0.5 across the screen, for parallax */
+  nx: number;
+  ny: number;
+}
+
+export interface Frame {
+  ctx: CanvasRenderingContext2D;
+  w: number;
+  h: number;
+  /** seconds since start */
+  t: number;
+  /** seconds since last frame (capped) */
+  dt: number;
+  mouse: Mouse;
+}
+
+export interface Effect {
+  resize(w: number, h: number): void;
+  frame(f: Frame): void;
+  click?(x: number, y: number, f: Frame): void;
+}
+
+export const rand = (a: number, b: number) => a + Math.random() * (b - a);
+export const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(Math.random() * xs.length)];
+export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+export const dist = (ax: number, ay: number, bx: number, by: number) => Math.hypot(ax - bx, ay - by);
+
+/** Simple particle with life, for sparks, leaves, snow puffs, bubbles… */
+export interface Bit {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number; // 1 → 0
+  decay: number;
+  r: number;
+  c: string;
+  rot: number;
+  vr: number;
+  kind: number;
+}
+export const bit = (o: Partial<Bit> & { x: number; y: number }): Bit => ({ vx: 0, vy: 0, life: 1, decay: 0.01, r: 2, c: '#fff', rot: 0, vr: 0, kind: 0, ...o });
+
+/** Advance and cull a list of bits; gravity in px/frame². */
+export function stepBits(bits: Bit[], gravity = 0, drag = 0.99): Bit[] {
+  for (const b of bits) {
+    b.vx *= drag;
+    b.vy = b.vy * drag + gravity;
+    b.x += b.vx;
+    b.y += b.vy;
+    b.rot += b.vr;
+    b.life -= b.decay;
+  }
+  return bits.filter((b) => b.life > 0);
+}
+
+/**
+ * A tree that sways when the pointer brushes past it, springs back, and reports how hard it was shaken
+ * (so the effect can shed snow/leaves).
+ */
+export class Swayer {
+  angle = 0;
+  vel = 0;
+  constructor(public x: number, public baseY: number, public height: number, public width: number, public seed = Math.random() * 100) {}
+  /** returns the shake impulse this frame (0 if untouched) */
+  update(m: Mouse, t: number): number {
+    let hit = 0;
+    if (m.active && Math.abs(m.x - this.x) < this.width * 0.6 && m.y > this.baseY - this.height && m.y < this.baseY) {
+      const push = clamp(m.vx * 0.004, -0.06, 0.06);
+      if (Math.abs(push) > 0.004) {
+        this.vel += push;
+        hit = Math.abs(push);
+      }
+    }
+    // gentle idle breeze + spring back
+    const breeze = Math.sin(t * 0.9 + this.seed) * 0.004;
+    this.vel += (-this.angle * 0.05) + breeze * 0.05;
+    this.vel *= 0.92;
+    this.angle += this.vel;
+    return hit;
+  }
+}
+
+/** Fade-in alpha for scenery layers so busy art stays behind the content. */
+export const SCENERY_ALPHA = 0.85;
