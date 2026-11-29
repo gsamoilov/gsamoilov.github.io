@@ -8,6 +8,7 @@
  *   igdb   { id }               one game's details from IGDB
  *   landing { appid | igdbId }   game landing page: description, reviews, scores, media, DLC, similar
  *   charts { kind }             Steam most played: kind 'popular' (by rank) or 'trending' (climbers + new)
+ *   logo   { appid | name }      transparent game logo from SteamGridDB (null if none)
  *   wiki   { api, params }      MediaWiki proxy, only for wikis on the Indie Wiki Buddy list (used when a wiki blocks direct browser requests)
  * Signed-in actions (Authorization: Bearer <user session>):
  *   me     { appid }            my playtime + achievements (with global rarity)
@@ -32,6 +33,7 @@ import { xboxAchievements, xboxLibrary, xboxLinkStart, xboxLinkVerify } from './
 import { friendsNow, friendsOnSite, prices, profileStats } from './profile.ts';
 import { igdbGame, popular, searchGames, trending } from './catalog.ts';
 import { igdbLanding, steamLanding } from './landing.ts';
+import { logo } from './logos.ts';
 
 // ---------- router ----------
 
@@ -67,6 +69,8 @@ Deno.serve(async (req) => {
       }
       case 'charts':
         return json(req, body.kind === 'trending' ? await trending(db) : await popular(db));
+      case 'logo':
+        return json(req, await logo(db, body.appid ? { appid: appidOf(body.appid) } : { name: String(body.name ?? '') }));
       case 'wiki':
         return json(req, await wiki(db, String(body.api ?? ''), body.params));
       case 'me': {

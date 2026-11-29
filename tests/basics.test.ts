@@ -36,3 +36,13 @@ describe('slider glide', () => {
     expect(glideMs(-200)).toBe(glideMs(200));
   });
 });
+
+import { opaqueBounds } from '../src/lib/trimImage';
+describe('logo trimming', () => {
+  it('finds the visible box inside transparent padding', () => {
+    const w = 10, h = 6, d = new Uint8ClampedArray(w * h * 4);
+    for (const [x, y] of [[3, 2], [6, 3], [4, 4]]) d[(y * w + x) * 4 + 3] = 255;
+    expect(opaqueBounds(d, w, h)).toEqual({ x: 3, y: 2, w: 4, h: 3 });
+    expect(opaqueBounds(new Uint8ClampedArray(w * h * 4), w, h)).toBeNull();
+  });
+});

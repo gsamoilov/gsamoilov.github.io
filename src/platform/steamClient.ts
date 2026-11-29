@@ -105,6 +105,9 @@ function once<T>(key: string, f: () => Promise<T>): Promise<T> {
   return p;
 }
 
+/** A transparent game logo from SteamGridDB (by Steam appid, or by name for non-Steam games). */
+export const getLogo = (q: { appid?: number; name?: string }) =>
+  once(`logo:${q.appid ?? q.name}`, () => callSteam<{ url: string | null }>('logo', q.appid ? { appid: q.appid } : { name: q.name }).then((r) => r?.url ?? null));
 export const getGame = (appid: number) => once(`game:${appid}`, () => callSteam<SteamGame>('game', { appid }));
 export const getNews = (appid: number) => once(`news:${appid}`, () => callSteam<SteamNewsItem[]>('news', { appid }));
 export const getMyStats = (appid: number, userId: string) =>

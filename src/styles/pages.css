@@ -514,8 +514,10 @@
 
 /* game logo in place of the title */
 .game-logo { margin: 6px 0 14px !important; line-height: 0; }
-.game-logo img { max-width: min(420px, 100%); max-height: 130px; width: auto; height: auto; object-fit: contain; object-position: left center; filter: drop-shadow(0 6px 18px rgba(0,0,0,.6)); }
-@media (max-width: 639px) { .game-logo img { max-height: 80px; } }
+.game-logo img { max-width: min(440px, 100%); max-height: 120px; width: auto; height: auto; object-fit: contain; object-position: left center; filter: drop-shadow(0 6px 18px rgba(0,0,0,.6)); }
+@media (max-width: 639px) { .game-logo img { max-height: 76px; } }
+.game-logo-skel { display: inline-block; width: min(320px, 70%); height: 72px; border-radius: 10px; }
+@media (max-width: 639px) { .game-logo-skel { height: 52px; } }
 
 /* about: summary + chips on the left, fact cards on the right */
 .about { display: grid; gap: 20px; }

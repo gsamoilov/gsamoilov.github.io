@@ -1,20 +1,48 @@
 import { useEffect, useState } from 'preact/hooks';
+import { trimmedLogo } from '../lib/trimImage';
+import { getLogo } from '../platform/steamClient';
 
-const logoUrls = (appid: number) => [
+const steamLogoUrls = (appid: number) => [
   `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${appid}/logo.png`,
   `https://cdn.akamai.steamstatic.com/steam/apps/${appid}/logo.png`,
 ];
 
-/** The game's own logo (Steam's transparent library logo) in place of the title; falls back to text. */
+/** Tries an image URL: resolves the URL if it loads, null if not. */
+const loads = (url: string) =>
+  new Promise<string | null>((res) => {
+    const i = new Image();
+    i.onload = () => res(url);
+    i.onerror = () => res(null);
+    i.src = url;
+  });
+
+/**
+ * The game's own logo in place of the title, trimmed to its visible part so every logo sits the same size.
+ * Steam's library logo first, then SteamGridDB (also for non-Steam games, by name), then plain text.
+ */
 export function GameTitle({ appid, name }: { appid: number | null; name: string }) {
-  const urls = appid ? logoUrls(appid) : [];
-  const [i, setI] = useState(0);
-  useEffect(() => setI(0), [appid]);
+  const [src, setSrc] = useState<string | null | undefined>(undefined); // undefined = still looking
+  useEffect(() => {
+    if (!name) return;
+    let live = true;
+    setSrc(undefined);
+    (async () => {
+      let found: string | null = null;
+      for (const u of appid ? steamLogoUrls(appid) : []) if ((found = await loads(u))) break;
+      if (!found) found = await getLogo(appid ? { appid } : { name }).catch(() => null);
+      if (!found) return live && setSrc(null);
+      const trimmed = await trimmedLogo(found);
+      if (live) setSrc(trimmed ?? found);
+    })();
+    return () => void (live = false);
+  }, [appid, name]);
+
   if (!name) return <h1><span class="skel" style={{ display: 'inline-block', width: '8ch', height: '1em' }} /></h1>;
-  if (i >= urls.length) return <h1>{name}</h1>;
+  if (src === null) return <h1>{name}</h1>;
+  if (src === undefined) return <h1 class="game-logo is-loading" aria-label={name}><span class="skel game-logo-skel" /></h1>;
   return (
     <h1 class="game-logo">
-      <img src={urls[i]} alt={name} onError={() => setI(i + 1)} />
+      <img src={src} alt={name} />
     </h1>
   );
 }
