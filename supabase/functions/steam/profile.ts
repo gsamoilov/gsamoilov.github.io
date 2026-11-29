@@ -262,6 +262,8 @@ export async function prices(db: Db, appids: number[]): Promise<PriceInfo[]> {
 
 export interface SiteFriend {
   steamid: string;
+  /** they left their samoilov page public (link to /u/<steamid>) */
+  publicPage: boolean;
   name: string;
   avatar: string;
   profileUrl: string;
@@ -275,9 +277,13 @@ export async function friendsOnSite(db: Db, steamid: string): Promise<{ state: '
   const list = await cached(db, `friendlist:${steamid}`, HOUR, async () => ({ private: false, ids: [] as string[] }));
   if (!list.ids.length) return { state: 'ok', friends: [] };
   const members = new Set<string>();
+  const pages = new Map<string, boolean>();
   for (let i = 0; i < list.ids.length; i += 200) {
-    const { data } = await db.from('profiles').select('steamid').in('steamid', list.ids.slice(i, i + 200));
-    for (const r of data ?? []) members.add(String(r.steamid));
+    const { data } = await db.from('profiles').select('steamid, public_page').in('steamid', list.ids.slice(i, i + 200));
+    for (const r of data ?? []) {
+      members.add(String(r.steamid));
+      pages.set(String(r.steamid), r.public_page !== false);
+    }
   }
   if (!members.size) return { state: 'ok', friends: [] };
   const summaries = await getPlayerSummaries([...members].slice(0, 100));
@@ -286,6 +292,7 @@ export async function friendsOnSite(db: Db, steamid: string): Promise<{ state: '
     friends: summaries
       .map((p) => ({
         steamid: p.steamid,
+        publicPage: pages.get(p.steamid) ?? false,
         name: p.personaname,
         avatar: p.avatarfull,
         profileUrl: p.profileurl,

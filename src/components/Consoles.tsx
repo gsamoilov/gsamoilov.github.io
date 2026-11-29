@@ -37,7 +37,9 @@ function LinkFlow({ platform, userId }: { platform: ConsolePlatform; userId: str
     setBusy(true);
     setErr(null);
     try {
-      setStep(await linkStart(platform, handle));
+      const r = await linkStart(platform, handle);
+      if (r.linked) await reloadLinked(userId); // Xbox: linked straight away
+      else if (r.code) setStep({ code: r.code, handle: r.handle });
     } catch (x) {
       setErr((x as Error).message);
     }
@@ -61,6 +63,7 @@ function LinkFlow({ platform, userId }: { platform: ConsolePlatform; userId: str
         <label class="sr-only" for={`h-${platform}`}>{platform === 'psn' ? 'PSN Online ID' : 'Gamertag'}</label>
         <input id={`h-${platform}`} class="text-input" placeholder={platform === 'psn' ? 'Your PSN Online ID' : 'Your Xbox gamertag'} value={handle} onInput={(e) => setHandle((e.target as HTMLInputElement).value)} autocomplete="off" />
         <button class="btn btn-ghost btn-sm" disabled={busy || handle.trim().length < 1}>{busy ? 'Looking…' : `Link ${label}`}</button>
+        {platform === 'xbox' && <p class="muted small">No code needed: we link the gamertag you type. It shows as “unverified”, since anyone could type any gamertag; it only shows what Xbox already makes public.</p>}
         {err && <p class="form-err">{err}</p>}
       </form>
     );
@@ -127,6 +130,7 @@ export function LinkedAccounts({ userId }: { userId: string }) {
               {acc && (
                 <>
                   <span class="pill pill-good">{acc.handle}</span>
+                  {acc.verified === false && <span class="pill pill-warn" title="Linked by gamertag, without proof that it's yours">unverified</span>}
                   <button class="btn btn-ghost btn-sm" onClick={() => unlink(userId, p)}>Unlink</button>
                 </>
               )}

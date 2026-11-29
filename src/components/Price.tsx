@@ -3,18 +3,21 @@ import { useAsync } from '../lib/useAsync';
 import { getPrices, type PriceInfo } from '../platform/steamClient';
 import { setWatched, useWatchlist } from '../lib/watchlist';
 import { IconTag } from './Icons';
+import { useMoney } from '../lib/currency';
+import { CurrencyPicker } from './CurrencyPicker';
 
 export const usd = (n: number) => (n === 0 ? 'Free' : `$${n.toFixed(2)}`);
 
 export function PriceSummary({ p }: { p: PriceInfo }) {
+  const money = useMoney();
   if (!p?.best) return <span class="muted">No current deals tracked</span>;
   return (
     <>
       <a class="price-best" href={p.best.url} target="_blank" rel="noopener sponsored">
-        <b>{usd(p.best.price)}</b> at {p.best.store}
+        <b>{money(p.best.price)}</b> at {p.best.store}
         {p.best.savings > 0 && <span class="price-cut">-{p.best.savings}%</span>}
       </a>
-      {p.lowestEver && <span class="muted"> · lowest ever {usd(p.lowestEver.price)}</span>}
+      {p.lowestEver && <span class="muted"> · lowest ever {money(p.lowestEver.price)}</span>}
     </>
   );
 }
@@ -37,6 +40,7 @@ export function PriceLine({ appid, name, userId, isFree = false }: { appid: numb
       ) : (
         <span class="skel" style={{ width: '14ch', height: '1em' }} />
       )}
+      {!isFree && <CurrencyPicker />}
       {userId && !isFree && (
         <button
           class="btn btn-ghost btn-sm"

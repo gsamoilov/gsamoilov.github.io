@@ -25,6 +25,16 @@ export function SearchPage() {
       <GameSearch key={q} initial={q} />
       {res.status === 'loading' && <div class="poster-grid">{[0, 1, 2, 3, 4, 5].map(() => <div class="poster skel" />)}</div>}
       {res.status === 'error' && <p class="muted">{res.error}</p>}
+      {res.status === 'ok' && !!res.data.people?.length && (
+        <section class="people-results">
+          <h2 class="sub-head">People on samoilov</h2>
+          <ul class="friend-list">
+            {res.data.people.map((p) => (
+              <li class="friend"><a href={`/u/${p.steamid}`}><img src={p.avatar} alt="" width={32} height={32} loading="lazy" /><span class="friend-name">{p.name}</span></a></li>
+            ))}
+          </ul>
+        </section>
+      )}
       {res.status === 'ok' && (
         res.data.results.length ? (
           <>

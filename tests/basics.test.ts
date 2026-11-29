@@ -46,3 +46,14 @@ describe('logo trimming', () => {
     expect(opaqueBounds(new Uint8ClampedArray(w * h * 4), w, h)).toBeNull();
   });
 });
+
+import { formatMoney } from '../src/lib/currency';
+describe('prices in your currency', () => {
+  it('keeps dollars exact and marks conversions as approximate', () => {
+    expect(formatMoney(9.99, 'USD', 1)).toBe('$9.99');
+    expect(formatMoney(0, 'EUR', 0.9)).toBe('Free');
+    expect(formatMoney(10, 'EUR', 0.9, 'en-US')).toBe('≈ €9.00');
+    expect(formatMoney(10, 'JPY', 159.5, 'en-US')).toBe('≈ ¥1,595');
+    expect(formatMoney(10, 'EUR', undefined)).toBe('$10.00'); // rates not loaded yet
+  });
+});

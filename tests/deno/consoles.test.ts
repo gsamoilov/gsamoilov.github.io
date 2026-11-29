@@ -1,7 +1,7 @@
 // Run: deno test tests/deno/ — PlayStation (psn-api) and Xbox (OpenXBL) logic against canned responses
 import { assertEquals, assertRejects } from 'jsr:@std/assert@1';
 import { isoDurationMinutes, normName, psnLibrary, psnLinkStart, psnLinkVerify } from '../../supabase/functions/steam/psn.ts';
-import { xboxLibrary, xboxLinkStart, xboxLinkVerify, XBL_HOURLY_BUDGET } from '../../supabase/functions/steam/xbox.ts';
+import { xboxLibrary, xboxLinkStart, XBL_HOURLY_BUDGET } from '../../supabase/functions/steam/xbox.ts';
 import { HttpError } from '../../supabase/functions/steam/logic.ts';
 
 const UID = 'user-1';
@@ -112,24 +112,24 @@ Deno.test('PSN library: unlinked and fully private', async () => {
   assertEquals(await psnLibrary(db, UID), { state: 'private', handle: 'GregPS' });
 });
 
-Deno.test('Xbox link + library via OpenXBL, with the API key header', async () => {
+Deno.test('Xbox: links by gamertag right away (unverified) + library via OpenXBL, with the API key header', async () => {
   Deno.env.set('OPENXBL_API_KEY', 'xbl-key');
   const db = fakeDb();
-  let bio = '';
   const seen: Headers[] = [];
   globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
     seen.push(new Headers(init?.headers));
     const ok = (b: unknown) => new Response(JSON.stringify(b), { status: 200 });
     if (url.endsWith('/search/Greg%20X')) return ok({ people: [{ xuid: '2533', gamertag: 'Greg X', displayPicRaw: 'x.png' }] });
-    if (url.endsWith('/account/2533')) return ok({ profileUsers: [{ id: '2533', settings: [{ id: 'Gamertag', value: 'Greg X' }, { id: 'Bio', value: bio }] }] });
     if (url.endsWith('/achievements/player/2533')) return ok({ titles: [{ titleId: '1234', name: 'Halo Infinite', displayImage: 'h.png', devices: ['XboxSeries', 'PC'], achievement: { currentAchievements: 30, totalAchievements: 119, progressPercentage: 25 }, titleHistory: { lastTimePlayed: '2026-11-25T00:00:00Z' } }] });
     return new Response('{}', { status: 404 });
   }) as typeof fetch;
   const s = await xboxLinkStart(db, UID, 'Greg X');
-  await assertRejects(() => xboxLinkVerify(db, UID), HttpError, 'Didn’t find');
-  bio = `hi ${s.code}`;
-  assertEquals((await xboxLinkVerify(db, UID)).handle, 'Greg X');
+  assertEquals([s.linked, s.handle, s.verified], [true, 'Greg X', false]);
+  assertEquals(db.tables.linked_accounts.map((r: any) => [r.user_id, r.account_id, r.verified]), [[UID, '2533', false]]);
+  // someone else claiming the same gamertag doesn't remove the first link
+  await xboxLinkStart(db, 'user-2', 'Greg X');
+  assertEquals(db.tables.linked_accounts.length, 2);
   const lib = await xboxLibrary(db, UID);
   if (lib.state !== 'ok') throw new Error('expected ok');
   assertEquals(lib.games.map((g) => [g.name, g.platform, g.minutes, g.trophies?.earned, g.trophies?.total]), [['Halo Infinite', 'Xbox Series', null, 30, 119]]);

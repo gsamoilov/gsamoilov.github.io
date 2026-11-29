@@ -92,19 +92,33 @@ export function applyTheme(t: Theme) {
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t.metaColor);
 }
 
+/** Someone's public page shows in the theme they chose, without changing yours. null = back to yours. */
+let preview: Theme | null = null;
+const shown = () => preview ?? current;
+
 export function setTheme(id: string) {
   current = themeById(id);
+  preview = null; // picking a theme yourself ends any preview
   localStorage.setItem(KEY, current.id);
   applyTheme(current);
   listeners.forEach((l) => l(current));
 }
 
-export const getTheme = () => current;
+export function previewTheme(id: string | null) {
+  const next = id ? themeById(id) : null;
+  if ((next?.id ?? null) === (preview?.id ?? null)) return;
+  preview = next;
+  applyTheme(shown());
+  listeners.forEach((l) => l(shown()));
+}
+
+export const getTheme = () => shown();
 
 export function useTheme(): Theme {
-  const [t, set] = useState(current);
+  const [t, set] = useState(shown());
   useEffect(() => {
     listeners.add(set);
+    set(shown()); // it may have changed between render and subscribing (e.g. leaving a public page)
     return () => void listeners.delete(set);
   }, []);
   return t;

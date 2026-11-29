@@ -14,6 +14,7 @@ import { ChartPage, IgdbCompanionPage, SearchPage } from './pages/Browse';
 import { IgdbLandingPage, SteamLandingPage } from './pages/Landing';
 import { NotFound } from './pages/NotFound';
 import { AuthSteam } from './pages/AuthSteam';
+import { PublicProfilePage } from './pages/PublicProfile';
 
 function App() {
   return (
@@ -32,6 +33,7 @@ function App() {
           <Route path="/popular" component={() => <ChartPage kind="popular" />} />
           <Route path="/playing" component={Playing} />
           <Route path="/profile" component={Profile} />
+          <Route path="/u/:steamid" component={PublicProfilePage} />
           <Route path="/about" component={About} />
           <Route path="/auth/steam" component={AuthSteam} />
           <Route default component={NotFound} />

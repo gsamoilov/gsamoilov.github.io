@@ -123,10 +123,17 @@ export function SiteFriends({ userId }: { userId: string }) {
     <ul class="friend-list">
       {r.data.friends.map((f) => (
         <li class="friend">
-          <a href={f.profileUrl} target="_blank" rel="noopener">
-            <img src={f.avatar} alt="" width={32} height={32} loading="lazy" />
-            <span class="friend-name">{f.name}</span>
-          </a>
+          {f.publicPage !== false ? (
+            <a href={`/u/${f.steamid}`} title={`${f.name}'s samoilov page`}>
+              <img src={f.avatar} alt="" width={32} height={32} loading="lazy" />
+              <span class="friend-name">{f.name}</span>
+            </a>
+          ) : (
+            <a href={f.profileUrl} target="_blank" rel="noopener" title="Steam profile (their samoilov page is private)">
+              <img src={f.avatar} alt="" width={32} height={32} loading="lazy" />
+              <span class="friend-name">{f.name}</span>
+            </a>
+          )}
           {f.inGame ? (
             <a class="friend-game" href={`/game/${f.inGame.appid}`}>▶ {f.inGame.game || `App ${f.inGame.appid}`}</a>
           ) : (

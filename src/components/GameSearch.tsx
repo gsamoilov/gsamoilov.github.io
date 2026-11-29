@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { useLocation } from 'preact-iso';
-import { hitHref, searchGames, type SearchHit } from '../platform/steamClient';
+import { hitHref, searchGames, type Person, type SearchHit } from '../platform/steamClient';
 import { authEnabled } from '../config';
 import { IconSearch } from './Icons';
 
@@ -20,6 +20,7 @@ export function HitMeta({ h }: { h: SearchHit }) {
 export function GameSearch({ initial = '', id = 'game-q', compact = false, autoFocus = false, onPick }: { initial?: string; id?: string; compact?: boolean; autoFocus?: boolean; onPick?: () => void }) {
   const [q, setQ] = useState(initial);
   const [hits, setHits] = useState<SearchHit[] | null>(null);
+  const [people, setPeople] = useState<Person[]>([]);
   const [corrected, setCorrected] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
@@ -28,13 +29,17 @@ export function GameSearch({ initial = '', id = 'game-q', compact = false, autoF
   useEffect(() => {
     const t = q.trim();
     setErr(null);
-    if (t.length < 2) return setHits(null);
+    if (t.length < 2) {
+      setPeople([]);
+      return setHits(null);
+    }
     let live = true;
     const timer = setTimeout(() => {
       searchGames(t).then(
         (r) => {
           if (!live) return;
           setHits(r.results);
+          setPeople(r.people ?? []);
           setCorrected(r.correctedTo ?? null);
         },
         (e: Error) => live && setErr(e.message),
@@ -70,6 +75,16 @@ export function GameSearch({ initial = '', id = 'game-q', compact = false, autoF
           {err && <li class="muted">{err}</li>}
           {corrected && hits && hits.length > 0 && <li class="muted did-you-mean">Showing results for <b>{corrected}</b></li>}
           {hits?.length === 0 && <li class="muted">No games match “{q.trim()}”.</li>}
+          {people.length > 0 && <li class="hits-label">People on samoilov</li>}
+          {people.slice(0, 3).map((p) => (
+            <li>
+              <a href={`/u/${p.steamid}`} onClick={() => onPick?.()}>
+                <span class="hit-avatar">{p.avatar && <img src={p.avatar} alt="" width={40} height={40} loading="lazy" />}</span>
+                <span class="hit-text"><span>{p.name}</span><span class="hit-meta">Profile</span></span>
+              </a>
+            </li>
+          ))}
+          {people.length > 0 && hits && hits.length > 0 && <li class="hits-label">Games</li>}
           {hits?.slice(0, 8).map((h) => (
             <li>
               <a href={hitHref(h)} onClick={() => onPick?.()}>

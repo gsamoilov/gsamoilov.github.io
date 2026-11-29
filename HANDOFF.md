@@ -36,7 +36,8 @@ Name stays **samoilov** (owner's surname; domain is samoilov.org).
 - GitHub variables: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_PROJECT_REF`.
 - GitHub secrets: `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `CRON_SECRET`.
 - Supabase Edge Function secrets: `STEAM_API_KEY`, `CRON_SECRET`, `IGDB_CLIENT_ID`, `IGDB_CLIENT_SECRET`,
-  `PSN_NPSSO` (token of a dedicated PlayStation account; renew ~every 2 months), `OPENXBL_API_KEY`.
+  `PSN_NPSSO` (token of a dedicated PlayStation account; renew ~every 2 months), `OPENXBL_API_KEY`,
+  `STEAMGRIDDB_API_KEY` (logos for non-Steam games / Steam fallback).
 
 ## Key decisions and why
 - Steam login = OpenID 2.0 verified in `steam-auth`; Supabase session minted via generateLink + verifyOtp.
@@ -47,25 +48,40 @@ Name stays **samoilov** (owner's surname; domain is samoilov.org).
   "Family game" label requires evidence (recent play or unlocked achievements).
 - PlayStation: unofficial psn-api with ONE site token (owner's spare account); users link their PSN name and prove
   ownership with a code in "About me". Hours for PS4/PS5 only. Users need privacy "Anyone" for trophies/games.
-- Xbox: OpenXBL personal key (free tier 150 req/h; budgeted at 140/h, cached 2 h). Link by gamertag + code in bio.
-  No hours from this API. Owner couldn't test Xbox linking (his account had no bio field) — unresolved.
+- Xbox: OpenXBL personal key (free tier 150 req/h; budgeted at 140/h, cached 2 h). Linked by gamertag alone, marked
+  **unverified** (owner's account had no bio field, so the code proof was dropped). Several users may claim the same
+  gamertag, so a fake claim never blocks the real owner; it only shows what Xbox makes public. No hours from this API.
 - Search: IGDB (all platforms) + "name contains" query, re-ranked by popularity, typo correction from a weekly
   vocabulary, DLC/bundles/mods hidden (they show on the game's landing page instead).
-- Prices: CheapShark (free, USD only). SteamDB has no API (and asks not to be scraped) — rejected.
+- Prices: CheapShark (free, USD only). SteamDB has no API (and asks not to be scraped) — rejected. Other currencies:
+  converted with daily ECB rates (frankfurter.dev, `rates` action) and shown with "≈"; the choice is saved in
+  `profiles.currency`. Free games say "Free to play".
+- Public profiles: `/u/<steamid>`, on by default (`profiles.public_page`), shown in the owner's chosen
+  `profiles.page_theme` (visitors' own theme comes back when they leave). Found by Steam name in search
+  (`people` in the search response). "Friends on samoilov" links there.
+- Logos: Steam's library logo, else SteamGridDB; transparent margins trimmed in the browser (`src/lib/trimImage.ts`).
+- Theme switching keeps one WebGL renderer per 3D object (`stage.rebuild`), and backgrounds are preloaded, so
+  switching doesn't lag. Cyberpunk cube glitches when spun faster than `GLITCH_SPIN` (src/three/saveCrystal.ts).
 - Wikis: Indie Wiki Buddy list (MIT) → independent wiki; Fandom only as a link with a warning.
 - Each game has two pages: landing `/game/<appid>` (`/g/<igdbId>` for non-Steam) and companion `.../play`.
 
 ## Done (high level)
 Phases 1–6: site, Steam login, companion page, Playing/Now playing, profile (stats card, friends, price watch),
 search/trending/popular, PSN/Xbox linking, landing pages, themes, save point, D20, favicon.
+Polish round (Nov 29): theme icons in the menu, notes strip + friends pill on the companion, eased slider snapping,
+home hero reveal, background tweaks per theme, logo trimming + SteamGridDB, public profiles, people search,
+currency picker, unverified Xbox linking.
 
-## Open to-dos (as of the themes/companion overhaul)
-- Remind owner about **SteamGridDB** (logos for non-Steam games; free API key, ~2 min setup) — done in chat, awaiting answer.
-- Xbox linking: owner's Xbox account had no bio field → consider Location field or unverified linking.
-- Bug list reported to owner (see chat); fix the ones they pick:
-  pages crash on malformed API data (profile stats, friends), free games show "No price info", data never
-  refreshes within a session (memo cache), lightbox doesn't lock page scroll, background click effects also fire on
-  buttons/links, notes are shared across platforms (by design?).
+## Open to-dos
+- Owner to test: Xbox one-step linking, public page + theme, people search, currency picker, notes strip,
+  friends pill, home hero reveal, logo trimming (Cyberpunk/Phasmophobia should look bigger now).
+- Data never refreshes within a session (memo cache in steamClient) — reported, not changed.
+
+## Local dev notes
+- Deno isn't preinstalled in fresh cloud sessions: `curl -fsSL https://deno.land/install.sh | sh -s -- -y`, then
+  `~/.deno/bin/deno test --allow-env --allow-read --config tests/deno/deno.json tests/deno/`.
+- To see backend-dependent pages locally, run Vite with fake `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY` and
+  intercept `**/functions/v1/steam` in Playwright with canned JSON.
 
 ## Themes (current)
 Crimson (default, maroon), Abyss, Void, Frost (winter forest), Autumn, Synthwave, Cyberpunk, Terminal.

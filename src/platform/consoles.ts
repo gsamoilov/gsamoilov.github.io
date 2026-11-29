@@ -36,10 +36,12 @@ export interface LinkedAccount {
   handle: string;
   avatar_url: string;
   linked_at: string;
+  /** false for Xbox links made by gamertag alone (no ownership proof) */
+  verified?: boolean;
 }
 
 export const linkStart = (platform: ConsolePlatform, handle: string) =>
-  callSteam<{ code: string; handle: string; avatar: string }>('link-start', { platform, handle });
+  callSteam<{ code?: string; linked?: boolean; handle: string; avatar: string }>('link-start', { platform, handle });
 export const linkVerify = (platform: ConsolePlatform) => callSteam<{ linked: boolean; handle: string }>('link-verify', { platform });
 
 const libMemo = new Map<string, Promise<ConsoleLibrary>>();
@@ -76,7 +78,7 @@ const emit = (s: Partial<State>) => {
 export async function reloadLinked(userId: string) {
   if (!supabase) return;
   emit({ status: 'loading', userId });
-  const { data } = await supabase.from('linked_accounts').select('platform, handle, avatar_url, linked_at');
+  const { data } = await supabase.from('linked_accounts').select('*');
   if (state.userId === userId) emit({ status: 'ok', accounts: (data ?? []) as LinkedAccount[] });
 }
 export async function unlink(userId: string, platform: ConsolePlatform) {

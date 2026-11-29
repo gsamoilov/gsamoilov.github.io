@@ -10,6 +10,26 @@ export interface Profile {
   avatar_url: string;
   profile_url: string;
   public_profile: boolean;
+  /** samoilov.org/u/<steamid> is visible to others (default on) */
+  public_page?: boolean;
+  /** theme that page shows in */
+  page_theme?: string;
+  /** ISO code for showing prices, e.g. EUR */
+  currency?: string;
+}
+
+/** Change your own page/currency settings (RLS + column grants allow only these three columns). */
+export async function updateMySettings(patch: Partial<Pick<Profile, 'public_page' | 'page_theme' | 'currency'>>): Promise<boolean> {
+  const uid = state.session?.user.id;
+  if (!supabase || !uid || !state.profile) return false;
+  const prev = state.profile;
+  emit({ profile: { ...prev, ...patch } }); // optimistic
+  const { error } = await supabase.from('profiles').update(patch).eq('id', uid);
+  if (error) {
+    emit({ profile: prev });
+    return false;
+  }
+  return true;
 }
 
 export interface AuthState {

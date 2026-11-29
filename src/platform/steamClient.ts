@@ -105,6 +105,15 @@ function once<T>(key: string, f: () => Promise<T>): Promise<T> {
   return p;
 }
 
+export interface PublicProfile extends Person {
+  theme: string;
+  profileUrl: string;
+  stats: ProfileStats | null;
+  recent: { appid: number; name: string; minutes2Weeks: number }[];
+  consoles: { platform: 'psn' | 'xbox'; handle: string; verified: boolean }[];
+}
+export const getPublicProfile = (steamid: string) => once(`pub:${steamid}`, () => callSteam<PublicProfile>('public-profile', { steamid }));
+
 /** A transparent game logo from SteamGridDB (by Steam appid, or by name for non-Steam games). */
 export const getLogo = (q: { appid?: number; name?: string }) =>
   once(`logo:${q.appid ?? q.name}`, () => callSteam<{ url: string | null }>('logo', q.appid ? { appid: q.appid } : { name: q.name }).then((r) => r?.url ?? null));
@@ -112,8 +121,11 @@ export const getGame = (appid: number) => once(`game:${appid}`, () => callSteam<
 export const getNews = (appid: number) => once(`news:${appid}`, () => callSteam<SteamNewsItem[]>('news', { appid }));
 export const getMyStats = (appid: number, userId: string) =>
   once(`me:${userId}:${appid}`, () => callSteam<MyGameStats>('me', { appid }));
+export interface Person { steamid: string; name: string; avatar: string }
 export interface SearchResponse {
   results: SearchHit[];
+  /** samoilov users with public pages whose Steam name matches */
+  people?: Person[];
   /** set when the server fixed a typo, e.g. "witchr" -> "witcher" */
   correctedTo?: string;
 }
@@ -215,6 +227,7 @@ export const getLanding = (by: { appid: number } | { igdbId: number }) =>
 
 export interface SiteFriend {
   steamid: string;
+  publicPage?: boolean;
   name: string;
   avatar: string;
   profileUrl: string;

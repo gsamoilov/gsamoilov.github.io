@@ -4,7 +4,9 @@
  * Public actions (no sign-in needed):
  *   game   { appid }            store details + live player count
  *   news   { appid }            latest announcements / patch notes
- *   search { term }             game search across all platforms (IGDB; Steam store search if IGDB isn't set up)
+ *   search { term }             game search across all platforms (IGDB; Steam store search if IGDB isn't set up),
+ *                               plus `people`: samoilov users with public pages whose Steam name matches
+ *   public-profile { steamid }  someone's public page (stats, recent games, linked consoles), if they made it public
  *   igdb   { id }               one game's details from IGDB
  *   landing { appid | igdbId }   game landing page: description, reviews, scores, media, DLC, similar
  *   charts { kind }             Steam most played: kind 'popular' (by rank) or 'trending' (climbers + new)
@@ -16,12 +18,13 @@
  *   profile { refresh? }        my overall stats (playtime, completion, rarest achievements)
  *   site-friends {}             Steam friends who also signed in to samoilov
  *   friends { appid? }          friends in a game right now (optionally only this game)
- *   link-start { platform, handle }   PSN/Xbox: get a code to put in About me / bio
- *   link-verify { platform }          PSN/Xbox: check the code and link the account
+ *   link-start { platform, handle }   PSN: get a code to put in About me. Xbox: links right away (unverified)
+ *   link-verify { platform }          PSN: check the code and link the account
  *   console-library { platform }      PSN/Xbox: games with hours (PSN) and trophy/achievement progress
  *   console-achievements { platform, ref, service? }  trophies/achievements for one title
  * Public:
  *   prices { appids[] }         current deals via CheapShark (USD)
+ *   rates  {}                   USD exchange rates (ECB via frankfurter.dev) for showing prices in your currency
  *
  * Every Steam response is cached in public.steam_cache. The Steam Web API key never leaves this function.
  */
@@ -29,11 +32,13 @@ import { adminClient } from '../_shared/clients.ts';
 import { corsHeaders, json } from '../_shared/http.ts';
 import { appidOf, game, HttpError, me, news, recent, steamidFor, userIdFor, wiki } from './logic.ts';
 import { psnLibrary, psnLinkStart, psnLinkVerify, psnTrophies } from './psn.ts';
-import { xboxAchievements, xboxLibrary, xboxLinkStart, xboxLinkVerify } from './xbox.ts';
+import { xboxAchievements, xboxLibrary, xboxLinkStart } from './xbox.ts';
 import { friendsNow, friendsOnSite, prices, profileStats } from './profile.ts';
 import { igdbGame, popular, searchGames, trending } from './catalog.ts';
 import { igdbLanding, steamLanding } from './landing.ts';
 import { logo } from './logos.ts';
+import { publicProfile, searchPeople } from './people.ts';
+import { rates } from './rates.ts';
 
 // ---------- router ----------
 
@@ -54,8 +59,15 @@ Deno.serve(async (req) => {
         return json(req, await game(db, appidOf(body.appid)));
       case 'news':
         return json(req, await news(db, appidOf(body.appid)));
-      case 'search':
-        return json(req, await searchGames(db, String(body.term ?? '')));
+      case 'search': {
+        const term = String(body.term ?? '');
+        const [games, people] = await Promise.all([searchGames(db, term), searchPeople(db, term).catch(() => [])]);
+        return json(req, { ...games, people });
+      }
+      case 'rates':
+        return json(req, await rates(db));
+      case 'public-profile':
+        return json(req, await publicProfile(db, String(body.steamid ?? '')));
       case 'igdb': {
         const id = Number(body.id);
         if (!Number.isInteger(id) || id <= 0) throw new HttpError(400, 'bad id');
@@ -98,7 +110,6 @@ Deno.serve(async (req) => {
       case 'link-verify': {
         const uid = await userIdFor(db, req);
         if (body.platform === 'psn') return json(req, await psnLinkVerify(db, uid));
-        if (body.platform === 'xbox') return json(req, await xboxLinkVerify(db, uid));
         throw new HttpError(400, 'bad platform');
       }
       case 'console-library': {

@@ -644,3 +644,33 @@
 .hero-pin.is-pinned + .home-rest { position: relative; z-index: 2; margin-top: -38vh; }
 .home-rest > :first-child { padding-top: 8px; }
 @media (prefers-reduced-motion: reduce) { .hero-more svg { animation: none; } }
+
+/* currency select (price line, profile) */
+.currency-pick select { appearance: none; -webkit-appearance: none; font: inherit; font-size: .78rem; font-weight: 700; letter-spacing: .04em; color: var(--ink-soft);
+  background: var(--card-hi) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 9l6 6 6-6' fill='none' stroke='%23999' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 6px center / 12px;
+  border: 1px solid var(--bd); border-radius: var(--pill); padding: 5px 22px 5px 10px; cursor: pointer; }
+.currency-pick select:hover { border-color: var(--acc-solid); }
+.price-note .currency-pick { margin-left: 4px; }
+.price-free { color: var(--good, #4ade80); }
+
+/* profile: public page settings */
+.page-settings { display: grid; gap: 12px; }
+.switch-row { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
+.switch-row input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.switch { flex: none; width: 42px; height: 24px; border-radius: 12px; background: var(--card-hi); border: 1px solid var(--bd); position: relative; transition: background .2s; margin-top: 2px; }
+.switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: var(--ink-soft); transition: transform .2s var(--ease); }
+.switch-row input:checked + .switch { background: var(--acc); }
+.switch-row input:checked + .switch::after { transform: translateX(18px); background: var(--accink, #fff); }
+.switch-row input:focus-visible + .switch { outline: 2px solid var(--acc-solid); outline-offset: 2px; }
+.theme-chooser { display: flex; flex-wrap: wrap; gap: 8px; }
+.theme-chip { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px 5px 5px; border-radius: var(--pill); border: 1px solid var(--bd); background: var(--card-hi); font-size: .85rem; }
+.theme-chip[aria-checked='true'] { border-color: var(--acc-solid); box-shadow: 0 0 0 1px var(--acc-solid) inset; }
+.theme-chip-ic { width: 26px; height: 26px; border-radius: 50%; padding: 3px; display: block; }
+.theme-chip-ic svg { width: 100%; height: 100%; display: block; }
+/* search: people */
+.hits-label { padding: 8px 12px 2px; font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.hit-avatar { width: 40px; height: 40px; border-radius: 50%; flex: none; overflow: hidden; background: var(--card-hi); }
+.search-hits .hit-avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.hero:has(.search-hits) .hero-more { display: none; }
+.people-results { margin: 14px 0 6px; }
+.recent-grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
