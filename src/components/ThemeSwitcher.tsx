@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { setTheme, THEMES, useTheme } from '../lib/theme';
+import { crystalSvg } from '../lib/crystalIcon';
 
 /** Palette button in the top bar; opens a list of themes. */
 export function ThemeSwitcher() {
@@ -21,7 +22,7 @@ export function ThemeSwitcher() {
   return (
     <div class="theme-switch" ref={box}>
       <button class="theme-btn" aria-haspopup="true" aria-expanded={open} aria-label={`Theme: ${current.name}. Change theme`} onClick={() => setOpen(!open)}>
-        <span class="theme-dot" style={{ background: `conic-gradient(${current.swatch[2]}, ${current.swatch[1]}, ${current.swatch[2]})` }} />
+        <span class="theme-ico" aria-hidden="true" dangerouslySetInnerHTML={{ __html: crystalSvg(current, { glow: true }) }} />
       </button>
       {open && (
         <div class="theme-menu" role="menu">
@@ -36,7 +37,7 @@ export function ThemeSwitcher() {
                 setOpen(false);
               }}
             >
-              <span class="theme-swatch" style={{ background: `linear-gradient(135deg, ${t.swatch[0]} 0 40%, ${t.swatch[1]} 40% 70%, ${t.swatch[2]} 70%)` }} />
+              <span class="theme-swatch" style={{ background: t.swatch[0] }} aria-hidden="true" dangerouslySetInnerHTML={{ __html: crystalSvg(t) }} />
               <span class="theme-text">
                 <b>{t.name}</b>
                 <span>{t.blurb}</span>

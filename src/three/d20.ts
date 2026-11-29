@@ -3,11 +3,12 @@
  * nearest the camera points straight at you with its number upright, then reports that number.
  */
 import * as THREE from 'three';
-import { createStage, type Stage } from './stage';
+import { createStage, type Stage, type StageHooks } from './stage';
 
 export interface D20Controls {
   stage: Stage;
   roll(): void;
+  setLook(look: { body: number; edge: number; num: string }): void;
 }
 
 interface Face {
@@ -112,9 +113,7 @@ export function mountD20(
   let target = new THREE.Quaternion();
   let face: Face | null = null;
 
-  const stage = createStage(
-    el,
-    (s) => {
+  const build = (look?: { body: number; edge: number; num: string }) => (s: Stage): StageHooks => {
       faces = buildD20(s.root, look);
       return {
         onGrab() {
@@ -146,9 +145,8 @@ export function mountD20(
           }
         },
       };
-    },
-    { idleSpin: 0.2, damping: 0.965, z: 6, dragEl, rim: look?.edge },
-  );
+  };
+  const stage = createStage(el, build(look), { idleSpin: 0.2, damping: 0.965, z: 6, dragEl, rim: look?.edge });
 
   return {
     stage,
@@ -161,6 +159,12 @@ export function mountD20(
       counted = true;
       phase = 'rolling';
       onRolling();
+    },
+    setLook(l) {
+      // keep the die's current orientation; only the materials/labels change
+      const q = stage.root.quaternion.clone();
+      stage.rebuild(build(l), { rim: l.edge });
+      stage.root.quaternion.copy(q);
     },
   };
 }

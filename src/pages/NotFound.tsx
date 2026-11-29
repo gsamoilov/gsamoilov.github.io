@@ -1,4 +1,6 @@
+import { useTitle } from '../lib/useAsync';
 export function NotFound() {
+  useTitle('Not found');
   return (
     <div class="wrap empty-page">
       <p class="eyebrow">404</p>

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'preact/hooks';
+import { attachDirectionalSnap } from '../lib/directionalSnap';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { useLocation, useRoute } from 'preact-iso';
 import DOMPurify from 'dompurify';
 import { getIgdbGame, getLanding, getMyStats, hitHref, type Landing } from '../platform/steamClient';
@@ -63,6 +64,8 @@ function Trailers({ list }: { list: Landing['media']['trailers'] }) {
 
 function Screenshots({ list }: { list: Landing['media']['screenshots'] }) {
   const [open, setOpen] = useState<number | null>(null);
+  const strip = useRef<HTMLDivElement>(null);
+  useEffect(() => (strip.current ? attachDirectionalSnap(strip.current) : undefined), [list.length > 0]);
   useEffect(() => {
     if (open === null) return;
     const key = (e: KeyboardEvent) => {
@@ -73,11 +76,24 @@ function Screenshots({ list }: { list: Landing['media']['screenshots'] }) {
     addEventListener('keydown', key);
     return () => removeEventListener('keydown', key);
   }, [open]);
+  // the page behind the viewer stays put
+  const isOpen = open !== null;
+  useEffect(() => {
+    if (!isOpen) return;
+    const y = scrollY;
+    const b = document.body.style;
+    const prev = [b.overflow, b.position, b.top, b.width];
+    Object.assign(b, { overflow: 'hidden', position: 'fixed', top: `-${y}px`, width: '100%' });
+    return () => {
+      [b.overflow, b.position, b.top, b.width] = prev;
+      scrollTo(0, y);
+    };
+  }, [isOpen]);
   if (!list.length) return null;
   return (
     <section class="section">
       <div class="section-head"><h2>Screenshots</h2><span class="eyebrow">Tap to enlarge</span></div>
-      <div class="shot-strip">
+      <div class="shot-strip" ref={strip}>
         {list.map((s, i) => (
           <button class="shot" onClick={() => setOpen(i)} aria-label={`Screenshot ${i + 1}`}>
             <img src={s.thumb} alt="" loading="lazy" />
@@ -212,7 +228,7 @@ function LandingView({ d, appid, igdbId }: { d: Landing; appid: number | null; i
               ) : null}
               {appid && <a class="btn btn-ghost btn-sm" href={steamStoreUrl(appid)} target="_blank" rel="noopener">Steam store</a>}
             </div>
-            {appid && <PriceLine appid={appid} name={d.name} userId={userId} />}
+            {appid && <PriceLine appid={appid} name={d.name} userId={userId} isFree={!!d.steam?.isFree} />}
           </div>
         </div>
       </section>

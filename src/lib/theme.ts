@@ -68,7 +68,7 @@ export const THEMES: Theme[] = [
   },
   {
     id: 'cyberpunk', name: 'Cyberpunk', blurb: 'Neon city. Rain, flying cars, glitches', swatch: ['#07060d', '#00f0ff', '#f5e400'], metaColor: '#07060d',
-    crystal: { shape: 'cube', shards: 'cube', body: 0xf5e400, emissive: 0x2a2600, core: '#ff2a6d', edge: 0x00f0ff, light: 0x00f0ff, opacity: 0.7 },
+    crystal: { shape: 'cube', shards: 'cube', body: 0xf5e400, emissive: 0x2a2600, core: '#00f0ff', edge: 0x00f0ff, light: 0x00f0ff, opacity: 0.7 },
     die: { body: 0x14142e, edge: 0x00f0ff, num: '#f5e400' },
     backdrop: { kind: 'cyberpunk', colors: ['#f5e400', '#00f0ff', '#ff2a6d'] },
   },

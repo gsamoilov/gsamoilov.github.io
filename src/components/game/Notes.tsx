@@ -1,6 +1,32 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { supabase } from '../../lib/supabase';
 
+/** Latest note text per game, so the preview strip updates while you type in the notes card. */
+const latest = new Map<string, string>();
+const watchers = new Set<() => void>();
+export const noteKey = (platform: string, id: number | string, userId: string | null) => `${userId ?? 'local'}:${platform}:${id}`;
+export function publishNote(key: string, text: string) {
+  latest.set(key, text);
+  watchers.forEach((f) => f());
+}
+export function useNoteText(key: string, load: () => Promise<string>): string | null {
+  const [, bump] = useState(0);
+  useEffect(() => {
+    const f = () => bump((n) => n + 1);
+    watchers.add(f);
+    if (!latest.has(key)) load().then((t) => !latest.has(key) && publishNote(key, t)).catch(() => {});
+    return () => void watchers.delete(f);
+  }, [key]);
+  return latest.has(key) ? latest.get(key)! : null;
+}
+
+/** Reads a note without opening the editor (signed in → Supabase, else this device). */
+export async function loadNote(platform: string, id: number | string, userId: string | null): Promise<string> {
+  if (!userId || !supabase) return localStorage.getItem(`notes:${platform}:${id}`) ?? '';
+  const { data } = await supabase.from('notes').select('body').eq('platform', platform).eq('game_id', String(id)).maybeSingle();
+  return data?.body ?? '';
+}
+
 type Status = 'loading' | 'idle' | 'saving' | 'saved' | 'error' | 'local';
 
 /**
@@ -19,7 +45,9 @@ export function Notes({ appid, userId, platform = 'steam' }: { appid: number | s
     let live = true;
     setStatus('loading');
     if (!userId || !supabase) {
-      setText(localStorage.getItem(localKey) ?? '');
+      const t = localStorage.getItem(localKey) ?? '';
+      setText(t);
+      publishNote(noteKey(platform, appid, userId), t);
       setStatus('local');
       return;
     }
@@ -33,6 +61,7 @@ export function Notes({ appid, userId, platform = 'steam' }: { appid: number | s
         if (!live) return;
         if (error) return setStatus('error');
         setText(data?.body ?? '');
+        publishNote(noteKey(platform, appid, userId), data?.body ?? '');
         setSavedAt(data ? new Date(data.updated_at) : null);
         setStatus('idle');
       });
@@ -64,6 +93,7 @@ export function Notes({ appid, userId, platform = 'steam' }: { appid: number | s
 
   const onInput = (v: string) => {
     setText(v);
+    publishNote(noteKey(platform, appid, userId), v);
     pending.current = v;
     if (userId) setStatus('saving');
     clearTimeout(timer.current);

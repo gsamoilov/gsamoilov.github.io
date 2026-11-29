@@ -12,7 +12,7 @@ import {
 } from '../../platform/consoles';
 import { MissedList, PRIVACY_HELP } from '../Consoles';
 import { IconBook, IconNews, IconTrophy } from '../Icons';
-import { NotesDock } from './NotesDock';
+import { NotesDock, NotesStrip } from './NotesDock';
 
 export type CompanionPlatform = 'pc' | ConsolePlatform;
 const LABEL: Record<CompanionPlatform, string> = { pc: 'PC · Steam', psn: 'PlayStation', xbox: 'Xbox' };
@@ -121,6 +121,7 @@ export function CompanionLayout(props: {
       </section>
 
       <div class="wrap">
+        <NotesStrip {...props.notes} />
         <div class="platform-picker" role="tablist" aria-label="Platform">
           {(['pc', 'psn', 'xbox'] as CompanionPlatform[]).map((p) => {
             const a = props.available[p];

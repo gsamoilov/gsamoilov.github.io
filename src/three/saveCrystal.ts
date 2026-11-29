@@ -7,7 +7,12 @@ export interface CrystalControls {
   stage: Stage;
   /** faster, brighter pulse when you have a saved (Playing) game */
   setActive(on: boolean): void;
+  /** switch theme look, keeping the same renderer */
+  setLook(look: CrystalLook): void;
 }
+
+/** spinning faster than this (radians/second) makes the cyberpunk cube glitch */
+export const GLITCH_SPIN = 7;
 
 /** Profiles for lathe-turned crystals: [radius, height] from bottom tip to top tip. */
 const PROFILES: Record<'hex' | 'icicle', [number, number][]> = {
@@ -15,15 +20,16 @@ const PROFILES: Record<'hex' | 'icicle', [number, number][]> = {
   icicle: [[0, -2.0], [0.42, -1.15], [0.55, 0.55], [0, 2.0]], // slim ice spike
 };
 
-function crystalGeometry(shape: CrystalLook['shape']): THREE.BufferGeometry {
+export function crystalGeometry(shape: CrystalLook['shape']): THREE.BufferGeometry {
   if (shape === 'hex' || shape === 'icicle') {
     return new THREE.LatheGeometry(PROFILES[shape].map(([r, h]) => new THREE.Vector2(r, h)), 6);
   }
   if (shape === 'cube') {
     // a data cube balanced on its corner
     const g = new THREE.BoxGeometry(1.35, 1.35, 1.35);
-    g.rotateX(Math.atan(Math.SQRT1_2));
+    // turn 45° around Z, then tip forward so one corner points straight up (order matters)
     g.rotateZ(Math.PI / 4);
+    g.rotateX(Math.atan(Math.SQRT1_2));
     return g;
   }
   if (shape === 'geode') {
@@ -48,67 +54,107 @@ function shardGeometry(kind: ShardShape): THREE.BufferGeometry {
 export function mountSaveCrystal(el: HTMLElement, onTap: () => void, look: CrystalLook): CrystalControls {
   let active = false;
   let flash = 0;
-  const coreColor = new THREE.Color(look.core);
-  const coreHsl = { h: 0, s: 0, l: 0 };
-  coreColor.getHSL(coreHsl);
+  const zFor = (l: CrystalLook) => (l.shape === 'icicle' ? 7 : 6.4);
 
-  const stage = createStage(
-    el,
-    (s) => {
-      const geo = crystalGeometry(look.shape);
-      geo.computeVertexNormals();
-      const gem = new THREE.Mesh(
-        geo,
-        new THREE.MeshPhysicalMaterial({
-          color: look.body, emissive: look.emissive, roughness: 0.08, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.05,
-          flatShading: true, transparent: true, opacity: look.opacity,
-        }),
-      );
-      s.root.add(gem);
-      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 10), new THREE.LineBasicMaterial({ color: look.edge, transparent: true, opacity: look.wire ? 1 : 0.35 }));
-      s.root.add(edges);
+  const build = (look: CrystalLook) => (s: Stage) => {
+    const coreColor = new THREE.Color(look.core);
+    const coreHsl = { h: 0, s: 0, l: 0 };
+    coreColor.getHSL(coreHsl);
+    const geo = crystalGeometry(look.shape);
+    geo.computeVertexNormals();
+    const gem = new THREE.Mesh(
+      geo,
+      new THREE.MeshPhysicalMaterial({
+        color: look.body, emissive: look.emissive, roughness: 0.08, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.05,
+        flatShading: true, transparent: true, opacity: look.opacity,
+      }),
+    );
+    s.root.add(gem);
+    const edgeMat = new THREE.LineBasicMaterial({ color: look.edge, transparent: true, opacity: look.wire ? 1 : 0.35 });
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 10), edgeMat);
+    s.root.add(edges);
 
-      const coreMat = new THREE.MeshBasicMaterial({ color: coreColor.clone(), transparent: !!look.wire, opacity: look.wire ? 0.8 : 1, wireframe: !!look.wire });
-      const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), coreMat);
-      core.scale.y = look.shape === 'icicle' ? 2 : 1.5;
-      s.root.add(core);
-      const glow = new THREE.PointLight(look.light, 6, 5);
-      s.root.add(glow);
+    const coreMat = new THREE.MeshBasicMaterial({ color: coreColor.clone(), transparent: !!look.wire, opacity: look.wire ? 0.8 : 1, wireframe: !!look.wire });
+    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), coreMat);
+    core.scale.y = look.shape === 'icicle' ? 2 : 1.5;
+    s.root.add(core);
+    const glow = new THREE.PointLight(look.light, 6, 5);
+    s.root.add(glow);
 
-      // orbiting pieces live outside root so they keep circling while you spin the crystal
-      const shardMat = look.shards === 'sphere'
-        ? new THREE.MeshPhysicalMaterial({ color: look.edge, transparent: true, opacity: 0.45, roughness: 0, clearcoat: 1 })
-        : new THREE.MeshStandardMaterial({ color: look.body, emissive: look.emissive, flatShading: true, wireframe: !!look.wire });
-      const shards: THREE.Mesh[] = [];
-      for (let i = 0; i < 3; i++) {
-        const shard = new THREE.Mesh(shardGeometry(look.shards), shardMat);
-        s.scene.add(shard);
-        shards.push(shard);
+    // cyberpunk: two colour-split "ghost" outlines that tear sideways while it glitches
+    const canGlitch = look.shape === 'cube';
+    const ghosts: THREE.LineSegments[] = [];
+    if (canGlitch) {
+      for (const c of [0x00f0ff, 0xf5e400]) {
+        const gh = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 10), new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: 0 }));
+        s.root.add(gh);
+        ghosts.push(gh);
       }
+    }
+    let glitch = 0;
+    let burst = 0;
 
-      return {
-        onTap() {
-          flash = 1;
-          onTap();
-        },
-        tick(t, dt) {
-          const motion = s.reducedMotion ? 0 : 1;
-          s.root.position.y = Math.sin(t * 1.6) * 0.08 * motion;
-          const speed = active ? 4.5 : 2.6;
-          const pulse = Math.sin(t * speed) * (active ? 0.14 : 0.07);
-          flash = Math.max(0, flash - dt * 2.5);
-          coreMat.color.setHSL(coreHsl.h, coreHsl.s, Math.min(0.97, coreHsl.l + pulse * 0.6 + flash * 0.15));
-          glow.intensity = (active ? 9 : 5) + pulse * 14 + flash * 10;
-          shards.forEach((sh, i) => {
-            const a = t * 0.9 * motion + (i * Math.PI * 2) / 3;
-            sh.position.set(Math.cos(a) * 1.6, Math.sin(a * 1.3) * 0.5 + s.root.position.y, Math.sin(a) * 1.6);
-            sh.rotation.y = t * 2 * motion;
-            sh.rotation.x = t * motion;
+    // orbiting pieces live outside root so they keep circling while you spin the crystal
+    const shardMat = look.shards === 'sphere'
+      ? new THREE.MeshPhysicalMaterial({ color: look.edge, transparent: true, opacity: 0.45, roughness: 0, clearcoat: 1 })
+      : new THREE.MeshStandardMaterial({ color: look.body, emissive: look.emissive, flatShading: true, wireframe: !!look.wire });
+    const shards: THREE.Mesh[] = [];
+    for (let i = 0; i < 3; i++) {
+      const shard = new THREE.Mesh(shardGeometry(look.shards), shardMat);
+      s.scene.add(shard);
+      shards.push(shard);
+    }
+
+    return {
+      onTap() {
+        flash = 1;
+        onTap();
+      },
+      tick(t: number, dt: number) {
+        const motion = s.reducedMotion ? 0 : 1;
+        s.root.position.y = Math.sin(t * 1.6) * 0.08 * motion;
+        s.root.position.x = 0;
+        const speed = active ? 4.5 : 2.6;
+        const pulse = Math.sin(t * speed) * (active ? 0.14 : 0.07);
+        flash = Math.max(0, flash - dt * 2.5);
+        coreMat.color.setHSL(coreHsl.h, coreHsl.s, Math.min(0.97, coreHsl.l + pulse * 0.6 + flash * 0.15));
+        glow.intensity = (active ? 9 : 5) + pulse * 14 + flash * 10;
+
+        if (canGlitch) {
+          // ramps up quickly past the threshold and fades out a moment after it slows
+          const over = Math.max(0, (s.spin - GLITCH_SPIN) / GLITCH_SPIN);
+          glitch = over > 0 ? Math.min(1, glitch + dt * (3 + over * 6)) : Math.max(0, glitch - dt * 2.2);
+          burst -= dt;
+          const tearing = glitch > 0 && (burst > 0 || Math.random() < glitch * 0.25);
+          if (burst <= 0 && tearing) burst = 0.04 + Math.random() * 0.08;
+          const jx = tearing ? (Math.random() - 0.5) * 0.35 * glitch : 0;
+          s.root.position.x = jx * 0.5;
+          ghosts.forEach((gh, i) => {
+            (gh.material as THREE.LineBasicMaterial).opacity = glitch * (tearing ? 0.95 : 0.35);
+            gh.position.set((i ? -1 : 1) * (0.06 + Math.abs(jx)) * glitch, tearing ? (Math.random() - 0.5) * 0.08 : 0, 0);
           });
-        },
-      };
+          gem.visible = !(tearing && Math.random() < 0.3 * glitch);
+          edgeMat.opacity = 0.35 + glitch * 0.5;
+          el.classList.toggle('is-glitching', glitch > 0.15);
+        }
+
+        shards.forEach((sh, i) => {
+          const a = t * 0.9 * motion + (i * Math.PI * 2) / 3;
+          sh.position.set(Math.cos(a) * 1.6, Math.sin(a * 1.3) * 0.5 + s.root.position.y, Math.sin(a) * 1.6);
+          sh.rotation.y = t * 2 * motion;
+          sh.rotation.x = t * motion;
+        });
+      },
+    };
+  };
+
+  const stage = createStage(el, build(look), { idleSpin: 0.35, z: zFor(look), rim: look.light, realignAfter: 2.5 });
+  return {
+    stage,
+    setActive: (on) => (active = on),
+    setLook(l) {
+      el.classList.remove('is-glitching');
+      stage.rebuild(build(l), { rim: l.light, z: zFor(l) });
     },
-    { idleSpin: 0.35, z: look.shape === 'icicle' ? 7 : 6.4, rim: look.light, realignAfter: 2.5 },
-  );
-  return { stage, setActive: (on) => (active = on) };
+  };
 }

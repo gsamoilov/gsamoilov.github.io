@@ -67,8 +67,8 @@ export function startBackdrop(canvas: HTMLCanvasElement, kind: BackdropKind, col
     mouse.y = e.clientY;
     lastX = e.clientX;
     lastY = e.clientY;
-    // don't fire effects when typing into fields
-    if ((e.target as HTMLElement).closest('input, textarea, select')) return;
+    // background effects are for clicks on empty space, not on controls or fields
+    if ((e.target as HTMLElement).closest('input, textarea, select, a, button, label, summary, [role=button], [role=menuitemradio], [role=dialog], .crystal, .lucky')) return;
     effect?.click?.(e.clientX, e.clientY, frameInfo());
   };
   const onUp = (e: PointerEvent) => {
@@ -118,4 +118,10 @@ export function startBackdrop(canvas: HTMLCanvasElement, kind: BackdropKind, col
     document.removeEventListener('pointerleave', onLeave);
     ctx.clearRect(0, 0, w, h);
   };
+}
+
+/** Fetch every theme's background code in the background, so switching themes later is instant. */
+export function preloadBackdrops() {
+  const idle = (window as any).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 1500));
+  idle(() => Object.values(LOADERS).forEach((load) => load().catch(() => {})), { timeout: 4000 });
 }

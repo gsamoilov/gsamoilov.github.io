@@ -1,8 +1,25 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Notes } from '../game/Notes';
+import { loadNote, noteKey, Notes, useNoteText } from '../game/Notes';
 import { IconNote } from '../Icons';
 
 const PIN_KEY = 'samoilov:notes-pinned';
+const OPEN_EVENT = 'samoilov:open-notes';
+
+/** Under the game header: your note's first lines, so you see where you left off without opening anything. */
+export function NotesStrip({ gameId, platform, userId }: { gameId: number | string; platform: 'steam' | 'igdb'; userId: string | null }) {
+  const text = useNoteText(noteKey(platform, gameId, userId), () => loadNote(platform, gameId, userId));
+  const preview = (text ?? '').trim().split('\n').filter(Boolean).slice(0, 2).join(' · ');
+  return (
+    <button class={`notes-strip ${preview ? 'has-note' : ''}`} onClick={() => dispatchEvent(new Event(OPEN_EVENT))}>
+      <span class="notes-strip-ic"><IconNote /></span>
+      <span class="notes-strip-body">
+        <b>Where I left off</b>
+        <span class={preview ? '' : 'muted'}>{text === null ? 'Loading…' : preview || 'Tap to jot down your next quest, where you stashed stuff, what to try next…'}</span>
+      </span>
+      <span class="notes-strip-go">{preview ? 'Edit' : 'Add'}</span>
+    </button>
+  );
+}
 
 /**
  * "Where I left off" as a floating button. Opens a small notes card; pinned, it stays open while you click
@@ -12,6 +29,15 @@ export function NotesDock({ gameId, platform, userId }: { gameId: number | strin
   const [pinned, setPinned] = useState(() => localStorage.getItem(PIN_KEY) === '1');
   const [open, setOpen] = useState(pinned);
   const box = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const show = () => {
+      setOpen(true);
+      requestAnimationFrame(() => box.current?.querySelector('textarea')?.focus());
+    };
+    addEventListener(OPEN_EVENT, show);
+    return () => removeEventListener(OPEN_EVENT, show);
+  }, []);
 
   useEffect(() => {
     if (!open || pinned) return;

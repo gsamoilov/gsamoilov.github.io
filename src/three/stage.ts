@@ -29,6 +29,10 @@ export interface Stage {
   idleSpin: number;
   damping: number;
   reducedMotion: boolean;
+  /** how fast it's turning right now, in radians per second (dragging included) */
+  spin: number;
+  /** swap the model without a new WebGL context (theme changes) */
+  rebuild(build: (s: Stage) => StageHooks, opts?: { rim?: number; z?: number }): void;
   dispose(): void;
 }
 
@@ -65,9 +69,36 @@ export function createStage(
     idleSpin: reducedMotion ? 0 : opts.idleSpin ?? 0.35,
     damping: opts.damping ?? 0.94,
     reducedMotion,
+    spin: 0,
+    rebuild: () => {},
     dispose: () => {},
   };
-  const hooks = build(stage);
+  const base = new Set(scene.children);
+  let hooks = build(stage);
+  const disposeTree = (o: THREE.Object3D) =>
+    o.traverse((x) => {
+      const m = x as THREE.Mesh;
+      m.geometry?.dispose?.();
+      const mats = Array.isArray(m.material) ? m.material : m.material ? [m.material] : [];
+      mats.forEach((mat) => {
+        (mat as THREE.MeshBasicMaterial).map?.dispose();
+        mat.dispose();
+      });
+    });
+  stage.rebuild = (next, o = {}) => {
+    for (const c of [...root.children]) {
+      root.remove(c);
+      disposeTree(c);
+    }
+    for (const c of [...scene.children]) {
+      if (base.has(c)) continue;
+      scene.remove(c);
+      disposeTree(c);
+    }
+    if (o.rim !== undefined) rim.color.set(o.rim);
+    if (o.z !== undefined) camera.position.z = o.z;
+    hooks = next(stage);
+  };
 
   const q = new THREE.Quaternion();
   const euler = new THREE.Euler();
@@ -149,6 +180,7 @@ export function createStage(
   io.observe(el);
 
   const upright = new THREE.Quaternion();
+  const prevQ = new THREE.Quaternion();
   const clock = new THREE.Clock();
   renderer.setAnimationLoop(() => {
     const dt = Math.min(clock.getDelta(), 0.05);
@@ -167,6 +199,9 @@ export function createStage(
         root.quaternion.slerp(upright, Math.min(1, dt * 2.2));
       }
     }
+    const turned = prevQ.angleTo(root.quaternion);
+    prevQ.copy(root.quaternion);
+    stage.spin = stage.spin * 0.8 + (turned / Math.max(dt, 0.001)) * 0.2;
     hooks.tick?.(t, dt, stage);
     renderer.render(scene, camera);
   });
@@ -179,15 +214,7 @@ export function createStage(
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('pointerup', onUp);
     window.removeEventListener('pointercancel', onUp);
-    scene.traverse((o) => {
-      const m = o as THREE.Mesh;
-      m.geometry?.dispose?.();
-      const mats = Array.isArray(m.material) ? m.material : m.material ? [m.material] : [];
-      mats.forEach((mat) => {
-        (mat as THREE.MeshBasicMaterial).map?.dispose();
-        mat.dispose();
-      });
-    });
+    disposeTree(scene);
     renderer.dispose();
     renderer.domElement.remove();
   };

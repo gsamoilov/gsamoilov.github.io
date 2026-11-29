@@ -20,22 +20,24 @@ export function PriceSummary({ p }: { p: PriceInfo }) {
 }
 
 /** Game page: best current price + Watch toggle. */
-export function PriceLine({ appid, name, userId }: { appid: number; name: string; userId: string | null }) {
-  const price = useAsync(() => getPrices([appid]).then((r) => r?.[0] ?? null), [appid]);
+export function PriceLine({ appid, name, userId, isFree = false }: { appid: number; name: string; userId: string | null; isFree?: boolean }) {
+  const price = useAsync(isFree ? null : () => getPrices([appid]).then((r) => r?.[0] ?? null), [appid, isFree]);
   const watch = useWatchlist();
   const [busy, setBusy] = useState(false);
   const watched = watch.isWatched(appid);
   return (
     <div class="price-line">
       <IconTag class="ic" />
-      {price.status === 'ok' ? (
+      {isFree ? (
+        <span><b class="price-free">Free to play</b> <span class="muted">· $0</span></span>
+      ) : price.status === 'ok' ? (
         <span>{price.data ? <PriceSummary p={price.data} /> : <span class="muted">No price info</span>}</span>
       ) : price.status === 'error' ? (
         <span class="muted">Prices unavailable</span>
       ) : (
         <span class="skel" style={{ width: '14ch', height: '1em' }} />
       )}
-      {userId && (
+      {userId && !isFree && (
         <button
           class="btn btn-ghost btn-sm"
           aria-pressed={watched}

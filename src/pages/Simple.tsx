@@ -1,3 +1,4 @@
+import { useTitle } from '../lib/useAsync';
 import { SteamButton } from '../components/SteamButton';
 import { IconPlay } from '../components/Icons';
 import { useAuth } from '../lib/auth';
@@ -7,6 +8,7 @@ import { useEffect } from 'preact/hooks';
 import { useLocation } from 'preact-iso';
 
 export function Playing() {
+  useTitle('Playing');
   const { ready, session } = useAuth();
   const playing = usePlaying();
   const { route } = useLocation();
@@ -46,6 +48,7 @@ export function Playing() {
 }
 
 export function About() {
+  useTitle('About');
   return (
     <div class="wrap prose">
       <p class="eyebrow">About</p>

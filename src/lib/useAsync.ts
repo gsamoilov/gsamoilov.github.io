@@ -36,3 +36,8 @@ export const timeAgo = (unixSeconds: number) => {
   if (d < 86400 * 30) return `${Math.round(d / 86400)} days ago`;
   return new Date(unixSeconds * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 };
+
+/** Sets the browser tab title while this page is shown. */
+export function useTitle(title: string) {
+  useEffect(() => void (document.title = title ? `${title} · samoilov.org` : 'samoilov.org · your game, one tap away'), [title]);
+}

@@ -7,11 +7,11 @@ import { useAuth } from '../lib/auth';
 import { setPlaying, usePlaying } from '../lib/playing';
 import { formatPlaytime, useAsync } from '../lib/useAsync';
 import { Poster } from '../components/Poster';
-import { IconPlay, IconUsers } from '../components/Icons';
+import { IconPlay } from '../components/Icons';
 import { Wiki, useWikiMatch } from '../components/game/Wiki';
 import { Achievements, Diagnostics } from '../components/game/Achievements';
 import { News } from '../components/game/News';
-import { FriendsHere } from '../components/Friends';
+import { FriendsPill } from '../components/Friends';
 import { NotFound } from './NotFound';
 import { CompanionLayout, ConsolePanel, ConsoleStats, useConsoleGame, type CompanionPlatform } from '../components/companion/Companion';
 import { GameTitle } from '../components/GameTitle';
@@ -70,7 +70,7 @@ export function Game() {
   const xbox = useConsoleGame('xbox', userId, name);
 
   useEffect(() => {
-    document.title = name ? `${name} · companion · samoilov.org` : 'samoilov.org';
+    document.title = name ? `${name} · companion · samoilov.org` : 'Companion · samoilov.org';
   }, [name]);
 
   if (!valid) return <NotFound />;
@@ -146,6 +146,7 @@ export function Game() {
         <>
           <PlayingToggle appid={appid} name={name ?? ''} userId={userId} />
           <a class="btn btn-ghost btn-sm" href={`/game/${appid}`}>Game info</a>
+          {userId && <FriendsPill appid={appid} userId={userId} />}
         </>
       }
       heroArt={
@@ -160,12 +161,6 @@ export function Game() {
           <>
             <Achievements signedIn={!!userId} me={me} />
             <Diagnostics me={me} />
-            {userId && (
-              <div class="friends-here">
-                <h3 class="sub-head"><IconUsers class="ic" /> Friends playing this now</h3>
-                <FriendsHere appid={appid} userId={userId} />
-              </div>
-            )}
           </>
         ) : (
           <ConsolePanel c={platform === 'psn' ? psn : xbox} platform={platform} />

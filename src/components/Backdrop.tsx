@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'preact/hooks';
 import { useTheme } from '../lib/theme';
-import { startBackdrop } from '../lib/backdrop';
+import { preloadBackdrops, startBackdrop } from '../lib/backdrop';
 
 /** Full-screen animated background for the current theme (behind all content). */
 export function Backdrop() {
@@ -10,6 +10,7 @@ export function Backdrop() {
     if (!ref.current) return;
     return startBackdrop(ref.current, theme.backdrop.kind, theme.backdrop.colors);
   }, [theme.id]);
+  useEffect(preloadBackdrops, []);
   // the scene is strongest at the top of a page and fades as you scroll into content
   useEffect(() => {
     const el = ref.current;

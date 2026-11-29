@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { useAsync, type Async } from '../lib/useAsync';
 import { getFriendsNow, getSiteFriends, type FriendInGame, type FriendsNow } from '../platform/steamClient';
 
@@ -63,6 +64,44 @@ function Body({ r, showGame, emptyText }: { r: Async<FriendsNow>; showGame: bool
 export function FriendsHere({ appid, userId }: { appid: number; userId: string }) {
   const r = useAsync(() => getFriendsNow(userId, appid), [appid, userId]);
   return <Body r={r} showGame={false} emptyText="None of your friends are playing this right now." />;
+}
+
+/**
+ * Companion header: "2 friends playing" with their avatars; tap for the list.
+ * Shows nothing until it knows at least one friend is in this game.
+ */
+export function FriendsPill({ appid, userId }: { appid: number; userId: string }) {
+  const r = useAsync(() => getFriendsNow(userId, appid), [appid, userId]);
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: Event) => !box.current?.contains(e.target as Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('pointerdown', away);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('pointerdown', away);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [open]);
+  if (r.status !== 'ok' || !r.data || r.data.state === 'private' || !Array.isArray(r.data.inGame) || !r.data.inGame.length) return null;
+  const list = r.data.inGame;
+  return (
+    <div class="friends-pill-wrap" ref={box}>
+      <button class="btn btn-ghost btn-sm friends-pill" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span class="friends-faces" aria-hidden="true">
+          {list.slice(0, 3).map((f) => <img src={f.avatar} alt="" width={22} height={22} />)}
+        </span>
+        {list.length} friend{list.length === 1 ? '' : 's'} playing
+      </button>
+      {open && (
+        <div class="friends-pop" role="dialog" aria-label="Friends playing this now">
+          <ul class="friend-list">{list.map((f) => <Row f={f} showGame={false} />)}</ul>
+        </div>
+      )}
+    </div>
+  );
 }
 
 /** Profile: every friend who's in a game right now. */

@@ -10,8 +10,22 @@ const OUTLINES: Record<CrystalShape, string> = {
 };
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 
+/** A cube on its corner drawn as three shaded faces, so it reads as a solid block, not a hexagon. */
+function cubeSvg(t: Theme, glow: string): string {
+  const c = t.crystal;
+  const body = hex(c.body), edge = hex(c.edge);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${glow}`
+    + `<polygon points="32,4 56,18 32,32 8,18" fill="${body}"/>`
+    + `<polygon points="8,18 32,32 32,60 8,46" fill="${body}"/><polygon points="8,18 32,32 32,60 8,46" fill="#000" fill-opacity=".28"/>`
+    + `<polygon points="32,32 56,18 56,46 32,60" fill="${body}"/><polygon points="32,32 56,18 56,46 32,60" fill="#000" fill-opacity=".52"/>`
+    + `<path d="M32,4 56,18 56,46 32,60 8,46 8,18Z M8,18 32,32 56,18 M32,32 32,60" fill="none" stroke="#0b0a14" stroke-width="2.2" stroke-linejoin="round"/>`
+    + `<rect x="27" y="23" width="10" height="10" transform="rotate(45 32 28) " fill="${edge}"/></svg>`;
+}
+
 export function crystalSvg(t: Theme, opts: { glow?: boolean } = {}): string {
   const c = t.crystal;
+  const glowDefs = opts.glow ? `<defs><radialGradient id="g"><stop offset="0" stop-color="${hex(c.light)}" stop-opacity=".5"/><stop offset="1" stop-color="${hex(c.light)}" stop-opacity="0"/></radialGradient></defs><circle cx="32" cy="32" r="31" fill="url(#g)"/>` : '';
+  if (c.shape === 'cube') return cubeSvg(t, glowDefs);
   const pts = OUTLINES[c.shape];
   const [first, ...rest] = pts.split(' ');
   const body = hex(c.body);

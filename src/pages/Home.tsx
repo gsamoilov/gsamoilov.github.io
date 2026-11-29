@@ -1,3 +1,4 @@
+import { useTitle } from '../lib/useAsync';
 import { SteamButton } from '../components/SteamButton';
 import { GameSearch } from '../components/GameSearch';
 import { JumpBackIn } from '../components/NowPlaying';
@@ -14,6 +15,7 @@ const FEATURES = [
 ];
 
 export function Home() {
+  useTitle('');
 
   return (
     <>

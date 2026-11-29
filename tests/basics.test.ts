@@ -21,3 +21,18 @@ describe('secrets', () => {
     expect(src).not.toMatch(/[0-9A-F]{32}/); // Steam keys are 32 hex chars
   });
 });
+
+import { easeOut, glideMs } from '../src/lib/directionalSnap';
+describe('slider glide', () => {
+  it('eases out and ends exactly on target', () => {
+    expect(easeOut(0)).toBe(0);
+    expect(easeOut(1)).toBe(1);
+    expect(easeOut(0.5)).toBeGreaterThan(0.9);
+  });
+  it('longer distances glide longer, within bounds', () => {
+    expect(glideMs(10)).toBe(320);
+    expect(glideMs(200)).toBeGreaterThan(glideMs(50));
+    expect(glideMs(5000)).toBe(700);
+    expect(glideMs(-200)).toBe(glideMs(200));
+  });
+});

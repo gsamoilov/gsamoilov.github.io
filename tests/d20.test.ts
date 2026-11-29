@@ -40,3 +40,14 @@ describe('D20', () => {
     expect(q.angleTo(t)).toBeLessThan(Math.PI / 2);
   });
 });
+
+import { crystalGeometry } from '../src/three/saveCrystal';
+describe('cyberpunk cube', () => {
+  it('stands on a corner, with the top corner straight above the centre', () => {
+    const p = crystalGeometry('cube').attributes.position;
+    let top = { x: 0, y: -Infinity, z: 0 };
+    for (let i = 0; i < p.count; i++) if (p.getY(i) > top.y) top = { x: p.getX(i), y: p.getY(i), z: p.getZ(i) };
+    expect(Math.abs(top.x)).toBeLessThan(1e-6);
+    expect(Math.abs(top.z)).toBeLessThan(1e-6);
+  });
+});

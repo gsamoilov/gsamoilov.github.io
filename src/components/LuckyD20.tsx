@@ -11,6 +11,7 @@ export function LuckyD20() {
   const card = useRef<HTMLElement>(null);
   const theme = useTheme();
   const ctl = useRef<D20Controls | null>(null);
+  const lookRef = useRef(theme.die);
   const [state, setState] = useState<{ kind: 'ready' } | { kind: 'rolling' } | { kind: 'result'; n: number; game: ChartEntry | null }>({ kind: 'ready' });
 
   useEffect(() => {
@@ -34,7 +35,7 @@ export function LuckyD20() {
           },
           () => setState({ kind: 'rolling' }),
           card.current ?? undefined,
-          theme.die,
+          lookRef.current,
         );
       });
     }, { rootMargin: '200px' });
@@ -45,6 +46,12 @@ export function LuckyD20() {
       ctl.current?.stage.dispose();
       ctl.current = null;
     };
+  }, []);
+
+  useEffect(() => {
+    if (lookRef.current === theme.die) return;
+    lookRef.current = theme.die;
+    ctl.current?.setLook(theme.die);
   }, [theme.id]);
 
   return (

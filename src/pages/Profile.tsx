@@ -5,7 +5,7 @@ import { FriendsPlaying, SiteFriends } from '../components/Friends';
 import { PriceWatch } from '../components/Price';
 import { LinkedAccounts } from '../components/Consoles';
 import { signOut, useAuth } from '../lib/auth';
-import { useAsync, formatPlaytime, timeAgo } from '../lib/useAsync';
+import { useAsync, useTitle, formatPlaytime, timeAgo } from '../lib/useAsync';
 import { getProfileStats, type ProfileStats } from '../platform/steamClient';
 import { drawStatsCard, shareOrDownload } from '../lib/shareCard';
 
@@ -98,6 +98,7 @@ function StatsCard({ userId, name, avatar }: { userId: string; name: string; ava
 
 export function Profile() {
   const { ready, session, profile } = useAuth();
+  useTitle('Profile');
   if (!ready) return <div class="wrap empty-page"><div class="spinner" aria-hidden="true" /></div>;
   if (!session) {
     return (

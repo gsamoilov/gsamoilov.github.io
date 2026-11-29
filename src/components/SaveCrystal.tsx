@@ -56,6 +56,7 @@ export function SaveCrystal() {
   const latest = useRef(games);
   latest.current = games;
   const active = games.length > 0;
+  const lookRef = useRef(theme.crystal);
 
   useEffect(() => {
     let cancelled = false;
@@ -67,7 +68,7 @@ export function SaveCrystal() {
           if (g.length === 1) route(companionHref(g[0].platform, g[0].game_id));
           else if (g.length > 1) setPicking(true);
           else document.getElementById('game-q')?.focus();
-        }, theme.crystal);
+        }, lookRef.current);
         ctl.current.setActive(latest.current.length > 0);
       });
     const idle = (window as any).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 200));
@@ -77,6 +78,13 @@ export function SaveCrystal() {
       ctl.current?.stage.dispose();
       ctl.current = null;
     };
+  }, []);
+
+  // theme change: swap the model in the same renderer (rebuilding WebGL made switching laggy)
+  useEffect(() => {
+    if (lookRef.current === theme.crystal) return;
+    lookRef.current = theme.crystal;
+    ctl.current?.setLook(theme.crystal);
   }, [theme.id]);
 
   useEffect(() => ctl.current?.setActive(active), [active]);
