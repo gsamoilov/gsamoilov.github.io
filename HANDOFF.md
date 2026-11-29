@@ -96,6 +96,8 @@ Owner's "small bug fixes" list (Nov 29), not started yet except where noted:
     colors ['#ffa6c9','#ffe3ee','#fff4c2']), tokens in themes.css (bg #0e0a1f, acc gradient #ff8fb7→#ffb3cf→#b69cff),
     add 'anime' to the profiles.page_theme check (new migration).
 11. Footer (ads/credits area) a bit taller so its text sits centred.
+12. Public profile "Playing lately": also include PlayStation and Xbox games played in the past 2 weeks
+    (use lastPlayed from psnLibrary/xboxLibrary for that user's linked accounts in people.ts; show platform badge).
 On hold (owner idea): profile badges / site achievements (e.g. glitch the Cyberpunk save point, get eaten by the
 anglerfish).
 Answered: a game's About text = Steam store description (developer-written) or IGDB summary; not AI.
