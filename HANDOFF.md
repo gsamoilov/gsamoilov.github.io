@@ -102,8 +102,31 @@ Owner's "small bug fixes" list (Nov 29), not started yet except where noted:
     halftone dots (screentone circles). Backdrop idea: ink line-art scenery, speed lines / screentone panels,
     ink-splash click effect; keep it calm. Show the owner a preview HTML first (like previews/anime-theme.html).
     Remember: add to BackdropKind, LOADERS, theme.ts, themes.css, and the profiles.page_theme check migration.
-On hold (owner idea): profile badges / site achievements (e.g. glitch the Cyberpunk save point, get eaten by the
-anglerfish).
+14. Public profile editing → one **"Edit profile"** button (opens an editor; the current PageSettings card on /profile
+    moves into it). Never allow custom photos or usernames: avatar + name stay Steam's (Steam moderates them).
+15. Profile content options (in the editor):
+    - **Favorite games** (pick a few; shown on the public page).
+    - Switch "Rarest achievements" ↔ **showcase achievements**, and pick which achievements to show off.
+16. **Custom profile link** (samoilov.org/u/<handle> instead of the SteamID), with moderation: unique
+    (case-insensitive), 3–20 chars, letters/digits/_/-, reserved words (admin, samoilov, profile, settings, api,
+    u, game, g, search, trending, popular, playing, about, auth…), profanity/slur blocklist, rate-limit changes,
+    old SteamID URL keeps working. Enforce in the DB (unique index on lower(handle) + check constraint) and in an
+    Edge Function, not only in the browser.
+17. **Bio** in the editor, with images. Each image has a checkbox "foldable": when on, it shows collapsed behind a
+    "> Show ____" toggle whose label the user types (e.g. "Show Face", "Show Avatar").
+    NOTE for planning: image uploads bring the same moderation problem as custom photos. Discuss with the owner:
+    size/type limits, Supabase Storage with RLS, a report button, maybe only folded-by-default images, or
+    links-only. Bio text also needs length limits + basic filtering.
+18. **Profile badges** / site achievements (was on hold, now on the list): e.g. glitch out the Cyberpunk save
+    point, get eaten by the anglerfish; shown on the public page.
+19. **Phones**: tone the theme backgrounds down; turn off cursor-only effects (mouse-follow, hover, click
+    effects) for touch input (`pointerType !== 'mouse'`, or `(hover: none)`); fewer particles.
+20. **Footer** doesn't fully show on mobile (hidden behind the bottom tab bar → add bottom padding / safe area).
+21. **Mobile pull/overscroll chaos**: when you pull the page up, elements "scatter" every frame. Likely cause: the
+    address bar showing/hiding fires `resize`, and the backdrop's resize() re-randomises the whole scene (trees,
+    buildings, palms…) and the home hero pin re-measures. Fix ideas: ignore height-only resizes on touch devices
+    (only rebuild when width changes), use `100lvh`/fixed canvas height, avoid re-randomising on resize
+    (seeded layout), `overscroll-behavior-y: none` on body.
 Answered: a game's About text = Steam store description (developer-written) or IGDB summary; not AI.
 Also still open: data never refreshes within a session (memo cache in steamClient).
 
