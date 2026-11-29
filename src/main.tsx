@@ -1,26 +1,31 @@
 import { render } from 'preact';
 import { LocationProvider, Router, Route } from 'preact-iso';
+import './styles/themes.css';
 import './styles/base.css';
 import './styles/pages.css';
 import { TopNav, TabBar, Footer } from './components/Chrome';
+import { Backdrop } from './components/Backdrop';
 import { Home } from './pages/Home';
 import { Game } from './pages/Game';
 import { Playing, About } from './pages/Simple';
 import { Profile } from './pages/Profile';
-import { ChartPage, IgdbGamePage, SearchPage } from './pages/Browse';
+import { ChartPage, IgdbCompanionPage, SearchPage } from './pages/Browse';
+import { IgdbLandingPage, SteamLandingPage } from './pages/Landing';
 import { NotFound } from './pages/NotFound';
 import { AuthSteam } from './pages/AuthSteam';
 
 function App() {
   return (
     <LocationProvider>
-      <div class="ambient" />
+      <Backdrop />
       <TopNav />
       <main>
         <Router onRouteChange={() => window.scrollTo(0, 0)}>
           <Route path="/" component={Home} />
-          <Route path="/game/:appid" component={Game} />
-          <Route path="/g/:id" component={IgdbGamePage} />
+          <Route path="/game/:appid" component={SteamLandingPage} />
+          <Route path="/game/:appid/play" component={Game} />
+          <Route path="/g/:id" component={IgdbLandingPage} />
+          <Route path="/g/:id/play" component={IgdbCompanionPage} />
           <Route path="/search" component={SearchPage} />
           <Route path="/trending" component={() => <ChartPage kind="trending" />} />
           <Route path="/popular" component={() => <ChartPage kind="popular" />} />

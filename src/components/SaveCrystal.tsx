@@ -1,18 +1,61 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { useLocation } from 'preact-iso';
-import { usePlaying, gameHref } from '../lib/playing';
+import { companionHref, usePlaying, type PlayingGame } from '../lib/playing';
+import { useAuth } from '../lib/auth';
+import { Poster } from './Poster';
 import type { CrystalControls } from '../three/saveCrystal';
+import { useTheme } from '../lib/theme';
+
+/** "Continue where you left off": shown when you tap the save point with several saved games. */
+function SavePicker({ games, onClose }: { games: PlayingGame[]; onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    addEventListener('keydown', onKey);
+    document.body.style.overflow = 'hidden';
+    return () => {
+      removeEventListener('keydown', onKey);
+      document.body.style.overflow = '';
+    };
+  }, []);
+  return (
+    <div class="picker-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div class="picker" role="dialog" aria-modal="true" aria-labelledby="picker-title">
+        <div class="picker-head">
+          <h2 id="picker-title">Continue where you left off</h2>
+          <button class="picker-x" aria-label="Close" onClick={onClose}>✕</button>
+        </div>
+        <ul class="picker-list">
+          {games.map((g) => (
+            <li>
+              <a href={companionHref(g.platform, g.game_id)} onClick={onClose}>
+                <span class="picker-cover">
+                  <Poster appid={g.platform === 'steam' ? Number(g.game_id) : 0} src={g.platform === 'steam' ? undefined : g.cover_url ?? ''} name={g.game_name} caption={false} />
+                </span>
+                <span class="picker-name">{g.game_name || 'Loading name…'}</span>
+                <span class="picker-go" aria-hidden="true">→</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+        <p class="muted small">These are the games you've marked as Playing. Manage them from each game's page.</p>
+      </div>
+    </div>
+  );
+}
 
 /** The home page centrepiece. three.js loads after the page is up, so it never slows first paint. */
 export function SaveCrystal() {
   const el = useRef<HTMLDivElement>(null);
   const ctl = useRef<CrystalControls | null>(null);
+  const { session } = useAuth();
   const playing = usePlaying();
   const { route } = useLocation();
-  const target = useRef<string | null>(null);
-
-  const current = playing.games.find((g) => g.game_id === localStorage.getItem('samoilov:playing-tab')) ?? playing.games[0];
-  target.current = current ? gameHref(current.platform, current.game_id) : null;
+  const [picking, setPicking] = useState(false);
+  const theme = useTheme();
+  const games = session ? playing.games : [];
+  const latest = useRef(games);
+  latest.current = games;
+  const active = games.length > 0;
 
   useEffect(() => {
     let cancelled = false;
@@ -20,10 +63,12 @@ export function SaveCrystal() {
       import('../three/saveCrystal').then(({ mountSaveCrystal }) => {
         if (cancelled || !el.current) return;
         ctl.current = mountSaveCrystal(el.current, () => {
-          if (target.current) route(target.current);
+          const g = latest.current;
+          if (g.length === 1) route(companionHref(g[0].platform, g[0].game_id));
+          else if (g.length > 1) setPicking(true);
           else document.getElementById('game-q')?.focus();
-        });
-        ctl.current.setActive(!!target.current);
+        }, theme.crystal);
+        ctl.current.setActive(latest.current.length > 0);
       });
     const idle = (window as any).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 200));
     idle(start);
@@ -32,19 +77,18 @@ export function SaveCrystal() {
       ctl.current?.stage.dispose();
       ctl.current = null;
     };
-  }, []);
+  }, [theme.id]);
 
-  useEffect(() => ctl.current?.setActive(!!target.current), [target.current]);
+  useEffect(() => ctl.current?.setActive(active), [active]);
 
+  const hint = games.length > 1 ? `Tap to continue (${games.length} saved games)` : games.length === 1 ? `Tap to continue ${games[0].game_name || 'your game'}` : 'Drag to spin';
   return (
-    <div
-      class="crystal"
-      ref={el}
-      role="img"
-      aria-label={current ? `Save crystal. Tap to continue ${current.game_name}` : 'Save crystal. Drag to spin'}
-      title={current ? `Tap to continue ${current.game_name}` : 'Drag to spin'}
-    >
-      <span class="crystal-hint">{current ? `Tap to continue ${current.game_name}` : 'Drag to spin'}</span>
-    </div>
+    <>
+      <div class={`crystal ${active ? 'is-active' : ''}`} ref={el} role="img" aria-label={`Save point. ${hint}`} title={hint}>
+        <span class="crystal-aura" aria-hidden="true" />
+        <span class="crystal-hint">{hint}</span>
+      </div>
+      {picking && <SavePicker games={games} onClose={() => setPicking(false)} />}
+    </>
   );
 }

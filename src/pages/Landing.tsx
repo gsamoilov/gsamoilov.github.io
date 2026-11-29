@@ -1,0 +1,279 @@
+import { useEffect, useState } from 'preact/hooks';
+import { useLocation, useRoute } from 'preact-iso';
+import DOMPurify from 'dompurify';
+import { getIgdbGame, getLanding, getMyStats, hitHref, type Landing } from '../platform/steamClient';
+import { steamArt, steamStoreUrl } from '../platform/steam';
+import { formatCount, formatPlaytime, timeAgo, useAsync } from '../lib/useAsync';
+import { useAuth } from '../lib/auth';
+import { setPlayingGame, usePlaying } from '../lib/playing';
+import { Poster } from '../components/Poster';
+import { PriceLine } from '../components/Price';
+import { FriendsHere } from '../components/Friends';
+import { ConsoleProgress } from '../components/Consoles';
+import { IconArrow, IconPlay } from '../components/Icons';
+import { PlayingToggle } from './Game';
+import { NotFound } from './NotFound';
+
+function Score({ value, label, sub, tone }: { value: string; label: string; sub?: string; tone?: 'good' | 'mid' | 'bad' }) {
+  return (
+    <div class={`stat score ${tone ?? ''}`}>
+      <b>{value}</b>
+      <span>{label}</span>
+      {sub && <span class="score-sub">{sub}</span>}
+    </div>
+  );
+}
+const toneOf = (n: number) => (n >= 75 ? 'good' : n >= 50 ? 'mid' : 'bad');
+
+function Trailers({ list }: { list: Landing['media']['trailers'] }) {
+  const [playing, setPlaying] = useState<number | null>(null);
+  if (!list.length) return null;
+  return (
+    <section class="section">
+      <div class="section-head"><h2>Trailers</h2></div>
+      <div class="trailer-grid">
+        {list.map((t, i) => (
+          <div class="trailer">
+            {playing === i ? (
+              t.kind === 'youtube' ? (
+                <iframe
+                  src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(t.id)}?autoplay=1&rel=0`}
+                  title={t.name}
+                  allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                  allowFullScreen
+                />
+              ) : (
+                <video src={t.url} poster={t.poster} controls autoPlay playsInline />
+              )
+            ) : (
+              <button class="trailer-thumb" onClick={() => setPlaying(i)} aria-label={`Play ${t.name}`}>
+                <img src={t.kind === 'youtube' ? `https://i.ytimg.com/vi/${encodeURIComponent(t.id)}/hqdefault.jpg` : t.poster} alt="" loading="lazy" />
+                <span class="play-btn">▶</span>
+              </button>
+            )}
+            <p class="trailer-name">{t.name}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function Screenshots({ list }: { list: Landing['media']['screenshots'] }) {
+  const [open, setOpen] = useState<number | null>(null);
+  useEffect(() => {
+    if (open === null) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(null);
+      if (e.key === 'ArrowRight') setOpen((i) => (i === null ? i : (i + 1) % list.length));
+      if (e.key === 'ArrowLeft') setOpen((i) => (i === null ? i : (i - 1 + list.length) % list.length));
+    };
+    addEventListener('keydown', key);
+    return () => removeEventListener('keydown', key);
+  }, [open]);
+  if (!list.length) return null;
+  return (
+    <section class="section">
+      <div class="section-head"><h2>Screenshots</h2><span class="eyebrow">Tap to enlarge</span></div>
+      <div class="shot-strip">
+        {list.map((s, i) => (
+          <button class="shot" onClick={() => setOpen(i)} aria-label={`Screenshot ${i + 1}`}>
+            <img src={s.thumb} alt="" loading="lazy" />
+          </button>
+        ))}
+      </div>
+      {open !== null && (
+        <div class="lightbox" onClick={() => setOpen(null)} role="dialog" aria-modal="true">
+          <img src={list[open].full} alt={`Screenshot ${open + 1}`} />
+          <button class="lb-nav prev" aria-label="Previous" onClick={(e) => (e.stopPropagation(), setOpen((open - 1 + list.length) % list.length))}>‹</button>
+          <button class="lb-nav next" aria-label="Next" onClick={(e) => (e.stopPropagation(), setOpen((open + 1) % list.length))}>›</button>
+          <span class="lb-count">{open + 1} / {list.length}</span>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Reviews({ steam }: { steam: NonNullable<Landing['steam']> }) {
+  const [expanded, setExpanded] = useState<number | null>(null);
+  if (!steam.reviews && !steam.topReviews.length) return null;
+  return (
+    <section class="section">
+      <div class="section-head">
+        <h2>Reviews</h2>
+        {steam.reviews && <span class="eyebrow">{steam.reviews.total.toLocaleString()} on Steam</span>}
+      </div>
+      {steam.reviews && (
+        <p class={`review-sum ${toneOf(steam.reviews.percent)}`}>
+          <b>{steam.reviews.desc}</b> · {steam.reviews.percent}% of Steam reviews are positive
+        </p>
+      )}
+      <div class="review-list">
+        {steam.topReviews.map((r, i) => (
+          <article class="review card">
+            <p class="review-head">
+              <span class={r.positive ? 'thumb up' : 'thumb down'}>{r.positive ? '👍 Recommended' : '👎 Not recommended'}</span>
+              <span class="muted">{r.hoursPlayed}h played · {timeAgo(r.date)} · {r.helpful.toLocaleString()} found helpful</span>
+            </p>
+            <p class={`review-text ${expanded === i ? 'open' : ''}`}>{r.text}</p>
+            {r.text.length > 280 && (
+              <button class="link-btn" onClick={() => setExpanded(expanded === i ? null : i)}>{expanded === i ? 'Show less' : 'Read more'}</button>
+            )}
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function GameRow({ title, list, note }: { title: string; list: Landing['dlcs']; note?: string }) {
+  if (!list.length) return null;
+  return (
+    <section class="section">
+      <div class="section-head"><h2>{title}</h2>{note && <span class="eyebrow">{note}</span>}</div>
+      <div class="poster-row">
+        {list.map((g) => (
+          <Poster appid={g.appid ?? 0} src={g.cover || (g.appid ? undefined : '')} name={g.name} href={hitHref(g)} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function YourProgress({ appid, name, userId, companion }: { appid: number | null; name: string; userId: string; companion: string }) {
+  const me = useAsync(appid ? () => getMyStats(appid, userId) : null, [appid, userId]);
+  const s = me.status === 'ok' ? me.data : null;
+  const pct = s && s.achievementsTotal ? Math.round((s.achievementsEarned / s.achievementsTotal) * 100) : null;
+  return (
+    <section class="section">
+      <div class="section-head"><h2>Your progress</h2><a class="eyebrow" href={companion}>Open companion →</a></div>
+      <div class="card pad">
+        {appid && (
+          <p>
+            <b>Steam</b> · {s?.playtimeKnown ? formatPlaytime(s.playtimeMinutes) : '—'} played
+            {pct !== null && <> · {s!.achievementsEarned}/{s!.achievementsTotal} achievements ({pct}%)</>}
+          </p>
+        )}
+        <ConsoleProgress userId={userId} gameName={name} />
+        <h3 class="sub-head">Friends playing this now</h3>
+        {appid ? <FriendsHere appid={appid} userId={userId} /> : <p class="muted small">Friends are only shown for Steam games.</p>}
+      </div>
+    </section>
+  );
+}
+
+function LandingView({ d, appid, igdbId }: { d: Landing; appid: number | null; igdbId: number | null }) {
+  const { session } = useAuth();
+  const userId = session?.user.id ?? null;
+  const playing = usePlaying();
+  const [heroOk, setHeroOk] = useState(true);
+  const [aboutOpen, setAboutOpen] = useState(false);
+  const companion = appid ? `/game/${appid}/play` : `/g/${igdbId}/play`;
+  const critic = d.steam?.metacritic?.score ?? d.igdb?.criticScore ?? null;
+  const heroSrc = appid ? steamArt(appid).hero : d.background;
+  useEffect(() => void (document.title = `${d.name} · samoilov.org`), [d.name]);
+
+  return (
+    <>
+      <section class="game-hero land-hero">
+        <div class="game-hero-art" aria-hidden="true">
+          {heroOk && heroSrc ? <img src={heroSrc} alt="" class="loaded" onError={() => setHeroOk(false)} /> : d.background && <img src={d.background} alt="" class="loaded" />}
+        </div>
+        <div class="wrap game-head">
+          <div class="game-cover">
+            <Poster appid={appid ?? 0} src={appid ? undefined : d.cover} name={d.name} caption={false} eager />
+          </div>
+          <div class="game-meta">
+            <p class="eyebrow">{[d.developers[0], d.release, d.genres.slice(0, 2).join(' · ')].filter(Boolean).join(' — ')}</p>
+            <h1>{d.name}</h1>
+            <div class="stat-row score-row">
+              {d.steam?.players !== null && d.steam?.players !== undefined && <Score value={formatCount(d.steam.players)} label="playing now" />}
+              {d.steam?.reviews && <Score value={`${d.steam.reviews.percent}%`} label="Steam reviews" sub={d.steam.reviews.desc} tone={toneOf(d.steam.reviews.percent)} />}
+              {critic !== null && <Score value={String(critic)} label="critic score" sub={d.steam?.metacritic ? 'Metacritic' : `${d.igdb?.criticCount ?? 0} critics`} tone={toneOf(critic)} />}
+              {!d.steam && d.igdb?.userScore !== null && d.igdb?.userScore !== undefined && <Score value={String(d.igdb.userScore)} label="player rating" sub={`${d.igdb.userCount} ratings`} tone={toneOf(d.igdb.userScore)} />}
+            </div>
+            <div class="game-actions">
+              <a class="btn btn-primary btn-sm" href={companion}>
+                Open companion <IconArrow class="ic" />
+              </a>
+              {appid ? (
+                <PlayingToggle appid={appid} name={d.name} userId={userId} />
+              ) : userId && igdbId ? (
+                <button
+                  class="btn btn-ghost btn-sm"
+                  aria-pressed={playing.isPlayingGame('igdb', String(igdbId))}
+                  disabled={playing.status !== 'ok'}
+                  onClick={() => setPlayingGame(userId, { platform: 'igdb', id: String(igdbId), name: d.name, cover: d.cover }, !playing.isPlayingGame('igdb', String(igdbId)))}
+                >
+                  <IconPlay class="ic" /> {playing.isPlayingGame('igdb', String(igdbId)) ? 'Playing' : 'Mark as Playing'}
+                </button>
+              ) : null}
+              {appid && <a class="btn btn-ghost btn-sm" href={steamStoreUrl(appid)} target="_blank" rel="noopener">Steam store</a>}
+            </div>
+            {appid && <PriceLine appid={appid} name={d.name} userId={userId} />}
+          </div>
+        </div>
+      </section>
+
+      <div class="wrap landing">
+        <section class="section about">
+          <div class="section-head"><h2>About</h2>{d.platforms.length > 0 && <span class="eyebrow">{d.platforms.slice(0, 6).join(' · ')}</span>}</div>
+          <p class="lede-sm">{d.summary}</p>
+          {d.aboutHtml && (
+            <>
+              {aboutOpen && <div class="rich about-more" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(d.aboutHtml, { FORBID_TAGS: ['style', 'script', 'iframe', 'video'], FORBID_ATTR: ['style'] }) }} />}
+              <button class="link-btn" onClick={() => setAboutOpen(!aboutOpen)}>{aboutOpen ? 'Show less' : 'Read the full description'}</button>
+            </>
+          )}
+          <dl class="facts">
+            {d.developers.length > 0 && <><dt>Developer</dt><dd>{d.developers.join(', ')}</dd></>}
+            {d.publishers.length > 0 && <><dt>Publisher</dt><dd>{d.publishers.join(', ')}</dd></>}
+            {d.release && <><dt>Released</dt><dd>{d.release}</dd></>}
+            {d.genres.length > 0 && <><dt>Genres</dt><dd>{d.genres.join(', ')}</dd></>}
+            {d.igdb?.userScore !== null && d.igdb?.userScore !== undefined && d.steam && <><dt>Player rating</dt><dd>{d.igdb.userScore}/100 from {d.igdb.userCount.toLocaleString()} IGDB ratings</dd></>}
+          </dl>
+        </section>
+
+        <Trailers list={d.media.trailers} />
+        <Screenshots list={d.media.screenshots} />
+        {userId && <YourProgress appid={appid} name={d.name} userId={userId} companion={companion} />}
+        {d.steam && <Reviews steam={d.steam} />}
+        <GameRow title="DLC & expansions" list={d.dlcs} />
+        <GameRow title="Similar games" list={d.similar} />
+      </div>
+    </>
+  );
+}
+
+function Loading() {
+  return <div class="wrap empty-page"><div class="spinner" aria-hidden="true" /></div>;
+}
+
+/** /game/:appid — a Steam game's landing page. */
+export function SteamLandingPage() {
+  const { params } = useRoute();
+  const appid = Number(params.appid);
+  const valid = Number.isInteger(appid) && appid > 0;
+  const d = useAsync(valid ? () => getLanding({ appid }) : null, [appid]);
+  if (!valid) return <NotFound />;
+  if (d.status === 'error') return /not a steam game/i.test(d.error) ? <NotFound /> : <div class="wrap empty-page"><p class="muted">{d.error}</p></div>;
+  if (d.status !== 'ok') return <Loading />;
+  return <LandingView d={d.data} appid={appid} igdbId={d.data.igdb?.id ?? null} />;
+}
+
+/** /g/:id — landing page for a game from any platform (IGDB). Steam games redirect to /game/:appid. */
+export function IgdbLandingPage() {
+  const { params } = useRoute();
+  const { route } = useLocation();
+  const id = Number(params.id);
+  const valid = Number.isInteger(id) && id > 0;
+  const basic = useAsync(valid ? () => getIgdbGame(id) : null, [id]);
+  const d = useAsync(valid ? () => getLanding({ igdbId: id }) : null, [id]);
+  useEffect(() => {
+    if (basic.status === 'ok' && basic.data.appid) route(`/game/${basic.data.appid}`, true);
+  }, [basic.status]);
+  if (!valid) return <NotFound />;
+  if (d.status === 'error') return <div class="wrap empty-page"><p class="muted">{d.error}</p></div>;
+  if (d.status !== 'ok' || (basic.status === 'ok' && basic.data.appid)) return <Loading />;
+  return <LandingView d={d.data} appid={null} igdbId={id} />;
+}

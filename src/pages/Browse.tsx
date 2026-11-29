@@ -50,9 +50,17 @@ export function SearchPage() {
   );
 }
 
+export const badgeExplain = (e: ChartEntry, kind: 'popular' | 'trending') =>
+  kind === 'popular'
+    ? `#${e.rank} most played on Steam this week`
+    : e.change === null
+      ? `New on Steam's top 100 most played this week (now #${e.rank})`
+      : `Up ${e.change} ${e.change === 1 ? 'place' : 'places'} on Steam's most-played chart since last week (#${e.lastWeekRank} → #${e.rank})`;
+
 function ChartBadge({ e, kind }: { e: ChartEntry; kind: 'popular' | 'trending' }) {
-  if (kind === 'trending') return <span class="pill pill-good">{e.change === null ? 'NEW' : `▲ ${e.change}`}</span>;
-  return <span class="pill">#{e.rank}</span>;
+  const label = badgeExplain(e, kind);
+  const text = kind === 'trending' ? (e.change === null ? 'NEW' : `▲ ${e.change}`) : `#${e.rank}`;
+  return <span class={`pill ${kind === 'trending' ? 'pill-good' : ''}`} title={label} aria-label={label}>{text}</span>;
 }
 
 /** /trending and /popular — Steam's weekly most-played chart, two views. */
@@ -65,7 +73,7 @@ export function ChartPage({ kind }: { kind: 'popular' | 'trending' }) {
       <h1 class="page-title">{title}</h1>
       <p class="muted small">
         {kind === 'trending'
-          ? 'Games climbing Steam’s weekly most-played chart, or new on it this week. Biggest jumps first.'
+          ? 'Games climbing Steam’s weekly top 100 most played. ▲ 12 means up 12 places since last week; NEW means it just entered the chart. Biggest jumps first. Hover a badge for details.'
           : 'Steam’s most-played games this week, by peak players.'}
       </p>
       {chart.status === 'loading' && <div class="poster-grid">{Array.from({ length: 12 }, () => <div class="poster skel" />)}</div>}
@@ -105,8 +113,8 @@ export function ChartRow({ kind, count = 10 }: { kind: 'popular' | 'trending'; c
   );
 }
 
-/** /g/:id — a game from any platform (IGDB). Steam games redirect to their full page. */
-export function IgdbGamePage() {
+/** /g/:id/play — companion page for a game from any platform (IGDB). Steam games redirect to theirs. */
+export function IgdbCompanionPage() {
   const { params } = useRoute();
   const { route } = useLocation();
   const id = Number(params.id);
@@ -119,8 +127,8 @@ export function IgdbGamePage() {
   const match = useWikiMatch(name, 0);
 
   useEffect(() => {
-    if (g.status === 'ok' && g.data.appid) route(`/game/${g.data.appid}`, true);
-    if (name) document.title = `${name} · samoilov.org`;
+    if (g.status === 'ok' && g.data.appid) route(`/game/${g.data.appid}/play`, true);
+    if (name) document.title = `${name} · companion · samoilov.org`;
   }, [g.status, name]);
 
   if (!valid) return <NotFound />;
@@ -136,7 +144,7 @@ export function IgdbGamePage() {
         <div class="wrap game-head">
           <div class="game-cover"><Poster appid={0} src={d.cover} name={d.name} caption={false} eager /></div>
           <div class="game-meta">
-            <p class="eyebrow">{[d.platforms.slice(0, 5).join(' · '), d.year].filter(Boolean).join(' — ')}</p>
+            <p class="eyebrow">Companion · {d.platforms.slice(0, 4).join(' · ')}</p>
             <h1>{d.name}</h1>
             {d.developers.length > 0 && <p class="muted small">by {d.developers.slice(0, 2).join(', ')}</p>}
             <div class="game-actions">
@@ -152,6 +160,7 @@ export function IgdbGamePage() {
               ) : (
                 <button class="btn btn-ghost btn-sm" aria-disabled="true" title="Sign in to mark games as Playing"><IconPlay class="ic" /> Mark as Playing</button>
               )}
+              <a class="btn btn-ghost btn-sm" href={`/g/${id}`}>Game info</a>
             </div>
           </div>
         </div>
@@ -162,13 +171,6 @@ export function IgdbGamePage() {
           <Wiki gameName={d.name} match={match} />
         </section>
         <aside class="igdb-side">
-          {d.summary && (
-            <div class="panel is-active">
-              <div class="panel-head"><h2>About</h2></div>
-              <p class="rich">{d.summary}</p>
-              {d.genres.length > 0 && <p class="muted small">{d.genres.join(' · ')}</p>}
-            </div>
-          )}
           <div class="panel is-active" aria-label="Where I left off">
             <div class="panel-head"><IconNote class="ic" /><h2>Where I left off</h2></div>
             <Notes appid={id} platform="igdb" userId={userId} />

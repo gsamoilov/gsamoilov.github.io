@@ -6,6 +6,7 @@
  *   news   { appid }            latest announcements / patch notes
  *   search { term }             game search across all platforms (IGDB; Steam store search if IGDB isn't set up)
  *   igdb   { id }               one game's details from IGDB
+ *   landing { appid | igdbId }   game landing page: description, reviews, scores, media, DLC, similar
  *   charts { kind }             Steam most played: kind 'popular' (by rank) or 'trending' (climbers + new)
  *   wiki   { api, params }      MediaWiki proxy, only for wikis on the Indie Wiki Buddy list (used when a wiki blocks direct browser requests)
  * Signed-in actions (Authorization: Bearer <user session>):
@@ -29,6 +30,7 @@ import { psnLibrary, psnLinkStart, psnLinkVerify, psnTrophies } from './psn.ts';
 import { xboxAchievements, xboxLibrary, xboxLinkStart, xboxLinkVerify } from './xbox.ts';
 import { friendsNow, prices, profileStats } from './profile.ts';
 import { igdbGame, popular, searchGames, trending } from './catalog.ts';
+import { igdbLanding, steamLanding } from './landing.ts';
 
 // ---------- router ----------
 
@@ -55,6 +57,12 @@ Deno.serve(async (req) => {
         const id = Number(body.id);
         if (!Number.isInteger(id) || id <= 0) throw new HttpError(400, 'bad id');
         return json(req, await igdbGame(db, id));
+      }
+      case 'landing': {
+        if (body.appid) return json(req, await steamLanding(db, appidOf(body.appid)));
+        const id = Number(body.igdbId);
+        if (!Number.isInteger(id) || id <= 0) throw new HttpError(400, 'bad id');
+        return json(req, await igdbLanding(db, id));
       }
       case 'charts':
         return json(req, body.kind === 'trending' ? await trending(db) : await popular(db));

@@ -27,6 +27,7 @@ function Body({ r, showGame, emptyText }: { r: Async<FriendsNow>; showGame: bool
   }
   if (r.status === 'error') return <p class="muted small">{r.error}</p>;
   const d = r.data;
+  if (!d || (d.state !== 'private' && !Array.isArray((d as any).inGame))) return <p class="muted small">Friends aren't available right now.</p>;
   if (d.state === 'private') {
     return (
       <p class="muted small">

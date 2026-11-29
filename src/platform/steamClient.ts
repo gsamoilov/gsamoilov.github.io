@@ -178,3 +178,34 @@ export const getIgdbGame = (id: number) => once(`igdb:${id}`, () => callSteam<Ig
 export const getCharts = (kind: 'popular' | 'trending') => once(`charts:${kind}`, () => callSteam<ChartEntry[]>('charts', { kind }));
 /** Where a search hit's page lives: the full Steam page when it's on Steam, else the all-platforms page. */
 export const hitHref = (h: { appid: number | null; igdbId: number | null }) => (h.appid ? `/game/${h.appid}` : `/g/${h.igdbId}`);
+
+export interface Landing {
+  name: string;
+  cover: string;
+  background: string;
+  summary: string;
+  aboutHtml: string;
+  developers: string[];
+  publishers: string[];
+  release: string;
+  genres: string[];
+  platforms: string[];
+  website: string;
+  steam: null | {
+    appid: number;
+    players: number | null;
+    reviews: { desc: string; percent: number; total: number } | null;
+    topReviews: { text: string; positive: boolean; helpful: number; hoursPlayed: number; date: number }[];
+    metacritic: { score: number; url: string } | null;
+    isFree: boolean;
+  };
+  igdb: null | { id: number; criticScore: number | null; criticCount: number; userScore: number | null; userCount: number };
+  media: {
+    screenshots: { thumb: string; full: string }[];
+    trailers: ({ kind: 'youtube'; id: string; name: string } | { kind: 'video'; url: string; poster: string; name: string })[];
+  };
+  dlcs: { igdbId: number; appid: number | null; name: string; cover: string }[];
+  similar: { igdbId: number; appid: number | null; name: string; cover: string }[];
+}
+export const getLanding = (by: { appid: number } | { igdbId: number }) =>
+  once(`landing:${'appid' in by ? by.appid : 'g' + by.igdbId}`, () => callSteam<Landing>('landing', by));

@@ -2,12 +2,13 @@ import { useLocation } from 'preact-iso';
 import { IconFlame, IconHome, IconPlay, IconTrend, IconUser } from './Icons';
 import { SteamButton } from './SteamButton';
 import { useAuth } from '../lib/auth';
+import { ThemeSwitcher } from './ThemeSwitcher';
 
 const NAV = [
   { href: '/', label: 'Home', Icon: IconHome, match: (p: string) => p === '/' },
   { href: '/trending', label: 'Trending', Icon: IconTrend, match: (p: string) => p === '/trending' },
   { href: '/popular', label: 'Popular', Icon: IconFlame, match: (p: string) => p === '/popular' },
-  { href: '/playing', label: 'Playing', Icon: IconPlay, match: (p: string) => p.startsWith('/game') || p.startsWith('/g/') || p === '/playing' },
+  { href: '/playing', label: 'Playing', Icon: IconPlay, match: (p: string) => p.endsWith('/play') || p === '/playing' },
   { href: '/profile', label: 'Profile', Icon: IconUser, match: (p: string) => p.startsWith('/profile') },
 ];
 
@@ -17,7 +18,12 @@ export function TopNav() {
     <header class="topnav">
       <div class="wrap">
         <a class="brand" href="/">
-          <span class="brand-mark">S</span>
+          <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true">
+            <path d="M32 3 L49 32 L32 61 L15 32 Z" fill="var(--acc-2)" />
+            <path d="M32 3 L49 32 L32 32 Z" fill="#fff" fill-opacity=".2" />
+            <path d="M15 32 L32 61 L32 32 Z" fill="#000" fill-opacity=".25" />
+            <path d="M32 21 L37 32 L32 43 L27 32 Z" fill="var(--ink)" />
+          </svg>
           <span>samoilov<small>.org</small></span>
         </a>
         <nav class="links" aria-label="Main">
@@ -26,6 +32,7 @@ export function TopNav() {
           ))}
         </nav>
         <div class="spacer" />
+        <ThemeSwitcher />
         <AccountChip />
       </div>
     </header>

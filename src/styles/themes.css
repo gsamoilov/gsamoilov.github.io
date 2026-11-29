@@ -1,100 +1,72 @@
-/* Saved theme pack from the old samoilov.org themes page (see archive/themes-demo.html).
-   NOT loaded yet. Every theme sets the same tokens the new site uses (--bg, --ink, --card, --bd, --acc ...),
-   so a future theme switcher only needs to import this file and set <html data-theme="...">. */
-:root,[data-theme="ember"]{
-  --bg:#0c0705;--ink:#fff4e8;--muted:#b9a08c;
-  --card:rgba(255,100,20,.07);--bd:rgba(255,150,60,.35);--bw:1px;--blur:blur(10px);--rad:18px;
-  --sh:0 0 40px rgba(255,80,0,.14);--spec:rgba(255,170,60,.2);
-  --acc:linear-gradient(100deg,#ffb703,#ff6b00 55%,#ff3d1f);--accink:#1a0a04;--pill:99px;
-  --font:"Space Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;
-}
-[data-theme="glass"]{
-  --bg:#150812;--ink:#fff;--muted:rgba(255,255,255,.72);
-  --card:rgba(255,255,255,.12);--bd:rgba(255,255,255,.3);--bw:1px;--blur:blur(28px) saturate(190%);--rad:32px;
-  --sh:0 20px 50px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(255,255,255,.1);--spec:rgba(255,255,255,.28);
-  --acc:linear-gradient(100deg,rgba(255,255,255,.5),rgba(255,255,255,.2));--accink:#fff;--pill:99px;
-}
-[data-theme="brutal"]{
-  --bg:#ffd93d;--ink:#111;--muted:#3b3317;
-  --card:#fff;--bd:#111;--bw:3px;--blur:none;--rad:0;
-  --sh:8px 8px 0 #111;--spec:transparent;--acc:#ff4d1f;--accink:#111;--pill:0;
-}
-[data-theme="terminal"]{
-  --bg:#020a04;--ink:#47ff86;--muted:#2fae5c;
-  --card:rgba(0,40,12,.5);--bd:#1f8f45;--bw:1px;--blur:none;--rad:2px;
-  --sh:0 0 24px rgba(71,255,134,.18);--spec:rgba(71,255,134,.12);--acc:#47ff86;--accink:#021a0a;--pill:2px;
-  --font:"Space Mono",ui-monospace,Menlo,Consolas,monospace;
-}
-[data-theme="space"]{
-  --bg:#04061a;--ink:#e9eeff;--muted:#8e9ccf;
-  --card:rgba(20,24,70,.45);--bd:rgba(130,150,255,.35);--bw:1px;--blur:blur(14px);--rad:20px;
-  --sh:0 0 40px rgba(90,100,255,.18);--spec:rgba(150,170,255,.22);
-  --acc:linear-gradient(100deg,#6ee7ff,#8b7bff,#d28bff);--accink:#070a22;--pill:99px;
-}
-[data-theme="web"]{
-  --bg:#08080f;--ink:#ececf8;--muted:#9a9ab8;
-  --card:rgba(255,255,255,.04);--bd:rgba(200,200,255,.28);--bw:1px;--blur:blur(6px);--rad:6px;
-  --sh:0 0 30px rgba(160,160,255,.1);--spec:rgba(200,200,255,.15);
-  --acc:linear-gradient(100deg,#f2f2ff,#9a9aff);--accink:#0a0a18;--pill:6px;
-}
-[data-theme="blueprint"]{
-  --bg:#0b3d91;--ink:#fff;--muted:rgba(255,255,255,.78);
-  --card:rgba(255,255,255,.06);--bd:rgba(255,255,255,.7);--bw:1.5px;--blur:none;--rad:2px;
-  --sh:none;--spec:rgba(255,255,255,.16);--acc:#fff;--accink:#0b3d91;--pill:2px;
-  --font:"Space Mono",ui-monospace,Menlo,Consolas,monospace;
-}
-[data-theme="synth"]{
-  --bg:#12002b;--ink:#ffe9ff;--muted:#d9a8ff;
-  --card:rgba(50,0,90,.5);--bd:#ff3df2;--bw:1.5px;--blur:blur(8px);--rad:10px;
-  --sh:0 0 22px rgba(255,61,242,.45),inset 0 0 18px rgba(255,61,242,.15);--spec:rgba(0,229,255,.2);
-  --acc:linear-gradient(100deg,#00e5ff,#ff3df2);--accink:#12002b;--pill:10px;
+/* samoilov themes. Every theme sets the same colour tokens; components only use the tokens.
+   *-rgb tokens are "r, g, b" so they can be used inside rgba(var(--acc-rgb), .3). */
+
+:root,
+[data-theme='crimson'] {
+  --bg: #0b0406; --bg-rgb: 11, 4, 6;
+  --bg-2: #14070b; --bg2-rgb: 20, 7, 11;
+  --ink: #f4e8ea; --ink-soft: #dcc8cc; --muted: #a2868c; --faint: #6a5156;
+  --card: rgba(170, 30, 60, 0.06); --card-hi: rgba(190, 40, 70, 0.1); --bd: rgba(200, 60, 90, 0.17); --line-strong: #3a1820;
+  --acc: linear-gradient(100deg, #d9445f, #a11d3b 55%, #6e1028); --acc-solid: #d9445f; --acc-2: #a11d3b;
+  --acc-rgb: 217, 68, 95; --acc2-rgb: 161, 29, 59; --accink: #fff4f5;
+  --hero-a: #2a0811; --pop-bg: #24101a; --tint: #5c0f22;
+  --good: #8fdc9d; --warn: #ffc857; --bad: #ff6b7a;
+  --spec: rgba(var(--acc-rgb), 0.18);
 }
 
-[data-theme="aurora"]{
-  --bg:#040d14;--ink:#e8fff6;--muted:#8fc7b4;
-  --card:rgba(8,40,48,.42);--bd:rgba(120,255,210,.3);--bw:1px;--blur:blur(16px) saturate(140%);--rad:22px;
-  --sh:0 0 44px rgba(80,255,190,.12);--spec:rgba(130,255,220,.2);
-  --acc:linear-gradient(100deg,#5dffb0,#6ea8ff 55%,#c084ff);--accink:#03140f;--pill:99px;
-}
-[data-theme="compass"]{
-  --bg:#f1e9d6;--ink:#2b2118;--muted:#6b5d49;
-  --card:rgba(255,251,240,.78);--bd:#2b2118;--bw:1px;--blur:none;--rad:4px;
-  --sh:3px 3px 0 rgba(43,33,24,.22);--spec:rgba(255,190,100,.3);
-  --acc:#2b2118;--accink:#f1e9d6;--pill:4px;
-  --font:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
-}
-[data-theme="abyss"]{
-  --bg:#020912;--ink:#dff9ff;--muted:#7fb6c6;
-  --card:rgba(0,36,56,.42);--bd:rgba(60,220,255,.3);--bw:1px;--blur:blur(14px);--rad:28px;
-  --sh:0 0 40px rgba(20,200,255,.13),inset 0 0 30px rgba(20,200,255,.05);--spec:rgba(60,230,255,.22);
-  --acc:linear-gradient(100deg,#19e3ff,#2a7bff);--accink:#001322;--pill:99px;
-}
-[data-theme="radar"]{
-  --bg:#0b0800;--ink:#ffcf6b;--muted:#b58a2e;
-  --card:rgba(46,30,0,.5);--bd:rgba(255,176,0,.5);--bw:1px;--blur:none;--rad:12px;
-  --sh:0 0 26px rgba(255,176,0,.16),inset 0 0 20px rgba(255,176,0,.06);--spec:rgba(255,190,40,.16);
-  --acc:#ffb000;--accink:#1a1000;--pill:12px;
-  --font:"Space Mono",ui-monospace,Menlo,Consolas,monospace;
+[data-theme='abyss'] {
+  --bg: #030a10; --bg-rgb: 3, 10, 16;
+  --bg-2: #071421; --bg2-rgb: 7, 20, 33;
+  --ink: #e6f6ff; --ink-soft: #c4dce8; --muted: #7fa3b8; --faint: #4a6676;
+  --card: rgba(40, 150, 200, 0.05); --card-hi: rgba(50, 160, 210, 0.09); --bd: rgba(60, 170, 220, 0.17); --line-strong: #16324a;
+  --acc: linear-gradient(100deg, #3fd6e8, #1f8fd1 55%, #1a4fa8); --acc-solid: #3fc8e6; --acc-2: #1f8fd1;
+  --acc-rgb: 63, 200, 230; --acc2-rgb: 31, 143, 209; --accink: #02131c;
+  --hero-a: #082238; --pop-bg: #0b1d2c; --tint: #0b3d63;
+  --good: #7ff0c0; --warn: #ffd27a; --bad: #ff7a8a;
 }
 
-[data-theme="aero"]{
-  --bg:#8fd3ff;--ink:#0b3a5e;--muted:#2d6288;
-  --card:rgba(255,255,255,.34);--bd:rgba(255,255,255,.9);--bw:1.5px;--blur:blur(12px) saturate(165%);--rad:26px;
-  --sh:0 10px 30px rgba(20,110,190,.28),inset 0 1px 0 rgba(255,255,255,.95),inset 0 -12px 26px rgba(120,220,255,.3);--spec:rgba(255,255,255,.3);
-  --acc:linear-gradient(#b5f5ff 0%,#3cb8f2 48%,#1b92dc 52%,#5cd2ff 100%);--accink:#fff;--pill:99px;
-  --font:"Segoe UI","Frutiger","Trebuchet MS","Helvetica Neue",Arial,sans-serif;
+[data-theme='grove'] {
+  --bg: #040a06; --bg-rgb: 4, 10, 6;
+  --bg-2: #08140c; --bg2-rgb: 8, 20, 12;
+  --ink: #e8f7ec; --ink-soft: #c8e0cf; --muted: #85a890; --faint: #4d6b56;
+  --card: rgba(60, 200, 120, 0.05); --card-hi: rgba(70, 210, 130, 0.09); --bd: rgba(80, 200, 130, 0.16); --line-strong: #18361f;
+  --acc: linear-gradient(100deg, #8be8ad, #2fae6a 55%, #1b6b44); --acc-solid: #57d68c; --acc-2: #2fae6a;
+  --acc-rgb: 87, 214, 140; --acc2-rgb: 47, 174, 106; --accink: #03160b;
+  --hero-a: #0b2a15; --pop-bg: #0d1f13; --tint: #0f4a26;
+  --good: #b6f5a0; --warn: #ffd27a; --bad: #ff8a7a;
 }
 
-html[data-theme="glass"]{background:linear-gradient(160deg,#2a0d1c,#150812 55%,#1a0d2e)}
-html[data-theme="space"]{background:radial-gradient(ellipse at 75% 15%,#1d1160,transparent 55%),radial-gradient(ellipse at 15% 85%,#0b2a5c,transparent 50%),#04061a}
-html[data-theme="synth"]{background:linear-gradient(#1a0033,#3a0057 58%,#12002b 58%)}
-html[data-theme="aurora"]{background:radial-gradient(ellipse at 50% 120%,#0a2a3a,transparent 60%),#040d14}
-html[data-theme="abyss"]{background:linear-gradient(#03121f,#020912 60%,#01040a)}
-html[data-theme="compass"]{background:radial-gradient(ellipse at 50% 30%,#f7f0de,#e9dfc6)}
-html[data-theme="aero"]{background:
-  radial-gradient(circle at 10% 6%,rgba(255,255,225,.95),rgba(255,255,200,.35) 9%,transparent 24%),
-  radial-gradient(ellipse 26% 9% at 24% 24%,rgba(255,255,255,.85),transparent 70%),radial-gradient(ellipse 30% 10% at 72% 16%,rgba(255,255,255,.75),transparent 70%),
-  radial-gradient(ellipse 22% 8% at 52% 38%,rgba(255,255,255,.6),transparent 70%),
-  radial-gradient(ellipse 120% 34% at 25% 108%,#58cc4a 0,#3aa845 55%,transparent 72%),radial-gradient(ellipse 100% 28% at 90% 110%,#2fae55 0,#1f8a48 55%,transparent 72%),
-  linear-gradient(#3fa9f5 0%,#86d0ff 42%,#d6f3ff 72%,#e8fff0 100%)}
-html[data-theme="blueprint"]{background:radial-gradient(ellipse at 50% 30%,#1457c4,#0b3d91 70%)}
+[data-theme='void'] {
+  --bg: #07040f; --bg-rgb: 7, 4, 15;
+  --bg-2: #0f0a1d; --bg2-rgb: 15, 10, 29;
+  --ink: #efe9ff; --ink-soft: #d6cdf0; --muted: #9a8fbd; --faint: #5d5480;
+  --card: rgba(150, 100, 255, 0.06); --card-hi: rgba(160, 110, 255, 0.1); --bd: rgba(160, 120, 255, 0.18); --line-strong: #2a2050;
+  --acc: linear-gradient(100deg, #c9a6ff, #8a5cf6 55%, #5b2bd1); --acc-solid: #b18cff; --acc-2: #8a5cf6;
+  --acc-rgb: 177, 140, 255; --acc2-rgb: 138, 92, 246; --accink: #12082a;
+  --hero-a: #1d1240; --pop-bg: #1a1230; --tint: #3a1f7a;
+  --good: #8fe6c4; --warn: #ffd27a; --bad: #ff7aa8;
+}
+
+[data-theme='frost'] {
+  --bg: #070b12; --bg-rgb: 7, 11, 18;
+  --bg-2: #0d1420; --bg2-rgb: 13, 20, 32;
+  --ink: #f2f7ff; --ink-soft: #d5e2f2; --muted: #93a6bf; --faint: #586a82;
+  --card: rgba(170, 210, 255, 0.05); --card-hi: rgba(180, 215, 255, 0.09); --bd: rgba(180, 215, 255, 0.17); --line-strong: #22324a;
+  --acc: linear-gradient(100deg, #eef8ff, #9fd0ff 55%, #5b8fd6); --acc-solid: #a9d6ff; --acc-2: #6fa7e6;
+  --acc-rgb: 169, 214, 255; --acc2-rgb: 111, 167, 230; --accink: #06101e;
+  --hero-a: #142439; --pop-bg: #121c2b; --tint: #2a4a75;
+  --good: #9ff0c8; --warn: #ffd98a; --bad: #ff8fa0;
+}
+
+[data-theme='terminal'] {
+  --bg: #020a04; --bg-rgb: 2, 10, 4;
+  --bg-2: #04140a; --bg2-rgb: 4, 20, 10;
+  --ink: #c9ffd9; --ink-soft: #9fe8b5; --muted: #4fae6e; --faint: #2f6b42;
+  --card: rgba(71, 255, 134, 0.04); --card-hi: rgba(71, 255, 134, 0.08); --bd: rgba(71, 255, 134, 0.22); --line-strong: #0f3a1d;
+  --acc: linear-gradient(100deg, #6bff9e, #1fcf5f); --acc-solid: #47ff86; --acc-2: #1fcf5f;
+  --acc-rgb: 71, 255, 134; --acc2-rgb: 31, 207, 95; --accink: #021a0a;
+  --hero-a: #062a12; --pop-bg: #06180c; --tint: #0a4a1e;
+  --good: #47ff86; --warn: #e6ff47; --bad: #ff5f5f;
+  --font: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --rad: 6px; --rad-sm: 4px; --pill: 6px;
+}

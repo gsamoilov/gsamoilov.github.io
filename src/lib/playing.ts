@@ -18,8 +18,10 @@ export interface GameKey {
   name: string;
   cover?: string;
 }
-/** Page for a Playing / watched game. */
+/** Landing page for a game. */
 export const gameHref = (platform: string, id: string) => (platform === 'steam' ? `/game/${id}` : `/g/${id}`);
+/** Companion page (wiki, missed achievements, notes, patch notes): where Playing games and the save point go. */
+export const companionHref = (platform: string, id: string) => `${gameHref(platform, id)}/play`;
 
 type State = { status: 'idle' | 'loading' | 'ok' | 'error'; games: PlayingGame[]; userId: string | null };
 let state: State = { status: 'idle', games: [], userId: null };
@@ -38,6 +40,24 @@ async function load(userId: string) {
     .order('added_at', { ascending: false });
   if (state.userId !== userId) return; // signed out / switched meanwhile
   emit(error ? { status: 'error' } : { status: 'ok', games: (data ?? []) as PlayingGame[] });
+  if (!error) void repairNames(userId);
+}
+
+/** Entries saved without a name (e.g. before the game's name loaded): look it up and save it. */
+async function repairNames(userId: string) {
+  const missing = state.games.filter((g) => g.platform === 'steam' && !g.game_name.trim());
+  if (!missing.length || !supabase) return;
+  const { getGame } = await import('../platform/steamClient');
+  for (const g of missing) {
+    try {
+      const name = (await getGame(Number(g.game_id))).name;
+      if (!name || state.userId !== userId) continue;
+      emit({ games: state.games.map((x) => (x.platform === g.platform && x.game_id === g.game_id ? { ...x, game_name: name } : x)) });
+      await supabase.from('playing').update({ game_name: name }).eq('platform', g.platform).eq('game_id', g.game_id);
+    } catch {
+      /* keep the id; try again next visit */
+    }
+  }
 }
 
 export async function setPlayingGame(userId: string, g: GameKey, on: boolean): Promise<boolean> {

@@ -3,10 +3,13 @@ import { getCharts, type ChartEntry } from '../platform/steamClient';
 import { Poster } from './Poster';
 import { IconArrow } from './Icons';
 import type { D20Controls } from '../three/d20';
+import { useTheme } from '../lib/theme';
 
 /** "I'm feeling lucky": flick the D20 (or tap Roll). The number picks a game from Steam's Trending list. */
 export function LuckyD20() {
   const el = useRef<HTMLDivElement>(null);
+  const card = useRef<HTMLElement>(null);
+  const theme = useTheme();
   const ctl = useRef<D20Controls | null>(null);
   const [state, setState] = useState<{ kind: 'ready' } | { kind: 'rolling' } | { kind: 'result'; n: number; game: ChartEntry | null }>({ kind: 'ready' });
 
@@ -30,6 +33,8 @@ export function LuckyD20() {
             setState({ kind: 'result', n, game: list.length ? list[(n - 1) % list.length] : null });
           },
           () => setState({ kind: 'rolling' }),
+          card.current ?? undefined,
+          theme.die,
         );
       });
     }, { rootMargin: '200px' });
@@ -38,18 +43,24 @@ export function LuckyD20() {
       cancelled = true;
       io.disconnect();
       ctl.current?.stage.dispose();
+      ctl.current = null;
     };
-  }, []);
+  }, [theme.id]);
 
   return (
-    <section class="section lucky" aria-label="I'm feeling lucky">
+    <section class="section lucky" aria-label="I'm feeling lucky" ref={card}>
       <div class="lucky-die" ref={el}>
         <span class="crystal-hint">Flick to roll</span>
       </div>
       <div class="lucky-body">
         <p class="eyebrow">I'm feeling lucky</p>
         <h2>Roll for your next game.</h2>
-        {state.kind === 'ready' && <p class="muted">Flick the die, or tap Roll. Whatever it lands on picks a game from this week's Trending list.</p>}
+        {state.kind === 'ready' && (
+          <p class="muted">
+            Flick the die (anywhere in this box works), or tap Roll. The number it lands on picks a game from what's <b>trending on Steam right now</b>.
+            Roll a 3 and you get the 3rd biggest climber this week.
+          </p>
+        )}
         {state.kind === 'rolling' && <p class="muted" aria-live="polite">Rolling…</p>}
         {state.kind === 'result' && (
           <div class="lucky-result" aria-live="polite">

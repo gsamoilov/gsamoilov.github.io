@@ -32,7 +32,11 @@ export interface Stage {
   dispose(): void;
 }
 
-export function createStage(el: HTMLElement, build: (s: Stage) => StageHooks, opts: { idleSpin?: number; damping?: number; fov?: number; z?: number } = {}): Stage {
+export function createStage(
+  el: HTMLElement,
+  build: (s: Stage) => StageHooks,
+  opts: { idleSpin?: number; damping?: number; fov?: number; z?: number; /** bigger area that starts a drag (defaults to el) */ dragEl?: HTMLElement; /** rim light colour */ rim?: number } = {},
+): Stage {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -46,7 +50,7 @@ export function createStage(el: HTMLElement, build: (s: Stage) => StageHooks, op
   const key = new THREE.DirectionalLight(0xffffff, 2.2);
   key.position.set(3, 4, 5);
   scene.add(key);
-  const rim = new THREE.PointLight(EMBER, 30, 12);
+  const rim = new THREE.PointLight(opts.rim ?? EMBER, 30, 12);
   rim.position.set(-3, -1, -2);
   scene.add(rim);
 
@@ -72,18 +76,14 @@ export function createStage(el: HTMLElement, build: (s: Stage) => StageHooks, op
     root.quaternion.premultiply(q);
   };
 
+  // Dragging: start on the drag area, then follow the pointer anywhere on the page until release.
+  // Flick speed is averaged over the last ~100 ms, so a quick flick still counts when the final
+  // pointer event before release is tiny.
+  const dragEl = opts.dragEl ?? el;
   let last: [number, number] | null = null;
   let downAt = 0;
   let moved = 0;
-  const onDown = (e: PointerEvent) => {
-    stage.dragging = true;
-    last = [e.clientX, e.clientY];
-    downAt = performance.now();
-    moved = 0;
-    stage.vel.x = stage.vel.y = 0;
-    el.setPointerCapture(e.pointerId);
-    hooks.onGrab?.();
-  };
+  let samples: { t: number; dx: number; dy: number }[] = [];
   const onMove = (e: PointerEvent) => {
     if (!stage.dragging || !last) return;
     const dx = (e.clientX - last[0]) * 0.012;
@@ -91,21 +91,45 @@ export function createStage(el: HTMLElement, build: (s: Stage) => StageHooks, op
     moved += Math.abs(e.clientX - last[0]) + Math.abs(e.clientY - last[1]);
     last = [e.clientX, e.clientY];
     rotate(dx, dy);
-    stage.vel.x = dx;
-    stage.vel.y = dy;
+    const now = performance.now();
+    samples.push({ t: now, dx, dy });
+    samples = samples.filter((x) => now - x.t < 100);
   };
   const onUp = () => {
     if (!stage.dragging) return;
     stage.dragging = false;
-    if (moved < 6 && performance.now() - downAt < 400) {
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('pointercancel', onUp);
+    const now = performance.now();
+    const recent = samples.filter((x) => now - x.t < 100);
+    if (recent.length) {
+      // radians per frame (~16.7 ms) over the recent window
+      const span = Math.max(16.7, now - recent[0].t);
+      stage.vel.x = (recent.reduce((n, x) => n + x.dx, 0) / span) * 16.7;
+      stage.vel.y = (recent.reduce((n, x) => n + x.dy, 0) / span) * 16.7;
+    } else stage.vel.x = stage.vel.y = 0;
+    if (moved < 6 && now - downAt < 400) {
       stage.vel.x = stage.vel.y = 0;
       hooks.onTap?.();
     } else hooks.onRelease?.(Math.hypot(stage.vel.x, stage.vel.y));
   };
-  el.addEventListener('pointerdown', onDown);
-  el.addEventListener('pointermove', onMove);
-  el.addEventListener('pointerup', onUp);
-  el.addEventListener('pointercancel', onUp);
+  const onDown = (e: PointerEvent) => {
+    if (e.button > 0) return;
+    // let taps on buttons/links inside the drag area behave normally
+    if ((e.target as HTMLElement).closest('a, button, input')) return;
+    stage.dragging = true;
+    last = [e.clientX, e.clientY];
+    downAt = performance.now();
+    moved = 0;
+    samples = [];
+    stage.vel.x = stage.vel.y = 0;
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+    hooks.onGrab?.();
+  };
+  dragEl.addEventListener('pointerdown', onDown);
 
   const resize = () => {
     const w = el.clientWidth || 1, h = el.clientHeight || 1;
@@ -142,10 +166,10 @@ export function createStage(el: HTMLElement, build: (s: Stage) => StageHooks, op
     renderer.setAnimationLoop(null);
     ro.disconnect();
     io.disconnect();
-    el.removeEventListener('pointerdown', onDown);
-    el.removeEventListener('pointermove', onMove);
-    el.removeEventListener('pointerup', onUp);
-    el.removeEventListener('pointercancel', onUp);
+    dragEl.removeEventListener('pointerdown', onDown);
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('pointercancel', onUp);
     scene.traverse((o) => {
       const m = o as THREE.Mesh;
       m.geometry?.dispose?.();

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { useAuth } from '../lib/auth';
-import { gameHref, setPlaying, setPlayingGame, usePlaying, type PlayingGame } from '../lib/playing';
+import { companionHref, setPlaying, setPlayingGame, usePlaying, type PlayingGame } from '../lib/playing';
 import { formatPlaytime, useAsync } from '../lib/useAsync';
 import { getMyStats, getRecent } from '../platform/steamClient';
 import { Poster } from './Poster';
@@ -12,7 +12,7 @@ const capsule = (appid: number | string) => `https://cdn.akamai.steamstatic.com/
 function PlayingCard({ g, userId }: { g: PlayingGame; userId: string }) {
   const isSteam = g.platform === 'steam';
   const appid = isSteam ? Number(g.game_id) : 0;
-  const href = gameHref(g.platform, g.game_id);
+  const href = companionHref(g.platform, g.game_id);
   const me = useAsync(isSteam ? () => getMyStats(appid, userId) : null, [appid, userId]);
   const stats = me.status === 'ok' ? me.data : null;
   const pct = stats && stats.achievementsTotal ? Math.round((stats.achievementsEarned / stats.achievementsTotal) * 100) : null;
@@ -100,7 +100,7 @@ export function JumpBackIn({ limit = 6 }: { limit?: number }) {
       <ul class="jb-list">
         {list.map((g) => (
           <li>
-            <a class="jb-game" href={`/game/${g.appid}`}>
+            <a class="jb-game" href={`/game/${g.appid}/play`}>
               <img src={capsule(g.appid)} alt="" width={92} height={35} loading="lazy" />
               <span class="jb-text">
                 <span class="jb-name">{g.name || `Steam app ${g.appid}`}</span>

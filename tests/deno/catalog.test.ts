@@ -1,6 +1,6 @@
 // Run: deno test tests/deno/ — IGDB search and Steam charts against canned responses
 import { assertEquals } from 'jsr:@std/assert@1';
-import { buildVocab, correctTerm, editDistance, popular, rankSearch, searchGames, trending, trendingFrom } from '../../supabase/functions/steam/catalog.ts';
+import { buildVocab, correctTerm, editDistance, isMainGame, popular, rankSearch, searchGames, trending, trendingFrom } from '../../supabase/functions/steam/catalog.ts';
 
 Deno.env.set('STEAM_API_KEY', 'TESTKEY');
 
@@ -181,4 +181,16 @@ Deno.test('search: "souls" also finds games that contain souls, popular first', 
   assertEquals(r.results.length, 4); // merged without duplicates
   Deno.env.delete('IGDB_CLIENT_ID');
   Deno.env.delete('IGDB_CLIENT_SECRET');
+});
+
+Deno.test('search hides DLC, expansions, bundles, mods and packs', () => {
+  const rows = [
+    { name: 'Cyberpunk 2077', game_type: 0 },
+    { name: 'Cyberpunk 2077: Phantom Liberty', game_type: 2 },
+    { name: 'Cyberpunk 2077: Bundle', game_type: 3 },
+    { name: 'Cyberpunk 2077 Ultimate Edition', game_type: 10 },
+    { name: 'Old record without a type' },
+    { name: 'Some DLC (old field)', category: 1 },
+  ];
+  assertEquals(rows.filter(isMainGame).map((r) => r.name), ['Cyberpunk 2077', 'Cyberpunk 2077 Ultimate Edition', 'Old record without a type']);
 });

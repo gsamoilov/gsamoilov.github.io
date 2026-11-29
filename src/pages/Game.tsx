@@ -1,18 +1,17 @@
 import { useEffect, useState } from 'preact/hooks';
 import { useRoute } from 'preact-iso';
 import { findFeatured } from '../data/featured';
-import { steamArt, steamStoreUrl } from '../platform/steam';
+import { steamArt } from '../platform/steam';
 import { getGame, getMyStats, getNews } from '../platform/steamClient';
 import { useAuth } from '../lib/auth';
 import { setPlaying, usePlaying } from '../lib/playing';
-import { formatCount, formatPlaytime, useAsync } from '../lib/useAsync';
+import { formatPlaytime, useAsync } from '../lib/useAsync';
 import { Poster } from '../components/Poster';
 import { IconBook, IconClock, IconNews, IconNote, IconPlay, IconTrophy, IconUsers } from '../components/Icons';
 import { Wiki, useWikiMatch } from '../components/game/Wiki';
 import { Achievements, Diagnostics } from '../components/game/Achievements';
 import { Notes } from '../components/game/Notes';
 import { News } from '../components/game/News';
-import { PriceLine } from '../components/Price';
 import { FriendsHere } from '../components/Friends';
 import { ConsoleProgress } from '../components/Consoles';
 import { NotFound } from './NotFound';
@@ -25,7 +24,7 @@ const TABS: { id: Tab; label: string; Icon: (p: { class?: string }) => preact.JS
   { id: 'news', label: 'Patches', Icon: IconNews },
 ];
 
-function PlayingToggle({ appid, name, userId }: { appid: number; name: string; userId: string | null }) {
+export function PlayingToggle({ appid, name, userId }: { appid: number; name: string; userId: string | null }) {
   const playing = usePlaying();
   const [busy, setBusy] = useState(false);
   if (!userId) {
@@ -41,7 +40,7 @@ function PlayingToggle({ appid, name, userId }: { appid: number; name: string; u
     <button
       class="btn btn-ghost btn-sm"
       aria-pressed={on}
-      disabled={!ready || busy}
+      disabled={!ready || busy || !name}
       onClick={async () => {
         setBusy(true);
         await setPlaying(userId, appid, name, !on);
@@ -53,6 +52,7 @@ function PlayingToggle({ appid, name, userId }: { appid: number; name: string; u
   );
 }
 
+/** /game/:appid/play — the companion page (wiki, missed achievements, notes, patch notes). */
 export function Game() {
   const { params } = useRoute();
   const appid = Number(params.appid);
@@ -77,7 +77,7 @@ export function Game() {
   const match = useWikiMatch(name, appid);
 
   useEffect(() => {
-    document.title = name ? `${name} · samoilov.org` : 'samoilov.org';
+    document.title = name ? `${name} · companion · samoilov.org` : 'samoilov.org';
   }, [name]);
 
   if (!valid) return <NotFound />;
@@ -85,7 +85,6 @@ export function Game() {
 
   const art = steamArt(appid);
   const show = (t: Tab) => (tab === t ? 'panel is-active' : 'panel');
-  const players = game.status === 'ok' ? game.data.players : null;
   const stats = me.status === 'ok' ? me.data : null;
   const pct = stats && stats.achievementsTotal ? Math.round((stats.achievementsEarned / stats.achievementsTotal) * 100) : null;
   const dash = <span class="muted">—</span>;
@@ -128,13 +127,9 @@ export function Game() {
             <Poster key={appid} appid={appid} name={name ?? ''} tint={known?.tint} caption={false} eager />
           </div>
           <div class="game-meta">
-            <p class="eyebrow">Steam{game.status === 'ok' && game.data.developers[0] ? ` · ${game.data.developers[0]}` : ''}</p>
+            <p class="eyebrow">Companion · Steam</p>
             <h1>{name ?? <span class="skel" style={{ display: 'inline-block', width: '8ch', height: '1em' }} />}</h1>
             <div class="stat-row">
-              <div class="stat" title="Players in-game right now (Steam)">
-                <b><span class="dot live" /> {players !== null ? formatCount(players) : dash}</b>
-                <span>playing now</span>
-              </div>
               {playtimeTip ? (
                 <div class="stat has-tip">
                   <button type="button" class="tip-trigger" aria-describedby="playtime-tip">
@@ -156,9 +151,8 @@ export function Game() {
             </div>
             <div class="game-actions">
               <PlayingToggle appid={appid} name={name ?? ''} userId={userId} />
-              <a class="btn btn-ghost btn-sm" href={steamStoreUrl(appid)} target="_blank" rel="noopener">Store page</a>
+              <a class="btn btn-ghost btn-sm" href={`/game/${appid}`}>Game info</a>
             </div>
-            <PriceLine appid={appid} name={name ?? ''} userId={userId} />
           </div>
         </div>
       </section>

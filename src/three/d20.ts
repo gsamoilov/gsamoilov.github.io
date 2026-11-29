@@ -3,7 +3,7 @@
  * nearest the camera points straight at you with its number upright, then reports that number.
  */
 import * as THREE from 'three';
-import { createStage, DEEP, EMBER, type Stage } from './stage';
+import { createStage, type Stage } from './stage';
 
 export interface D20Controls {
   stage: Stage;
@@ -16,7 +16,7 @@ interface Face {
   label: THREE.Mesh;
 }
 
-const ROLL_MIN_SPEED = 0.05; // a flick faster than this counts as a roll
+const ROLL_MIN_SPEED = 0.035; // a flick faster than this counts as a roll
 const SETTLE_SPEED = 0.025; // start snapping when it has slowed to this
 const SETTLE_SECONDS = 0.5;
 
@@ -47,10 +47,10 @@ export function frontFace(current: THREE.Quaternion, faces: Face[]): Face {
 }
 
 /** Twenty faces with numbers; opposite faces add up to 21 like a real die. */
-export function buildD20(root: THREE.Object3D): Face[] {
+export function buildD20(root: THREE.Object3D, look: { body: number; edge: number; num: string } = { body: 0x5c0f22, edge: 0xd9445f, num: '#ffd6de' }): Face[] {
   const geo = new THREE.IcosahedronGeometry(1.25, 0).toNonIndexed();
-  root.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: DEEP, emissive: 0x220006, roughness: 0.35, metalness: 0.25, flatShading: true })));
-  root.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: EMBER, transparent: true, opacity: 0.8 })));
+  root.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: look.body, emissive: look.body, emissiveIntensity: 0.25, roughness: 0.35, metalness: 0.25, flatShading: true })));
+  root.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: look.edge, transparent: true, opacity: 0.85 })));
 
   const pos = geo.attributes.position;
   const raw: { centre: THREE.Vector3; normal: THREE.Vector3 }[] = [];
@@ -80,7 +80,7 @@ export function buildD20(root: THREE.Object3D): Face[] {
     const cv = document.createElement('canvas');
     cv.width = cv.height = 128;
     const ctx = cv.getContext('2d')!;
-    ctx.fillStyle = '#ffd2c8';
+    ctx.fillStyle = look.num;
     ctx.font = '700 64px "Space Grotesk", system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -97,7 +97,13 @@ export function buildD20(root: THREE.Object3D): Face[] {
   });
 }
 
-export function mountD20(el: HTMLElement, onResult: (n: number) => void, onRolling: () => void): D20Controls {
+export function mountD20(
+  el: HTMLElement,
+  onResult: (n: number) => void,
+  onRolling: () => void,
+  dragEl?: HTMLElement,
+  look?: { body: number; edge: number; num: string },
+): D20Controls {
   let faces: Face[] = [];
   let phase: 'idle' | 'rolling' | 'settling' | 'rested' = 'idle';
   let counted = false;
@@ -109,7 +115,7 @@ export function mountD20(el: HTMLElement, onResult: (n: number) => void, onRolli
   const stage = createStage(
     el,
     (s) => {
-      faces = buildD20(s.root);
+      faces = buildD20(s.root, look);
       return {
         onGrab() {
           phase = 'idle';
@@ -141,7 +147,7 @@ export function mountD20(el: HTMLElement, onResult: (n: number) => void, onRolli
         },
       };
     },
-    { idleSpin: 0.2, damping: 0.965, z: 6 },
+    { idleSpin: 0.2, damping: 0.965, z: 6, dragEl, rim: look?.edge },
   );
 
   return {

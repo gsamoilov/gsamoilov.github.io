@@ -45,6 +45,9 @@ async function fetchIgdbToken(db: Db): Promise<string> {
   return t.token;
 }
 
+/** Raw IGDB query (Apicalypse). */
+export const igdbQuery = (db: Db, endpoint: string, query: string) => igdb(db, endpoint, query);
+
 async function igdb(db: Db, endpoint: string, query: string): Promise<any[]> {
   const token = await igdbToken(db);
   const res = await fetch(`https://api.igdb.com/v4/${endpoint}`, {
@@ -128,7 +131,7 @@ export async function searchGames(db: Db, term: string): Promise<SearchResponse>
     const hits = await steamSearch(db, t);
     return { results: hits.map((h) => ({ igdbId: null, appid: h.appid, name: h.name, cover: '', year: null, platforms: ['PC'] })) };
   }
-  return cached(db, `igdbsearch3:${t.toLowerCase()}`, 6 * HOUR, async () => {
+  return cached(db, `igdbsearch4:${t.toLowerCase()}`, 6 * HOUR, async () => {
     let rows = await igdbSearchRaw(db, t);
     let correctedTo: string | undefined;
     if (relevant(rows, t) < 3) {
@@ -141,7 +144,7 @@ export async function searchGames(db: Db, term: string): Promise<SearchResponse>
         }
       }
     }
-    return { results: rankSearch(rows, correctedTo ?? t).slice(0, 24).map(toResult), ...(correctedTo ? { correctedTo } : {}) };
+    return { results: rankSearch(rows.filter(isMainGame), correctedTo ?? t).slice(0, 24).map(toResult), ...(correctedTo ? { correctedTo } : {}) };
   });
 }
 
@@ -206,6 +209,13 @@ export function correctTerm(term: string, vocab: Record<string, number>): string
 // IGDB game types: 0 main game, 4 standalone expansion, 8 remake, 9 remaster, 10 expanded game.
 // Everything else (DLC, mods, bundles, episodes, packs, updates…) ranks lower.
 const MAIN_TYPES = new Set([0, 4, 8, 9, 10]);
+// 11 = port: keep in results (e.g. a PC port) but rank like a main game
+const KEEP_TYPES = new Set([0, 4, 8, 9, 10, 11]);
+/** Search shows whole games only. DLC, expansions, bundles, mods, episodes and packs live on the game's own page. */
+export const isMainGame = (g: any) => {
+  const type = g?.game_type?.id ?? g?.game_type ?? g?.category;
+  return type === undefined || type === null || KEEP_TYPES.has(Number(type));
+};
 const norm = (x: string) => x.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 
 /** Popular games first: rating count (how many people rated it) plus hype, with a nudge for exact / prefix name matches. */
@@ -218,7 +228,7 @@ export function rankSearch(rows: any[], term: string): any[] {
     let s = popularity * 10;
     if (name === q) s += 15;
     else if (name.startsWith(q + ' ') || name.startsWith(q)) s += 6;
-    if (!MAIN_TYPES.has(Number(type))) s -= 12;
+    if (!MAIN_TYPES.has(Number(type)) && Number(type) !== 11) s -= 12;
     return s;
   };
   return rows.map((g, i) => ({ g, s: score(g), i })).sort((a, b) => b.s - a.s || a.i - b.i).map((x) => x.g);

@@ -1,9 +1,6 @@
-import { useMemo, useState } from 'preact/hooks';
-import { FEATURED } from '../data/featured';
-import { steamArt } from '../platform/steam';
 import { SteamButton } from '../components/SteamButton';
 import { GameSearch } from '../components/GameSearch';
-import { JumpBackIn, NowPlaying } from '../components/NowPlaying';
+import { JumpBackIn } from '../components/NowPlaying';
 import { ChartRow } from './Browse';
 import { SaveCrystal } from '../components/SaveCrystal';
 import { LuckyD20 } from '../components/LuckyD20';
@@ -17,26 +14,11 @@ const FEATURES = [
 ];
 
 export function Home() {
-  // pick a backdrop once per visit
-  const hero = useMemo(() => FEATURED[Math.floor(Math.random() * 8)], []);
-  const [heroOk, setHeroOk] = useState(false);
 
   return (
     <>
-      <div class="wrap home-top">
-        <NowPlaying />
-        <JumpBackIn limit={4} />
-      </div>
       <section class="hero">
-        <div class="hero-art" aria-hidden="true">
-          <img
-            src={steamArt(hero.appid).hero}
-            alt=""
-            class={heroOk ? 'loaded' : ''}
-            onLoad={() => setHeroOk(true)}
-            fetchpriority="high"
-          />
-        </div>
+        <div class="hero-glow" aria-hidden="true" />
         <div class="wrap hero-inner">
           <SaveCrystal />
           <p class="eyebrow">A companion for the game you're playing</p>
@@ -56,12 +38,12 @@ export function Home() {
             </a>
           </div>
           <GameSearch />
-          {heroOk && <p class="hero-credit">Backdrop: {hero.name}</p>}
         </div>
       </section>
 
       <div class="wrap">
 
+        <div class="home-jump"><JumpBackIn limit={4} /></div>
         <div id="popular">
           <ChartRow kind="trending" />
           <LuckyD20 />
