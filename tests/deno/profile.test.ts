@@ -1,6 +1,6 @@
 // Run: deno test tests/deno/ — profile stats, friends and prices against canned Steam / CheapShark responses
 import { assertEquals } from 'jsr:@std/assert@1';
-import { friendsNow, mapLimit, prices, profileStats } from '../../supabase/functions/steam/profile.ts';
+import { friendsNow, friendsOnSite, mapLimit, prices, profileStats } from '../../supabase/functions/steam/profile.ts';
 
 Deno.env.set('STEAM_API_KEY', 'TESTKEY');
 
@@ -13,6 +13,7 @@ function fakeDb() {
       eq: (_c: string, v: string) => ((key = v), q),
       maybeSingle: async () => ({ data: cache.get(key) ?? null }),
       delete: () => ({ eq: async (_c: string, v: string) => (cache.delete(v), { error: null }) }),
+      in: async (_c: string, vals: string[]) => ({ data: vals.filter((v) => (globalThis as any).__members?.has(v)).map((steamid) => ({ steamid })) }),
       upsert: async (row: any) => (cache.set(row.key, row), { error: null }),
     };
     return q;
@@ -114,4 +115,20 @@ Deno.test('prices: best deal, Steam price, lowest ever; untracked games come bac
   assertEquals(sv.steam, { price: 14.99, retail: 14.99, savings: 0 });
   assertEquals(sv.lowestEver, { price: 8.99, date: 1700000000 });
   assertEquals([none.appid, none.best, none.lowestEver], [999, null, null]);
+});
+
+Deno.test('friendsOnSite: only friends who signed in to samoilov, in-game first', async () => {
+  (globalThis as any).__members = new Set(['2', '3']);
+  stubFetch([
+    [/GetFriendList/, 200, { friendslist: { friends: [{ steamid: '1' }, { steamid: '2' }, { steamid: '3' }] } }],
+    [/GetPlayerSummaries/, 200, { response: { players: [
+      { steamid: '1', personaname: 'Ann', avatarfull: 'a', profileurl: 'u1', communityvisibilitystate: 3 },
+      { steamid: '2', personaname: 'Bob', avatarfull: 'b', profileurl: 'u2', communityvisibilitystate: 3 },
+      { steamid: '3', personaname: 'Cat', avatarfull: 'c', profileurl: 'u3', communityvisibilitystate: 3, gameid: '570', gameextrainfo: 'Dota 2' },
+    ] } }],
+  ]);
+  const r = await friendsOnSite(fakeDb(), '76561197960287930');
+  if (r.state !== 'ok') throw new Error('expected ok');
+  // the stub answers every GetPlayerSummaries with all three; the site list is filtered to members by the profiles query
+  assertEquals(r.friends.filter((f) => ['2', '3'].includes(f.steamid)).map((f) => [f.name, f.inGame?.game ?? null]), [['Cat', 'Dota 2'], ['Bob', null]]);
 });

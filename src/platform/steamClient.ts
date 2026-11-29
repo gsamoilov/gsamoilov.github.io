@@ -209,3 +209,13 @@ export interface Landing {
 }
 export const getLanding = (by: { appid: number } | { igdbId: number }) =>
   once(`landing:${'appid' in by ? by.appid : 'g' + by.igdbId}`, () => callSteam<Landing>('landing', by));
+
+export interface SiteFriend {
+  steamid: string;
+  name: string;
+  avatar: string;
+  profileUrl: string;
+  inGame: { appid: number; game: string } | null;
+}
+export const getSiteFriends = (userId: string) =>
+  once(`sitefriends:${userId}`, () => callSteam<{ state: 'private' } | { state: 'ok'; friends: SiteFriend[] }>('site-friends'));

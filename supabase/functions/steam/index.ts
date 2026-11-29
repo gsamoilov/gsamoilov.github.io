@@ -13,6 +13,7 @@
  *   me     { appid }            my playtime + achievements (with global rarity)
  *   recent {}                   my recently played games (last 2 weeks)
  *   profile { refresh? }        my overall stats (playtime, completion, rarest achievements)
+ *   site-friends {}             Steam friends who also signed in to samoilov
  *   friends { appid? }          friends in a game right now (optionally only this game)
  *   link-start { platform, handle }   PSN/Xbox: get a code to put in About me / bio
  *   link-verify { platform }          PSN/Xbox: check the code and link the account
@@ -28,7 +29,7 @@ import { corsHeaders, json } from '../_shared/http.ts';
 import { appidOf, game, HttpError, me, news, recent, steamidFor, userIdFor, wiki } from './logic.ts';
 import { psnLibrary, psnLinkStart, psnLinkVerify, psnTrophies } from './psn.ts';
 import { xboxAchievements, xboxLibrary, xboxLinkStart, xboxLinkVerify } from './xbox.ts';
-import { friendsNow, prices, profileStats } from './profile.ts';
+import { friendsNow, friendsOnSite, prices, profileStats } from './profile.ts';
 import { igdbGame, popular, searchGames, trending } from './catalog.ts';
 import { igdbLanding, steamLanding } from './landing.ts';
 
@@ -79,6 +80,8 @@ Deno.serve(async (req) => {
       }
       case 'profile':
         return json(req, await profileStats(db, await steamidFor(db, req), body.refresh === true));
+      case 'site-friends':
+        return json(req, await friendsOnSite(db, await steamidFor(db, req)));
       case 'friends':
         return json(req, await friendsNow(db, await steamidFor(db, req), body.appid ? appidOf(body.appid) : undefined));
       case 'link-start': {

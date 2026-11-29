@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { SteamButton } from '../components/SteamButton';
 import { IconClock, IconTag, IconTrophy, IconUser, IconUsers } from '../components/Icons';
-import { FriendsPlaying } from '../components/Friends';
+import { FriendsPlaying, SiteFriends } from '../components/Friends';
 import { PriceWatch } from '../components/Price';
 import { LinkedAccounts } from '../components/Consoles';
 import { signOut, useAuth } from '../lib/auth';
@@ -141,6 +141,11 @@ export function Profile() {
       <section class="profile-section">
         <h2 class="section-title"><IconTrophy class="ic" /> Steam stats</h2>
         <StatsCard userId={userId} name={name} avatar={profile?.avatar_url ?? ''} />
+      </section>
+
+      <section class="profile-section">
+        <h2 class="section-title"><IconUsers class="ic" /> Friends on samoilov</h2>
+        <div class="card pad"><SiteFriends userId={userId} /></div>
       </section>
 
       <section class="profile-section">

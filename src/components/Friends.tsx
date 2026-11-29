@@ -1,5 +1,5 @@
 import { useAsync, type Async } from '../lib/useAsync';
-import { getFriendsNow, type FriendInGame, type FriendsNow } from '../platform/steamClient';
+import { getFriendsNow, getSiteFriends, type FriendInGame, type FriendsNow } from '../platform/steamClient';
 
 function Row({ f, showGame }: { f: FriendInGame; showGame: boolean }) {
   return (
@@ -69,4 +69,32 @@ export function FriendsHere({ appid, userId }: { appid: number; userId: string }
 export function FriendsPlaying({ userId }: { userId: string }) {
   const r = useAsync(() => getFriendsNow(userId), [userId]);
   return <Body r={r} showGame emptyText="None of your friends are in a game right now." />;
+}
+
+/** Profile: your Steam friends who also use samoilov. */
+export function SiteFriends({ userId }: { userId: string }) {
+  const r = useAsync(() => getSiteFriends(userId), [userId]);
+  if (r.status === 'loading' || r.status === 'idle') return <div class="pending"><div class="skel" style={{ height: '32px' }} /></div>;
+  if (r.status === 'error') return <p class="muted small">{r.error}</p>;
+  if (r.data.state === 'private') return <p class="muted small">Your Steam friends list is private, so we can't see which friends are here.</p>;
+  if (!r.data.friends.length) {
+    return <p class="muted small">None of your Steam friends have signed in to samoilov yet. Send them the link!</p>;
+  }
+  return (
+    <ul class="friend-list">
+      {r.data.friends.map((f) => (
+        <li class="friend">
+          <a href={f.profileUrl} target="_blank" rel="noopener">
+            <img src={f.avatar} alt="" width={32} height={32} loading="lazy" />
+            <span class="friend-name">{f.name}</span>
+          </a>
+          {f.inGame ? (
+            <a class="friend-game" href={`/game/${f.inGame.appid}`}>▶ {f.inGame.game || `App ${f.inGame.appid}`}</a>
+          ) : (
+            <span class="muted small">not in a game</span>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
 }

@@ -257,3 +257,40 @@ export async function prices(db: Db, appids: number[]): Promise<PriceInfo[]> {
     }
   });
 }
+
+// ---------------------------------------------------------------- friends who also use samoilov
+
+export interface SiteFriend {
+  steamid: string;
+  name: string;
+  avatar: string;
+  profileUrl: string;
+  inGame: { appid: number; game: string } | null;
+}
+
+/** Your Steam friends who have signed in to samoilov too (no friend requests needed). */
+export async function friendsOnSite(db: Db, steamid: string): Promise<{ state: 'private' } | { state: 'ok'; friends: SiteFriend[] }> {
+  const now = await friendsNow(db, steamid); // fills the friend list + summaries caches
+  if (now.state === 'private') return { state: 'private' };
+  const list = await cached(db, `friendlist:${steamid}`, HOUR, async () => ({ private: false, ids: [] as string[] }));
+  if (!list.ids.length) return { state: 'ok', friends: [] };
+  const members = new Set<string>();
+  for (let i = 0; i < list.ids.length; i += 200) {
+    const { data } = await db.from('profiles').select('steamid').in('steamid', list.ids.slice(i, i + 200));
+    for (const r of data ?? []) members.add(String(r.steamid));
+  }
+  if (!members.size) return { state: 'ok', friends: [] };
+  const summaries = await getPlayerSummaries([...members].slice(0, 100));
+  return {
+    state: 'ok',
+    friends: summaries
+      .map((p) => ({
+        steamid: p.steamid,
+        name: p.personaname,
+        avatar: p.avatarfull,
+        profileUrl: p.profileurl,
+        inGame: p.gameid ? { appid: Number(p.gameid), game: p.gameextrainfo ?? '' } : null,
+      }))
+      .sort((a, b) => Number(!!b.inGame) - Number(!!a.inGame) || a.name.localeCompare(b.name)),
+  };
+}
