@@ -16,6 +16,8 @@ export interface Profile {
   page_theme?: string;
   /** ISO code for showing prices, e.g. EUR */
   currency?: string;
+  /** 'mod' / 'owner' can moderate public pages (set by the server only) */
+  role?: 'user' | 'mod' | 'owner';
   /** custom link: samoilov.org/u/<handle> */
   handle?: string | null;
   bio?: string;

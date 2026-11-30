@@ -28,8 +28,8 @@ Deno.test('likeEscape keeps % and _ literal', () => {
 
 Deno.test('searchPeople: only public pages, needs 2+ characters', async () => {
   const db = fakeDb([
-    { steamid: '76561190000000001', persona_name: 'GregS', avatar_url: 'a', public_page: true },
-    { steamid: '76561190000000002', persona_name: 'Greggo', avatar_url: 'b', public_page: false },
+    { steamid: '76561190000000001', persona_name: 'GregS', avatar_url: 'a', public_page: true, mod_hidden: false },
+    { steamid: '76561190000000002', persona_name: 'Greggo', avatar_url: 'b', public_page: false, mod_hidden: false },
   ]);
   assertEquals(await searchPeople(db, 'g'), []);
   assertEquals((await searchPeople(db, 'greg')).map((p) => p.name), ['GregS']);

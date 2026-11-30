@@ -12,6 +12,10 @@
  *   save-profile { handle?, bio?, favorites?, showcase_mode?, showcase? }   validated + moderated here
  *   award-badge { badge }        fun site badges (glitched, snack, nat20, theme-hopper)
  *   my-badges {}                 my badges
+ * Moderators (profiles.role mod/owner; checked here, logged to mod_log):
+ *   mod-edit { id, op, bio?, badges? }   reset-handle, set-bio, clear-favorites, clear-showcase, clear-wishlist,
+ *                                        remove-badges, hide, unhide
+ *   mod-role { id, role }        owner only: make someone a mod or a regular user
  *   shelf  { id? }               Games played (auto + added − hidden) and Wishlist, mine or a public page's
  *   igdb   { id }               one game's details from IGDB
  *   landing { appid | igdbId }   game landing page: description, reviews, scores, media, DLC, similar
@@ -46,6 +50,7 @@ import { igdbLanding, steamLanding } from './landing.ts';
 import { logo } from './logos.ts';
 import { publicProfile, resolvePublic, searchPeople } from './people.ts';
 import { shelf } from './shelf.ts';
+import { modEdit, roleOf, setRole } from './mod.ts';
 import { rates } from './rates.ts';
 import { awardBadge, badgesFor, handleCheck, saveProfile } from './profileEdit.ts';
 
@@ -75,8 +80,15 @@ Deno.serve(async (req) => {
       }
       case 'rates':
         return json(req, await rates(db));
-      case 'public-profile':
-        return json(req, await publicProfile(db, String(body.steamid ?? body.id ?? '')));
+      case 'public-profile': {
+        // signed-in moderators may also see hidden pages
+        const viewer = await userIdFor(db, req).catch(() => null);
+        return json(req, await publicProfile(db, String(body.steamid ?? body.id ?? ''), await roleOf(db, viewer)));
+      }
+      case 'mod-edit':
+        return json(req, await modEdit(db, await userIdFor(db, req), String(body.id ?? ''), String(body.op ?? ''), body));
+      case 'mod-role':
+        return json(req, await setRole(db, await userIdFor(db, req), String(body.id ?? ''), String(body.role ?? '')));
       case 'shelf': {
         // someone's public page (by SteamID / custom link), or your own
         if (body.id) {

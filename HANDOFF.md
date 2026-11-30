@@ -105,6 +105,13 @@ was called Quest Log, list id 'quest' in the DB). Home has a "Coming soon" row (
 next 6 months). Hero copy mentions PlayStation & Xbox. Landing: About+genres in a frosted box, fact cards frosted.
 Idea list for the home "What you get on every game" section was given to the owner in chat (not built).
 
+## Roles & moderation
+`profiles.role` (user/mod/owner, server-written only) and `profiles.mod_hidden`. The owner is the account with
+SteamID 76561199467818742 (samoilov.org/u/yum), set in migration 20261130000012. Mods/owner get a moderation panel
+on public pages (reset link, edit/clear bio, clear favorites/showcase/wishlist, remove fun badges, hide/unhide page);
+the owner can make/remove mods. Rules: mods act on regular users only; owner on everyone but themselves; checked
+in supabase/functions/steam/mod.ts and logged in `mod_log`. Owner/Moderator show as gold badges.
+
 ## Local dev notes
 - Deno isn't preinstalled in fresh cloud sessions: `curl -fsSL https://deno.land/install.sh | sh -s -- -y`, then
   `~/.deno/bin/deno test --allow-env --allow-read --config tests/deno/deno.json tests/deno/`.

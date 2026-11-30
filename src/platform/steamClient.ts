@@ -109,6 +109,10 @@ export interface FavoriteGame { platform: 'steam' | 'igdb'; id: string; name: st
 export interface ShowcaseAch { appid: number; game: string; apiname: string; name: string; icon: string; percent: number | null }
 export interface PublicProfile extends Person {
   handle: string | null;
+  role: 'user' | 'mod' | 'owner';
+  /** only ever true for moderators looking at a page the public can't see */
+  hidden: boolean;
+  modHidden: boolean;
   bio: string;
   favorites: FavoriteGame[];
   showcaseMode: 'rarest' | 'showcase';
@@ -127,6 +131,8 @@ export const getUpcoming = () => once('upcoming', () => callSteam<UpcomingGame[]
 export interface ShelfGame { platform: 'steam' | 'igdb' | 'psn' | 'xbox'; id: string; name: string; cover: string; minutes: number | null; source: 'auto' | 'manual' }
 export interface Shelf { played: ShelfGame[]; quest: ShelfGame[]; hiddenCount: number }
 export const getShelf = (id?: string) => callSteam<Shelf>('shelf', id ? { id } : {});
+export const modEdit = (id: string, op: string, extra: Record<string, unknown> = {}) => callSteam<{ ok: boolean }>('mod-edit', { id, op, ...extra });
+export const modRole = (id: string, role: 'mod' | 'user') => callSteam<{ ok: boolean }>('mod-role', { id, role });
 export const checkHandle = (handle: string) => callSteam<{ ok: boolean; reason?: string }>('handle-check', { handle });
 export interface ProfilePatch { handle?: string | null; bio?: string; favorites?: FavoriteGame[]; showcase_mode?: 'rarest' | 'showcase'; showcase?: { appid: number; apiname: string }[] }
 export const saveProfile = (patch: ProfilePatch) => callSteam<{ saved: boolean }>('save-profile', { ...patch });

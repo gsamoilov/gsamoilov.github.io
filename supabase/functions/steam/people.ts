@@ -12,6 +12,10 @@ type Db = ReturnType<typeof adminClient>;
 export interface Person { steamid: string; name: string; avatar: string }
 export interface PublicProfile extends Person {
   handle: string | null;
+  role: 'user' | 'mod' | 'owner';
+  /** only sent to moderators: the page isn't visible to the public (private, or hidden by a mod) */
+  hidden: boolean;
+  modHidden: boolean;
   bio: string;
   favorites: { platform: 'steam' | 'igdb'; id: string; name: string; cover: string }[];
   showcaseMode: 'rarest' | 'showcase';
@@ -45,15 +49,17 @@ export function recentFromLibrary(platform: 'psn' | 'xbox', lib: ConsoleLibrary,
 }
 
 /** Everything on someone's public page. Only for people who left their page public. */
-export async function publicProfile(db: Db, key: string): Promise<PublicProfile> {
+export async function publicProfile(db: Db, key: string, viewerRole: 'user' | 'mod' | 'owner' = 'user'): Promise<PublicProfile> {
   // the page address is either a SteamID or the custom link name
   const bySteamid = /^7656119\d{10}$/.test(key);
   const handle = key.trim().toLowerCase();
   if (!bySteamid && !/^[a-z0-9_-]{3,20}$/.test(handle)) throw new HttpError(400, 'bad steamid');
   const { data: p } = await db.from('profiles')
-    .select('id, steamid, persona_name, avatar_url, profile_url, public_page, page_theme, handle, bio, favorite_games, showcase_mode, showcase')
+    .select('id, steamid, persona_name, avatar_url, profile_url, public_page, page_theme, handle, bio, favorite_games, showcase_mode, showcase, role, mod_hidden')
     .eq(bySteamid ? 'steamid' : 'handle', bySteamid ? key : handle).maybeSingle();
-  if (!p || !p.public_page) throw new HttpError(404, 'This profile isn’t public.');
+  // moderators can still open private/hidden pages (to review or undo); everyone else gets "not public"
+  const visible = !!p && p.public_page && !p.mod_hidden;
+  if (!p || (!visible && viewerRole === 'user')) throw new HttpError(404, 'This profile isn’t public.');
   const steamid = String(p.steamid);
   const quiet = (p: Promise<ConsoleLibrary>) => p.catch(() => ({ state: 'unlinked' }) as ConsoleLibrary);
   const [stats, rec, links, badges, psn, xbox] = await Promise.all([
@@ -67,7 +73,10 @@ export async function publicProfile(db: Db, key: string): Promise<PublicProfile>
   return {
     steamid, name: p.persona_name, avatar: p.avatar_url, profileUrl: p.profile_url, theme: p.page_theme,
     handle: p.handle ?? null, bio: p.bio ?? '', favorites: p.favorite_games ?? [], showcaseMode: p.showcase_mode ?? 'rarest', showcase: p.showcase ?? [],
-    badges: [...badges, ...statBadges(stats)],
+    badges: [...(p.role === 'owner' ? ['owner'] : p.role === 'mod' ? ['mod'] : []), ...badges, ...statBadges(stats)],
+    role: (p.role ?? 'user') as 'user' | 'mod' | 'owner',
+    hidden: !visible,
+    modHidden: !!p.mod_hidden,
     stats,
     recent: (rec as any[]).slice(0, 6).map((g) => ({ appid: g.appid, name: g.name, minutes2Weeks: g.minutes2Weeks })),
     consoles: ((links.data ?? []) as any[]).map((l) => ({ platform: l.platform, handle: l.handle, verified: l.verified !== false })),
@@ -81,8 +90,8 @@ export async function resolvePublic(db: Db, key: string): Promise<{ id: string; 
   const bySteamid = /^7656119\d{10}$/.test(key);
   const handle = key.trim().toLowerCase();
   if (!bySteamid && !/^[a-z0-9_-]{3,20}$/.test(handle)) throw new HttpError(400, 'bad steamid');
-  const { data } = await db.from('profiles').select('id, steamid, public_page').eq(bySteamid ? 'steamid' : 'handle', bySteamid ? key : handle).maybeSingle();
-  if (!data || !data.public_page) throw new HttpError(404, 'This profile isn’t public.');
+  const { data } = await db.from('profiles').select('id, steamid, public_page, mod_hidden').eq(bySteamid ? 'steamid' : 'handle', bySteamid ? key : handle).maybeSingle();
+  if (!data || !data.public_page || data.mod_hidden) throw new HttpError(404, 'This profile isn’t public.');
   return { id: String(data.id), steamid: String(data.steamid) };
 }
 
@@ -93,6 +102,6 @@ export const likeEscape = (s: string) => s.replace(/[\\%_]/g, (c) => '\\' + c);
 export async function searchPeople(db: Db, term: string): Promise<Person[]> {
   const t = term.trim().slice(0, 40);
   if (t.length < 2) return [];
-  const { data } = await db.from('profiles').select('steamid, persona_name, avatar_url').eq('public_page', true).ilike('persona_name', `%${likeEscape(t)}%`).limit(6);
+  const { data } = await db.from('profiles').select('steamid, persona_name, avatar_url').eq('public_page', true).eq('mod_hidden', false).ilike('persona_name', `%${likeEscape(t)}%`).limit(6);
   return ((data ?? []) as any[]).map((r) => ({ steamid: r.steamid, name: r.persona_name, avatar: r.avatar_url }));
 }

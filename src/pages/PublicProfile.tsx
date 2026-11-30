@@ -1,4 +1,4 @@
-import { useEffect } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { useRoute } from 'preact-iso';
 import { IconTrophy, IconUser, IconPlay } from '../components/Icons';
 import { Poster } from '../components/Poster';
@@ -9,13 +9,15 @@ import { formatPlaytime, useAsync, useTitle } from '../lib/useAsync';
 import { getPublicProfile } from '../platform/steamClient';
 import { badgeInfo } from '../lib/badges';
 import { Shelves } from '../components/Shelf';
+import { ModPanel } from '../components/ModPanel';
 
 /** samoilov.org/u/<steamid>: someone's public page, shown in the theme they picked. */
 export function PublicProfilePage() {
   const { params } = useRoute();
   const steamid = params.steamid ?? ''; // a SteamID or a custom link name
   const { profile: me } = useAuth();
-  const r = useAsync(() => getPublicProfile(steamid), [steamid]);
+  const [tick, setTick] = useState(0); // reload after a moderation action
+  const r = useAsync(() => getPublicProfile(steamid), [steamid, tick]);
   const p = r.status === 'ok' ? r.data : null;
   useTitle(p ? `${p.name}` : 'Profile');
 
@@ -68,13 +70,15 @@ export function PublicProfilePage() {
         </div>
       </div>
 
+      {(me?.role === 'mod' || me?.role === 'owner') && !mine && <ModPanel p={p} myRole={me.role} onChanged={() => setTick((n) => n + 1)} />}
+
       {p.bio && <div class="card pad bio">{p.bio}</div>}
 
       {p.badges.length > 0 && (
         <ul class="badge-row" aria-label="Badges">
           {p.badges.map((id) => {
             const b = badgeInfo(id);
-            return b ? <li class="badge" title={b.how}><span class="badge-ic" aria-hidden="true">{b.icon}</span>{b.name}</li> : null;
+            return b ? <li class={`badge ${id === 'owner' || id === 'mod' ? 'badge-staff' : ''}`} title={b.how}><span class="badge-ic" aria-hidden="true">{b.icon}</span>{b.name}</li> : null;
           })}
         </ul>
       )}
