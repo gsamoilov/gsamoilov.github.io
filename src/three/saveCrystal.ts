@@ -42,6 +42,39 @@ export function crystalGeometry(shape: CrystalLook['shape']): THREE.BufferGeomet
   return g;
 }
 
+/** Three flat tones (shadow, mid, lit) for the sketched, cel-shaded look. */
+function toonRamp(): THREE.DataTexture {
+  const t = new THREE.DataTexture(new Uint8Array([55, 140, 235]), 3, 1, THREE.RedFormat);
+  t.minFilter = t.magFilter = THREE.NearestFilter;
+  t.needsUpdate = true;
+  return t;
+}
+
+/** Pencil hatching on paper, used as the sketched gem's texture. */
+function hatchTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#ffffff';
+  g.fillRect(0, 0, 256, 256);
+  g.strokeStyle = 'rgba(40,36,30,0.55)';
+  g.lineCap = 'round';
+  // loose diagonal strokes of uneven length and weight, like quick pencil shading
+  for (let i = -256; i < 256; i += 9) {
+    g.lineWidth = 0.8 + Math.random() * 1.2;
+    const off = Math.random() * 30;
+    g.beginPath();
+    g.moveTo(i + off, off);
+    g.lineTo(i + 256 - off * 0.5 + (Math.random() - 0.5) * 8, 256 - off * 0.3);
+    g.stroke();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(1.5, 1.5);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 function shardGeometry(kind: ShardShape): THREE.BufferGeometry {
   if (kind === 'sphere') return new THREE.SphereGeometry(0.11, 14, 14);
   if (kind === 'tetra') return new THREE.TetrahedronGeometry(0.16, 0);
@@ -64,15 +97,44 @@ export function mountSaveCrystal(el: HTMLElement, onTap: () => void, look: Cryst
     geo.computeVertexNormals();
     const gem = new THREE.Mesh(
       geo,
-      new THREE.MeshPhysicalMaterial({
-        color: look.body, emissive: look.emissive, roughness: 0.08, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.05,
-        flatShading: true, transparent: true, opacity: look.opacity,
-      }),
+      look.sketch
+        ? new THREE.MeshToonMaterial({ color: look.body, gradientMap: toonRamp(), map: hatchTexture(), polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 })
+        : new THREE.MeshPhysicalMaterial({
+          color: look.body, emissive: look.emissive, roughness: 0.08, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.05,
+          flatShading: true, transparent: true, opacity: look.opacity,
+        }),
     );
     s.root.add(gem);
     const edgeMat = new THREE.LineBasicMaterial({ color: look.edge, transparent: true, opacity: look.wire ? 1 : 0.35 });
     const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 10), edgeMat);
     s.root.add(edges);
+    // sketched look: an ink silhouette (back faces, slightly bigger) and pencil lines that wobble ("boil")
+    const sketchLines: { line: THREE.LineSegments; base: Float32Array }[] = [];
+    let nextBoil = 0;
+    if (look.sketch) {
+      edges.visible = false;
+      const hull = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: look.edge, side: THREE.BackSide }));
+      hull.scale.setScalar(1.035);
+      s.root.add(hull);
+      const base = new THREE.EdgesGeometry(geo, 10).attributes.position.array as Float32Array;
+      for (let k = 0; k < 3; k++) {
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(base), 3));
+        const line = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: look.edge, transparent: true, opacity: [0.95, 0.6, 0.4][k] }));
+        s.root.add(line);
+        sketchLines.push({ line, base });
+      }
+    }
+    const boil = () => {
+      for (const { line, base } of sketchLines) {
+        const pos = line.geometry.attributes.position as THREE.BufferAttribute;
+        const arr = pos.array as Float32Array;
+        // each stroke overshoots/undershoots a little, like a quick pencil line
+        for (let i = 0; i < base.length; i++) arr[i] = base[i] * (1 + (Math.random() - 0.5) * 0.05) + (Math.random() - 0.5) * 0.03;
+        pos.needsUpdate = true;
+      }
+    };
+    boil();
 
     const coreMat = new THREE.MeshBasicMaterial({ color: coreColor.clone(), transparent: !!look.wire, opacity: look.wire ? 0.8 : 1, wireframe: !!look.wire });
     const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), coreMat);
@@ -95,7 +157,9 @@ export function mountSaveCrystal(el: HTMLElement, onTap: () => void, look: Cryst
     let burst = 0;
 
     // orbiting pieces live outside root so they keep circling while you spin the crystal
-    const shardMat = look.shards === 'sphere'
+    const shardMat = look.sketch
+      ? new THREE.MeshToonMaterial({ color: look.body, gradientMap: toonRamp() })
+      : look.shards === 'sphere'
       ? new THREE.MeshPhysicalMaterial({ color: look.edge, transparent: true, opacity: 0.45, roughness: 0, clearcoat: 1 })
       : new THREE.MeshStandardMaterial({ color: look.body, emissive: look.emissive, flatShading: true, wireframe: !!look.wire });
     const shards: THREE.Mesh[] = [];
@@ -117,8 +181,12 @@ export function mountSaveCrystal(el: HTMLElement, onTap: () => void, look: Cryst
         const speed = active ? 4.5 : 2.6;
         const pulse = Math.sin(t * speed) * (active ? 0.14 : 0.07);
         flash = Math.max(0, flash - dt * 2.5);
+        if (sketchLines.length && t > nextBoil) {
+          boil();
+          nextBoil = t + 0.12;
+        }
         coreMat.color.setHSL(coreHsl.h, coreHsl.s, Math.min(0.97, coreHsl.l + pulse * 0.6 + flash * 0.15));
-        glow.intensity = (active ? 9 : 5) + pulse * 14 + flash * 10;
+        glow.intensity = ((active ? 9 : 5) + pulse * 14 + flash * 10) * (look.sketch ? 0.12 : 1);
 
         if (canGlitch) {
           // ramps up quickly past the threshold and fades out a moment after it slows

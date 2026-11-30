@@ -16,6 +16,8 @@ export interface CrystalLook {
   opacity: number;
   /** only the glowing outline (terminal) */
   wire?: boolean;
+  /** hand-drawn look: flat paper tones, ink outline, wobbly "boiling" pencil lines (manga) */
+  sketch?: boolean;
 }
 
 export interface Theme {
@@ -80,7 +82,7 @@ export const THEMES: Theme[] = [
   },
   {
     id: 'manga', name: 'Manga', blurb: 'Ink on paper. Screentone, line art, sound effects', swatch: ['#ece6da', '#6b645a', '#1d1a16'], metaColor: '#ece6da',
-    crystal: { shape: 'octa', shards: 'octa', body: 0xf3eee4, emissive: 0x2a2620, core: '#1d1a16', edge: 0x1d1a16, light: 0xffffff, opacity: 0.95 },
+    crystal: { shape: 'octa', shards: 'octa', body: 0xf3eee4, emissive: 0x000000, core: '#1d1a16', edge: 0x1d1a16, light: 0xffffff, opacity: 1, sketch: true },
     die: { body: 0xf3eee4, edge: 0x1d1a16, num: '#1d1a16' },
     backdrop: { kind: 'manga', colors: ['#1d1a16'] },
   },
