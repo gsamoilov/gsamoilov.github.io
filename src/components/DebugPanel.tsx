@@ -1,0 +1,54 @@
+import { useEffect, useState } from 'preact/hooks';
+import { debugAwards, debugState, setDebugAwards } from '../lib/debug';
+import { badgeInfo } from '../lib/badges';
+
+/** The ?debug panel: save point spin speed vs the glitch threshold, badge triggers, award on/off. */
+export function DebugPanel() {
+  const [award, setAward] = useState(debugAwards());
+  const [spin, setSpin] = useState(0);
+  const [peak, setPeak] = useState(0);
+  const [log, setLog] = useState<{ id: string; at: string; awarded: boolean }[]>([]);
+  const [open, setOpen] = useState(true);
+
+  useEffect(() => {
+    let raf = 0;
+    const tick = () => {
+      setSpin(debugState.spin);
+      setPeak((p) => Math.max(p * 0.995, debugState.spin));
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    const on = (e: Event) => {
+      const d = (e as CustomEvent).detail as { id: string; awarded: boolean };
+      setLog((l) => [{ id: d.id, at: new Date().toLocaleTimeString(), awarded: d.awarded }, ...l].slice(0, 6));
+    };
+    addEventListener('samoilov:badge-debug', on);
+    return () => {
+      cancelAnimationFrame(raf);
+      removeEventListener('samoilov:badge-debug', on);
+    };
+  }, []);
+
+  const at = debugState.glitchAt || 1;
+  return (
+    <aside class={`debug-panel ${open ? '' : 'closed'}`} aria-label="Debug">
+      <button class="debug-head" onClick={() => setOpen(!open)}>debug {open ? '▾' : '▸'}</button>
+      {open && (
+        <>
+          <p class="small">Save point spin: <b>{spin.toFixed(1)}</b> / {at} rad/s · peak {peak.toFixed(1)}</p>
+          <div class="debug-bar"><span style={{ width: `${Math.min(100, (spin / at) * 100)}%` }} class={spin >= at ? 'hot' : ''} /></div>
+          <label class="small debug-check">
+            <input type="checkbox" checked={award} onChange={(e) => { const v = (e.target as HTMLInputElement).checked; setAward(v); setDebugAwards(v); }} />
+            Actually award badges
+          </label>
+          <button class="btn btn-ghost btn-sm" onClick={() => { localStorage.removeItem('samoilov:badges'); setLog([]); }}>Forget badges on this device</button>
+          <ul class="debug-log">
+            {log.length === 0 && <li class="muted small">No badge triggers yet.</li>}
+            {log.map((l) => <li class="small">{l.at} · {badgeInfo(l.id)?.name ?? l.id} · {l.awarded ? 'awarded' : 'not awarded'}</li>)}
+          </ul>
+          <p class="muted small">Turn off with ?debug=off</p>
+        </>
+      )}
+    </aside>
+  );
+}

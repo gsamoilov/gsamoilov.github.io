@@ -402,7 +402,7 @@
 @keyframes aura { 0%, 100% { transform: translate(-50%, -50%) scale(.75); opacity: .55; } 50% { transform: translate(-50%, -50%) scale(1.05); opacity: 1; } }
 .crystal-hint { z-index: 2; }
 
-.picker-backdrop { position: fixed; inset: 0; z-index: 80; display: grid; place-items: end center; background: rgba(0, 0, 0, .6); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: fadein .2s; }
+.picker-backdrop { position: fixed; inset: 0; z-index: 80; display: grid; place-items: end center; background: rgba(var(--bg-rgb), .25); backdrop-filter: blur(8px) saturate(.9); -webkit-backdrop-filter: blur(8px) saturate(.9); animation: fadein .2s; }
 @media (min-width: 640px) { .picker-backdrop { place-items: center; } }
 .picker { width: min(520px, 100%); max-height: 80vh; overflow-y: auto; padding: 18px; border-radius: 22px 22px 0 0; background: var(--bg-2); border: 1px solid var(--bd); box-shadow: var(--sh); display: grid; gap: 12px; padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
 @media (min-width: 640px) { .picker { border-radius: 22px; } }
@@ -635,10 +635,10 @@
 .hero-pin.is-pinned { height: calc(100svh - var(--nav-h) + 55vh); }
 .hero-pin.is-pinned .hero { position: sticky; top: var(--nav-h); height: calc(100svh - var(--nav-h)); min-height: 0; }
 @media (max-width: 859px) { .hero-pin.is-pinned .hero { height: calc(100svh - var(--nav-h) - var(--tab-h)); } }
-.hero-pin.is-pinned .hero-inner { transform: translateY(calc(var(--p, 0) * -28px)) scale(calc(1 - var(--p, 0) * .05)); opacity: calc(1 - var(--p, 0) * .8);
+.hero-pin.is-pinned .hero-inner { transform: translateY(calc(var(--p, 0) * -28px)) scale(calc(1 - var(--p, 0) * .05)); opacity: max(0, calc(1 - var(--p, 0) * 1.25));
   transform-origin: 50% 40%; will-change: transform, opacity; }
 /* the rest rises over the pinned hero */
-.hero-pin.is-pinned + .home-rest { position: relative; z-index: 2; margin-top: -38vh; }
+.hero-pin.is-pinned + .home-rest { position: relative; z-index: 2; margin-top: -24vh; }
 .home-rest > :first-child { padding-top: 8px; }
 @media (prefers-reduced-motion: reduce) { .hero-more svg { animation: none; } }
 
@@ -702,10 +702,15 @@
 @media (hover: none) { .backdrop { height: 100lvh; bottom: auto; } }
 
 /* landing: platforms with logos, above the game logo */
-.plat-row { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 6px; font-size: .8rem; font-weight: 600; letter-spacing: .02em; color: var(--ink-soft); }
+.plat-row { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: -4px 0 14px; font-size: .8rem; font-weight: 600; letter-spacing: .02em; color: var(--ink-soft); }
 .plat { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .plat-ic { flex: none; opacity: .9; }
-@media (max-width: 639px) { .game-meta > .plat-row { grid-area: line; align-self: end; margin-bottom: 6px; font-size: .74rem; gap: 4px 10px; } }
+@media (max-width: 639px) {
+  /* landing on phones: cover on the left, logo with the platforms under it beside it */
+  .land-hero .game-head { grid-template-areas: 'cover title' 'cover plat' 'stats stats' 'actions actions' 'price price'; grid-template-rows: 1fr auto; }
+  .land-hero .game-meta > h1 { align-self: end; }
+  .game-meta > .plat-row { grid-area: plat; align-self: start; margin: 0 0 6px; font-size: .74rem; gap: 4px 10px; }
+}
 
 /* toasts (badge unlocks) */
 .toasts { position: fixed; z-index: 80; right: 16px; bottom: calc(var(--tab-h) + 16px + env(safe-area-inset-bottom)); display: grid; gap: 8px; pointer-events: none; }
@@ -750,3 +755,16 @@
 .badge { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px 4px 4px; border-radius: var(--pill); border: 1px solid rgba(var(--acc-rgb), .45); background: var(--card); font-size: .82rem; font-weight: 600; }
 .badge-ic { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--acc); color: var(--accink); font-size: .85rem; }
 .ed-picker .text-input { width: 100%; }
+
+/* ?debug panel */
+.debug-panel { position: fixed; z-index: 90; left: 12px; bottom: calc(var(--tab-h) + 12px + env(safe-area-inset-bottom)); width: 250px; padding: 10px 12px; border-radius: 10px;
+  background: rgba(0,0,0,.82); color: #e8e8e8; border: 1px solid #444; font: 12px/1.4 ui-monospace, Menlo, monospace; display: grid; gap: 6px; }
+@media (min-width: 860px) { .debug-panel { bottom: 12px; } }
+.debug-panel.closed { width: auto; }
+.debug-head { color: #9f9; text-align: left; font: inherit; }
+.debug-bar { height: 6px; border-radius: 3px; background: #333; overflow: hidden; }
+.debug-bar span { display: block; height: 100%; background: #6cf; transition: width .1s; }
+.debug-bar span.hot { background: #f5e400; }
+.debug-check { display: flex; gap: 6px; align-items: center; }
+.debug-log { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.debug-panel .btn { color: #ddd; border-color: #555; }

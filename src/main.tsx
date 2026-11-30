@@ -18,8 +18,24 @@ import { PublicProfilePage } from './pages/PublicProfile';
 import { Toasts } from './components/Toasts';
 import { earnBadge, useBadgeSync } from './lib/badges';
 
-// effects and the 3D pieces announce badge-worthy moments; earnBadge ignores repeats
-addEventListener('samoilov:badge', (e) => earnBadge(String((e as CustomEvent).detail)));
+import { debugAwards, initDebug, isDebug } from './lib/debug';
+import { DebugPanel } from './components/DebugPanel';
+
+initDebug();
+// effects and the 3D pieces announce badge-worthy moments; earnBadge ignores repeats.
+// In ?debug mode every trigger is shown (once per 2 s per badge), and only awarded if the box is ticked.
+const lastTrigger = new Map<string, number>();
+addEventListener('samoilov:badge', (e) => {
+  const id = String((e as CustomEvent).detail);
+  if (!isDebug()) return earnBadge(id);
+  const now = Date.now();
+  if (now - (lastTrigger.get(id) ?? 0) < 2000) return;
+  lastTrigger.set(id, now);
+  const awarded = debugAwards();
+  dispatchEvent(new CustomEvent('samoilov:badge-debug', { detail: { id, awarded } }));
+  if (awarded) earnBadge(id);
+  else dispatchEvent(new CustomEvent('samoilov:toast', { detail: { title: `Debug: badge trigger “${id}”`, body: 'Not awarded (tick “Actually award badges” to keep it).', icon: '🐞' } }));
+});
 
 function App() {
   useBadgeSync();
@@ -27,6 +43,7 @@ function App() {
     <LocationProvider>
       <Backdrop />
       <Toasts />
+      {isDebug() && <DebugPanel />}
       <TopNav />
       <main>
         <Router onRouteChange={() => window.scrollTo(0, 0)}>

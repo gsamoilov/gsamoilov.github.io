@@ -14,6 +14,7 @@ export default function synthwave(colors: string[]): Effect {
   const ripples: { x: number; y: number; r: number }[] = [];
   let palms: { x: number; hgt: number; lean: number; seed: number }[] = [];
   let farPalms: { x: number; hgt: number }[] = [];
+  let grove: { x: number; hgt: number; lean: number; seed: number }[] = [];
   let skyline: { x: number; bw: number; bh: number; lit: number[] }[] = [];
   let car: { z: number; lane: number } | null = null;
   let nextCar = 5;
@@ -69,6 +70,10 @@ export default function synthwave(colors: string[]): Effect {
       ].map((p) => ({ x: p.x * w, hgt: p.hgt * h * (0.8 + S * 0.2), lean: p.lean, seed: rand(0, 10) }));
       const vxBase = w > 900 ? w * 0.72 : w / 2;
       farPalms = Array.from({ length: Math.round(w / 90) }, () => ({ x: rand(0, w), hgt: rand(14, 30) })).filter((p) => Math.abs(p.x - vxBase) > w * 0.12);
+      // a shadowy palm grove on low dunes, off to the left where the road doesn't go
+      const groveEnd = vxBase - w * 0.13 - 160;
+      grove = [];
+      for (let x = rand(-20, 10); x < groveEnd; x += rand(28, 60)) grove.push({ x, hgt: rand(60, 150) * Math.min(1, h / 800), lean: rand(-0.12, 0.12), seed: rand(0, 10) });
       // skyline: a little neon city on each side of the sun
       skyline = [];
       for (const side of [-1, 1]) {
@@ -161,6 +166,28 @@ export default function synthwave(colors: string[]): Effect {
         ctx.globalAlpha = 0.5;
         ctx.stroke();
         ctx.globalAlpha = 0.9;
+      }
+
+      // the grove: dark dunes and palm silhouettes, no neon, just shapes against the sunset
+      if (grove.length) {
+        const gEnd = grove[grove.length - 1].x + 60;
+        // a low sunset haze behind them so the silhouettes read
+        const hz = ctx.createLinearGradient(0, hy - h * 0.22, 0, hy);
+        hz.addColorStop(0, 'rgba(255,79,216,0)');
+        hz.addColorStop(1, 'rgba(255,79,216,0.22)');
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = hz;
+        ctx.fillRect(0, hy - h * 0.22, gEnd + 80, h * 0.22);
+        ctx.fillStyle = '#0a0216';
+        ctx.beginPath();
+        ctx.moveTo(-10, hy);
+        for (let x = -10; x <= gEnd; x += 20) ctx.lineTo(x, hy - 10 - Math.sin(x * 0.02) * 6 - Math.sin(x * 0.053) * 4);
+        ctx.lineTo(gEnd + 40, hy);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#07010f';
+        ctx.globalAlpha = 0.95;
+        for (const p of grove) drawPalm(ctx, p.x, hy - 6, p.hgt, p.lean, t, p.seed);
       }
 
       // city skyline on the horizon, windows flickering

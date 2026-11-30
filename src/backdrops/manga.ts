@@ -2,10 +2,10 @@
  * Manga: a page from a black-and-white comic on warm paper.
  * - screentone (halftone dot) sky that gets denser towards the top, like printed shading
  * - an ink line-art rooftop skyline along the bottom with screentone shadows, a water tank, wires
- * - a big inked moon with screentone shading, line-art clouds drifting, a rooftop railing in front
+ * - line-art clouds of different sizes and shapes drifting (some with screentone shading), a rooftop railing in front
  * - crows perched on the wires (they fly off if the cursor comes close), a few ink birds now and then
  * - line-art petals drifting down, and now and then a gust of manga wind lines
- * - moving the cursor fast leaves a speed line behind it
+ * - moving the cursor fast leaves speed lines behind it
  * - click: focus lines burst around the spot, with a little sound effect in katakana
  */
 import { pick, rand, type Effect } from './kit';
@@ -13,7 +13,7 @@ import { pick, rand, type Effect } from './kit';
 const INK = '#1d1a16';
 const SFX = ['ドン', 'バン', 'ゴゴゴ', 'キラッ', 'シュッ', 'パッ'];
 
-interface Cloud { x: number; y: number; s: number; speed: number; puffs: [number, number, number][] }
+interface Cloud { x: number; y: number; s: number; speed: number; puffs: [number, number, number][]; toned: boolean; stretch: number }
 
 export default function manga(_colors: string[]): Effect {
   let w = 0, h = 0;
@@ -148,34 +148,6 @@ export default function manga(_colors: string[]): Effect {
       }
       x += bw + rand(-6, 24);
     }
-    // the moon: inked outline, screentone shading on its dark side, a couple of craters
-    const mx = w * 0.8, my = h * 0.2, mr = Math.min(w, h) * 0.09;
-    g.save();
-    g.beginPath();
-    g.arc(mx, my, mr, 0, Math.PI * 2);
-    g.globalAlpha = 1;
-    g.fillStyle = '#f6f2ea';
-    g.fill();
-    g.clip();
-    g.globalAlpha = 0.45;
-    g.fillStyle = tone(g, 5, 0.32);
-    g.beginPath();
-    g.arc(mx + mr * 0.55, my + mr * 0.15, mr * 1.05, 0, Math.PI * 2);
-    g.fill();
-    g.restore();
-    g.globalAlpha = 0.8;
-    g.strokeStyle = INK;
-    g.lineWidth = 1.8;
-    g.beginPath();
-    g.arc(mx, my, mr, 0, Math.PI * 2);
-    g.stroke();
-    g.lineWidth = 1;
-    g.globalAlpha = 0.45;
-    for (const [cx, cy, cr] of [[-0.35, -0.3, 0.16], [-0.1, 0.35, 0.1], [-0.5, 0.2, 0.08]]) {
-      g.beginPath();
-      g.arc(mx + cx * mr, my + cy * mr, cr * mr, 0, Math.PI * 2);
-      g.stroke();
-    }
     // a pair of wires across the sky
     g.globalAlpha = 0.5;
     g.lineWidth = 1;
@@ -214,7 +186,12 @@ export default function manga(_colors: string[]): Effect {
     g.strokeRect(10, 10, w - 20, h - 20);
   };
 
+  let cloudTone: CanvasPattern | null = null;
   const drawCloud = (ctx: CanvasRenderingContext2D, c: Cloud) => {
+    ctx.save();
+    ctx.translate(c.x, c.y);
+    ctx.scale(1, c.stretch); // streaks are squashed flat
+    ctx.translate(-c.x, -c.y);
     // fill with paper so the tone behind is hidden, then ink the outline
     ctx.beginPath();
     for (const [dx, dy, r] of c.puffs) {
@@ -224,6 +201,16 @@ export default function manga(_colors: string[]): Effect {
     ctx.globalAlpha = 1;
     ctx.fillStyle = '#efe9dd';
     ctx.fill();
+    if (c.toned) {
+      // screentone shading on the underside
+      cloudTone ??= tone(ctx, 5, 0.3);
+      ctx.save();
+      ctx.clip();
+      ctx.globalAlpha = 0.28;
+      ctx.fillStyle = cloudTone;
+      ctx.fillRect(c.x - 200 * c.s, c.y + 2 * c.s, 400 * c.s, 60 * c.s);
+      ctx.restore();
+    }
     ctx.globalAlpha = 0.6;
     ctx.strokeStyle = INK;
     ctx.lineWidth = 1.4;
@@ -232,6 +219,14 @@ export default function manga(_colors: string[]): Effect {
       ctx.arc(c.x + dx * c.s, c.y + dy * c.s, r * c.s, Math.PI * 0.95, Math.PI * 2.05);
       ctx.stroke();
     }
+    // a flat inked base line under the heaps
+    ctx.globalAlpha = 0.4;
+    ctx.beginPath();
+    const xs = c.puffs.map(([dx]) => c.x + dx * c.s);
+    ctx.moveTo(Math.min(...xs) - 10 * c.s, c.y + 14 * c.s);
+    ctx.lineTo(Math.max(...xs) + 10 * c.s, c.y + 14 * c.s);
+    ctx.stroke();
+    ctx.restore();
   };
 
   return {
@@ -239,13 +234,21 @@ export default function manga(_colors: string[]): Effect {
       w = nw;
       h = nh;
       buildLayer();
-      const puffs = (): [number, number, number][] => Array.from({ length: 6 }, (_, i) => [(i - 2.5) * 26 + rand(-6, 6), rand(-14, 4) - (i === 2 || i === 3 ? 14 : 0), rand(18, 30)]);
-      crows = Array.from({ length: 4 }, (_, i) => ({ t: rand(0.15, 0.85), wire: i % 2, flying: 0, vx: 0, vy: 0, x: 0, y: 0, back: 0 }));
-      petals = Array.from({ length: 10 }, () => ({ x: rand(0, w), y: rand(0, h), vx: rand(0.2, 0.6), rot: rand(0, 6), vr: rand(-0.03, 0.03), s: rand(4, 7) }));
-      clouds = [
-        { x: w * 0.2, y: h * 0.18, s: 1, speed: 0.08, puffs: puffs() },
-        { x: w * 0.7, y: h * 0.3, s: 1.3, speed: 0.05, puffs: puffs() },
-      ];
+      // clouds: big cumulus, long flat streaks and small puffs, some shaded with screentone
+      const kinds = ['heap', 'streak', 'puff', 'heap', 'streak', 'puff', 'heap'];
+      clouds = kinds.map((kind, i) => {
+        const n = kind === 'heap' ? 7 : kind === 'streak' ? 6 : 3;
+        const puffs: [number, number, number][] = Array.from({ length: n }, (_, k) => {
+          const mid = 1 - Math.abs(k - (n - 1) / 2) / ((n + 1) / 2);
+          return kind === 'streak'
+            ? [(k - (n - 1) / 2) * 30 + rand(-6, 6), rand(-4, 4), rand(10, 16)]
+            : [(k - (n - 1) / 2) * 24 + rand(-6, 6), -mid * (kind === 'heap' ? 26 : 8) + rand(-6, 4), rand(14, 22) + mid * (kind === 'heap' ? 14 : 4)];
+        });
+        return {
+          x: (i / kinds.length) * w + rand(-40, 40), y: rand(h * 0.06, h * 0.48), s: kind === 'puff' ? rand(0.6, 0.9) : rand(0.9, 1.5),
+          speed: rand(0.03, 0.09), puffs, toned: Math.random() < 0.4, stretch: kind === 'streak' ? 0.55 : 1,
+        };
+      });
     },
     click(x, y) {
       bursts.push({ x, y, life: 1, text: pick(SFX), rays: Array.from({ length: 34 }, (_, i) => [(i / 34) * Math.PI * 2 + rand(-0.05, 0.05), rand(40, 80), rand(1, 3)]) });
@@ -356,7 +359,7 @@ export default function manga(_colors: string[]): Effect {
 
       // speed lines behind a fast cursor
       const sp = Math.hypot(m.vx, m.vy);
-      if (m.active && sp > 6 && Math.random() < 0.35) trail.push({ x: m.x, y: m.y, vx: m.vx, vy: m.vy, life: 1 });
+      if (m.active && sp > 6 && Math.random() < 0.5) trail.push({ x: m.x, y: m.y, vx: m.vx, vy: m.vy, life: 1 });
       ctx.strokeStyle = INK;
       for (let i = trail.length - 1; i >= 0; i--) {
         const s = trail[i];
@@ -369,10 +372,14 @@ export default function manga(_colors: string[]): Effect {
         const nx = s.vx / (Math.hypot(s.vx, s.vy) || 1), ny = s.vy / (Math.hypot(s.vx, s.vy) || 1);
         ctx.globalAlpha = s.life * 0.5;
         ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.moveTo(s.x - nx * 10, s.y - ny * 10);
-        ctx.lineTo(s.x - nx * (10 + len), s.y - ny * (10 + len));
-        ctx.stroke();
+        for (const off of [-8, 0, 8]) {
+          const ox = -ny * off, oy = nx * off;
+          const l = len * (1 - Math.abs(off) / 24); // outer lines a bit shorter
+          ctx.beginPath();
+          ctx.moveTo(s.x + ox - nx * 10, s.y + oy - ny * 10);
+          ctx.lineTo(s.x + ox - nx * (10 + l), s.y + oy - ny * (10 + l));
+          ctx.stroke();
+        }
       }
 
       // click: focus lines + a sound effect

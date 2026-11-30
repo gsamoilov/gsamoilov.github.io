@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { createPortal } from 'preact/compat';
 import { useLocation } from 'preact-iso';
 import { companionHref, usePlaying, type PlayingGame } from '../lib/playing';
 import { useAuth } from '../lib/auth';
@@ -96,7 +97,8 @@ export function SaveCrystal() {
         <span class="crystal-aura" aria-hidden="true" />
         <span class="crystal-hint">{hint}</span>
       </div>
-      {picking && <SavePicker games={games} onClose={() => setPicking(false)} />}
+      {/* rendered on <body>: the home hero is transformed while pinned, which would trap a fixed overlay inside it */}
+      {picking && createPortal(<SavePicker games={games} onClose={() => setPicking(false)} />, document.body)}
     </>
   );
 }

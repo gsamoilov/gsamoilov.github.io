@@ -22,17 +22,17 @@ describe('secrets', () => {
   });
 });
 
-import { easeOut, glideMs } from '../src/lib/directionalSnap';
+import { easeOut, glideMs, nearestPoint } from '../src/lib/directionalSnap';
 describe('slider glide', () => {
   it('eases out and ends exactly on target', () => {
     expect(easeOut(0)).toBe(0);
     expect(easeOut(1)).toBe(1);
-    expect(easeOut(0.5)).toBeGreaterThan(0.9);
+    expect(easeOut(0.5)).toBeCloseTo(0.5);
   });
   it('longer distances glide longer, within bounds', () => {
-    expect(glideMs(10)).toBe(320);
+    expect(glideMs(10)).toBe(480);
     expect(glideMs(200)).toBeGreaterThan(glideMs(50));
-    expect(glideMs(5000)).toBe(700);
+    expect(glideMs(5000)).toBe(950);
     expect(glideMs(-200)).toBe(glideMs(200));
   });
 });
@@ -65,5 +65,12 @@ describe('platform badges', () => {
     expect(g.map((x) => [x.family, x.label])).toEqual([
       ['windows', 'PC'], ['mac', 'Mac'], ['linux', 'Linux'], ['playstation', 'PS5 · PS4'], ['xbox', 'Xbox Series X|S · One'], ['switch', 'Switch'],
     ]);
+  });
+});
+
+describe('slider snap target', () => {
+  it('is the nearest item edge, either side', () => {
+    expect(nearestPoint([0, 130, 260, 390], 170)).toBe(130);
+    expect(nearestPoint([0, 130, 260, 390], 210)).toBe(260);
   });
 });

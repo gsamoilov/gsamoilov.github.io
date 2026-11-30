@@ -203,8 +203,8 @@ function LandingView({ d, appid, igdbId }: { d: Landing; appid: number | null; i
             <Poster appid={appid ?? 0} src={appid ? undefined : d.cover} name={d.name} caption={false} eager />
           </div>
           <div class="game-meta">
-            <PlatformBadges platforms={d.platforms} />
             <GameTitle appid={appid} name={d.name} />
+            <PlatformBadges platforms={d.platforms} />
             <div class="stat-row score-row">
               {d.steam?.players !== null && d.steam?.players !== undefined && <Score value={formatCount(d.steam.players)} label="playing now" />}
               {d.steam?.reviews && <Score value={`${d.steam.reviews.percent}%`} label="Steam reviews" sub={d.steam.reviews.desc} tone={toneOf(d.steam.reviews.percent)} />}

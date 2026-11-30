@@ -1,13 +1,14 @@
 /**
- * Horizontal sliders: when scrolling stops, line up with the edge of the next item in the direction you were
- * scrolling (right → the next item on the right, left → the next item on the left), instead of the nearest one.
- * The final glide is eased (fast start, long soft landing), like the row coasted into place.
+ * Horizontal sliders: when scrolling stops, glide to the nearest item edge, slowly and softly,
+ * like the row settled into place on its own.
  */
 
 /** Glide duration for a distance in px: short hops feel snappy, long ones coast. Exported for tests. */
-export const glideMs = (dist: number) => Math.round(Math.min(700, Math.max(320, 260 + Math.abs(dist) * 1.4)));
-/** ease-out quint: most of the movement early, then a gentle settle */
-export const easeOut = (x: number) => 1 - Math.pow(1 - x, 5);
+export const glideMs = (dist: number) => Math.round(Math.min(950, Math.max(480, 420 + Math.abs(dist) * 2)));
+/** ease-in-out sine: starts gently from where the scroll stopped, lands softly */
+export const easeOut = (x: number) => 0.5 - Math.cos(Math.PI * x) / 2;
+/** The snap point closest to the current position. Exported for tests. */
+export const nearestPoint = (pts: number[], cur: number) => pts.reduce((best, p) => (Math.abs(p - cur) < Math.abs(best - cur) ? p : best), pts[0] ?? cur);
 
 export function attachDirectionalSnap(el: HTMLElement): () => void {
   let last = el.scrollLeft;
@@ -67,8 +68,7 @@ export function attachDirectionalSnap(el: HTMLElement): () => void {
     const cur = el.scrollLeft;
     const pts = snapPoints();
     if (pts.some((p) => Math.abs(p - cur) < 2)) return; // already on an edge
-    const target = dir > 0 ? pts.find((p) => p > cur) : [...pts].reverse().find((p) => p < cur);
-    if (target === undefined) return;
+    const target = nearestPoint(pts, cur);
     dir = 0;
     glide(target);
   };
@@ -78,7 +78,7 @@ export function attachDirectionalSnap(el: HTMLElement): () => void {
     if (now !== last && !programmatic) dir = now > last ? 1 : -1;
     last = now;
     clearTimeout(timer);
-    timer = window.setTimeout(settle, 140); // fallback for browsers without 'scrollend'
+    timer = window.setTimeout(settle, 180); // fallback for browsers without 'scrollend'
   };
   const onEnd = () => {
     clearTimeout(timer);

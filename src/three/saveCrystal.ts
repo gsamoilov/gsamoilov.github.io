@@ -1,6 +1,7 @@
 /** The samoilov centrepiece: a floating save-point crystal, shaped and coloured by the theme. */
 import * as THREE from 'three';
 import { createStage, type Stage } from './stage';
+import { debugState } from '../lib/debug';
 import type { CrystalLook, ShardShape } from '../lib/theme';
 
 export interface CrystalControls {
@@ -12,7 +13,7 @@ export interface CrystalControls {
 }
 
 /** spinning faster than this (radians/second) makes the cyberpunk cube glitch */
-export const GLITCH_SPIN = 13;
+export const GLITCH_SPIN = 20; // a really hard flick
 
 /** Profiles for lathe-turned crystals: [radius, height] from bottom tip to top tip. */
 const PROFILES: Record<'hex' | 'icicle', [number, number][]> = {
@@ -158,13 +159,20 @@ export function mountSaveCrystal(el: HTMLElement, onTap: () => void, look: Cryst
 
     // orbiting pieces live outside root so they keep circling while you spin the crystal
     const shardMat = look.sketch
-      ? new THREE.MeshToonMaterial({ color: look.body, gradientMap: toonRamp() })
+      ? new THREE.MeshToonMaterial({ color: look.body, gradientMap: toonRamp(), map: hatchTexture() })
       : look.shards === 'sphere'
       ? new THREE.MeshPhysicalMaterial({ color: look.edge, transparent: true, opacity: 0.45, roughness: 0, clearcoat: 1 })
       : new THREE.MeshStandardMaterial({ color: look.body, emissive: look.emissive, flatShading: true, wireframe: !!look.wire });
     const shards: THREE.Mesh[] = [];
     for (let i = 0; i < 3; i++) {
       const shard = new THREE.Mesh(shardGeometry(look.shards), shardMat);
+      if (look.sketch) {
+        // the same inked outline as the main gem (back faces, slightly bigger, flat ink)
+        const outline = new THREE.Mesh(shard.geometry, new THREE.MeshBasicMaterial({ color: look.edge, side: THREE.BackSide }));
+        outline.scale.setScalar(1.18);
+        shard.add(outline);
+        shard.add(new THREE.LineSegments(new THREE.EdgesGeometry(shard.geometry), new THREE.LineBasicMaterial({ color: look.edge })));
+      }
       s.scene.add(shard);
       shards.push(shard);
     }
@@ -188,6 +196,8 @@ export function mountSaveCrystal(el: HTMLElement, onTap: () => void, look: Cryst
         coreMat.color.setHSL(coreHsl.h, coreHsl.s, Math.min(0.97, coreHsl.l + pulse * 0.6 + flash * 0.15));
         glow.intensity = ((active ? 9 : 5) + pulse * 14 + flash * 10) * (look.sketch ? 0.12 : 1);
 
+        debugState.spin = s.spin;
+        debugState.glitchAt = canGlitch ? GLITCH_SPIN : 0;
         if (canGlitch) {
           // ramps up quickly past the threshold and fades out a moment after it slows
           const over = Math.max(0, (s.spin - GLITCH_SPIN) / GLITCH_SPIN);

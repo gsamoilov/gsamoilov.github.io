@@ -4,6 +4,8 @@
  * - leaves tumble down; mouse movement blows them around like a gust of wind
  * - click: a flurry of leaves
  * - every so often a flock of birds crosses in a V
+ * - a floor of fallen leaves in three layers that shift with the mouse (parallax) and rustle as it sweeps past;
+ *   mushrooms and stones among them
  * - now and then a squirrel hops in, digs a hole, dives in, pops back out and hops away
  */
 import { bit, clamp, pick, rand, stepBits, Swayer, type Bit, type Effect } from './kit';
@@ -16,6 +18,34 @@ export default function autumn(colors: string[]): Effect {
   let nextBirds = 8;
   let wind = 0;
   const ground = () => h - 30;
+  // fallen-leaf floor: layer 0 behind the trees, 1–2 in front; deeper layers move less with the mouse
+  type FloorLeaf = { x: number; y: number; r: number; rot: number; c: string; lift: number };
+  let floor: FloorLeaf[][] = [];
+  let props: { x: number; kind: 'mush' | 'stone'; s: number; c: string }[] = [];
+  let px = 0; // smoothed parallax
+  const drawFloor = (ctx: CanvasRenderingContext2D, layer: number, m: { x: number; y: number; vx: number; active: boolean }) => {
+    const shift = px * (layer + 1) * 10;
+    const dark = [0.55, 0.8, 1][layer];
+    for (const l of floor[layer]) {
+      // a fast sweep nearby flips leaves up a little
+      if (m.active && Math.abs(m.vx) > 4 && Math.abs(m.x - (l.x + shift)) < 40 && Math.abs(m.y - l.y) < 60) l.lift = Math.min(1, l.lift + 0.25);
+      l.lift *= 0.92;
+      let x = (l.x + shift) % (w + 40);
+      if (x < -20) x += w + 40;
+      ctx.save();
+      ctx.translate(x, l.y - l.lift * 6);
+      ctx.rotate(l.rot + l.lift * 0.8);
+      ctx.scale(1, 0.55); // lying flat
+      ctx.globalAlpha = dark;
+      ctx.fillStyle = l.c;
+      ctx.beginPath();
+      ctx.moveTo(0, -l.r);
+      ctx.quadraticCurveTo(l.r * 0.9, 0, 0, l.r);
+      ctx.quadraticCurveTo(-l.r * 0.9, 0, 0, -l.r);
+      ctx.fill();
+      ctx.restore();
+    }
+  };
 
   // the squirrel: hop in → dig → dive into the hole → pop out → hop away
   type SqPhase = 'in' | 'dig' | 'under' | 'out' | 'away';
@@ -109,6 +139,12 @@ export default function autumn(colors: string[]): Effect {
       w = nw;
       h = nh;
       leaves = Array.from({ length: Math.min(70, Math.round((w * h) / 22000)) }, () => leaf(rand(0, w), rand(0, h)));
+      const shades = [...colors, '#7a3414', '#5c2a10', '#a0521c'];
+      floor = [0, 1, 2].map((layer) =>
+        Array.from({ length: Math.round((w / 1000) * [140, 120, 90][layer]) }, () => ({
+          x: rand(-20, w + 20), y: ground() - 8 + layer * 10 + rand(0, 30 - layer * 6), r: rand(5, 9) + layer * 1.5, rot: rand(0, 6.28), c: pick(shades), lift: 0,
+        })).sort((a, b) => a.y - b.y));
+      props = Array.from({ length: Math.max(3, Math.round(w / 260)) }, () => ({ x: rand(20, w - 20), kind: Math.random() < 0.6 ? 'mush' as const : 'stone' as const, s: rand(0.8, 1.3), c: pick(['#a8321c', '#c98b4a', '#8a4a22']) }));
       trees = [];
       const count = Math.max(5, Math.round(w / 150));
       for (let layer = 0; layer < 2; layer++) {
@@ -136,12 +172,42 @@ export default function autumn(colors: string[]): Effect {
       ctx.fillRect(0, h * 0.55, w, h * 0.45);
 
       wind = wind * 0.96 + clamp(m.active ? m.vx : 0, -30, 30) * 0.02;
+      px += ((m.active ? -m.nx : 0) - px) * 0.05;
+      // ground: a warm earth band under the leaves
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#1e1007';
+      ctx.fillRect(0, ground() - 6, w, h - ground() + 6);
+      drawFloor(ctx, 0, m);
 
       for (const tr of trees) {
         const hit = tr.update(m, t);
         if (hit > 0.008) for (let i = 0; i < Math.round(hit * 90); i++) leaves.push(leaf(tr.x + rand(-tr.width / 2, tr.width / 2), tr.baseY - rand(tr.height * 0.5, tr.height), m.vx * 0.05, 0));
         drawTree(ctx, tr);
       }
+      drawFloor(ctx, 1, m);
+      // mushrooms and stones among the leaves
+      for (const pr of props) {
+        const x = pr.x + px * 18, y = ground() + 6;
+        ctx.globalAlpha = 0.95;
+        if (pr.kind === 'mush') {
+          ctx.fillStyle = '#e8d2b0';
+          ctx.fillRect(x - 1.5 * pr.s, y - 8 * pr.s, 3 * pr.s, 8 * pr.s);
+          ctx.fillStyle = pr.c;
+          ctx.beginPath();
+          ctx.ellipse(x, y - 8 * pr.s, 6 * pr.s, 4.5 * pr.s, 0, Math.PI, 0);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(255,240,220,0.7)';
+          ctx.fillRect(x - 2.5 * pr.s, y - 10.5 * pr.s, 1.4 * pr.s, 1.4 * pr.s);
+          ctx.fillRect(x + 1.5 * pr.s, y - 9.5 * pr.s, 1.2 * pr.s, 1.2 * pr.s);
+        } else {
+          ctx.fillStyle = '#3a2a20';
+          ctx.beginPath();
+          ctx.ellipse(x, y - 2, 8 * pr.s, 5 * pr.s, 0, Math.PI, 0);
+          ctx.fill();
+        }
+      }
+      drawFloor(ctx, 2, m);
+
       // a few leaves fall on their own
       if (Math.random() < 0.05 && trees.length) {
         const tr = pick(trees);
