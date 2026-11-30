@@ -4,6 +4,7 @@
  * - silhouettes: distant hills, a cherry tree, telephone poles with sagging wires
  * - cherry blossom petals drift down; mouse movement blows them, brushing the tree shakes a few loose
  * - click: a puff of petals and a few sparkles
+ * - little houses with warm windows on the hills, a street lamp, cars passing on the road below
  * - now and then: a little train crosses the far hills with lit windows, or a shooting star
  */
 import { bit, clamp, rand, stepBits, type Bit, type Effect } from './kit';
@@ -25,7 +26,11 @@ export default function anime(colors: string[]): Effect {
   let nextTrain = rand(15, 30);
   let shoot: { x: number; y: number; life: number } | null = null;
   let wind = 0;
+  let houses: { x: number; w: number; h: number; lit: number[] }[] = [];
+  let cars: { x: number; dir: number; speed: number; c: string }[] = [];
+  let nextCar = rand(2, 6);
   const horizon = () => h * 0.78;
+  const roadY = () => horizon() + Math.max(26, (h - horizon()) * 0.45);
 
   const newPetal = (x: number, y: number, vx = 0, vy = 0): Bit =>
     bit({ x, y, vx: vx + rand(-0.3, 0.3), vy: vy + rand(0.2, 0.6), decay: rand(0.0012, 0.0025), r: rand(3, 5.5), c: Math.random() < 0.6 ? petalPink : petalLight, rot: rand(0, 6.28), vr: rand(-0.05, 0.05), kind: Math.random() * 100 });
@@ -41,9 +46,6 @@ export default function anime(colors: string[]): Effect {
   /** Anime cumulus: flat base, lit pink along the lower edges of every puff by the setting sun. */
   const drawCloud = (ctx: CanvasRenderingContext2D, c: Cloud) => {
     ctx.save();
-    ctx.beginPath();
-    ctx.rect(c.x - 400 * c.s, c.y - 300 * c.s, 800 * c.s, 300 * c.s + 26 * c.s); // flat base
-    ctx.clip();
     // rim colour: the whole shape
     puffPath(ctx, c, 0, 0);
     ctx.fillStyle = 'rgba(255,170,180,0.85)';
@@ -118,13 +120,20 @@ export default function anime(colors: string[]): Effect {
       ];
       hills = [];
       for (let x = -20; x <= w + 40; x += 40) hills.push([x, horizon() - 18 - Math.sin(x * 0.006) * 22 - Math.sin(x * 0.017) * 8]);
-      const S = clamp(h / 560, 0.8, 1.7);
-      tree = { x: w > 700 ? w * 0.09 : w * 0.12, base: h + 4, size: S, shake: 0 };
+      const S = clamp(h / 620, 0.75, 1.45);
+      // wide screens: on the right edge, clear of the hero text; phones: left corner
+      tree = { x: w > 900 ? w * 0.97 : w * 0.06, base: h + 4, size: S, shake: 0 };
       blossoms = [];
       for (const [cx, cy] of [[-90, -195], [70, -205], [-40, -238], [120, -165], [10, -175], [-130, -160], [40, -250]]) {
         for (let i = 0; i < 9; i++) blossoms.push([cx + rand(-38, 38), cy + rand(-24, 20), rand(10, 20)]);
       }
-      poles = [w * 0.34, w * 0.58, w * 0.82, w * 1.06];
+      poles = w > 900 ? [w * 0.06, w * 0.3, w * 0.54, w * 0.78] : [w * 0.34, w * 0.58, w * 0.82, w * 1.06];
+      houses = [];
+      for (let i = 0; i < Math.round(w / 220); i++) {
+        const x = rand(w * 0.25, w * 0.98);
+        if (houses.some((o) => Math.abs(o.x - x) < 40)) continue;
+        houses.push({ x, w: rand(16, 28), h: rand(10, 16), lit: [Math.random(), Math.random()] });
+      }
       petals = Array.from({ length: Math.min(45, Math.round(w / 30)) }, () => newPetal(rand(0, w), rand(0, h)));
     },
     click(x, y) {
@@ -215,6 +224,25 @@ export default function anime(colors: string[]): Effect {
         if (train.x < -300 || train.x > w + 300) train = null;
       }
 
+      // little houses on the hills, windows lit warm (a few switch on and off over time)
+      for (const hs of houses) {
+        const by = trackY(hs.x) + 12;
+        ctx.fillStyle = '#1f1330';
+        ctx.fillRect(hs.x - hs.w / 2, by - hs.h, hs.w, hs.h);
+        ctx.beginPath();
+        ctx.moveTo(hs.x - hs.w / 2 - 3, by - hs.h);
+        ctx.lineTo(hs.x, by - hs.h - hs.w * 0.4);
+        ctx.lineTo(hs.x + hs.w / 2 + 3, by - hs.h);
+        ctx.fill();
+        hs.lit.forEach((seed, k) => {
+          if (Math.sin(t * 0.05 + seed * 40) < -0.6) return;
+          ctx.fillStyle = '#ffcf8a';
+          ctx.globalAlpha = 0.85;
+          ctx.fillRect(hs.x - hs.w / 2 + 3 + k * (hs.w / 2), by - hs.h + 3, 3, 3);
+          ctx.globalAlpha = 1;
+        });
+      }
+
       // ground
       ctx.fillStyle = '#170d22';
       ctx.fillRect(0, hy + 10, w, h - hy);
@@ -224,6 +252,67 @@ export default function anime(colors: string[]): Effect {
       ctx.lineTo(w, h);
       ctx.lineTo(0, h);
       ctx.fill();
+
+      // the road, a street lamp, and cars passing now and then
+      const ry = roadY();
+      ctx.fillStyle = '#100816';
+      ctx.fillRect(0, ry - 5, w, 12);
+      ctx.strokeStyle = 'rgba(255,220,180,0.18)';
+      ctx.setLineDash([14, 18]);
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, ry + 1);
+      ctx.lineTo(w, ry + 1);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      const lampX = w > 900 ? w * 0.42 : w * 0.46;
+      ctx.fillStyle = '#120a1a';
+      ctx.fillRect(lampX - 1.5, ry - 70, 3, 66);
+      ctx.fillRect(lampX - 1.5, ry - 70, 14, 3);
+      const lampOn = Math.sin(t * 0.4) > -0.97 || Math.random() < 0.5; // the odd flicker
+      if (lampOn) {
+        const lg = ctx.createRadialGradient(lampX + 12, ry - 66, 0, lampX + 12, ry - 66, 60);
+        lg.addColorStop(0, 'rgba(255,214,150,0.5)');
+        lg.addColorStop(1, 'rgba(255,214,150,0)');
+        ctx.fillStyle = lg;
+        ctx.fillRect(lampX - 50, ry - 126, 124, 130);
+        ctx.fillStyle = '#ffe2b0';
+        ctx.fillRect(lampX + 9, ry - 67, 6, 3);
+      }
+      nextCar -= 1 / 60;
+      if (nextCar <= 0 && cars.length < 2) {
+        const dir = Math.random() < 0.5 ? 1 : -1;
+        cars.push({ x: dir > 0 ? -60 : w + 60, dir, speed: rand(1.6, 2.6), c: ['#2a1b3d', '#331a2a', '#1d2238'][Math.floor(rand(0, 3))] });
+        nextCar = rand(5, 14);
+      }
+      for (let i = cars.length - 1; i >= 0; i--) {
+        const c = cars[i];
+        c.x += c.dir * c.speed;
+        const cy = ry - (c.dir > 0 ? 1 : -3);
+        // headlight beam
+        const bx = c.x + c.dir * 14;
+        const beam = ctx.createLinearGradient(bx, 0, bx + c.dir * 70, 0);
+        beam.addColorStop(0, 'rgba(255,240,200,0.35)');
+        beam.addColorStop(1, 'rgba(255,240,200,0)');
+        ctx.fillStyle = beam;
+        ctx.beginPath();
+        ctx.moveTo(bx, cy - 6);
+        ctx.lineTo(bx + c.dir * 70, cy - 14);
+        ctx.lineTo(bx + c.dir * 70, cy + 4);
+        ctx.lineTo(bx, cy - 3);
+        ctx.fill();
+        // body
+        ctx.fillStyle = c.c;
+        ctx.fillRect(c.x - 14, cy - 9, 28, 7);
+        ctx.fillRect(c.x - 8, cy - 14, 15, 6);
+        ctx.fillStyle = 'rgba(255,200,170,0.35)';
+        ctx.fillRect(c.x - 6, cy - 13, 11, 3);
+        ctx.fillStyle = '#ffeec8';
+        ctx.fillRect(c.x + c.dir * 13 - 1, cy - 7, 2, 2);
+        ctx.fillStyle = '#ff4060';
+        ctx.fillRect(c.x - c.dir * 14 - 1, cy - 7, 2, 2);
+        if (c.x < -100 || c.x > w + 100) cars.splice(i, 1);
+      }
 
       // telephone poles and sagging wires
       ctx.strokeStyle = '#120a1a';
@@ -245,10 +334,12 @@ export default function anime(colors: string[]): Effect {
         }
       }
       // wires running off to the left edge from the first pole
-      ctx.beginPath();
-      ctx.moveTo(poles[0] - 20, poleTop + 16);
-      ctx.quadraticCurveTo(poles[0] * 0.5, poleTop + 50, -10, poleTop + 30);
-      ctx.stroke();
+      if (poles[0] > 30) {
+        ctx.beginPath();
+        ctx.moveTo(poles[0] - 20, poleTop + 16);
+        ctx.quadraticCurveTo(poles[0] * 0.5, poleTop + 50, -10, poleTop + 30);
+        ctx.stroke();
+      }
 
       // cherry tree: brushing it shakes a few petals loose
       const nearTree = m.active && Math.abs(m.x - tree.x) < 170 * tree.size && m.y > tree.base - 260 * tree.size;

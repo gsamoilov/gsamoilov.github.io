@@ -136,6 +136,7 @@ export function mountSaveCrystal(el: HTMLElement, onTap: () => void, look: Cryst
           gem.visible = !(tearing && Math.random() < 0.08 * glitch);
           edgeMat.opacity = 0.35 + glitch * 0.5;
           el.classList.toggle('is-glitching', glitch > 0.5);
+          if (glitch > 0.5) dispatchEvent(new CustomEvent('samoilov:badge', { detail: 'glitched' }));
         }
 
         shards.forEach((sh, i) => {

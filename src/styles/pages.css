@@ -706,3 +706,47 @@
 .plat { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .plat-ic { flex: none; opacity: .9; }
 @media (max-width: 639px) { .game-meta > .plat-row { grid-area: line; align-self: end; margin-bottom: 6px; font-size: .74rem; gap: 4px 10px; } }
+
+/* toasts (badge unlocks) */
+.toasts { position: fixed; z-index: 80; right: 16px; bottom: calc(var(--tab-h) + 16px + env(safe-area-inset-bottom)); display: grid; gap: 8px; pointer-events: none; }
+@media (min-width: 860px) { .toasts { bottom: 24px; } }
+.toast { display: flex; gap: 12px; align-items: center; max-width: 320px; padding: 12px 14px; border-radius: var(--rad); background: var(--pop-bg); border: 1px solid rgba(var(--acc-rgb), .5);
+  box-shadow: 0 10px 30px rgba(0,0,0,.35), 0 0 0 1px rgba(var(--acc-rgb), .15); animation: toast-in .35s var(--ease); }
+.toast b { display: block; font-family: var(--font-head); }
+.toast-ic { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; background: var(--acc); color: var(--accink); font-size: 1.1rem; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(10px) scale(.96); } }
+
+/* ---------- profile editor ---------- */
+.picker.editor { width: min(640px, calc(100vw - 24px)); max-height: min(88vh, 900px); overflow-y: auto; overscroll-behavior: contain; display: grid; gap: 4px; }
+.ed-sec { padding: 12px 0; border-top: 1px solid var(--bd); display: grid; gap: 8px; }
+.ed-sec .sub-head { margin: 0; }
+.handle-input { display: flex; align-items: center; gap: 6px; border: 1px solid var(--bd); border-radius: var(--rad-sm); padding-left: 10px; background: var(--card); }
+.handle-input .text-input { border: 0; background: transparent; flex: 1; min-width: 0; padding-left: 0; }
+.ok-text { color: var(--good); }
+.bio-input { min-height: 110px; }
+.ed-picker { position: relative; }
+.ed-hits { list-style: none; margin: 6px 0 0; padding: 4px; border: 1px solid var(--bd); border-radius: var(--rad-sm); background: var(--pop-bg); display: grid; gap: 2px; }
+.ed-hits button { width: 100%; display: flex; align-items: center; gap: 10px; padding: 6px; border-radius: var(--rad-sm); text-align: left; color: var(--ink); }
+.ed-hits button:hover { background: var(--card-hi); }
+.ed-hits img, .ed-cover { width: 30px; height: 40px; object-fit: cover; border-radius: 4px; background: var(--card-hi); flex: none; }
+.ed-favs, .ed-achs { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ed-favs li, .ed-achs li { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: var(--rad-sm); background: var(--card); border: 1px solid var(--bd); }
+.ed-favs li > span, .ed-achs li > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ed-favs img { width: 30px; height: 40px; object-fit: cover; border-radius: 4px; }
+.ed-achs img { border-radius: 6px; }
+.seg { display: inline-flex; padding: 3px; gap: 3px; border-radius: var(--pill); border: 1px solid var(--bd); background: var(--card); width: max-content; }
+.seg button { padding: 6px 12px; border-radius: var(--pill); font-size: .85rem; color: var(--muted); }
+.seg button[aria-checked='true'] { background: var(--acc); color: var(--accink); font-weight: 700; }
+.ed-ach-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px; max-height: 300px; overflow-y: auto; }
+.ed-ach { display: grid; justify-items: center; gap: 4px; padding: 8px 6px; border-radius: var(--rad-sm); border: 1px solid var(--bd); background: var(--card); font-size: .75rem; text-align: center; color: var(--ink-soft); }
+.ed-ach img { border-radius: 6px; }
+.ed-ach.on { border-color: var(--acc-solid); box-shadow: 0 0 0 1px var(--acc-solid) inset; color: var(--ink); }
+.ed-ach:disabled { opacity: .45; }
+.ed-actions { position: sticky; bottom: -16px; padding: 12px 0 4px; background: var(--pop-bg); border-top: 1px solid var(--bd); }
+
+/* ---------- public page: bio + badges ---------- */
+.public-page .bio { white-space: pre-wrap; overflow-wrap: anywhere; margin: 12px 0 4px; line-height: 1.55; }
+.badge-row { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 12px 0 0; }
+.badge { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px 4px 4px; border-radius: var(--pill); border: 1px solid rgba(var(--acc-rgb), .45); background: var(--card); font-size: .82rem; font-weight: 600; }
+.badge-ic { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--acc); color: var(--accink); font-size: .85rem; }
+.ed-picker .text-input { width: 100%; }

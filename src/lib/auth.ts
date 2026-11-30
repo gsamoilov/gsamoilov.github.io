@@ -16,6 +16,20 @@ export interface Profile {
   page_theme?: string;
   /** ISO code for showing prices, e.g. EUR */
   currency?: string;
+  /** custom link: samoilov.org/u/<handle> */
+  handle?: string | null;
+  bio?: string;
+  favorite_games?: { platform: 'steam' | 'igdb'; id: string; name: string; cover: string }[];
+  showcase_mode?: 'rarest' | 'showcase';
+  showcase?: { appid: number; game: string; apiname: string; name: string; icon: string; percent: number | null }[];
+}
+
+/** Re-read my profile row (after saving through the Edge Function). */
+export async function reloadProfile() {
+  const uid = state.session?.user.id;
+  if (!supabase || !uid) return;
+  const { data } = await supabase.from('profiles').select('*').eq('id', uid).maybeSingle();
+  if (data) emit({ profile: data as Profile });
 }
 
 /** Change your own page/currency settings (RLS + column grants allow only these three columns). */

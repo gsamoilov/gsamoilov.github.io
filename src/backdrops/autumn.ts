@@ -4,6 +4,7 @@
  * - leaves tumble down; mouse movement blows them around like a gust of wind
  * - click: a flurry of leaves
  * - every so often a flock of birds crosses in a V
+ * - now and then a squirrel hops in, digs a hole, dives in, pops back out and hops away
  */
 import { bit, clamp, pick, rand, stepBits, Swayer, type Bit, type Effect } from './kit';
 
@@ -15,6 +16,51 @@ export default function autumn(colors: string[]): Effect {
   let nextBirds = 8;
   let wind = 0;
   const ground = () => h - 30;
+
+  // the squirrel: hop in → dig → dive into the hole → pop out → hop away
+  type SqPhase = 'in' | 'dig' | 'under' | 'out' | 'away';
+  let sq: { x: number; dir: number; phase: SqPhase; t: number; hop: number; stopAt: number } | null = null;
+  let nextSq = rand(12, 25);
+  let holes: { x: number; size: number; age: number }[] = [];
+  let dirt: Bit[] = [];
+
+  const drawSquirrel = (ctx: CanvasRenderingContext2D, x: number, y: number, dir: number, pose: { tilt: number; tail: number; sink: number }) => {
+    ctx.save();
+    ctx.translate(x, y + pose.sink);
+    ctx.scale(dir * 1.5, 1.5);
+    ctx.rotate(pose.tilt);
+    ctx.fillStyle = '#8a4a1c';
+    // bushy tail curling up behind
+    ctx.beginPath();
+    ctx.ellipse(-11, -14 - pose.tail * 2, 6, 12, -0.35 + pose.tail * 0.15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(-7, -24 - pose.tail * 2, 5, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // body, head, ear
+    ctx.fillStyle = '#9c5524';
+    ctx.beginPath();
+    ctx.ellipse(0, -6, 8, 6, -0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(8, -11, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(6, -14);
+    ctx.lineTo(7.5, -18.5);
+    ctx.lineTo(9.5, -14.5);
+    ctx.fill();
+    // belly and eye
+    ctx.fillStyle = '#d9a066';
+    ctx.beginPath();
+    ctx.ellipse(3, -4, 4, 3, -0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#1a0d05';
+    ctx.beginPath();
+    ctx.arc(9.5, -12, 1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  };
 
   const leaf = (x: number, y: number, vx = 0, vy = 0): Bit =>
     bit({ x, y, vx: vx + rand(-0.5, 0.5), vy: vy + rand(0, 0.6), decay: rand(0.0015, 0.003), r: rand(4, 7), c: pick(colors), rot: rand(0, 6.28), vr: rand(-0.08, 0.08) });
@@ -116,6 +162,78 @@ export default function autumn(colors: string[]): Effect {
       leaves = stepBits(leaves, 0.02, 0.97);
       if (leaves.length > 260) leaves.splice(0, leaves.length - 260);
       for (const l of leaves) drawLeaf(ctx, l, t);
+
+      // squirrel
+      nextSq -= 1 / 60;
+      if (!sq && nextSq <= 0) {
+        const dir = Math.random() < 0.5 ? 1 : -1;
+        sq = { x: dir > 0 ? -20 : w + 20, dir, phase: 'in', t: 0, hop: 0, stopAt: rand(w * 0.2, w * 0.8) };
+        nextSq = rand(30, 60);
+      }
+      for (let i = holes.length - 1; i >= 0; i--) {
+        const hl = holes[i];
+        hl.age += 1 / 60;
+        const a = Math.max(0, 1 - Math.max(0, hl.age - 8) / 14); // fades after a while
+        ctx.globalAlpha = 0.85 * a;
+        ctx.fillStyle = '#5a3418';
+        ctx.beginPath();
+        ctx.ellipse(hl.x, ground() + 2, hl.size * 1.6, hl.size * 0.5, 0, Math.PI, 0); // dirt mound
+        ctx.fill();
+        ctx.fillStyle = '#0d0603';
+        ctx.beginPath();
+        ctx.ellipse(hl.x, ground() + 1, hl.size, hl.size * 0.32, 0, 0, Math.PI * 2);
+        ctx.fill();
+        if (a <= 0) holes.splice(i, 1);
+      }
+      if (sq) {
+        const q = sq;
+        q.t += 1 / 60;
+        const gy = ground() + 2;
+        const hopY = (k: number) => -Math.abs(Math.sin(k)) * 9;
+        ctx.globalAlpha = 0.95;
+        if (q.phase === 'in' || q.phase === 'away') {
+          q.hop += 0.16;
+          q.x += q.dir * 1.3;
+          drawSquirrel(ctx, q.x, gy + hopY(q.hop), q.dir, { tilt: Math.sin(q.hop) * 0.15, tail: Math.sin(q.hop), sink: 0 });
+          if (q.phase === 'in' && Math.abs(q.x - q.stopAt) < 2) {
+            q.phase = 'dig';
+            q.t = 0;
+            holes.push({ x: q.x + q.dir * 10, size: 1, age: 0 });
+          }
+          if (q.phase === 'away' && (q.x < -40 || q.x > w + 40)) sq = null;
+        } else if (q.phase === 'dig') {
+          const hole = holes[holes.length - 1];
+          if (hole) hole.size = Math.min(9, 1 + q.t * 3.5);
+          if (Math.random() < 0.35) dirt.push(bit({ x: q.x + q.dir * 8, y: gy - 2, vx: -q.dir * rand(0.6, 2), vy: -rand(1, 2.6), decay: 0.03, r: rand(1, 2), c: '#6b3d1c' }));
+          drawSquirrel(ctx, q.x, gy, q.dir, { tilt: 0.55 + Math.sin(q.t * 22) * 0.08, tail: 0.5, sink: 0 });
+          if (q.t > 2.2) {
+            q.phase = 'under';
+            q.t = 0;
+          }
+        } else if (q.phase === 'under') {
+          // dives in, then is hidden for a moment
+          if (q.t < 0.35) drawSquirrel(ctx, q.x + q.dir * 8, gy, q.dir, { tilt: 1.2, tail: 1, sink: q.t * 40 });
+          if (q.t > rand(1.6, 2.4)) {
+            q.phase = 'out';
+            q.t = 0;
+            q.x += q.dir * 10;
+          }
+        } else if (q.phase === 'out') {
+          // pops up out of the hole, looks around, then leaves
+          const up = Math.min(1, q.t * 3);
+          drawSquirrel(ctx, q.x, gy + (1 - up) * 18 + (q.t < 0.5 ? hopY(q.t * 6) : 0), q.dir, { tilt: q.t > 0.8 && q.t < 1.4 ? -0.15 : 0, tail: 0.3, sink: 0 });
+          if (q.t > 1.8) {
+            q.phase = 'away';
+            q.dir = Math.random() < 0.5 ? 1 : -1;
+          }
+        }
+      }
+      dirt = stepBits(dirt, 0.12, 0.98);
+      for (const d of dirt) {
+        ctx.globalAlpha = d.life;
+        ctx.fillStyle = d.c;
+        ctx.fillRect(d.x, d.y, d.r, d.r);
+      }
 
       // birds in a V
       nextBirds -= 1 / 60;

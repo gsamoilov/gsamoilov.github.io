@@ -72,63 +72,25 @@ Polish round (Nov 29): theme icons in the menu, notes strip + friends pill on th
 home hero reveal, background tweaks per theme, logo trimming + SteamGridDB, public profiles, people search,
 currency picker, unverified Xbox linking.
 
-## Open to-dos (NEXT SESSION: do these, then push to main)
-Owner's "small bug fixes" list (Nov 29), not started yet except where noted:
-1. Cyberpunk favicon → **option C** from `previews/cyberpunk-favicon.html` (yellow hex cube, thin cyan outline,
-   white 20% top face, right face black 22%, cyan diamond core, cyan glow; NO inner Y lines — owner: "no outlines
-   inside like others"). Replace `cubeSvg` in `src/lib/crystalIcon.ts`.
-2. Cyberpunk save gem glitch: threshold too low (raise `GLITCH_SPIN` in src/three/saveCrystal.ts, e.g. 7 → ~12)
-   and tone the effect down (fewer/shorter tears, weaker CSS clip/drop-shadow in pages.css `.is-glitching`).
-3. "Playing" page too short: make it fill at least the screen height.
-4. All text boxes (cards, panels, pills/buttons on backgrounds) get a slight backdrop blur for readability.
-5. Home: "Trending & more" hint (`.hero-more`) still overlaps the search bar — move it / give the hero room.
-6. Landing page: replace the eyebrow above the logo (developer — release — genres) with the **platforms**, each
-   with a small logo (Windows, Apple/macOS, Linux, PlayStation, Xbox, Switch/others). Keep genres where they are.
-7. Autumn too barren: add a squirrel on the ground that now and then digs a hole and hops out. Calm, not busy.
-8. Companion: "Where I left off" strip must go BELOW the platform selector (Companion.tsx).
-9. Cyberpunk billboards: some text overflows the ads — clip to the ad rect / shrink text to fit (cyberpunk.ts drawAd).
-10. New **Anime** theme ("Sakura Dusk") — backdrop already written in `src/backdrops/anime.ts`, preview in
-    `previews/anime-theme.html` (rebuild with the scratch script approach: strip TS types + inline). Owner feedback:
-    - cloud bottoms are cut off (the flat-base clip rect in drawCloud is too high / too hard; lower it or soften)
-    - populate it more: e.g. cars passing on a road (headlights), maybe more life. Keep it calm.
-    Then wire it in: BackdropKind 'anime' + LOADERS in backdrop.ts, theme entry in theme.ts (crystal: hex,
-    body 0xe8669a, edge 0xffe0ee, core '#fff4c2', light 0xff8fb7; die body 0x2a1f4a edge 0xff8fb7 num '#ffe0ee';
-    colors ['#ffa6c9','#ffe3ee','#fff4c2']), tokens in themes.css (bg #0e0a1f, acc gradient #ff8fb7→#ffb3cf→#b69cff),
-    add 'anime' to the profiles.page_theme check (new migration).
-11. Footer (ads/credits area) a bit taller so its text sits centred.
-12. Public profile "Playing lately": also include PlayStation and Xbox games played in the past 2 weeks
-    (use lastPlayed from psnLibrary/xboxLibrary for that user's linked accounts in people.ts; show platform badge).
-13. New **Manga** theme: greyscale / warm paper (grey-beige-off-white), line-art look, comic print shading with
-    halftone dots (screentone circles). Backdrop idea: ink line-art scenery, speed lines / screentone panels,
-    ink-splash click effect; keep it calm. Show the owner a preview HTML first (like previews/anime-theme.html).
-    Remember: add to BackdropKind, LOADERS, theme.ts, themes.css, and the profiles.page_theme check migration.
-14. Public profile editing → one **"Edit profile"** button (opens an editor; the current PageSettings card on /profile
-    moves into it). Never allow custom photos or usernames: avatar + name stay Steam's (Steam moderates them).
-15. Profile content options (in the editor):
-    - **Favorite games** (pick a few; shown on the public page).
-    - Switch "Rarest achievements" ↔ **showcase achievements**, and pick which achievements to show off.
-16. **Custom profile link** (samoilov.org/u/<handle> instead of the SteamID), with moderation: unique
-    (case-insensitive), 3–20 chars, letters/digits/_/-, reserved words (admin, samoilov, profile, settings, api,
-    u, game, g, search, trending, popular, playing, about, auth…), profanity/slur blocklist, rate-limit changes,
-    old SteamID URL keeps working. Enforce in the DB (unique index on lower(handle) + check constraint) and in an
-    Edge Function, not only in the browser.
-17. **Bio** in the editor, with images. Each image has a checkbox "foldable": when on, it shows collapsed behind a
-    "> Show ____" toggle whose label the user types (e.g. "Show Face", "Show Avatar").
-    NOTE for planning: image uploads bring the same moderation problem as custom photos. Discuss with the owner:
-    size/type limits, Supabase Storage with RLS, a report button, maybe only folded-by-default images, or
-    links-only. Bio text also needs length limits + basic filtering.
-18. **Profile badges** / site achievements (was on hold, now on the list): e.g. glitch out the Cyberpunk save
-    point, get eaten by the anglerfish; shown on the public page.
-19. **Phones**: tone the theme backgrounds down; turn off cursor-only effects (mouse-follow, hover, click
-    effects) for touch input (`pointerType !== 'mouse'`, or `(hover: none)`); fewer particles.
-20. **Footer** doesn't fully show on mobile (hidden behind the bottom tab bar → add bottom padding / safe area).
-21. **Mobile pull/overscroll chaos**: when you pull the page up, elements "scatter" every frame. Likely cause: the
-    address bar showing/hiding fires `resize`, and the backdrop's resize() re-randomises the whole scene (trees,
-    buildings, palms…) and the home hero pin re-measures. Fix ideas: ignore height-only resizes on touch devices
-    (only rebuild when width changes), use `100lvh`/fixed canvas height, avoid re-randomising on resize
-    (seeded layout), `overscroll-behavior-y: none` on body.
-Answered: a game's About text = Steam store description (developer-written) or IGDB summary; not AI.
-Also still open: data never refreshes within a session (memo cache in steamClient).
+## Open to-dos
+- Owner to test the Nov 30 round (list below) on the live site and phone.
+- Bio images: owner chose "no images for now" (text-only bio). Revisit only with moderation (size limits, report
+  button, folded by default).
+- Data never refreshes within a session (memo cache in steamClient).
+
+## Done Nov 30
+Cyberpunk favicon option C; calmer/later glitch (GLITCH_SPIN 13); platform logos above game logos
+(src/lib/platforms.ts + PlatformBadges; IGDB consoles merged into Steam games); frosted text boxes; full-height
+Playing page; footer clears the phone tab bar; notes strip below platform picker; billboard text clipped/fitted;
+Autumn squirrel (digs, dives, pops out); Anime "Sakura Dusk" theme (clouds, houses, road + cars, lamp, train);
+Manga theme (light: paper, screentone, line-art skyline, speed lines, focus-line clicks with katakana SFX);
+phones: no cursor/tap effects, dimmer backdrop, no re-randomising when the address bar moves, hero pin measured
+on width change only; profile editor (one "Edit profile" button: public toggle, custom link with moderation,
+page theme, bio, favorite games, rarest vs picked showcase achievements); public pages by /u/<handle> or SteamID,
+with console games from the last 2 weeks; site badges (glitched, snack, nat20, theme-hopper client-earned;
+save-made, all-platforms worked out on the server) with unlock toasts.
+Moderation lives in supabase/functions/steam/profileEdit.ts (reserved names, strong/mild word lists with
+leetspeak undo, 7-day link cooldown, bio cleaning). New profile columns are written only by the Edge Function.
 
 ## Local dev notes
 - Deno isn't preinstalled in fresh cloud sessions: `curl -fsSL https://deno.land/install.sh | sh -s -- -y`, then

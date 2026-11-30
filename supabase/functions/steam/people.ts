@@ -2,33 +2,67 @@
 import type { adminClient } from '../_shared/clients.ts';
 import { HttpError, recent } from './logic.ts';
 import { profileStats, type ProfileStats } from './profile.ts';
+import { badgesFor } from './profileEdit.ts';
+import { psnLibrary } from './psn.ts';
+import { xboxLibrary } from './xbox.ts';
+import type { ConsoleLibrary } from './psn.ts';
 
 type Db = ReturnType<typeof adminClient>;
 
 export interface Person { steamid: string; name: string; avatar: string }
 export interface PublicProfile extends Person {
+  handle: string | null;
+  bio: string;
+  favorites: { platform: 'steam' | 'igdb'; id: string; name: string; cover: string }[];
+  showcaseMode: 'rarest' | 'showcase';
+  showcase: { appid: number; game: string; apiname: string; name: string; icon: string; percent: number | null }[];
+  badges: string[];
   theme: string;
   profileUrl: string;
   stats: ProfileStats | null;
   recent: { appid: number; name: string; minutes2Weeks: number }[];
   consoles: { platform: 'psn' | 'xbox'; handle: string; verified: boolean }[];
+  /** PlayStation / Xbox games played in the last 2 weeks (from their linked accounts, if public) */
+  consoleRecent: { platform: 'psn' | 'xbox'; name: string; image: string; device: string; lastPlayed: string; minutes: number | null }[];
+}
+
+const TWO_WEEKS = 14 * 86400e3;
+/** Console games last played within two weeks, newest first. Exported for tests. */
+export function recentFromLibrary(platform: 'psn' | 'xbox', lib: ConsoleLibrary, now = Date.now()) {
+  if (lib.state !== 'ok') return [];
+  return lib.games
+    .filter((g) => g.lastPlayed && now - new Date(g.lastPlayed).getTime() < TWO_WEEKS)
+    .map((g) => ({ platform, name: g.name, image: g.image, device: g.platform, lastPlayed: g.lastPlayed!, minutes: g.minutes }));
 }
 
 /** Everything on someone's public page. Only for people who left their page public. */
-export async function publicProfile(db: Db, steamid: string): Promise<PublicProfile> {
-  if (!/^7656119\d{10}$/.test(steamid)) throw new HttpError(400, 'bad steamid');
-  const { data: p } = await db.from('profiles').select('id, steamid, persona_name, avatar_url, profile_url, public_page, page_theme').eq('steamid', steamid).maybeSingle();
+export async function publicProfile(db: Db, key: string): Promise<PublicProfile> {
+  // the page address is either a SteamID or the custom link name
+  const bySteamid = /^7656119\d{10}$/.test(key);
+  const handle = key.trim().toLowerCase();
+  if (!bySteamid && !/^[a-z0-9_-]{3,20}$/.test(handle)) throw new HttpError(400, 'bad steamid');
+  const { data: p } = await db.from('profiles')
+    .select('id, steamid, persona_name, avatar_url, profile_url, public_page, page_theme, handle, bio, favorite_games, showcase_mode, showcase')
+    .eq(bySteamid ? 'steamid' : 'handle', bySteamid ? key : handle).maybeSingle();
   if (!p || !p.public_page) throw new HttpError(404, 'This profile isn’t public.');
-  const [stats, rec, links] = await Promise.all([
+  const steamid = String(p.steamid);
+  const quiet = (p: Promise<ConsoleLibrary>) => p.catch(() => ({ state: 'unlinked' }) as ConsoleLibrary);
+  const [stats, rec, links, badges, psn, xbox] = await Promise.all([
     profileStats(db, steamid).catch(() => null),
     recent(db, steamid).catch(() => []),
     db.from('linked_accounts').select('platform, handle, verified').eq('user_id', p.id),
+    badgesFor(db, p.id).catch(() => [] as string[]),
+    quiet(psnLibrary(db, p.id)),
+    quiet(xboxLibrary(db, p.id)),
   ]);
   return {
     steamid, name: p.persona_name, avatar: p.avatar_url, profileUrl: p.profile_url, theme: p.page_theme,
+    handle: p.handle ?? null, bio: p.bio ?? '', favorites: p.favorite_games ?? [], showcaseMode: p.showcase_mode ?? 'rarest', showcase: p.showcase ?? [], badges,
     stats,
     recent: (rec as any[]).slice(0, 6).map((g) => ({ appid: g.appid, name: g.name, minutes2Weeks: g.minutes2Weeks })),
     consoles: ((links.data ?? []) as any[]).map((l) => ({ platform: l.platform, handle: l.handle, verified: l.verified !== false })),
+    consoleRecent: [...recentFromLibrary('psn', psn), ...recentFromLibrary('xbox', xbox)]
+      .sort((a, b) => b.lastPlayed.localeCompare(a.lastPlayed)).slice(0, 6),
   };
 }
 

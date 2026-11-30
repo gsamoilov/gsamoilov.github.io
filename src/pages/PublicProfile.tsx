@@ -7,11 +7,12 @@ import { useAuth } from '../lib/auth';
 import { previewTheme } from '../lib/theme';
 import { formatPlaytime, useAsync, useTitle } from '../lib/useAsync';
 import { getPublicProfile } from '../platform/steamClient';
+import { badgeInfo } from '../lib/badges';
 
 /** samoilov.org/u/<steamid>: someone's public page, shown in the theme they picked. */
 export function PublicProfilePage() {
   const { params } = useRoute();
-  const steamid = params.steamid ?? '';
+  const steamid = params.steamid ?? ''; // a SteamID or a custom link name
   const { profile: me } = useAuth();
   const r = useAsync(() => getPublicProfile(steamid), [steamid]);
   const p = r.status === 'ok' ? r.data : null;
@@ -22,6 +23,10 @@ export function PublicProfilePage() {
     if (p?.theme) previewTheme(p.theme);
   }, [p?.theme]);
   useEffect(() => () => previewTheme(null), []);
+  // visiting by SteamID when they have a custom link: show the nicer address
+  useEffect(() => {
+    if (p?.handle && steamid !== p.handle) history.replaceState(null, '', `/u/${p.handle}`);
+  }, [p?.handle]);
 
   if (r.status === 'loading' || r.status === 'idle') {
     return (
@@ -39,13 +44,14 @@ export function PublicProfilePage() {
       </div>
     );
   }
-  const mine = me?.steamid === steamid;
+  const mine = me?.steamid === p.steamid;
+  const playedLately = p.recent.length + p.consoleRecent.length > 0;
   return (
     <div class="wrap profile-page public-page">
       <div class="profile-card card">
         {p.avatar ? <img class="avatar avatar-lg" src={p.avatar} alt="" width={96} height={96} /> : <span class="avatar avatar-lg" />}
         <div class="profile-id">
-          <p class="eyebrow">On samoilov.org</p>
+          <p class="eyebrow">samoilov.org/u/{p.handle || p.steamid}</p>
           <h1>{p.name}</h1>
           <div class="stat-row-inline">
             {p.consoles.map((c) => (
@@ -57,18 +63,48 @@ export function PublicProfilePage() {
         </div>
         <div class="profile-actions">
           {p.profileUrl && <a class="btn btn-ghost btn-sm" href={p.profileUrl} target="_blank" rel="noopener">Steam profile</a>}
-          {mine && <a class="btn btn-primary btn-sm" href="/profile#page-settings">Edit your page</a>}
+          {mine && <a class="btn btn-primary btn-sm" href="/profile?edit">Edit profile</a>}
         </div>
       </div>
 
-      {p.recent.length > 0 && (
+      {p.bio && <div class="card pad bio">{p.bio}</div>}
+
+      {p.badges.length > 0 && (
+        <ul class="badge-row" aria-label="Badges">
+          {p.badges.map((id) => {
+            const b = badgeInfo(id);
+            return b ? <li class="badge" title={b.how}><span class="badge-ic" aria-hidden="true">{b.icon}</span>{b.name}</li> : null;
+          })}
+        </ul>
+      )}
+
+      {p.favorites.length > 0 && (
+        <section class="profile-section">
+          <h2 class="section-title"><IconTrophy class="ic" /> Favorite games</h2>
+          <div class="poster-grid recent-grid">
+            {p.favorites.map((f) => (
+              <div class="hit-card">
+                <Poster appid={f.platform === 'steam' ? Number(f.id) : 0} src={f.platform === 'steam' ? undefined : f.cover} name={f.name} href={f.platform === 'steam' ? `/game/${f.id}` : `/g/${f.id}`} />
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {playedLately && (
         <section class="profile-section">
           <h2 class="section-title"><IconPlay class="ic" /> Playing lately</h2>
           <div class="poster-grid recent-grid">
             {p.recent.map((g) => (
               <div class="hit-card">
                 <Poster appid={g.appid} name={g.name} href={`/game/${g.appid}`} />
-                <span class="hit-meta">{formatPlaytime(g.minutes2Weeks)} in the last 2 weeks</span>
+                <span class="hit-meta">PC · {formatPlaytime(g.minutes2Weeks)} in the last 2 weeks</span>
+              </div>
+            ))}
+            {p.consoleRecent.map((g) => (
+              <div class="hit-card">
+                <Poster appid={0} src={g.image} name={g.name} href={`/search?q=${encodeURIComponent(g.name)}`} />
+                <span class="hit-meta">{g.device}{g.minutes ? ` · ${formatPlaytime(g.minutes)} total` : ''}</span>
               </div>
             ))}
           </div>
@@ -78,7 +114,7 @@ export function PublicProfilePage() {
       <section class="profile-section">
         <h2 class="section-title"><IconTrophy class="ic" /> Steam stats</h2>
         {p.stats?.state === 'ok' ? (
-          <div class="stats-card card"><StatsBody s={p.stats} /></div>
+          <div class="stats-card card"><StatsBody s={p.stats} showcase={p.showcaseMode === 'showcase' && p.showcase.length ? p.showcase : undefined} /></div>
         ) : (
           <div class="card pad"><p class="muted">{p.name}'s Steam game details are private, so there are no stats to show.</p></div>
         )}

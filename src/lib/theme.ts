@@ -1,7 +1,7 @@
 /** Themes: colours (themes.css), the save point's look, the D20, and the animated background. */
 import { useEffect, useState } from 'preact/hooks';
 
-export type BackdropKind = 'embers' | 'abyss' | 'space' | 'winter' | 'rain' | 'synthwave' | 'autumn' | 'cyberpunk';
+export type BackdropKind = 'embers' | 'abyss' | 'space' | 'winter' | 'rain' | 'synthwave' | 'autumn' | 'cyberpunk' | 'anime' | 'manga';
 export type CrystalShape = 'octa' | 'hex' | 'geode' | 'icicle' | 'cube';
 export type ShardShape = 'octa' | 'sphere' | 'tetra' | 'cube';
 
@@ -73,6 +73,18 @@ export const THEMES: Theme[] = [
     backdrop: { kind: 'cyberpunk', colors: ['#f5e400', '#00f0ff', '#ff2a6d'] },
   },
   {
+    id: 'anime', name: 'Anime', blurb: 'Sakura dusk. Petals, rim-lit clouds, a little train', swatch: ['#0e0a1f', '#b69cff', '#ff8fb7'], metaColor: '#0e0a1f',
+    crystal: { shape: 'hex', shards: 'octa', body: 0xe8669a, emissive: 0x3a0a22, core: '#fff4c2', edge: 0xffe0ee, light: 0xff8fb7, opacity: 0.9 },
+    die: { body: 0x2a1f4a, edge: 0xff8fb7, num: '#ffe0ee' },
+    backdrop: { kind: 'anime', colors: ['#ffa6c9', '#ffe3ee', '#fff4c2'] },
+  },
+  {
+    id: 'manga', name: 'Manga', blurb: 'Ink on paper. Screentone, line art, sound effects', swatch: ['#ece6da', '#6b645a', '#1d1a16'], metaColor: '#ece6da',
+    crystal: { shape: 'octa', shards: 'octa', body: 0xf3eee4, emissive: 0x2a2620, core: '#1d1a16', edge: 0x1d1a16, light: 0xffffff, opacity: 0.95 },
+    die: { body: 0xf3eee4, edge: 0x1d1a16, num: '#1d1a16' },
+    backdrop: { kind: 'manga', colors: ['#1d1a16'] },
+  },
+  {
     id: 'terminal', name: 'Terminal', blurb: 'Green on black. Code rain, hidden messages', swatch: ['#020a04', '#1fcf5f', '#47ff86'], metaColor: '#020a04',
     crystal: { shape: 'octa', shards: 'cube', body: 0x02140a, emissive: 0x001a08, core: '#47ff86', edge: 0x47ff86, light: 0x47ff86, opacity: 0.35, wire: true },
     die: { body: 0x021a0a, edge: 0x47ff86, num: '#47ff86' },
@@ -100,6 +112,15 @@ export function setTheme(id: string) {
   current = themeById(id);
   preview = null; // picking a theme yourself ends any preview
   localStorage.setItem(KEY, current.id);
+  // "Theme hopper" badge: tried every theme
+  try {
+    const tried = new Set<string>(JSON.parse(localStorage.getItem('samoilov:themes-tried') ?? '[]'));
+    tried.add(current.id);
+    localStorage.setItem('samoilov:themes-tried', JSON.stringify([...tried]));
+    if (THEMES.every((t) => tried.has(t.id))) dispatchEvent(new CustomEvent('samoilov:badge', { detail: 'theme-hopper' }));
+  } catch {
+    /* storage full or blocked: no badge */
+  }
   applyTheme(current);
   listeners.forEach((l) => l(current));
 }

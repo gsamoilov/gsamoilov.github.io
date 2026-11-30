@@ -5,9 +5,8 @@ import { FriendsPlaying, SiteFriends } from '../components/Friends';
 import { PriceWatch } from '../components/Price';
 import { CurrencyPicker } from '../components/CurrencyPicker';
 import { LinkedAccounts } from '../components/Consoles';
-import { signOut, updateMySettings, useAuth, type Profile as Me } from '../lib/auth';
-import { THEMES } from '../lib/theme';
-import { crystalSvg } from '../lib/crystalIcon';
+import { signOut, useAuth } from '../lib/auth';
+import { ProfileEditor } from '../components/ProfileEditor';
 import { useAsync, useTitle, formatPlaytime, timeAgo } from '../lib/useAsync';
 import { getProfileStats, type ProfileStats } from '../platform/steamClient';
 import { drawStatsCard, shareOrDownload } from '../lib/shareCard';
@@ -15,7 +14,7 @@ import { drawStatsCard, shareOrDownload } from '../lib/shareCard';
 type OkStats = Extract<ProfileStats, { state: 'ok' }>;
 
 /** The numbers, rarest achievements and most played games (your profile and public pages). */
-export function StatsBody({ s }: { s: OkStats }) {
+export function StatsBody({ s, showcase }: { s: OkStats; showcase?: { appid: number; game: string; name: string; icon: string; percent: number | null }[] }) {
   return (
     <>
       <div class="stats-grid">
@@ -25,7 +24,23 @@ export function StatsBody({ s }: { s: OkStats }) {
         <div class="big-stat"><b>{s.perfectGames}</b><span>perfect games</span></div>
       </div>
 
-      {s.rarest.length > 0 && (
+      {showcase ? (
+        <>
+          <h3 class="sub-head">Showcase</h3>
+          <ul class="rare-list">
+            {showcase.map((r) => (
+              <li>
+                {r.icon ? <img src={r.icon} alt="" width={40} height={40} loading="lazy" /> : <span class="ach-icon" />}
+                <span class="rare-text">
+                  <span class="rare-name">{r.name}</span>
+                  <a class="rare-game" href={`/game/${r.appid}`}>{r.game}</a>
+                </span>
+                {r.percent !== null && <span class="ach-pct rare">{r.percent < 1 ? r.percent.toFixed(1) : Math.round(r.percent)}%</span>}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : s.rarest.length > 0 && (
         <>
           <h3 class="sub-head">Rarest achievements</h3>
           <ul class="rare-list">
@@ -55,40 +70,6 @@ export function StatsBody({ s }: { s: OkStats }) {
       )}
 
     </>
-  );
-}
-
-/** Your public page: on/off, which theme it shows in, and a link to it. */
-function PageSettings({ me }: { me: Me }) {
-  const isPublic = me.public_page !== false;
-  const theme = me.page_theme ?? 'crimson';
-  const [saved, setSaved] = useState<null | 'ok' | 'err'>(null);
-  const save = async (patch: Parameters<typeof updateMySettings>[0]) => setSaved((await updateMySettings(patch)) ? 'ok' : 'err');
-  return (
-    <div class="card pad page-settings">
-      <label class="switch-row">
-        <input type="checkbox" checked={isPublic} onChange={(e) => save({ public_page: (e.target as HTMLInputElement).checked })} />
-        <span class="switch" aria-hidden="true" />
-        <span>
-          <b>Public page</b>
-          <span class="muted small"> Anyone can see your stats, recent games and linked consoles at <a href={`/u/${me.steamid}`}>samoilov.org/u/{me.steamid}</a>, and find you by Steam name in search.</span>
-        </span>
-      </label>
-      <p class="sub-head">Page theme</p>
-      <div class="theme-chooser" role="radiogroup" aria-label="Theme for your public page">
-        {THEMES.map((t) => (
-          <button role="radio" aria-checked={t.id === theme} class="theme-chip" onClick={() => save({ page_theme: t.id })} title={t.blurb}>
-            <span class="theme-chip-ic" style={{ background: t.swatch[0] }} dangerouslySetInnerHTML={{ __html: crystalSvg(t) }} />
-            {t.name}
-          </button>
-        ))}
-      </div>
-      <div class="profile-actions">
-        <a class="btn btn-ghost btn-sm" href={`/u/${me.steamid}`}>View your public page</a>
-        {saved === 'ok' && <span class="muted small">Saved</span>}
-        {saved === 'err' && <span class="form-err">Couldn't save. Try again in a moment.</span>}
-      </div>
-    </div>
   );
 }
 
@@ -147,6 +128,8 @@ function StatsCard({ userId, name, avatar }: { userId: string; name: string; ava
 export function Profile() {
   const { ready, session, profile } = useAuth();
   useTitle('Profile');
+  // /profile?edit opens the editor straight away (from your public page)
+  const [editing, setEditing] = useState(() => typeof location !== 'undefined' && new URLSearchParams(location.search).has('edit'));
   if (!ready) return <div class="wrap empty-page"><div class="spinner" aria-hidden="true" /></div>;
   if (!session) {
     return (
@@ -177,17 +160,14 @@ export function Profile() {
           </div>
         </div>
         <div class="profile-actions">
+          {profile && <button class="btn btn-primary btn-sm" onClick={() => setEditing(true)}>Edit profile</button>}
+          {profile && <a class="btn btn-ghost btn-sm" href={`/u/${profile.handle || profile.steamid}`}>{profile.public_page === false ? 'Your page (private)' : 'View public page'}</a>}
           {profile?.profile_url && <a class="btn btn-ghost btn-sm" href={profile.profile_url} target="_blank" rel="noopener">Steam profile</a>}
           <button class="btn btn-ghost btn-sm" onClick={() => signOut()}>Sign out</button>
         </div>
       </div>
 
-      {profile && (
-        <section class="profile-section" id="page-settings">
-          <h2 class="section-title"><IconUser class="ic" /> Your public page</h2>
-          <PageSettings me={profile} />
-        </section>
-      )}
+      {editing && profile && <ProfileEditor me={profile} userId={userId} onClose={() => setEditing(false)} />}
 
       <section class="profile-section">
         <h2 class="section-title"><IconUser class="ic" /> PlayStation &amp; Xbox</h2>

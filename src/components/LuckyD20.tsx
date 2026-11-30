@@ -24,6 +24,7 @@ export function LuckyD20() {
         ctl.current = mountD20(
           el.current,
           async (n) => {
+            if (n === 20) dispatchEvent(new CustomEvent('samoilov:badge', { detail: 'nat20' }));
             let list: ChartEntry[] = [];
             try {
               list = await getCharts('trending');

@@ -95,3 +95,6 @@ export class Swayer {
 
 /** Fade-in alpha for scenery layers so busy art stays behind the content. */
 export const SCENERY_ALPHA = 0.85;
+
+/** Tell the app something badge-worthy happened (it decides whether that earns a badge). */
+export const badgeEvent = (id: string) => dispatchEvent(new CustomEvent('samoilov:badge', { detail: id }));

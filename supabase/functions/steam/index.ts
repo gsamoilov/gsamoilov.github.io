@@ -6,7 +6,12 @@
  *   news   { appid }            latest announcements / patch notes
  *   search { term }             game search across all platforms (IGDB; Steam store search if IGDB isn't set up),
  *                               plus `people`: samoilov users with public pages whose Steam name matches
- *   public-profile { steamid }  someone's public page (stats, recent games, linked consoles), if they made it public
+ *   public-profile { steamid | id }  someone's public page by SteamID or custom link, if they made it public
+ * Signed-in profile editing:
+ *   handle-check { handle }      is this custom link name allowed and free?
+ *   save-profile { handle?, bio?, favorites?, showcase_mode?, showcase? }   validated + moderated here
+ *   award-badge { badge }        fun site badges (glitched, snack, nat20, theme-hopper)
+ *   my-badges {}                 my badges
  *   igdb   { id }               one game's details from IGDB
  *   landing { appid | igdbId }   game landing page: description, reviews, scores, media, DLC, similar
  *   charts { kind }             Steam most played: kind 'popular' (by rank) or 'trending' (climbers + new)
@@ -39,6 +44,7 @@ import { igdbLanding, steamLanding } from './landing.ts';
 import { logo } from './logos.ts';
 import { publicProfile, searchPeople } from './people.ts';
 import { rates } from './rates.ts';
+import { awardBadge, badgesFor, handleCheck, saveProfile } from './profileEdit.ts';
 
 // ---------- router ----------
 
@@ -67,7 +73,17 @@ Deno.serve(async (req) => {
       case 'rates':
         return json(req, await rates(db));
       case 'public-profile':
-        return json(req, await publicProfile(db, String(body.steamid ?? '')));
+        return json(req, await publicProfile(db, String(body.steamid ?? body.id ?? '')));
+      case 'handle-check':
+        return json(req, await handleCheck(db, await userIdFor(db, req), String(body.handle ?? '')));
+      case 'save-profile': {
+        const uid = await userIdFor(db, req);
+        return json(req, await saveProfile(db, uid, await steamidFor(db, req), body));
+      }
+      case 'award-badge':
+        return json(req, await awardBadge(db, await userIdFor(db, req), String(body.badge ?? '')));
+      case 'my-badges':
+        return json(req, await badgesFor(db, await userIdFor(db, req)));
       case 'igdb': {
         const id = Number(body.id);
         if (!Number.isInteger(id) || id <= 0) throw new HttpError(400, 'bad id');

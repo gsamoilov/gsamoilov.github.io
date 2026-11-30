@@ -6,7 +6,7 @@
  * - a small anglerfish swims by now and then; bring the cursor near its lure and it snaps at it
  * - click: a burst of bubbles
  */
-import { bit, rand, pick, stepBits, type Bit, type Effect } from './kit';
+import { badgeEvent, bit, rand, pick, stepBits, type Bit, type Effect } from './kit';
 
 interface Fish { ox: number; oy: number; phase: number; size: number }
 interface School { x: number; y: number; dir: number; speed: number; depth: number; fish: Fish[] }
@@ -171,6 +171,9 @@ export default function abyss(colors: string[]): Effect {
           a.lunge -= 0.03;
           a.mouth = Math.sin(a.lunge * Math.PI);
           a.x += a.dir * (0.6 + a.mouth * 3);
+          // the jaws snap shut on the cursor: you got eaten
+          const mx = a.x + a.dir * 62 * S, my = a.y + 6 * S;
+          if (m.active && a.lunge < 0.4 && Math.hypot(m.x - mx, m.y - my) < 26) badgeEvent('snack');
         } else {
           a.mouth *= 0.9;
           a.x += a.dir * 0.5;

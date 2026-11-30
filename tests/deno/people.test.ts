@@ -39,5 +39,15 @@ Deno.test('publicProfile: hidden or unknown pages are 404, bad ids 400', async (
   const db = fakeDb([{ id: 'u', steamid: '76561190000000002', persona_name: 'X', public_page: false }]);
   await assertRejects(() => publicProfile(db, '76561190000000002'), HttpError, 'isn’t public');
   await assertRejects(() => publicProfile(db, '76561190000000009'), HttpError, 'isn’t public');
-  await assertRejects(() => publicProfile(db, 'nope'), HttpError, 'bad steamid');
+  await assertRejects(() => publicProfile(db, 'no!'), HttpError, 'bad steamid');
+  await assertRejects(() => publicProfile(db, 'nobody-here'), HttpError, 'isn’t public');
+});
+
+import { recentFromLibrary } from '../../supabase/functions/steam/people.ts';
+Deno.test('console games from the last 2 weeks only', () => {
+  const now = Date.parse('2026-11-30T00:00:00Z');
+  const g = (name: string, lastPlayed: string | null) => ({ name, image: '', platform: 'PS5', minutes: 60, lastPlayed, trophies: null, trophyRef: null });
+  const lib = { state: 'ok', handle: 'x', totalMinutes: 0, games: [g('Fresh', '2026-11-25T00:00:00Z'), g('Old', '2026-10-01T00:00:00Z'), g('Never', null)] } as any;
+  assertEquals(recentFromLibrary('psn', lib, now).map((x) => x.name), ['Fresh']);
+  assertEquals(recentFromLibrary('xbox', { state: 'private', handle: 'x' } as any, now), []);
 });

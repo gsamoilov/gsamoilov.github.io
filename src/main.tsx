@@ -15,11 +15,18 @@ import { IgdbLandingPage, SteamLandingPage } from './pages/Landing';
 import { NotFound } from './pages/NotFound';
 import { AuthSteam } from './pages/AuthSteam';
 import { PublicProfilePage } from './pages/PublicProfile';
+import { Toasts } from './components/Toasts';
+import { earnBadge, useBadgeSync } from './lib/badges';
+
+// effects and the 3D pieces announce badge-worthy moments; earnBadge ignores repeats
+addEventListener('samoilov:badge', (e) => earnBadge(String((e as CustomEvent).detail)));
 
 function App() {
+  useBadgeSync();
   return (
     <LocationProvider>
       <Backdrop />
+      <Toasts />
       <TopNav />
       <main>
         <Router onRouteChange={() => window.scrollTo(0, 0)}>

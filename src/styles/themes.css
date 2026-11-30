@@ -84,6 +84,32 @@
   --good: #7dffcf; --warn: #ffd166; --bad: #ff5c8a;
 }
 
+[data-theme='anime'] {
+  --bg: #0e0a1f; --bg-rgb: 14, 10, 31;
+  --bg-2: #1a1233; --bg2-rgb: 26, 18, 51;
+  --ink: #fff4f9; --ink-soft: #ecdcf2; --muted: #b29cc8; --faint: #6f5b8a;
+  --card: rgba(40, 26, 74, 0.42); --card-hi: rgba(255, 143, 183, 0.12); --bd: rgba(255, 170, 205, 0.22); --line-strong: #3a2a5e;
+  --acc: linear-gradient(100deg, #ff8fb7, #ffb3cf 45%, #b69cff); --acc-solid: #ff8fb7; --acc-2: #b69cff;
+  --acc-rgb: 255, 143, 183; --acc2-rgb: 182, 156, 255; --accink: #2a0f25;
+  --hero-a: #2f2257; --pop-bg: #1f1640; --tint: #6b3a7a;
+  --good: #8ff0c4; --warn: #ffd38a; --bad: #ff7a9a;
+  --rad: 16px; --rad-sm: 12px;
+}
+
+/* Manga: the one light theme. Warm paper, ink, screentone; borders are inked like comic panels. */
+[data-theme='manga'] {
+  color-scheme: light;
+  --bg: #ece6da; --bg-rgb: 236, 230, 218;
+  --bg-2: #f6f2ea; --bg2-rgb: 246, 242, 234;
+  --ink: #1d1a16; --ink-soft: #3a352e; --muted: #6b645a; --faint: #9a9286;
+  --card: rgba(251, 248, 241, 0.78); --card-hi: rgba(255, 255, 255, 0.9); --bd: rgba(29, 26, 22, 0.55); --line-strong: #1d1a16;
+  --acc: linear-gradient(100deg, #1d1a16, #3a352e 60%, #6b645a); --acc-solid: #1d1a16; --acc-2: #6b645a;
+  --acc-rgb: 29, 26, 22; --acc2-rgb: 107, 100, 90; --accink: #fbf8f1;
+  --hero-a: #e2dbcc; --pop-bg: #fbf8f1; --tint: #8a8275;
+  --good: #2f6b3a; --warn: #8a5a00; --bad: #a3202c;
+  --rad: 3px; --rad-sm: 2px; --bw: 1.5px;
+}
+
 [data-theme='cyberpunk'] {
   --bg: #07060d; --bg-rgb: 7, 6, 13;
   --bg-2: #0e0c18; --bg2-rgb: 14, 12, 24;

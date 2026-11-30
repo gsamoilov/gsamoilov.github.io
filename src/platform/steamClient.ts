@@ -105,14 +105,26 @@ function once<T>(key: string, f: () => Promise<T>): Promise<T> {
   return p;
 }
 
+export interface FavoriteGame { platform: 'steam' | 'igdb'; id: string; name: string; cover: string }
+export interface ShowcaseAch { appid: number; game: string; apiname: string; name: string; icon: string; percent: number | null }
 export interface PublicProfile extends Person {
+  handle: string | null;
+  bio: string;
+  favorites: FavoriteGame[];
+  showcaseMode: 'rarest' | 'showcase';
+  showcase: ShowcaseAch[];
+  badges: string[];
+  consoleRecent: { platform: 'psn' | 'xbox'; name: string; image: string; device: string; lastPlayed: string; minutes: number | null }[];
   theme: string;
   profileUrl: string;
   stats: ProfileStats | null;
   recent: { appid: number; name: string; minutes2Weeks: number }[];
   consoles: { platform: 'psn' | 'xbox'; handle: string; verified: boolean }[];
 }
-export const getPublicProfile = (steamid: string) => once(`pub:${steamid}`, () => callSteam<PublicProfile>('public-profile', { steamid }));
+export const getPublicProfile = (id: string) => callSteam<PublicProfile>('public-profile', { id });
+export const checkHandle = (handle: string) => callSteam<{ ok: boolean; reason?: string }>('handle-check', { handle });
+export interface ProfilePatch { handle?: string | null; bio?: string; favorites?: FavoriteGame[]; showcase_mode?: 'rarest' | 'showcase'; showcase?: { appid: number; apiname: string }[] }
+export const saveProfile = (patch: ProfilePatch) => callSteam<{ saved: boolean }>('save-profile', { ...patch });
 
 /** A transparent game logo from SteamGridDB (by Steam appid, or by name for non-Steam games). */
 export const getLogo = (q: { appid?: number; name?: string }) =>
