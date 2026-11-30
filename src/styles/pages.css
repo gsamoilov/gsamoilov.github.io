@@ -776,3 +776,11 @@
 .shelf-card:hover .shelf-x, .shelf-x:focus-visible { opacity: 1; }
 @media (hover: none) { .shelf-x { opacity: .85; } }
 .profile-section .ed-picker { margin-top: 8px; max-width: 420px; }
+
+/* landing: About (with genres) in a frosted box; fact cards frosted too */
+.about-main { padding: 18px 20px; border-radius: var(--rad); background: var(--card); border: var(--bw, 1px) solid var(--bd);
+  -webkit-backdrop-filter: blur(10px) saturate(1.1); backdrop-filter: blur(10px) saturate(1.1); }
+.fact, .chip { -webkit-backdrop-filter: blur(10px) saturate(1.1); backdrop-filter: blur(10px) saturate(1.1); }
+@media (hover: none) { .about-main, .fact, .chip { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); } }
+.shelf-sub { margin: -6px 0 10px; }
+.shelf-filter { margin: 0 0 12px; flex-wrap: wrap; }

@@ -18,7 +18,7 @@ export const BADGES: BadgeInfo[] = [
   { id: 'linked', name: 'Crossplay', how: 'Linked a PlayStation or Xbox account', icon: '⇄' },
   { id: 'note-taker', name: 'Note taker', how: 'Wrote down where you left off in a game', icon: '✎' },
   { id: 'deal-hunter', name: 'Deal hunter', how: 'Watching the price of a game', icon: '%' },
-  { id: 'quester', name: 'Quest giver', how: 'Put 5 games in your Quest Log', icon: '!' },
+  { id: 'quester', name: 'Big plans', how: 'Put 5 games on your wishlist', icon: '!' },
   { id: 'curator', name: 'Curator', how: 'Picked 3 favorite games', icon: '★' },
   { id: 'personalized', name: 'Made it yours', how: 'Set a custom link and wrote a bio', icon: '@' },
   { id: 'perfectionist', name: 'Perfectionist', how: 'Got every achievement in a Steam game', icon: '✔' },

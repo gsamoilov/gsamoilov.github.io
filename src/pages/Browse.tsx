@@ -1,3 +1,5 @@
+import { getUpcoming } from '../platform/steamClient';
+import { untilText } from '../lib/time';
 import { useEffect, useState } from 'preact/hooks';
 import { useLocation, useRoute } from 'preact-iso';
 import { GameSearch } from '../components/GameSearch';
@@ -117,6 +119,31 @@ export function ChartRow({ kind, count = 10 }: { kind: 'popular' | 'trending'; c
         {chart.status === 'ok'
           ? chart.data.slice(0, count).map((e, i) => (
               <Poster appid={e.appid} name={e.name || `Steam app ${e.appid}`} href={`/game/${e.appid}`} eager={i < 4} badge={<ChartBadge e={e} kind={kind} />} />
+            ))
+          : Array.from({ length: 6 }, () => <div class="poster skel" />)}
+      </PosterRow>
+    </section>
+  );
+}
+
+/** Home: the most anticipated games coming out soon (IGDB), soonest first. */
+export function ComingSoonRow() {
+  const list = useAsync(() => getUpcoming(), []);
+  if (list.status === 'error' || (list.status === 'ok' && !list.data.length)) return null;
+  return (
+    <section class="section">
+      <div class="section-head">
+        <h2>Coming soon</h2>
+        <span class="eyebrow">Most anticipated · next 6 months</span>
+      </div>
+      <PosterRow>
+        {list.status === 'ok'
+          ? list.data.map((g) => (
+              <div class="hit-card soon-card">
+                <Poster appid={0} src={g.cover} name={g.name} href={g.appid ? `/game/${g.appid}` : `/g/${g.igdbId}`}
+                  badge={<span class="pill" title={new Date(g.releaseAt).toDateString()}>{untilText(g.releaseAt)}</span>} />
+                <span class="hit-meta">{new Date(g.releaseAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}{g.platforms.length ? ` · ${g.platforms.slice(0, 3).join(' · ')}` : ''}</span>
+              </div>
             ))
           : Array.from({ length: 6 }, () => <div class="poster skel" />)}
       </PosterRow>

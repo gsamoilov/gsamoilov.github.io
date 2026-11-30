@@ -122,6 +122,8 @@ export interface PublicProfile extends Person {
   consoles: { platform: 'psn' | 'xbox'; handle: string; verified: boolean }[];
 }
 export const getPublicProfile = (id: string) => callSteam<PublicProfile>('public-profile', { id });
+export interface UpcomingGame { igdbId: number; appid: number | null; name: string; cover: string; releaseAt: number; platforms: string[]; hypes: number }
+export const getUpcoming = () => once('upcoming', () => callSteam<UpcomingGame[]>('upcoming'));
 export interface ShelfGame { platform: 'steam' | 'igdb' | 'psn' | 'xbox'; id: string; name: string; cover: string; minutes: number | null; source: 'auto' | 'manual' }
 export interface Shelf { played: ShelfGame[]; quest: ShelfGame[]; hiddenCount: number }
 export const getShelf = (id?: string) => callSteam<Shelf>('shelf', id ? { id } : {});

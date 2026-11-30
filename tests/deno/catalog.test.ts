@@ -1,6 +1,6 @@
 // Run: deno test tests/deno/ — IGDB search and Steam charts against canned responses
 import { assertEquals } from 'jsr:@std/assert@1';
-import { buildVocab, correctTerm, editDistance, isMainGame, popular, rankSearch, searchGames, trending, trendingFrom } from '../../supabase/functions/steam/catalog.ts';
+import { buildVocab, correctTerm, editDistance, isMainGame, popular, rankSearch, searchGames, trending, trendingFrom, upcoming } from '../../supabase/functions/steam/catalog.ts';
 
 Deno.env.set('STEAM_API_KEY', 'TESTKEY');
 
@@ -193,4 +193,24 @@ Deno.test('search hides DLC, expansions, bundles, mods and packs', () => {
     { name: 'Some DLC (old field)', category: 1 },
   ];
   assertEquals(rows.filter(isMainGame).map((r) => r.name), ['Cyberpunk 2077', 'Cyberpunk 2077 Ultimate Edition', 'Old record without a type']);
+});
+
+Deno.test('upcoming: anticipated games, soonest first, Steam appid when known, DLC dropped', async () => {
+  Deno.env.set('IGDB_CLIENT_ID', 'cid');
+  Deno.env.set('IGDB_CLIENT_SECRET', 'secret');
+  const soon = Math.floor(Date.now() / 1000) + 10 * 86400, later = soon + 30 * 86400;
+  stubFetch([
+    [/id\.twitch\.tv\/oauth2\/token/, 200, { access_token: 'tok', expires_in: 5000000 }],
+    [/api\.igdb\.com\/v4\/games/, 200, [
+      { id: 7, name: 'Big Sequel', first_release_date: later, cover: { image_id: 'b' }, hypes: 900, platforms: [{ abbreviation: 'PS5' }] },
+      { id: 8, name: 'Indie Darling', first_release_date: soon, cover: { image_id: 'i' }, hypes: 40, external_games: [{ uid: '4242', external_game_source: 1 }] },
+      { id: 9, name: 'Big Sequel: Pre-order Bonus', first_release_date: soon, cover: { image_id: 'd' }, hypes: 50, game_type: 1 },
+    ]],
+  ]);
+  const r = await upcoming(fakeDb());
+  assertEquals(r.map((g) => [g.igdbId, g.appid, g.name]), [[8, 4242, 'Indie Darling'], [7, null, 'Big Sequel']]);
+  const q = calls.find((c) => c.url.includes('api.igdb.com'))!.body!;
+  assertEquals(q.includes('sort hypes desc'), true);
+  Deno.env.delete('IGDB_CLIENT_ID');
+  Deno.env.delete('IGDB_CLIENT_SECRET');
 });

@@ -63,7 +63,7 @@ async function igdb(db: Db, endpoint: string, query: string): Promise<any[]> {
 export const igdbCover = (imageId?: string, size = 't_cover_big') =>
   imageId ? `https://images.igdb.com/igdb/image/upload/${size}/${imageId}.jpg` : '';
 
-function steamAppidOf(g: any): number | null {
+export function steamAppidOf(g: any): number | null {
   for (const e of g?.external_games ?? []) {
     const src = typeof e.external_game_source === 'object' ? e.external_game_source?.id : e.external_game_source;
     if ((src ?? e.category) === STEAM_SOURCE && /^\d+$/.test(String(e.uid ?? ''))) return Number(e.uid);
@@ -334,4 +334,26 @@ export function trendingFrom(chart: ChartEntry[]): ChartEntry[] {
 }
 export async function trending(db: Db): Promise<ChartEntry[]> {
   return trendingFrom(await steamChart(db));
+}
+
+export interface UpcomingGame { igdbId: number; appid: number | null; name: string; cover: string; releaseAt: number; platforms: string[]; hypes: number }
+
+/** The most anticipated games coming out in the next six months (by IGDB "hypes"), cached 12 h. */
+export async function upcoming(db: Db): Promise<UpcomingGame[]> {
+  return cached(db, 'igdb:upcoming', 12 * HOUR, async () => {
+    const now = Math.floor(Date.now() / 1000);
+    const rows = await igdbQuery(db, 'games',
+      `fields name,cover.image_id,first_release_date,platforms.abbreviation,hypes,external_games.uid,external_games.category,external_games.external_game_source,game_type,category;` +
+      ` where first_release_date > ${now} & first_release_date < ${now + 183 * 86400} & hypes > 3 & cover != null;` +
+      ` sort hypes desc; limit 40;`);
+    return rows
+      .filter((g) => isMainGame(g))
+      .slice(0, 16)
+      .map((g) => ({
+        igdbId: Number(g.id), appid: steamAppidOf(g), name: String(g.name ?? ''), cover: igdbCover(g.cover?.image_id),
+        releaseAt: Number(g.first_release_date) * 1000, platforms: ((g.platforms ?? []) as any[]).map((p) => String(p.abbreviation ?? '')).filter(Boolean),
+        hypes: Number(g.hypes ?? 0),
+      }))
+      .sort((a, b) => a.releaseAt - b.releaseAt);
+  });
 }

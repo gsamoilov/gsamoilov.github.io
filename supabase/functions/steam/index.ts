@@ -12,9 +12,10 @@
  *   save-profile { handle?, bio?, favorites?, showcase_mode?, showcase? }   validated + moderated here
  *   award-badge { badge }        fun site badges (glitched, snack, nat20, theme-hopper)
  *   my-badges {}                 my badges
- *   shelf  { id? }               Games played (auto + added − hidden) and Quest Log, mine or a public page's
+ *   shelf  { id? }               Games played (auto + added − hidden) and Wishlist, mine or a public page's
  *   igdb   { id }               one game's details from IGDB
  *   landing { appid | igdbId }   game landing page: description, reviews, scores, media, DLC, similar
+ *   upcoming {}                 most anticipated games of the next 6 months (IGDB), soonest first
  *   charts { kind }             Steam most played: kind 'popular' (by rank) or 'trending' (climbers + new)
  *   logo   { appid | name }      transparent game logo from SteamGridDB (null if none)
  *   wiki   { api, params }      MediaWiki proxy, only for wikis on the Indie Wiki Buddy list (used when a wiki blocks direct browser requests)
@@ -40,7 +41,7 @@ import { appidOf, game, HttpError, me, news, recent, steamidFor, userIdFor, wiki
 import { psnLibrary, psnLinkStart, psnLinkVerify, psnTrophies } from './psn.ts';
 import { xboxAchievements, xboxLibrary, xboxLinkStart } from './xbox.ts';
 import { friendsNow, friendsOnSite, prices, profileStats } from './profile.ts';
-import { igdbGame, popular, searchGames, trending } from './catalog.ts';
+import { igdbGame, popular, searchGames, trending, upcoming } from './catalog.ts';
 import { igdbLanding, steamLanding } from './landing.ts';
 import { logo } from './logos.ts';
 import { publicProfile, resolvePublic, searchPeople } from './people.ts';
@@ -105,6 +106,8 @@ Deno.serve(async (req) => {
         if (!Number.isInteger(id) || id <= 0) throw new HttpError(400, 'bad id');
         return json(req, await igdbLanding(db, id));
       }
+      case 'upcoming':
+        return json(req, await upcoming(db));
       case 'charts':
         return json(req, body.kind === 'trending' ? await trending(db) : await popular(db));
       case 'logo':

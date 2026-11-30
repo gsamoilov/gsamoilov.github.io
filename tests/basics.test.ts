@@ -74,3 +74,15 @@ describe('slider snap target', () => {
     expect(nearestPoint([0, 130, 260, 390], 210)).toBe(260);
   });
 });
+
+import { untilText } from '../src/lib/time';
+describe('coming soon countdown', () => {
+  it('reads naturally', () => {
+    const now = Date.parse('2026-11-30T12:00:00Z'), d = 86400e3;
+    expect(untilText(now + d * 0.5, now)).toBe('tomorrow');
+    expect(untilText(now + d * 5, now)).toBe('in 5 days');
+    expect(untilText(now + d * 30, now)).toBe('in 4 weeks');
+    expect(untilText(now + d * 120, now)).toBe('in 4 months');
+    expect(untilText(now - d, now)).toBe('out now');
+  });
+});

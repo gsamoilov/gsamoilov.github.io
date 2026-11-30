@@ -1,6 +1,6 @@
 /**
  * Profile shelves. "Games played" = everything you've played on Steam (playtime > 0), PlayStation and Xbox,
- * plus games you added by hand, minus ones you hid. "Quest Log" = games you want to play (added by hand).
+ * plus games you added by hand, minus ones you hid. "Wishlist" = games you want to play (added by hand).
  */
 import type { adminClient } from '../_shared/clients.ts';
 import { cached } from '../_shared/steamApi.ts';

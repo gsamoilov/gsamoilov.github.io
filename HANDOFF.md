@@ -100,7 +100,9 @@ grove on dunes left of the city; Autumn parallax leaf floor (3 layers) + mushroo
 20 rad/s; `?debug` panel (live spin meter, badge triggers, "Actually award badges" checkbox; `?debug=off`).
 More badges: linked, note-taker, deal-hunter, quester, curator, personalized (server), perfectionist, veteran
 (from Steam stats), wiki-reader, explorer, night-owl (browser). Profile shelves (`game_shelf` table, `shelf`
-action): Games played (auto from Steam/PSN/Xbox + added − hidden) and Quest Log (want to play).
+action): Games played (auto from Steam/PSN/Xbox + added − hidden, with platform filter) and Wishlist (want to play;
+was called Quest Log, list id 'quest' in the DB). Home has a "Coming soon" row (`upcoming` action, IGDB hypes,
+next 6 months). Hero copy mentions PlayStation & Xbox. Landing: About+genres in a frosted box, fact cards frosted.
 Idea list for the home "What you get on every game" section was given to the owner in chat (not built).
 
 ## Local dev notes

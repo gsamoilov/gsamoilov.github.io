@@ -3,7 +3,7 @@ import { useTitle } from '../lib/useAsync';
 import { SteamButton } from '../components/SteamButton';
 import { GameSearch } from '../components/GameSearch';
 import { JumpBackIn } from '../components/NowPlaying';
-import { ChartRow } from './Browse';
+import { ChartRow, ComingSoonRow } from './Browse';
 import { SaveCrystal } from '../components/SaveCrystal';
 import { LuckyD20 } from '../components/LuckyD20';
 import { IconArrow, IconBook, IconNote, IconTrophy, IconNews } from '../components/Icons';
@@ -76,15 +76,16 @@ export function Home() {
         <div class="hero-glow" aria-hidden="true" />
         <div class="wrap hero-inner">
           <SaveCrystal />
-          <p class="eyebrow">A companion for the game you're playing</p>
+          <p class="eyebrow">For PC, PlayStation &amp; Xbox</p>
           <h1>
             Your save point
             <br />
             <span class="grad">for every game.</span>
           </h1>
           <p class="lede">
-            Open samoilov.org next to your PC and go straight to your game: its wiki, the achievements you've missed, your
-            notes and the latest patch notes. No ads.
+            Keep it open next to your PC, PlayStation or Xbox. Your game's wiki, the achievements and trophies you've still
+            got to get, notes on where you left off and the latest patches, all in one place. Link your accounts and
+            your profile fills itself with everything you've played. No ads.
           </p>
           <div class="hero-cta">
             <SteamButton />
@@ -109,6 +110,8 @@ export function Home() {
           <LuckyD20 />
           <ChartRow kind="popular" />
         </div>
+
+        <ComingSoonRow />
 
         <section class="section">
           <div class="section-head">

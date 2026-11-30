@@ -21,7 +21,7 @@ function Card({ g, onRemove, removeLabel }: { g: ShelfGame; onRemove?: () => voi
 
 /**
  * Profile shelves: "Games played" (automatic from Steam/PlayStation/Xbox, plus games you add, minus ones you
- * hide) and the "Quest Log" (games you want to play). Editable on your own profile; read-only on public pages.
+ * hide) and the "Wishlist" (games you want to play). Editable on your own profile; read-only on public pages.
  */
 export function Shelves({ userId, publicId }: { userId?: string; publicId?: string }) {
   const editable = !!userId && !publicId;
@@ -29,6 +29,7 @@ export function Shelves({ userId, publicId }: { userId?: string; publicId?: stri
   const [err, setErr] = useState<string | null>(null);
   const [all, setAll] = useState(false);
   const [adding, setAdding] = useState<'played' | 'quest' | null>(null);
+  const [plat, setPlat] = useState<'all' | 'pc' | 'psn' | 'xbox'>('all');
   const load = () => getShelf(publicId).then(setData, (e: Error) => setErr(e.message));
   useEffect(() => void load(), [publicId, userId]);
 
@@ -52,12 +53,22 @@ export function Shelves({ userId, publicId }: { userId?: string; publicId?: stri
 
   if (err && !data) return <p class="muted small">{err}</p>;
   if (!data) return <div class="poster-grid recent-grid">{[0, 1, 2, 3, 4].map(() => <div class="poster skel" />)}</div>;
-  const played = all ? data.played : data.played.slice(0, 12);
+  const inPlat = (g: ShelfGame) => plat === 'all' || (plat === 'pc' ? g.platform === 'steam' || g.platform === 'igdb' : g.platform === plat);
+  const filtered = data.played.filter(inPlat);
+  const played = all ? filtered : filtered.slice(0, 12);
+  const counts = { all: data.played.length, pc: data.played.filter((g) => g.platform === 'steam' || g.platform === 'igdb').length, psn: data.played.filter((g) => g.platform === 'psn').length, xbox: data.played.filter((g) => g.platform === 'xbox').length };
   return (
     <>
       <section class="profile-section">
         <h2 class="section-title"><IconPlay class="ic" /> Games played <span class="muted small">({data.played.length})</span></h2>
-        {data.played.length ? (
+        {(counts.psn > 0 || counts.xbox > 0) && (
+          <div class="seg shelf-filter" role="radiogroup" aria-label="Platform">
+            {(['all', 'pc', 'psn', 'xbox'] as const).filter((k) => counts[k] > 0).map((k) => (
+              <button role="radio" aria-checked={plat === k} onClick={() => setPlat(k)}>{{ all: 'All', pc: 'PC', psn: 'PlayStation', xbox: 'Xbox' }[k]} {counts[k]}</button>
+            ))}
+          </div>
+        )}
+        {filtered.length ? (
           <div class="poster-grid recent-grid">
             {played.map((g) => <Card g={g} onRemove={editable ? () => remove('played', g) : undefined} removeLabel={g.source === 'auto' ? 'Hide' : 'Remove'} />)}
           </div>
@@ -65,7 +76,7 @@ export function Shelves({ userId, publicId }: { userId?: string; publicId?: stri
           <p class="muted small">{editable ? 'Nothing yet. Games you play on Steam (and linked PlayStation/Xbox) show up here, or add some below.' : 'No games to show.'}</p>
         )}
         <div class="profile-actions">
-          {data.played.length > 12 && <button class="btn btn-ghost btn-sm" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${data.played.length}`}</button>}
+          {filtered.length > 12 && <button class="btn btn-ghost btn-sm" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${filtered.length}`}</button>}
           {editable && <button class="btn btn-ghost btn-sm" onClick={() => setAdding(adding === 'played' ? null : 'played')}>+ Add a game I've played</button>}
           {editable && data.hiddenCount > 0 && <button class="btn btn-ghost btn-sm" onClick={unhideAll}>Show {data.hiddenCount} hidden</button>}
         </div>
@@ -73,15 +84,16 @@ export function Shelves({ userId, publicId }: { userId?: string; publicId?: stri
       </section>
 
       <section class="profile-section">
-        <h2 class="section-title"><IconTrophy class="ic" /> Quest Log <span class="muted small">games {editable ? 'you want' : 'they want'} to play</span></h2>
+        <h2 class="section-title"><IconTrophy class="ic" /> Wishlist</h2>
+        <p class="muted small shelf-sub">Games {editable ? 'you want' : 'they want'} to play</p>
         {data.quest.length ? (
           <div class="poster-grid recent-grid">
             {data.quest.map((g) => <Card g={g} onRemove={editable ? () => remove('quest', g) : undefined} removeLabel="Remove" />)}
           </div>
         ) : (
-          <p class="muted small">{editable ? 'Your Quest Log is empty. Add the games you want to play next.' : 'Nothing in the Quest Log yet.'}</p>
+          <p class="muted small">{editable ? 'Your wishlist is empty. Add the games you want to play next.' : 'Nothing on the wishlist yet.'}</p>
         )}
-        {editable && <GamePicker label="Add a game to your Quest Log…" onPick={(h) => add('quest', h)} />}
+        {editable && <GamePicker label="Add a game to your wishlist…" onPick={(h) => add('quest', h)} />}
         {err && <p class="form-err">{err}</p>}
       </section>
     </>
