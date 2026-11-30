@@ -1,3 +1,4 @@
+import { countTowards } from '../../lib/badges';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { WikiEntry, WikiMatch } from '../../lib/wikiMatch';
 import { matchWiki } from '../../lib/wikiMatch';
@@ -55,7 +56,11 @@ function Article({ wiki, title, onNavigate }: { wiki: WikiEntry; title: string; 
     let live = true;
     set({ s: 'loading' });
     fetchArticle(wiki, title).then(
-      (a) => live && set({ s: 'ok', a }),
+      (a) => {
+        if (!live) return;
+        set({ s: 'ok', a });
+        countTowards('wiki-reader', `${wiki.host ?? ''}:${title}`, 10);
+      },
       (e: Error) => live && set({ s: 'error', e: e.message }),
     );
     return () => {

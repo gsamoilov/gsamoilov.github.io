@@ -7,6 +7,7 @@ import { CurrencyPicker } from '../components/CurrencyPicker';
 import { LinkedAccounts } from '../components/Consoles';
 import { signOut, useAuth } from '../lib/auth';
 import { ProfileEditor } from '../components/ProfileEditor';
+import { Shelves } from '../components/Shelf';
 import { useAsync, useTitle, formatPlaytime, timeAgo } from '../lib/useAsync';
 import { getProfileStats, type ProfileStats } from '../platform/steamClient';
 import { drawStatsCard, shareOrDownload } from '../lib/shareCard';
@@ -173,6 +174,8 @@ export function Profile() {
         <h2 class="section-title"><IconUser class="ic" /> PlayStation &amp; Xbox</h2>
         <LinkedAccounts userId={userId} />
       </section>
+
+      <Shelves userId={userId} />
 
       <section class="profile-section">
         <h2 class="section-title"><IconTrophy class="ic" /> Steam stats</h2>

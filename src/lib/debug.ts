@@ -16,4 +16,4 @@ export const debugAwards = () => localStorage.getItem(AWARD) === '1';
 export const setDebugAwards = (on: boolean) => localStorage.setItem(AWARD, on ? '1' : '0');
 
 /** Live numbers the 3D save point publishes while debugging. */
-export const debugState = { spin: 0, glitchAt: 0 };
+export const debugState = { spin: 0, glitchAt: 20, canGlitch: false };

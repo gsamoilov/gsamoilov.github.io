@@ -92,6 +92,10 @@ export function CompanionLayout(props: {
   notes: { gameId: number | string; platform: 'steam' | 'igdb'; userId: string | null };
 }) {
   const [tab, setTab] = useState<Tab>('wiki');
+  useEffect(() => {
+    const hr = new Date().getHours();
+    if (hr < 4) dispatchEvent(new CustomEvent('samoilov:badge', { detail: 'night-owl' }));
+  }, []);
   const [wide, setWide] = useState(() => localStorage.getItem(WIDE_KEY) === '1');
   useEffect(() => localStorage.setItem(WIDE_KEY, wide ? '1' : '0'), [wide]);
   const show = (t: Tab) => (tab === t ? 'is-active' : '');

@@ -29,13 +29,14 @@ export function DebugPanel() {
     };
   }, []);
 
-  const at = debugState.glitchAt || 1;
+  const at = debugState.glitchAt || 20;
   return (
     <aside class={`debug-panel ${open ? '' : 'closed'}`} aria-label="Debug">
       <button class="debug-head" onClick={() => setOpen(!open)}>debug {open ? '▾' : '▸'}</button>
       {open && (
         <>
           <p class="small">Save point spin: <b>{spin.toFixed(1)}</b> / {at} rad/s · peak {peak.toFixed(1)}</p>
+          {!debugState.canGlitch && <p class="small" style={{ color: '#fc6' }}>The glitch only happens on the Cyberpunk theme.</p>}
           <div class="debug-bar"><span style={{ width: `${Math.min(100, (spin / at) * 100)}%` }} class={spin >= at ? 'hot' : ''} /></div>
           <label class="small debug-check">
             <input type="checkbox" checked={award} onChange={(e) => { const v = (e.target as HTMLInputElement).checked; setAward(v); setDebugAwards(v); }} />

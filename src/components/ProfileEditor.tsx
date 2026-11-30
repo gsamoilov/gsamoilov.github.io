@@ -5,7 +5,7 @@ import { crystalSvg } from '../lib/crystalIcon';
 import { checkHandle, getMyStats, saveProfile, searchGames, type FavoriteGame, type MyAchievement, type SearchHit } from '../platform/steamClient';
 
 /** Search box + results with an action button; used for favorites and for picking a game's achievements. */
-function GamePicker({ steamOnly, label, onPick }: { steamOnly?: boolean; label: string; onPick: (h: SearchHit) => void }) {
+export function GamePicker({ steamOnly, label, onPick }: { steamOnly?: boolean; label: string; onPick: (h: SearchHit) => void }) {
   const [q, setQ] = useState('');
   const [hits, setHits] = useState<SearchHit[]>([]);
   useEffect(() => {

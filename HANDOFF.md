@@ -92,6 +92,17 @@ save-made, all-platforms worked out on the server) with unlock toasts.
 Moderation lives in supabase/functions/steam/profileEdit.ts (reserved names, strong/mild word lists with
 leetspeak undo, 7-day link cooldown, bio cleaning). New profile columns are written only by the Edge Function.
 
+## Done Nov 30 (round 2)
+Save-point picker renders on <body> (portal) with a light blur; platforms under the title; hero fades out before the
+Trending row reaches the search bar; sliders glide to the NEAREST item (480–950 ms, ease-in-out); Manga: 3 speed
+lines, no moon, varied clouds (heaps/streaks/puffs, some toned), cel-shaded outlined shards; Synthwave shadow palm
+grove on dunes left of the city; Autumn parallax leaf floor (3 layers) + mushrooms/stones; Cyberpunk glitch at
+20 rad/s; `?debug` panel (live spin meter, badge triggers, "Actually award badges" checkbox; `?debug=off`).
+More badges: linked, note-taker, deal-hunter, quester, curator, personalized (server), perfectionist, veteran
+(from Steam stats), wiki-reader, explorer, night-owl (browser). Profile shelves (`game_shelf` table, `shelf`
+action): Games played (auto from Steam/PSN/Xbox + added − hidden) and Quest Log (want to play).
+Idea list for the home "What you get on every game" section was given to the owner in chat (not built).
+
 ## Local dev notes
 - Deno isn't preinstalled in fresh cloud sessions: `curl -fsSL https://deno.land/install.sh | sh -s -- -y`, then
   `~/.deno/bin/deno test --allow-env --allow-read --config tests/deno/deno.json tests/deno/`.

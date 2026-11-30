@@ -27,6 +27,15 @@ export interface PublicProfile extends Person {
 }
 
 const TWO_WEEKS = 14 * 86400e3;
+
+/** Badges that come from Steam stats. Exported for tests. */
+export function statBadges(stats: ProfileStats | null): string[] {
+  if (!stats || stats.state !== 'ok') return [];
+  const out: string[] = [];
+  if (stats.perfectGames > 0) out.push('perfectionist');
+  if (stats.totalMinutes >= 1000 * 60) out.push('veteran');
+  return out;
+}
 /** Console games last played within two weeks, newest first. Exported for tests. */
 export function recentFromLibrary(platform: 'psn' | 'xbox', lib: ConsoleLibrary, now = Date.now()) {
   if (lib.state !== 'ok') return [];
@@ -57,13 +66,24 @@ export async function publicProfile(db: Db, key: string): Promise<PublicProfile>
   ]);
   return {
     steamid, name: p.persona_name, avatar: p.avatar_url, profileUrl: p.profile_url, theme: p.page_theme,
-    handle: p.handle ?? null, bio: p.bio ?? '', favorites: p.favorite_games ?? [], showcaseMode: p.showcase_mode ?? 'rarest', showcase: p.showcase ?? [], badges,
+    handle: p.handle ?? null, bio: p.bio ?? '', favorites: p.favorite_games ?? [], showcaseMode: p.showcase_mode ?? 'rarest', showcase: p.showcase ?? [],
+    badges: [...badges, ...statBadges(stats)],
     stats,
     recent: (rec as any[]).slice(0, 6).map((g) => ({ appid: g.appid, name: g.name, minutes2Weeks: g.minutes2Weeks })),
     consoles: ((links.data ?? []) as any[]).map((l) => ({ platform: l.platform, handle: l.handle, verified: l.verified !== false })),
     consoleRecent: [...recentFromLibrary('psn', psn), ...recentFromLibrary('xbox', xbox)]
       .sort((a, b) => b.lastPlayed.localeCompare(a.lastPlayed)).slice(0, 6),
   };
+}
+
+/** The user behind a public page address (SteamID or custom link), only if their page is public. */
+export async function resolvePublic(db: Db, key: string): Promise<{ id: string; steamid: string }> {
+  const bySteamid = /^7656119\d{10}$/.test(key);
+  const handle = key.trim().toLowerCase();
+  if (!bySteamid && !/^[a-z0-9_-]{3,20}$/.test(handle)) throw new HttpError(400, 'bad steamid');
+  const { data } = await db.from('profiles').select('id, steamid, public_page').eq(bySteamid ? 'steamid' : 'handle', bySteamid ? key : handle).maybeSingle();
+  if (!data || !data.public_page) throw new HttpError(404, 'This profile isn’t public.');
+  return { id: String(data.id), steamid: String(data.steamid) };
 }
 
 /** Escape LIKE wildcards so a search for "100%" means the text "100%". Exported for tests. */

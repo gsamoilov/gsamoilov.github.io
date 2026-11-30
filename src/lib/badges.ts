@@ -15,7 +15,32 @@ export const BADGES: BadgeInfo[] = [
   { id: 'theme-hopper', name: 'Theme hopper', how: 'Tried every theme', icon: '◐' },
   { id: 'save-made', name: 'Saved', how: 'Marked a game as Playing', icon: '◆' },
   { id: 'all-platforms', name: 'Everywhere', how: 'Linked both PlayStation and Xbox', icon: '✦' },
+  { id: 'linked', name: 'Crossplay', how: 'Linked a PlayStation or Xbox account', icon: '⇄' },
+  { id: 'note-taker', name: 'Note taker', how: 'Wrote down where you left off in a game', icon: '✎' },
+  { id: 'deal-hunter', name: 'Deal hunter', how: 'Watching the price of a game', icon: '%' },
+  { id: 'quester', name: 'Quest giver', how: 'Put 5 games in your Quest Log', icon: '!' },
+  { id: 'curator', name: 'Curator', how: 'Picked 3 favorite games', icon: '★' },
+  { id: 'personalized', name: 'Made it yours', how: 'Set a custom link and wrote a bio', icon: '@' },
+  { id: 'perfectionist', name: 'Perfectionist', how: 'Got every achievement in a Steam game', icon: '✔' },
+  { id: 'veteran', name: 'Veteran', how: 'Over 1,000 hours played on Steam', icon: '⌛' },
+  { id: 'wiki-reader', name: 'Bookworm', how: 'Read 10 wiki articles in the companion', icon: '❡' },
+  { id: 'explorer', name: 'Explorer', how: 'Looked at 25 different games', icon: '⌖' },
+  { id: 'night-owl', name: 'Night owl', how: 'Used the companion between midnight and 4 am', icon: '☾' },
 ];
+
+/** Counts a thing in this browser and fires a badge once it reaches `goal` (e.g. 10 wiki articles). */
+export function countTowards(badge: string, key: string, goal: number) {
+  try {
+    const k = `samoilov:count:${badge}`;
+    const seen = new Set<string>(JSON.parse(localStorage.getItem(k) ?? '[]'));
+    if (seen.size >= goal) return;
+    seen.add(key);
+    localStorage.setItem(k, JSON.stringify([...seen]));
+    if (seen.size >= goal) dispatchEvent(new CustomEvent('samoilov:badge', { detail: badge }));
+  } catch {
+    /* storage blocked */
+  }
+}
 export const badgeInfo = (id: string) => BADGES.find((b) => b.id === id);
 
 const KEY = 'samoilov:badges';

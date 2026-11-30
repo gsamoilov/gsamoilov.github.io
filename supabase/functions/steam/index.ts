@@ -12,6 +12,7 @@
  *   save-profile { handle?, bio?, favorites?, showcase_mode?, showcase? }   validated + moderated here
  *   award-badge { badge }        fun site badges (glitched, snack, nat20, theme-hopper)
  *   my-badges {}                 my badges
+ *   shelf  { id? }               Games played (auto + added − hidden) and Quest Log, mine or a public page's
  *   igdb   { id }               one game's details from IGDB
  *   landing { appid | igdbId }   game landing page: description, reviews, scores, media, DLC, similar
  *   charts { kind }             Steam most played: kind 'popular' (by rank) or 'trending' (climbers + new)
@@ -42,7 +43,8 @@ import { friendsNow, friendsOnSite, prices, profileStats } from './profile.ts';
 import { igdbGame, popular, searchGames, trending } from './catalog.ts';
 import { igdbLanding, steamLanding } from './landing.ts';
 import { logo } from './logos.ts';
-import { publicProfile, searchPeople } from './people.ts';
+import { publicProfile, resolvePublic, searchPeople } from './people.ts';
+import { shelf } from './shelf.ts';
 import { rates } from './rates.ts';
 import { awardBadge, badgesFor, handleCheck, saveProfile } from './profileEdit.ts';
 
@@ -74,6 +76,14 @@ Deno.serve(async (req) => {
         return json(req, await rates(db));
       case 'public-profile':
         return json(req, await publicProfile(db, String(body.steamid ?? body.id ?? '')));
+      case 'shelf': {
+        // someone's public page (by SteamID / custom link), or your own
+        if (body.id) {
+          const who = await resolvePublic(db, String(body.id));
+          return json(req, await shelf(db, who.id, who.steamid));
+        }
+        return json(req, await shelf(db, await userIdFor(db, req), await steamidFor(db, req)));
+      }
       case 'handle-check':
         return json(req, await handleCheck(db, await userIdFor(db, req), String(body.handle ?? '')));
       case 'save-profile': {

@@ -161,7 +161,7 @@ export async function saveProfile(db: Db, userId: string, steamid: string, body:
 // ---------- badges ----------
 
 /** Badges the browser may award (fun, unverifiable events); the rest are worked out on the server. */
-export const CLIENT_BADGES = new Set(['glitched', 'snack', 'nat20', 'theme-hopper']);
+export const CLIENT_BADGES = new Set(['glitched', 'snack', 'nat20', 'theme-hopper', 'wiki-reader', 'explorer', 'night-owl']);
 
 export async function awardBadge(db: Db, userId: string, badge: string) {
   if (!CLIENT_BADGES.has(badge)) throw new HttpError(400, 'unknown badge');
@@ -171,14 +171,30 @@ export async function awardBadge(db: Db, userId: string, badge: string) {
 
 /** Earned badges: stored ones plus ones we can check (linked both consoles, has a Playing game). */
 export async function badgesFor(db: Db, userId: string): Promise<string[]> {
-  const [stored, links, playing] = await Promise.all([
+  const count = (table: string, extra?: [string, string]) => {
+    let q = db.from(table).select('user_id', { count: 'exact', head: true }).eq('user_id', userId);
+    if (extra) q = q.eq(extra[0], extra[1]);
+    return q.then((r: any) => Number(r.count ?? 0), () => 0);
+  };
+  const [stored, links, playing, notes, watched, quests, prof] = await Promise.all([
     db.from('user_badges').select('badge').eq('user_id', userId),
     db.from('linked_accounts').select('platform').eq('user_id', userId),
-    db.from('playing').select('game_id').eq('user_id', userId).limit(1),
+    count('playing'),
+    count('notes'),
+    count('watchlist'),
+    count('game_shelf', ['list', 'quest']),
+    db.from('profiles').select('handle, bio, favorite_games').eq('id', userId).maybeSingle(),
   ]);
   const out = new Set(((stored.data ?? []) as any[]).map((b) => String(b.badge)));
   const plats = new Set(((links.data ?? []) as any[]).map((l) => l.platform));
   if (plats.has('psn') && plats.has('xbox')) out.add('all-platforms');
-  if ((playing.data ?? []).length) out.add('save-made');
+  else if (plats.size) out.add('linked');
+  if (playing) out.add('save-made');
+  if (notes) out.add('note-taker');
+  if (watched) out.add('deal-hunter');
+  if (quests >= 5) out.add('quester');
+  const p = prof.data as any;
+  if (p?.handle && p?.bio) out.add('personalized');
+  if ((p?.favorite_games ?? []).length >= 3) out.add('curator');
   return [...out];
 }

@@ -197,7 +197,8 @@ export function mountSaveCrystal(el: HTMLElement, onTap: () => void, look: Cryst
         glow.intensity = ((active ? 9 : 5) + pulse * 14 + flash * 10) * (look.sketch ? 0.12 : 1);
 
         debugState.spin = s.spin;
-        debugState.glitchAt = canGlitch ? GLITCH_SPIN : 0;
+        debugState.glitchAt = GLITCH_SPIN;
+        debugState.canGlitch = canGlitch;
         if (canGlitch) {
           // ramps up quickly past the threshold and fades out a moment after it slows
           const over = Math.max(0, (s.spin - GLITCH_SPIN) / GLITCH_SPIN);

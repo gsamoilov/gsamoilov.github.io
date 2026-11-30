@@ -8,6 +8,7 @@ import { previewTheme } from '../lib/theme';
 import { formatPlaytime, useAsync, useTitle } from '../lib/useAsync';
 import { getPublicProfile } from '../platform/steamClient';
 import { badgeInfo } from '../lib/badges';
+import { Shelves } from '../components/Shelf';
 
 /** samoilov.org/u/<steamid>: someone's public page, shown in the theme they picked. */
 export function PublicProfilePage() {
@@ -110,6 +111,8 @@ export function PublicProfilePage() {
           </div>
         </section>
       )}
+
+      <Shelves publicId={p.handle || p.steamid} />
 
       <section class="profile-section">
         <h2 class="section-title"><IconTrophy class="ic" /> Steam stats</h2>

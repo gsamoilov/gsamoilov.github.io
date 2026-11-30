@@ -1,3 +1,4 @@
+import { countTowards } from '../lib/badges';
 import { PlatformBadges } from '../components/PlatformBadges';
 import { attachDirectionalSnap } from '../lib/directionalSnap';
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -191,6 +192,7 @@ function LandingView({ d, appid, igdbId }: { d: Landing; appid: number | null; i
   const critic = d.steam?.metacritic?.score ?? d.igdb?.criticScore ?? null;
   const heroSrc = appid ? steamArt(appid).hero : d.background;
   useEffect(() => void (document.title = `${d.name} · samoilov.org`), [d.name]);
+  useEffect(() => countTowards('explorer', d.name, 25), [d.name]);
 
   return (
     <>
