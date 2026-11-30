@@ -35,16 +35,24 @@ export function startBackdrop(canvas: HTMLCanvasElement, kind: BackdropKind, col
     return { ctx, w, h, t: (now - start) / 1000, dt, mouse };
   };
 
+  // Phones: the address bar showing/hiding (e.g. pulling the page) fires resize with only the height changed.
+  // Rebuilding then re-randomised the whole scene every frame, so on touch devices we only rebuild when the
+  // width changes, and draw at the tallest height seen (the canvas is sized to the large viewport in CSS).
+  const touch = matchMedia('(hover: none)').matches;
   const resize = () => {
-    const dpr = Math.min(devicePixelRatio || 1, 1.5);
+    const dpr = Math.min(devicePixelRatio || 1, touch ? 1.25 : 1.5);
+    if (touch && effect && innerWidth === w) {
+      if (innerHeight <= h) return;
+    }
     w = innerWidth;
-    h = innerHeight;
+    h = touch ? Math.max(innerHeight, document.documentElement.clientHeight) : innerHeight;
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     effect?.resize(w, h);
   };
   const onMove = (e: PointerEvent) => {
+    if (e.pointerType !== 'mouse') return; // cursor effects are for cursors, not fingers
     if (!mouse.active) {
       lastX = e.clientX;
       lastY = e.clientY;
@@ -60,7 +68,7 @@ export function startBackdrop(canvas: HTMLCanvasElement, kind: BackdropKind, col
     mouse.ny = e.clientY / h - 0.5;
   };
   const onDown = (e: PointerEvent) => {
-    if (e.button > 0) return;
+    if (e.button > 0 || e.pointerType !== 'mouse') return; // no tap effects on touch screens
     mouse.down = true;
     mouse.active = true;
     mouse.x = e.clientX;

@@ -1,3 +1,4 @@
+import { PlatformBadges } from '../components/PlatformBadges';
 import { attachDirectionalSnap } from '../lib/directionalSnap';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useLocation, useRoute } from 'preact-iso';
@@ -202,7 +203,7 @@ function LandingView({ d, appid, igdbId }: { d: Landing; appid: number | null; i
             <Poster appid={appid ?? 0} src={appid ? undefined : d.cover} name={d.name} caption={false} eager />
           </div>
           <div class="game-meta">
-            <p class="eyebrow">{[d.developers[0], d.release, d.genres.slice(0, 2).join(' · ')].filter(Boolean).join(' — ')}</p>
+            <PlatformBadges platforms={d.platforms} />
             <GameTitle appid={appid} name={d.name} />
             <div class="stat-row score-row">
               {d.steam?.players !== null && d.steam?.players !== undefined && <Score value={formatCount(d.steam.players)} label="playing now" />}
@@ -238,10 +239,9 @@ function LandingView({ d, appid, igdbId }: { d: Landing; appid: number | null; i
           <div class="about-main">
             <h2>About</h2>
             <p class="about-summary">{d.summary}</p>
-            {(d.genres.length > 0 || d.platforms.length > 0) && (
+            {d.genres.length > 0 && (
               <div class="chips">
                 {d.genres.map((g) => <span class="chip">{g}</span>)}
-                {d.platforms.map((p) => <span class="chip chip-plat">{p}</span>)}
               </div>
             )}
             {d.aboutHtml && (

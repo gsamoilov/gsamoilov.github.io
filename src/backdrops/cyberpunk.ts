@@ -103,6 +103,10 @@ export default function cyberpunk(colors: string[]): Effect {
     const slide = Math.floor((t + ad.seed) / 3.2) % ad.words.length;
     const intoSlide = ((t + ad.seed) % 3.2) / 3.2;
     const flick = intoSlide < 0.04 ? Math.random() < 0.5 : true; // stutters when it changes slide
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(ax, ay, ad.w, ad.h);
+    ctx.clip(); // nothing draws outside the screen
     // screen
     const g = ctx.createLinearGradient(ax, ay, ax + ad.w, ay + ad.h);
     g.addColorStop(0, ad.c1);
@@ -124,8 +128,14 @@ export default function cyberpunk(colors: string[]): Effect {
     ctx.arc(ax + ad.h * 0.32, ay + ad.h * 0.45, ad.h * 0.2 * pulse, 0, Math.PI * 2);
     ctx.fill();
     const word = ad.words[slide];
-    const fs = Math.max(9, Math.min(ad.h * 0.32, (ad.w - ad.h * 0.6) / Math.max(2, [...word].length) * 1.1));
+    const room = ad.w - ad.h * 0.6 - 6;
+    let fs = Math.min(ad.h * 0.32, 22);
     ctx.font = `800 ${fs}px "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif`;
+    const tw = ctx.measureText(word).width;
+    if (tw > room) {
+      fs = Math.max(6, fs * (room / tw));
+      ctx.font = `800 ${fs}px "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif`;
+    }
     ctx.textAlign = 'left';
     ctx.fillStyle = '#fff';
     ctx.shadowColor = ad.c1;
@@ -139,6 +149,7 @@ export default function cyberpunk(colors: string[]): Effect {
     ctx.strokeStyle = ad.c2;
     ctx.lineWidth = 1;
     ctx.strokeRect(ax + 0.5, ay + 0.5, ad.w - 1, ad.h - 1);
+    ctx.restore();
   };
 
   return {

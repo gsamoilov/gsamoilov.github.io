@@ -27,7 +27,14 @@ function useHeroPin() {
     if (!el) return;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     let raf = 0;
+    const touch = matchMedia('(hover: none)').matches;
+    let lastW = 0;
+    const range = { px: innerHeight * 0.55 };
     const measure = () => {
+      // phones: the address bar changes the height while scrolling; only re-measure when the width changes
+      if (touch && lastW === innerWidth) return;
+      lastW = innerWidth;
+      range.px = innerHeight * 0.55;
       const hero = el.querySelector<HTMLElement>('.hero-inner');
       const nav = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--nav-h')) || 60;
       const fits = !!hero && hero.offsetHeight <= innerHeight - nav - 8;
@@ -37,12 +44,14 @@ function useHeroPin() {
     const update = () => {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
-        const range = innerHeight * 0.55;
-        el.style.setProperty('--p', String(Math.min(1, Math.max(0, scrollY / range))));
+        el.style.setProperty('--p', String(Math.min(1, Math.max(0, scrollY / range.px))));
       });
     };
     measure();
-    const ro = new ResizeObserver(measure);
+    const ro = new ResizeObserver(() => {
+      lastW = 0; // content size changed (fonts, search results): measure again
+      measure();
+    });
     ro.observe(el.querySelector('.hero-inner')!);
     addEventListener('resize', measure);
     addEventListener('scroll', update, { passive: true });

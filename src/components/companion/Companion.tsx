@@ -121,7 +121,6 @@ export function CompanionLayout(props: {
       </section>
 
       <div class="wrap">
-        <NotesStrip {...props.notes} />
         <div class="platform-picker" role="tablist" aria-label="Platform">
           {(['pc', 'psn', 'xbox'] as CompanionPlatform[]).map((p) => {
             const a = props.available[p];
@@ -133,6 +132,7 @@ export function CompanionLayout(props: {
             );
           })}
         </div>
+        <NotesStrip {...props.notes} />
       </div>
 
       <div class="game-tabs" role="tablist" aria-label="Game sections">

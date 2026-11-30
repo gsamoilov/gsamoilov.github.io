@@ -12,7 +12,7 @@ export interface CrystalControls {
 }
 
 /** spinning faster than this (radians/second) makes the cyberpunk cube glitch */
-export const GLITCH_SPIN = 7;
+export const GLITCH_SPIN = 13;
 
 /** Profiles for lathe-turned crystals: [radius, height] from bottom tip to top tip. */
 const PROFILES: Record<'hex' | 'icicle', [number, number][]> = {
@@ -125,17 +125,17 @@ export function mountSaveCrystal(el: HTMLElement, onTap: () => void, look: Cryst
           const over = Math.max(0, (s.spin - GLITCH_SPIN) / GLITCH_SPIN);
           glitch = over > 0 ? Math.min(1, glitch + dt * (3 + over * 6)) : Math.max(0, glitch - dt * 2.2);
           burst -= dt;
-          const tearing = glitch > 0 && (burst > 0 || Math.random() < glitch * 0.25);
-          if (burst <= 0 && tearing) burst = 0.04 + Math.random() * 0.08;
-          const jx = tearing ? (Math.random() - 0.5) * 0.35 * glitch : 0;
+          const tearing = glitch > 0 && (burst > 0 || Math.random() < glitch * 0.1);
+          if (burst <= 0 && tearing) burst = 0.03 + Math.random() * 0.05;
+          const jx = tearing ? (Math.random() - 0.5) * 0.16 * glitch : 0;
           s.root.position.x = jx * 0.5;
           ghosts.forEach((gh, i) => {
-            (gh.material as THREE.LineBasicMaterial).opacity = glitch * (tearing ? 0.95 : 0.35);
+            (gh.material as THREE.LineBasicMaterial).opacity = glitch * (tearing ? 0.6 : 0.2);
             gh.position.set((i ? -1 : 1) * (0.06 + Math.abs(jx)) * glitch, tearing ? (Math.random() - 0.5) * 0.08 : 0, 0);
           });
-          gem.visible = !(tearing && Math.random() < 0.3 * glitch);
+          gem.visible = !(tearing && Math.random() < 0.08 * glitch);
           edgeMat.opacity = 0.35 + glitch * 0.5;
-          el.classList.toggle('is-glitching', glitch > 0.15);
+          el.classList.toggle('is-glitching', glitch > 0.5);
         }
 
         shards.forEach((sh, i) => {

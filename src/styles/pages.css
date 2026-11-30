@@ -596,15 +596,12 @@
 }
 .companion-badge { white-space: nowrap; }
 
-/* cyberpunk save point: spun too fast → it glitches */
-.crystal.is-glitching canvas { animation: crystal-glitch .32s steps(2, jump-none) infinite; filter: drop-shadow(3px 0 0 rgba(0,240,255,.7)) drop-shadow(-3px 0 0 rgba(245,228,0,.6)); }
+/* cyberpunk save point: spun too fast → a short, subtle glitch */
+.crystal.is-glitching canvas { animation: crystal-glitch .5s steps(2, jump-none) infinite; filter: drop-shadow(1.5px 0 0 rgba(0,240,255,.45)) drop-shadow(-1.5px 0 0 rgba(245,228,0,.35)); }
 @keyframes crystal-glitch {
-  0% { clip-path: inset(0 0 0 0); transform: translateX(0); }
-  20% { clip-path: inset(12% 0 58% 0); transform: translateX(-6px); }
-  40% { clip-path: inset(0 0 0 0); transform: translateX(3px); }
-  60% { clip-path: inset(62% 0 8% 0); transform: translateX(7px); }
-  80% { clip-path: inset(30% 0 40% 0); transform: translateX(-3px); }
-  100% { clip-path: inset(0 0 0 0); transform: translateX(0); }
+  0%, 30%, 55%, 100% { clip-path: inset(0 0 0 0); transform: none; }
+  40% { clip-path: inset(18% 0 62% 0); transform: translateX(-3px); }
+  75% { clip-path: inset(58% 0 22% 0); transform: translateX(3px); }
 }
 @media (prefers-reduced-motion: reduce) { .crystal.is-glitching canvas { animation: none; } }
 
@@ -674,3 +671,38 @@
 .hero:has(.search-hits) .hero-more { display: none; }
 .people-results { margin: 14px 0 6px; }
 .recent-grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+
+/* ---------- readability: text boxes get a frosted backing over the animated backgrounds ---------- */
+.card, .panel, .c-panel, .feature, .lucky, .notes-strip, .price-line, .pill, .btn-ghost, .platform-picker, .search, .search-hits, .theme-menu, .notes-card, .friends-pop, .picker {
+  -webkit-backdrop-filter: blur(10px) saturate(1.1); backdrop-filter: blur(10px) saturate(1.1);
+}
+@media (hover: none) {
+  /* phones: lighter blur (cheaper to draw) */
+  .card, .panel, .c-panel, .feature, .lucky, .notes-strip, .price-line, .pill, .btn-ghost, .platform-picker, .search { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+}
+
+/* home: the "Trending & more" hint sits under the hero content instead of on top of it */
+.hero.hero-full { flex-direction: column; align-items: stretch; }
+.hero-full .hero-inner { margin-block: auto; padding-bottom: 24px; }
+.hero-more { position: static; transform: none; margin: 0 auto 12px; }
+
+/* Playing page fills the screen */
+.playing-page { min-height: calc(100svh - var(--nav-h) - 120px); display: flex; flex-direction: column; justify-content: center; }
+.playing-page:has(.now-playing) { justify-content: flex-start; }
+.playing-page .empty-page { min-height: 52vh; }
+
+/* footer: a bit taller, text centred; on phones it clears the bottom tab bar */
+.footer { padding: 30px 0 30px; }
+.footer .wrap { align-items: center; }
+@media (max-width: 859px) {
+  main { padding-bottom: 24px; }
+  .footer { margin-top: 48px; padding-bottom: calc(var(--tab-h) + 30px + env(safe-area-inset-bottom)); }
+  .footer .wrap { justify-content: center; text-align: center; }
+}
+@media (hover: none) { .backdrop { height: 100lvh; bottom: auto; } }
+
+/* landing: platforms with logos, above the game logo */
+.plat-row { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 6px; font-size: .8rem; font-weight: 600; letter-spacing: .02em; color: var(--ink-soft); }
+.plat { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.plat-ic { flex: none; opacity: .9; }
+@media (max-width: 639px) { .game-meta > .plat-row { grid-area: line; align-self: end; margin-bottom: 6px; font-size: .74rem; gap: 4px 10px; } }

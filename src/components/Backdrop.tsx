@@ -16,9 +16,11 @@ export function Backdrop() {
     const el = ref.current;
     if (!el) return;
     let raf = 0;
+    // phones: a calmer, dimmer scene
+    const max = matchMedia('(hover: none)').matches ? 0.6 : 1;
     const onScroll = () => {
       cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => (el.style.opacity = String(Math.max(0.3, 1 - scrollY / (innerHeight * 0.9)))));
+      raf = requestAnimationFrame(() => (el.style.opacity = String(max * Math.max(0.3, 1 - scrollY / (innerHeight * 0.9)))));
     };
     onScroll();
     addEventListener('scroll', onScroll, { passive: true });

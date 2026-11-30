@@ -57,3 +57,13 @@ describe('prices in your currency', () => {
     expect(formatMoney(10, 'EUR', undefined)).toBe('$10.00'); // rates not loaded yet
   });
 });
+
+import { groupPlatforms } from '../src/lib/platforms';
+describe('platform badges', () => {
+  it('groups Steam + IGDB names into families, newest first', () => {
+    const g = groupPlatforms(['PC', 'Mac', 'PS4', 'PS5', 'XONE', 'Series X|S', 'Switch', 'Linux', 'PC']);
+    expect(g.map((x) => [x.family, x.label])).toEqual([
+      ['windows', 'PC'], ['mac', 'Mac'], ['linux', 'Linux'], ['playstation', 'PS5 · PS4'], ['xbox', 'Xbox Series X|S · One'], ['switch', 'Switch'],
+    ]);
+  });
+});

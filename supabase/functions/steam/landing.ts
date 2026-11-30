@@ -190,7 +190,8 @@ export async function steamLanding(db: Db, appid: number): Promise<Landing> {
     publishers: d.publishers,
     release: d.release,
     genres: d.genres,
-    platforms: d.platforms,
+    // Steam only knows PC/Mac/Linux; IGDB adds the consoles
+    platforms: [...new Set([...d.platforms, ...((g?.platforms ?? []) as any[]).map((p) => String(p.abbreviation ?? '')).filter(Boolean)])],
     website: d.website,
     steam: {
       appid,
