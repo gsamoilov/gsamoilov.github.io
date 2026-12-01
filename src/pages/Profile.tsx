@@ -197,7 +197,7 @@ export function Profile() {
         <div class="card pad">
           <PriceWatch userId={userId} />
           <p class="muted small price-note">
-            Deals from <a href="https://www.cheapshark.com" target="_blank" rel="noopener">CheapShark</a> (in US dollars, checked hourly); other currencies are converted with daily rates. Show prices in <CurrencyPicker />
+            Deals from <a href="https://www.cheapshark.com" target="_blank" rel="noopener">CheapShark</a> (in US dollars, checked hourly); other currencies are converted with daily rates from <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">Exchange Rate API</a>. Show prices in <CurrencyPicker />
           </p>
         </div>
       </section>

@@ -1,13 +1,33 @@
 /**
  * Which currency prices are shown in. Deals come in US dollars (CheapShark); other currencies are converted
- * with daily ECB rates and marked "≈". Saved to your account when signed in, else on this device.
+ * with daily rates (Exchange Rate API, 160+ currencies) and marked "≈". Saved to your account when signed in, else on this device.
  */
 import { useEffect, useState } from 'preact/hooks';
 import { updateMySettings, useAuth } from './auth';
 import { callSteam } from '../platform/steamClient';
 
-/** Currencies the ECB publishes rates for. */
-export const CURRENCIES = ['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'NZD', 'JPY', 'CNY', 'KRW', 'INR', 'BRL', 'MXN', 'CHF', 'SEK', 'NOK', 'DKK', 'PLN', 'CZK', 'HUF', 'RON', 'TRY', 'ILS', 'ZAR', 'SGD', 'HKD', 'IDR', 'MYR', 'PHP', 'THB', 'ISK'] as const;
+/** Shown first in the picker. */
+export const POPULAR = ['USD', 'EUR', 'GBP', 'AED', 'RUB', 'CAD', 'AUD', 'JPY', 'CNY', 'INR', 'BRL', 'MXN', 'KRW', 'TRY', 'UAH', 'KZT', 'PLN', 'SAR'] as const;
+/** Every currency our rate source covers (ISO 4217; legacy and non-standard codes left out). */
+export const CURRENCIES = [
+  'AED', 'AFN', 'ALL', 'AMD', 'AOA', 'ARS', 'AUD', 'AWG', 'AZN', 'BAM', 'BBD', 'BDT', 'BGN', 'BHD', 'BIF', 'BMD', 'BND', 'BOB', 'BRL', 'BSD',
+  'BTN', 'BWP', 'BYN', 'BZD', 'CAD', 'CDF', 'CHF', 'CLP', 'CNY', 'COP', 'CRC', 'CUP', 'CVE', 'CZK', 'DJF', 'DKK', 'DOP', 'DZD', 'EGP', 'ERN',
+  'ETB', 'EUR', 'FJD', 'FKP', 'GBP', 'GEL', 'GHS', 'GIP', 'GMD', 'GNF', 'GTQ', 'GYD', 'HKD', 'HNL', 'HTG', 'HUF', 'IDR', 'ILS', 'INR', 'IQD',
+  'IRR', 'ISK', 'JMD', 'JOD', 'JPY', 'KES', 'KGS', 'KHR', 'KMF', 'KRW', 'KWD', 'KYD', 'KZT', 'LAK', 'LBP', 'LKR', 'LRD', 'LSL', 'LYD', 'MAD',
+  'MDL', 'MGA', 'MKD', 'MMK', 'MNT', 'MOP', 'MRU', 'MUR', 'MVR', 'MWK', 'MXN', 'MYR', 'MZN', 'NAD', 'NGN', 'NIO', 'NOK', 'NPR', 'NZD', 'OMR',
+  'PAB', 'PEN', 'PGK', 'PHP', 'PKR', 'PLN', 'PYG', 'QAR', 'RON', 'RSD', 'RUB', 'RWF', 'SAR', 'SBD', 'SCR', 'SDG', 'SEK', 'SGD', 'SHP', 'SLE',
+  'SOS', 'SRD', 'SSP', 'STN', 'SYP', 'SZL', 'THB', 'TJS', 'TMT', 'TND', 'TOP', 'TRY', 'TTD', 'TWD', 'TZS', 'UAH', 'UGX', 'USD', 'UYU', 'UZS',
+  'VES', 'VND', 'VUV', 'WST', 'XAF', 'XCD', 'XOF', 'XPF', 'YER', 'ZAR', 'ZMW',
+] as const;
+
+/** "UAE Dirham" for "AED" (in the browser's language), or the code itself if unknown. */
+export function currencyName(code: string, locale?: string): string {
+  try {
+    return new Intl.DisplayNames(locale ? [locale] : undefined, { type: 'currency' }).of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
 
 const KEY = 'samoilov:currency';
 let code = (typeof localStorage !== 'undefined' && localStorage.getItem(KEY)) || 'USD';
@@ -35,14 +55,19 @@ function loadRates(): Promise<Record<string, number>> {
   return ratesP;
 }
 
-const NO_DECIMALS = ['JPY', 'KRW', 'HUF', 'ISK', 'IDR'];
-
 /** Formats a USD amount in someone's currency. Exported for tests. */
 export function formatMoney(usd: number, currency: string, rate: number | undefined, locale?: string): string {
   if (usd === 0) return 'Free';
   if (currency === 'USD' || !rate) return `$${usd.toFixed(2)}`;
   const v = usd * rate;
-  const digits = v >= 1000 || NO_DECIMALS.includes(currency) ? 0 : 2;
+  // the currency's own decimals (JPY 0, KWD 3…), but no cents on big numbers
+  let own = 2;
+  try {
+    own = new Intl.NumberFormat(locale, { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2;
+  } catch {
+    /* unknown code: keep 2 */
+  }
+  const digits = v >= 1000 ? 0 : Math.min(2, own);
   return '≈ ' + new Intl.NumberFormat(locale, { style: 'currency', currency, maximumFractionDigits: digits, minimumFractionDigits: digits }).format(v);
 }
 

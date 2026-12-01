@@ -54,7 +54,7 @@ Name stays **samoilov** (owner's surname; domain is samoilov.org).
 - Search: IGDB (all platforms) + "name contains" query, re-ranked by popularity, typo correction from a weekly
   vocabulary, DLC/bundles/mods hidden (they show on the game's landing page instead).
 - Prices: CheapShark (free, USD only). SteamDB has no API (and asks not to be scraped) — rejected. Other currencies:
-  converted with daily ECB rates (frankfurter.dev, `rates` action) and shown with "≈"; the choice is saved in
+  converted with daily rates (open.er-api.com, 160+ currencies incl. AED/RUB, credit on About; frankfurter.dev as backup; `rates` action) and shown with "≈"; the choice is saved in
   `profiles.currency`. Free games say "Free to play".
 - Public profiles: `/u/<steamid>`, on by default (`profiles.public_page`), shown in the owner's chosen
   `profiles.page_theme` (visitors' own theme comes back when they leave). Found by Steam name in search

@@ -67,6 +67,7 @@ export function About() {
         </li>
         <li>
           Prices come from <a href="https://www.cheapshark.com" target="_blank" rel="noopener">CheapShark</a> (in US dollars).
+          Other currencies are converted with <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">Rates By Exchange Rate API</a>.
           Deal links go through CheapShark.
         </li>
         <li>Wiki articles belong to their wikis and editors. Each article shows its source and license (usually CC BY-SA) underneath.</li>

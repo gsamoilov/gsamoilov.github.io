@@ -86,3 +86,16 @@ describe('coming soon countdown', () => {
     expect(untilText(now - d, now)).toBe('out now');
   });
 });
+
+import { CURRENCIES, POPULAR } from '../src/lib/currency';
+describe('currency list', () => {
+  it('has AED and RUB, every popular one is in the full list, and they format', () => {
+    expect(CURRENCIES).toContain('AED');
+    expect(CURRENCIES).toContain('RUB');
+    for (const c of POPULAR) expect(CURRENCIES as readonly string[]).toContain(c);
+    const f = (...a: Parameters<typeof formatMoney>) => formatMoney(...a).replace(/\u00a0/g, ' '); // Intl uses a no-break space
+    expect(f(10, 'AED', 3.6725, 'en-US')).toBe('≈ AED 36.73');
+    expect(f(10, 'RUB', 82.36, 'en-US')).toBe('≈ RUB 823.60');
+    expect(f(100, 'RUB', 82.36, 'en-US')).toBe('≈ RUB 8,236');
+  });
+});
