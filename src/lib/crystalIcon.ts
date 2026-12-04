@@ -52,4 +52,14 @@ export function setFavicon(t: Theme) {
     document.head.appendChild(link);
   }
   link.href = url;
+  // browsers that prefer PNG favicons (Safari) get the same themed gem, drawn to a canvas
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    c.getContext('2d')!.drawImage(img, 0, 0, 64, 64);
+    const png = c.toDataURL('image/png');
+    document.querySelectorAll<HTMLLinkElement>('link[rel="icon"][type="image/png"]').forEach((l) => (l.href = png));
+  };
+  img.src = url;
 }
