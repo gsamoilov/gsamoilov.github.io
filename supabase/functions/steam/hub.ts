@@ -8,7 +8,7 @@ import { HttpError } from './logic.ts';
 import { roleOf } from './mod.ts';
 
 type Db = ReturnType<typeof adminClient>;
-export type IconMode = 'site' | 'avatar' | 'none';
+export type IconMode = 'site' | 'avatar' | 'custom' | 'none';
 export interface HubLink { id: string; label: string; url: string; icon: IconMode; iconUrl: string }
 
 const THEMES = new Set(['crimson', 'abyss', 'void', 'frost', 'autumn', 'synthwave', 'cyberpunk', 'anime', 'manga', 'terminal', 'lofi', 'underground']);
@@ -118,6 +118,34 @@ const iconSrc = (l: { url: string; icon: IconMode }) => {
   return null;
 };
 
+/** Our own bucket's public URL prefix: only images stored there are accepted as custom pictures. */
+const hubPrefix = () => `${Deno.env.get('SUPABASE_URL')}/storage/v1/object/public/hub/`;
+export const isHubImage = (u: unknown, prefix = hubPrefix()) => typeof u === 'string' && u.startsWith(prefix) && u.length < 400 && !/[\s"'<>]/.test(u);
+
+/** Decode a data: URL image (png/jpeg/webp/gif, ≤ 1 MB). Exported for tests. */
+export function decodeImage(dataUrl: string): { type: string; bytes: Uint8Array } | null {
+  const m = /^data:(image\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl));
+  if (!m) return null;
+  const bin = atob(m[2]);
+  if (bin.length > 1048576 || bin.length < 50) return null;
+  const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  // check the file really is that kind of image (magic numbers), not just labelled so
+  const sig = [...bytes.slice(0, 4)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const ok = { 'image/png': sig === '89504e47', 'image/jpeg': sig.startsWith('ffd8ff'), 'image/gif': sig === '47494638', 'image/webp': sig === '52494646' }[m[1]];
+  return ok ? { type: m[1], bytes } : null;
+}
+
+/** Owner only: upload your own picture (page picture or a link icon). Returns its URL. */
+export async function uploadHubImage(db: Db, userId: string, body: any) {
+  if ((await roleOf(db, userId)) !== 'owner') throw new HttpError(403, 'Only the owner can edit this page.');
+  const img = decodeImage(String(body?.dataUrl ?? ''));
+  if (!img) throw new HttpError(400, 'Use a PNG, JPG, WebP or GIF under 1 MB.');
+  const path = `custom/${crypto.randomUUID()}.${EXT[img.type]}`;
+  const { error } = await db.storage.from('hub').upload(path, img.bytes, { contentType: img.type, upsert: false });
+  if (error) throw new HttpError(500, 'Couldn’t store the image.');
+  return { url: `${hubPrefix()}${path}` };
+}
+
 export async function saveHub(db: Db, userId: string, body: any) {
   if ((await roleOf(db, userId)) !== 'owner') throw new HttpError(403, 'Only the owner can edit this page.');
   const { data: cur } = await db.from('link_hub').select('links, avatar').eq('id', 1).maybeSingle();
@@ -133,7 +161,14 @@ export async function saveHub(db: Db, userId: string, body: any) {
       problems.push(`Link ${i + 1}: that address doesn't look right.`);
       continue;
     }
-    const icon: IconMode = l?.icon === 'avatar' || l?.icon === 'none' ? l.icon : 'site';
+    const icon: IconMode = l?.icon === 'avatar' || l?.icon === 'none' || l?.icon === 'custom' ? l.icon : 'site';
+    if (icon === 'custom') {
+      // your own uploaded icon: only accepted from our bucket
+      const id2 = /^[a-z0-9]{4,16}$/.test(String(l?.id ?? '')) ? String(l.id) : Math.random().toString(36).slice(2, 10);
+      if (!isHubImage(l?.iconUrl)) problems.push(`${label || url}: upload an icon for this link (or pick another icon option).`);
+      links.push({ id: id2, label: label || new URL(url).hostname.replace(/^www\./, ''), url, icon, iconUrl: isHubImage(l?.iconUrl) ? l.iconUrl : '' });
+      continue;
+    }
     const id = /^[a-z0-9]{4,16}$/.test(String(l?.id ?? '')) ? String(l.id) : Math.random().toString(36).slice(2, 10);
     const prev = old.get(id);
     let iconUrl = prev && prev.url === url && prev.icon === icon && !l?.refreshIcon ? prev.iconUrl : '';
@@ -165,6 +200,8 @@ export async function saveHub(db: Db, userId: string, body: any) {
     avatar = links.find((l) => l.id === body.avatarFrom.slice(5))?.iconUrl ?? avatar;
   } else if (body?.avatarFrom === 'none') {
     avatar = '';
+  } else if (typeof body?.avatarFrom === 'string' && body.avatarFrom.startsWith('url:') && isHubImage(body.avatarFrom.slice(4))) {
+    avatar = body.avatarFrom.slice(4); // an uploaded picture
   }
 
   const accent = /^#[0-9a-f]{6}$/i.test(String(body?.accent ?? '')) ? String(body.accent).toLowerCase() : '';

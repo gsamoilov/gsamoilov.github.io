@@ -28,6 +28,8 @@ export interface Effect {
   resize(w: number, h: number): void;
   frame(f: Frame): void;
   click?(x: number, y: number, f: Frame): void;
+  /** also react to fingers (most effects are cursor-only on touch screens) */
+  touch?: boolean;
 }
 
 export const rand = (a: number, b: number) => a + Math.random() * (b - a);

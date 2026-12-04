@@ -9,7 +9,7 @@ export function Backdrop() {
   useEffect(() => {
     if (!ref.current) return;
     return startBackdrop(ref.current, theme.backdrop.kind, theme.backdrop.colors);
-  }, [theme.id]);
+  }, [theme.id, theme.backdrop.colors.join()]);
   useEffect(preloadBackdrops, []);
   // the scene is strongest at the top of a page and fades as you scroll into content
   useEffect(() => {
@@ -17,8 +17,9 @@ export function Backdrop() {
     if (!el) return;
     let raf = 0;
     // phones: a calmer, dimmer scene
-    const max = matchMedia('(hover: none)').matches ? 0.6 : 1;
+    const phone = matchMedia('(hover: none)').matches;
     const onScroll = () => {
+      const max = phone && !document.body.classList.contains('hub-mode') ? 0.6 : 1; // /go keeps its scene bright
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => (el.style.opacity = String(max * Math.max(0.3, 1 - scrollY / (innerHeight * 0.9)))));
     };

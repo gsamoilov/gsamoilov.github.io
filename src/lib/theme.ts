@@ -144,9 +144,12 @@ export function setTheme(id: string) {
   listeners.forEach((l) => l(current));
 }
 
-export function previewTheme(id: string | null) {
-  const next = id ? themeById(id) : null;
-  if ((next?.id ?? null) === (preview?.id ?? null)) return;
+export function previewTheme(id: string | null, accent?: string) {
+  let next = id ? themeById(id) : null;
+  // a custom accent colour also recolours the background scene
+  if (next && accent) next = { ...next, backdrop: { ...next.backdrop, colors: [accent, ...next.backdrop.colors.slice(1)] } };
+  const key = (t: Theme | null) => (t ? t.id + t.backdrop.colors.join() : null);
+  if (key(next) === key(preview)) return;
   preview = next;
   applyTheme(shown());
   listeners.forEach((l) => l(shown()));

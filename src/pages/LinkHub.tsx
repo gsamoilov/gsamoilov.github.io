@@ -6,7 +6,7 @@ import { previewTheme, THEMES } from '../lib/theme';
 import { crystalSvg } from '../lib/crystalIcon';
 import { callSteam } from '../platform/steamClient';
 
-type IconMode = 'site' | 'avatar' | 'none';
+type IconMode = 'site' | 'avatar' | 'custom' | 'none';
 interface HubLink { id: string; label: string; url: string; icon: IconMode; iconUrl: string; refreshIcon?: boolean }
 interface Hub { title: string; description: string; avatar: string; theme: string; accent: string; button_style: 'pill' | 'rounded' | 'square' | 'outline'; effects: boolean; links: HubLink[] }
 
@@ -18,6 +18,42 @@ const ownIcon = (l: HubLink) => {
     return l.iconUrl;
   }
 };
+/** Shrink a picked image in the browser (max `size` px) so uploads stay small; returns a data: URL. */
+async function shrinkImage(file: File, size: number): Promise<string> {
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, size / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * k);
+  c.height = Math.round(bmp.height * k);
+  c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
+  const webp = c.toDataURL('image/webp', 0.9);
+  return webp.startsWith('data:image/webp') ? webp : c.toDataURL('image/png');
+}
+const upload = async (file: File, size: number) => (await callSteam<{ url: string }>('hub-upload', { dataUrl: await shrinkImage(file, size) })).url;
+const themeAccent = () => getComputedStyle(document.documentElement).getPropertyValue('--acc-solid').trim() || '#e9b949';
+
+/** A small "choose file" button that uploads and hands back the stored URL. */
+function UploadButton({ label, size, onDone, onError }: { label: string; size: number; onDone: (url: string) => void; onError: (m: string) => void }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <label class={`btn btn-ghost btn-sm upload-btn ${busy ? 'busy' : ''}`}>
+      {busy ? 'Uploading…' : label}
+      <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden disabled={busy} onChange={async (e) => {
+        const f = (e.target as HTMLInputElement).files?.[0];
+        (e.target as HTMLInputElement).value = '';
+        if (!f) return;
+        setBusy(true);
+        try {
+          onDone(await upload(f, size));
+        } catch (x) {
+          onError((x as Error).message);
+        }
+        setBusy(false);
+      }} />
+    </label>
+  );
+}
+
 const hexRgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(', ');
 const newId = () => Math.random().toString(36).slice(2, 10);
 
@@ -47,7 +83,7 @@ function HubView({ hub }: { hub: Hub }) {
 }
 
 /** Owner-only editor (the server checks again). Changes preview live; Save stores them. */
-export function HubEditor({ hub, onChange, onSaved, onClose }: { hub: Hub; onChange: (h: Hub) => void; onSaved: () => void; onClose: () => void }) {
+export function HubEditor({ hub, onChange, onSaved, onClose, steamAvatar = '' }: { hub: Hub; onChange: (h: Hub) => void; onSaved: () => void; onClose: () => void; steamAvatar?: string }) {
   const [avatarFrom, setAvatarFrom] = useState<string>('keep');
   const [busy, setBusy] = useState(false);
   const [problems, setProblems] = useState<string[]>([]);
@@ -83,14 +119,19 @@ export function HubEditor({ hub, onChange, onSaved, onClose }: { hub: Hub; onCha
       </div>
       <label class="ed-field">Title<input class="text-input" maxLength={60} value={hub.title} onInput={(e) => set({ title: (e.target as HTMLInputElement).value })} /></label>
       <label class="ed-field">Description<textarea class="notes" maxLength={300} value={hub.description} onInput={(e) => set({ description: (e.target as HTMLTextAreaElement).value })} /></label>
-      <label class="ed-field">Picture
-        <select class="text-input" value={avatarFrom} onChange={(e) => setAvatarFrom((e.target as HTMLSelectElement).value)}>
-          <option value="keep">Keep the current one</option>
-          <option value="steam">My Steam avatar</option>
-          {hub.links.filter((l) => l.icon === 'avatar').map((l) => <option value={`link:${l.id}`}>Profile picture from {l.label || l.url}</option>)}
-          <option value="none">No picture</option>
-        </select>
-      </label>
+      <div class="ed-field">Picture
+        <div class="pic-pick">
+          {hub.avatar ? <img class="pic-now" src={hub.avatar} alt="Current picture" /> : <span class="pic-now empty">none</span>}
+          <div class="ed-inline">
+            <UploadButton label="Upload…" size={512} onDone={(url) => (set({ avatar: url }), setAvatarFrom(`url:${url}`))} onError={(m) => setProblems([m])} />
+            {steamAvatar && <button class="btn btn-ghost btn-sm" onClick={() => (set({ avatar: steamAvatar }), setAvatarFrom('steam'))}>Steam avatar</button>}
+            {hub.links.filter((l) => l.icon === 'avatar' && l.iconUrl).map((l) => (
+              <button class="btn btn-ghost btn-sm" onClick={() => (set({ avatar: l.iconUrl }), setAvatarFrom(`link:${l.id}`))}>{l.label || 'Link'} picture</button>
+            ))}
+            {hub.avatar && <button class="btn btn-ghost btn-sm" onClick={() => (set({ avatar: '' }), setAvatarFrom('none'))}>Remove</button>}
+          </div>
+        </div>
+      </div>
 
       <p class="sub-head">Theme</p>
       <div class="theme-chooser">
@@ -103,7 +144,8 @@ export function HubEditor({ hub, onChange, onSaved, onClose }: { hub: Hub; onCha
       <div class="ed-row">
         <label class="ed-field">Accent colour
           <span class="ed-inline">
-            <input type="color" value={hub.accent || '#d9445f'} onInput={(e) => set({ accent: (e.target as HTMLInputElement).value })} />
+            <input type="color" value={hub.accent || themeAccent()} onInput={(e) => set({ accent: (e.target as HTMLInputElement).value })} />
+            <span class="small muted">{hub.accent ? 'Custom' : 'Theme colour'}</span>
             {hub.accent && <button class="btn btn-ghost btn-sm" onClick={() => set({ accent: '' })}>Use theme colour</button>}
           </span>
         </label>
@@ -132,11 +174,13 @@ export function HubEditor({ hub, onChange, onSaved, onClose }: { hub: Hub; onCha
             <input class="text-input" placeholder="https://instagram.com/you" value={l.url} onInput={(e) => setLink(i, { url: (e.target as HTMLInputElement).value })} />
             <div class="ed-inline">
               <div class="seg">
-                {([['site', 'Site icon'], ['avatar', 'Profile picture'], ['none', 'No icon']] as [IconMode, string][]).map(([m, t]) => (
-                  <button role="radio" aria-checked={l.icon === m} onClick={() => setLink(i, { icon: m })}>{t}</button>
+                {([['site', 'Site icon'], ['avatar', 'Profile pic'], ['custom', 'My image'], ['none', 'None']] as [IconMode, string][]).map(([m, t]) => (
+                  <button role="radio" aria-checked={l.icon === m} onClick={() => setLink(i, { icon: m, ...(m === 'custom' && l.icon !== 'custom' ? { iconUrl: '' } : {}) })}>{t}</button>
                 ))}
               </div>
-              {l.icon !== 'none' && l.iconUrl && <button class="btn btn-ghost btn-sm" onClick={() => setLink(i, { refreshIcon: true })}>{l.refreshIcon ? 'Will refresh on save' : 'Refresh icon'}</button>}
+              {l.icon === 'custom' && <UploadButton label={l.iconUrl ? 'Change image' : 'Upload image'} size={256} onDone={(url) => setLink(i, { iconUrl: url })} onError={(m) => setProblems([m])} />}
+              {l.icon === 'custom' && l.iconUrl && <img class="hub-ic" src={l.iconUrl} alt="" width={28} height={28} />}
+              {(l.icon === 'site' || l.icon === 'avatar') && l.iconUrl && <button class="btn btn-ghost btn-sm" onClick={() => setLink(i, { refreshIcon: true })}>{l.refreshIcon ? 'Will refresh on save' : 'Refresh icon'}</button>}
             </div>
           </li>
         ))}
@@ -188,10 +232,10 @@ export function LinkHubPage() {
   }, []);
   useEffect(() => {
     if (!shown) return;
-    previewTheme(shown.theme);
+    previewTheme(shown.theme, shown.accent || undefined);
     document.body.classList.toggle('hub-no-fx', !shown.effects);
     document.title = shown.title || 'samoilov';
-  }, [shown?.theme, shown?.effects, shown?.title]);
+  }, [shown?.theme, shown?.accent, shown?.effects, shown?.title]);
 
   if (err) return <div class="hub"><p class="muted">{err}</p></div>;
   if (!shown) return <div class="hub"><div class="spinner" aria-hidden="true" /></div>;
@@ -200,7 +244,7 @@ export function LinkHubPage() {
       <HubView hub={shown} />
       {isOwner && !editing && <button class="btn btn-primary hub-edit-btn" onClick={() => (setDraft(structuredClone(hub!)), setEditing(true))}>Edit page</button>}
       {isOwner && editing && draft && createPortal(
-        <HubEditor hub={draft} onChange={setDraft} onSaved={() => load(true)} onClose={() => (setEditing(false), setDraft(null))} />,
+        <HubEditor hub={draft} steamAvatar={profile?.avatar_url ?? ''} onChange={setDraft} onSaved={() => load(true)} onClose={() => (setEditing(false), setDraft(null))} />,
         document.body,
       )}
     </>

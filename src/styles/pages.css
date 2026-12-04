@@ -865,3 +865,31 @@ input[type='color'] { width: 44px; height: 32px; padding: 0; border: 1px solid v
   .np-actions .btn { flex: 1 1 auto; justify-content: center; }
   .np-stats { font-size: .82rem; }
 }
+
+/* ---------- /go on phones (portrait): content starts under the windowsill so the cat stays visible ---------- */
+@media (max-width: 640px) and (orientation: portrait) {
+  .hub { padding-top: calc(27svh + 6px); padding-bottom: calc(40px + env(safe-area-inset-bottom)); gap: 10px; }
+  .hub-avatar { width: 88px; height: 88px; }
+  .hub-title { font-size: 1.6rem; }
+  .hub-link { min-height: 54px; }
+  .hub-edit-btn { bottom: calc(16px + env(safe-area-inset-bottom)); }
+}
+.hub-link:active { transform: scale(.98); }
+/* editor: picture picker, uploads */
+.pic-pick { display: flex; gap: 12px; align-items: center; }
+.pic-now { width: 64px; height: 64px; flex: none; border-radius: 50%; object-fit: cover; border: 2px solid var(--acc-solid); }
+.pic-now.empty { display: grid; place-items: center; font-size: .72rem; color: var(--muted); border-style: dashed; }
+.upload-btn { cursor: pointer; }
+.upload-btn.busy { opacity: .6; }
+/* editor on phones: a full-screen sheet with a sticky header and save bar */
+@media (max-width: 640px) {
+  .hub-editor { width: 100vw; border-left: 0; padding: 0 14px calc(14px + env(safe-area-inset-bottom)); gap: 12px; }
+  .hub-editor > .picker-head { position: sticky; top: 0; z-index: 2; padding: 12px 0; background: var(--pop-bg); border-bottom: 1px solid var(--bd); }
+  .hub-editor .ed-actions { position: sticky; bottom: 0; }
+  .hub-editor .seg { flex-wrap: wrap; width: 100%; }
+  .hub-editor .seg button { flex: 1 1 auto; }
+  .hub-ed-links { padding-left: 0; list-style: none; }
+  .hub-editor .theme-chooser { gap: 6px; }
+  .hub-editor .theme-chip { font-size: .8rem; padding-right: 10px; }
+  .pic-pick { align-items: flex-start; }
+}

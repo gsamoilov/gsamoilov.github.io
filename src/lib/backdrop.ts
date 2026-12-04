@@ -56,7 +56,7 @@ export function startBackdrop(canvas: HTMLCanvasElement, kind: BackdropKind, col
     effect?.resize(w, h);
   };
   const onMove = (e: PointerEvent) => {
-    if (e.pointerType !== 'mouse') return; // cursor effects are for cursors, not fingers
+    if (e.pointerType !== 'mouse' && !effect?.touch) return; // cursor effects are for cursors, not fingers
     if (!mouse.active) {
       lastX = e.clientX;
       lastY = e.clientY;
@@ -72,7 +72,7 @@ export function startBackdrop(canvas: HTMLCanvasElement, kind: BackdropKind, col
     mouse.ny = e.clientY / h - 0.5;
   };
   const onDown = (e: PointerEvent) => {
-    if (e.button > 0 || e.pointerType !== 'mouse') return; // no tap effects on touch screens
+    if (e.button > 0 || (e.pointerType !== 'mouse' && !effect?.touch)) return; // no tap effects on touch screens (unless the effect wants them)
     mouse.down = true;
     mouse.active = true;
     mouse.x = e.clientX;

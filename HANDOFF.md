@@ -129,6 +129,17 @@ Home-screen icons follow the theme at the moment you add the site: applyTheme po
 /images/touch/<theme>-180.png and the manifest at /manifests/<theme>.webmanifest (192/512/maskable per theme).
 Regenerate them after changing a theme's crystal colours (render each theme's crystalSvg on its swatch[0]).
 
+## Dec 4 round
+Phone tab bar: icons only (Home · Playing raised in the middle · your Steam avatar). Theme menu is a full-width
+panel on phones. Playing page overflow fixed (flex children need min-width: 0). Home hero: feature chips instead of
+the paragraph; D20 after Popular. Owner/mod shown as a crown/shield next to the name (hover label); achievements
+in a foldable box. Underground theme (pixel ruins, 3D save star: CrystalShape 'star'). /go Midnight redrawn in a
+three-quarter view (cat on the sill: tap to wake; lamp on; physics yarn ball + music notes you can fling; touch
+works there: effects can set `touch: true`), accent colour recolours the scene, picture picker + uploads
+(`hub-upload`, content-checked, own bucket only), custom link icons, full-screen editor on phones.
+Mobile audit script idea: load each route at iPhone size with fake session + canned data and list elements whose
+right edge passes 390px (see the session notes; needs Vite with fake VITE_SUPABASE_* env).
+
 ## Local dev notes
 - Deno isn't preinstalled in fresh cloud sessions: `curl -fsSL https://deno.land/install.sh | sh -s -- -y`, then
   `~/.deno/bin/deno test --allow-env --allow-read --config tests/deno/deno.json tests/deno/`.

@@ -38,3 +38,19 @@ Deno.test('declaredIcon: apple-touch-icon first, then the biggest raster icon, n
   assertEquals(declaredIcon('<link rel="icon" href="/only.svg">', 'https://x.com/'), null);
   assertEquals(declaredIcon('<link rel="stylesheet" href="/a.css">', 'https://x.com/'), null);
 });
+
+import { decodeImage, isHubImage } from '../../supabase/functions/steam/hub.ts';
+Deno.test('decodeImage: checks the bytes really are the image type it claims', () => {
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, ...new Array(80).fill(1)]);
+  const b64 = (u: Uint8Array) => btoa(String.fromCharCode(...u));
+  assertEquals(decodeImage(`data:image/png;base64,${b64(png)}`)?.type, 'image/png');
+  assertEquals(decodeImage(`data:image/jpeg;base64,${b64(png)}`), null); // PNG bytes labelled as JPEG
+  assertEquals(decodeImage(`data:image/svg+xml;base64,${b64(png)}`), null);
+  assertEquals(decodeImage('https://evil.com/x.png'), null);
+});
+Deno.test('isHubImage: only our own bucket', () => {
+  const pre = 'https://p.supabase.co/storage/v1/object/public/hub/';
+  assertEquals(isHubImage(pre + 'custom/a.png', pre), true);
+  assertEquals(isHubImage('https://evil.com/a.png', pre), false);
+  assertEquals(isHubImage(pre + 'a.png" onerror="x', pre), false);
+});
