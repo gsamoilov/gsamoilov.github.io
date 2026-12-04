@@ -1,0 +1,27 @@
+{
+  "name": "samoilov.org",
+  "short_name": "samoilov",
+  "description": "Your save point for every game: wiki, missed achievements, notes and patch notes for PC, PlayStation and Xbox.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#120a05",
+  "theme_color": "#120a05",
+  "icons": [
+    {
+      "src": "/images/touch/autumn-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/images/touch/autumn-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/images/touch/autumn-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 /** Themes: colours (themes.css), the save point's look, the D20, and the animated background. */
 import { useEffect, useState } from 'preact/hooks';
 
-export type BackdropKind = 'embers' | 'abyss' | 'space' | 'winter' | 'rain' | 'synthwave' | 'autumn' | 'cyberpunk' | 'anime' | 'manga';
+export type BackdropKind = 'embers' | 'abyss' | 'space' | 'winter' | 'rain' | 'synthwave' | 'autumn' | 'cyberpunk' | 'anime' | 'manga' | 'lofi';
 export type CrystalShape = 'octa' | 'hex' | 'geode' | 'icicle' | 'cube';
 export type ShardShape = 'octa' | 'sphere' | 'tetra' | 'cube';
 
@@ -22,6 +22,8 @@ export interface CrystalLook {
 
 export interface Theme {
   id: string;
+  /** only for the /go link page: not in the theme menu or profile themes */
+  hubOnly?: boolean;
   name: string;
   blurb: string;
   swatch: [string, string, string];
@@ -87,6 +89,12 @@ export const THEMES: Theme[] = [
     backdrop: { kind: 'manga', colors: ['#1d1a16'] },
   },
   {
+    id: 'lofi', name: 'Midnight', blurb: 'Lo-fi room at night. Rain, lamp light, visualiser', swatch: ['#071a1f', '#2bb3a3', '#e9b949'], metaColor: '#071a1f', hubOnly: true,
+    crystal: { shape: 'hex', shards: 'sphere', body: 0xe9b949, emissive: 0x2a1c00, core: '#fff3cf', edge: 0x7fe0d4, light: 0xe9b949, opacity: 0.9 },
+    die: { body: 0x0c2a30, edge: 0xe9b949, num: '#fff3cf' },
+    backdrop: { kind: 'lofi', colors: ['#e9b949', '#2bb3a3'] },
+  },
+  {
     id: 'terminal', name: 'Terminal', blurb: 'Green on black. Code rain, hidden messages', swatch: ['#020a04', '#1fcf5f', '#47ff86'], metaColor: '#020a04',
     crystal: { shape: 'octa', shards: 'cube', body: 0x02140a, emissive: 0x001a08, core: '#47ff86', edge: 0x47ff86, light: 0x47ff86, opacity: 0.35, wire: true },
     die: { body: 0x021a0a, edge: 0x47ff86, num: '#47ff86' },
@@ -104,6 +112,9 @@ export function applyTheme(t: Theme) {
   document.documentElement.dataset.theme = t.id;
   void import('./crystalIcon').then((m) => m.setFavicon(t));
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t.metaColor);
+  // "Add to home screen" copies the icon at that moment: point it at this theme's gem
+  document.querySelector('link[rel="apple-touch-icon"]')?.setAttribute('href', `/images/touch/${t.id}-180.png`);
+  document.querySelector('link[rel="manifest"]')?.setAttribute('href', `/manifests/${t.id}.webmanifest`);
 }
 
 /** Someone's public page shows in the theme they chose, without changing yours. null = back to yours. */
@@ -119,7 +130,7 @@ export function setTheme(id: string) {
     const tried = new Set<string>(JSON.parse(localStorage.getItem('samoilov:themes-tried') ?? '[]'));
     tried.add(current.id);
     localStorage.setItem('samoilov:themes-tried', JSON.stringify([...tried]));
-    if (THEMES.every((t) => tried.has(t.id))) dispatchEvent(new CustomEvent('samoilov:badge', { detail: 'theme-hopper' }));
+    if (THEMES.filter((t) => !t.hubOnly).every((t) => tried.has(t.id))) dispatchEvent(new CustomEvent('samoilov:badge', { detail: 'theme-hopper' }));
   } catch {
     /* storage full or blocked: no badge */
   }

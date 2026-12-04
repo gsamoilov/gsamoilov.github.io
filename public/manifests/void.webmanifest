@@ -1,0 +1,27 @@
+{
+  "name": "samoilov.org",
+  "short_name": "samoilov",
+  "description": "Your save point for every game: wiki, missed achievements, notes and patch notes for PC, PlayStation and Xbox.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#07040f",
+  "theme_color": "#07040f",
+  "icons": [
+    {
+      "src": "/images/touch/void-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/images/touch/void-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/images/touch/void-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -121,6 +121,14 @@ bucket: site icons via Google's favicon service, profile pictures via unavatar.i
 @handles, Twitch, GitHub, Reddit, Bluesky, SoundCloud, Telegram…; unavatar has a small daily anonymous quota, so
 a failed fetch falls back to the site icon and "Refresh icon" retries on the next save).
 
+## Midnight theme + themed home-screen icons
+`lofi` ("Midnight") is a /go-only theme (`hubOnly: true`: not in the theme menu, profile themes or theme-hopper):
+teal + gold, lo-fi room at night (rain on the window, city outside, lamp, plant, mug, headphones), visualiser
+bars that react to mouse speed/position and pulse on click (src/backdrops/lofi.ts). The hub uses it (migration 14).
+Home-screen icons follow the theme at the moment you add the site: applyTheme points apple-touch-icon at
+/images/touch/<theme>-180.png and the manifest at /manifests/<theme>.webmanifest (192/512/maskable per theme).
+Regenerate them after changing a theme's crystal colours (render each theme's crystalSvg on its swatch[0]).
+
 ## Local dev notes
 - Deno isn't preinstalled in fresh cloud sessions: `curl -fsSL https://deno.land/install.sh | sh -s -- -y`, then
   `~/.deno/bin/deno test --allow-env --allow-read --config tests/deno/deno.json tests/deno/`.

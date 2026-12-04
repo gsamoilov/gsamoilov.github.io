@@ -829,3 +829,4 @@ body.hub-no-fx .backdrop { display: none; }
 .hub-ed-links li { display: grid; gap: 6px; padding: 10px; border: 1px solid var(--bd); border-radius: var(--rad-sm); background: var(--card); }
 .hub-problems { margin: 0; padding: 10px 10px 10px 24px; border-radius: var(--rad-sm); border: 1px solid rgba(255,200,87,.5); color: var(--warn); display: grid; gap: 4px; }
 input[type='color'] { width: 44px; height: 32px; padding: 0; border: 1px solid var(--bd); border-radius: 6px; background: none; }
+.hub-foot { position: relative; padding: 4px 12px; border-radius: 999px; background: rgba(var(--bg-rgb), .55); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }

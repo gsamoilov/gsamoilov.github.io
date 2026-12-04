@@ -110,6 +110,19 @@
   --rad: 3px; --rad-sm: 2px; --bw: 1.5px;
 }
 
+/* Midnight: the /go page's own theme (teal night, gold lamp light) */
+[data-theme='lofi'] {
+  --bg: #071a1f; --bg-rgb: 7, 26, 31;
+  --bg-2: #0c242b; --bg2-rgb: 12, 36, 43;
+  --ink: #f6f1e1; --ink-soft: #d9e4dd; --muted: #8fb0ad; --faint: #4f706d;
+  --card: rgba(12, 46, 52, 0.42); --card-hi: rgba(233, 185, 73, 0.12); --bd: rgba(233, 185, 73, 0.3); --line-strong: #164048;
+  --acc: linear-gradient(100deg, #f6d27a, #e9b949 50%, #d99a33); --acc-solid: #e9b949; --acc-2: #2bb3a3;
+  --acc-rgb: 233, 185, 73; --acc2-rgb: 43, 179, 163; --accink: #1a1200;
+  --hero-a: #0c2a30; --pop-bg: #0b2227; --tint: #1d5a5c;
+  --good: #7fe0c4; --warn: #f2c75c; --bad: #ff7a7a;
+  --rad: 18px; --rad-sm: 12px;
+}
+
 [data-theme='cyberpunk'] {
   --bg: #07060d; --bg-rgb: 7, 6, 13;
   --bg-2: #0e0c18; --bg2-rgb: 14, 12, 24;

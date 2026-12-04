@@ -94,7 +94,7 @@ export function HubEditor({ hub, onChange, onSaved, onClose }: { hub: Hub; onCha
 
       <p class="sub-head">Theme</p>
       <div class="theme-chooser">
-        {THEMES.map((t) => (
+        {[...THEMES].sort((a, b) => Number(!!b.hubOnly) - Number(!!a.hubOnly)).map((t) => (
           <button class="theme-chip" aria-pressed={t.id === hub.theme} onClick={() => set({ theme: t.id })}>
             <span class="theme-chip-ic" style={{ background: t.swatch[0] }} dangerouslySetInnerHTML={{ __html: crystalSvg(t) }} />{t.name}
           </button>

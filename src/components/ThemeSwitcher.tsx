@@ -27,7 +27,7 @@ export function ThemeSwitcher() {
       {open && (
         <div class="theme-menu" role="menu">
           <p class="eyebrow">Theme</p>
-          {THEMES.map((t) => (
+          {THEMES.filter((t) => !t.hubOnly).map((t) => (
             <button
               role="menuitemradio"
               aria-checked={t.id === current.id}
