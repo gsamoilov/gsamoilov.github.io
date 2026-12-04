@@ -7,6 +7,7 @@ const OUTLINES: Record<CrystalShape, string> = {
   geode: '32,4 50,17 53,40 34,60 13,47 12,22',
   icicle: '32,2 41,34 32,62 23,34',
   cube: '32,4 56,18 56,46 32,60 8,46 8,18',
+  star: '32,2 39,25 62,32 39,39 32,62 25,39 2,32 25,25',
 };
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 

@@ -18,6 +18,7 @@ const LOADERS: Record<BackdropKind, () => Promise<{ default: (colors: string[]) 
   anime: () => import('../backdrops/anime'),
   manga: () => import('../backdrops/manga'),
   lofi: () => import('../backdrops/lofi'),
+  ruins: () => import('../backdrops/ruins'),
 };
 
 export function startBackdrop(canvas: HTMLCanvasElement, kind: BackdropKind, colors: string[]): () => void {

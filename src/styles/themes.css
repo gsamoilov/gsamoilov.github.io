@@ -123,6 +123,19 @@
   --rad: 18px; --rad-sm: 12px;
 }
 
+/* Underground: purple ruins, a gold save star */
+[data-theme='underground'] {
+  --bg: #160a22; --bg-rgb: 22, 10, 34;
+  --bg-2: #1f1030; --bg2-rgb: 31, 16, 48;
+  --ink: #fbf5ff; --ink-soft: #e2d3ee; --muted: #a98fc0; --faint: #6a5282;
+  --card: rgba(0, 0, 0, 0.55); --card-hi: rgba(255, 216, 74, 0.1); --bd: rgba(255, 255, 255, 0.35); --line-strong: #4a2668;
+  --acc: linear-gradient(100deg, #fff3a6, #ffd84a 55%, #f0a92e); --acc-solid: #ffd84a; --acc-2: #a86fd6;
+  --acc-rgb: 255, 216, 74; --acc2-rgb: 168, 111, 214; --accink: #1a1000;
+  --hero-a: #2f1745; --pop-bg: #0e0616; --tint: #4a2668;
+  --good: #8fe388; --warn: #ffd84a; --bad: #ff5a5a;
+  --rad: 4px; --rad-sm: 2px; --bw: 2px;
+}
+
 [data-theme='cyberpunk'] {
   --bg: #07060d; --bg-rgb: 7, 6, 13;
   --bg-2: #0e0c18; --bg2-rgb: 14, 12, 24;

@@ -1,8 +1,8 @@
 /** Themes: colours (themes.css), the save point's look, the D20, and the animated background. */
 import { useEffect, useState } from 'preact/hooks';
 
-export type BackdropKind = 'embers' | 'abyss' | 'space' | 'winter' | 'rain' | 'synthwave' | 'autumn' | 'cyberpunk' | 'anime' | 'manga' | 'lofi';
-export type CrystalShape = 'octa' | 'hex' | 'geode' | 'icicle' | 'cube';
+export type BackdropKind = 'embers' | 'abyss' | 'space' | 'winter' | 'rain' | 'synthwave' | 'autumn' | 'cyberpunk' | 'anime' | 'manga' | 'lofi' | 'ruins';
+export type CrystalShape = 'octa' | 'hex' | 'geode' | 'icicle' | 'cube' | 'star';
 export type ShardShape = 'octa' | 'sphere' | 'tetra' | 'cube';
 
 export interface CrystalLook {
@@ -87,6 +87,12 @@ export const THEMES: Theme[] = [
     crystal: { shape: 'octa', shards: 'octa', body: 0xf3eee4, emissive: 0x000000, core: '#1d1a16', edge: 0x1d1a16, light: 0xffffff, opacity: 1, sketch: true },
     die: { body: 0xf3eee4, edge: 0x1d1a16, num: '#1d1a16' },
     backdrop: { kind: 'manga', colors: ['#1d1a16'] },
+  },
+  {
+    id: 'underground', name: 'Underground', blurb: 'Purple ruins. Vines, red leaves, a glowing save star', swatch: ['#160a22', '#5d3383', '#ffd84a'], metaColor: '#160a22',
+    crystal: { shape: 'star', shards: 'sphere', body: 0xffd84a, emissive: 0x8a6400, core: '#fff7c8', edge: 0xfff3a6, light: 0xffd84a, opacity: 1 },
+    die: { body: 0x2f1745, edge: 0xffd84a, num: '#fff3a6' },
+    backdrop: { kind: 'ruins', colors: ['#ffd84a', '#5d3383'] },
   },
   {
     id: 'lofi', name: 'Midnight', blurb: 'Lo-fi room at night. Rain, lamp light, visualiser', swatch: ['#071a1f', '#2bb3a3', '#e9b949'], metaColor: '#071a1f', hubOnly: true,

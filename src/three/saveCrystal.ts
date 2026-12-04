@@ -33,6 +33,20 @@ export function crystalGeometry(shape: CrystalLook['shape']): THREE.BufferGeomet
     g.rotateX(Math.atan(Math.SQRT1_2));
     return g;
   }
+  if (shape === 'star') {
+    // a chunky four-point star (save star), bevelled so its edges catch the light
+    const st = new THREE.Shape();
+    for (let i = 0; i < 8; i++) {
+      const a = Math.PI / 2 + (i * Math.PI) / 4;
+      const r = i % 2 ? 0.36 : 1.15;
+      if (i === 0) st.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+      else st.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    st.closePath();
+    const g = new THREE.ExtrudeGeometry(st, { depth: 0.16, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.08, bevelSegments: 3 });
+    g.translate(0, 0, -0.08);
+    return g;
+  }
   if (shape === 'geode') {
     const g = new THREE.IcosahedronGeometry(1.15, 0);
     g.scale(1, 1.35, 1);
@@ -189,6 +203,12 @@ export function mountSaveCrystal(el: HTMLElement, onTap: () => void, look: Cryst
         const speed = active ? 4.5 : 2.6;
         const pulse = Math.sin(t * speed) * (active ? 0.14 : 0.07);
         flash = Math.max(0, flash - dt * 2.5);
+        if (look.shape === 'star') {
+          // twinkle: a little pulse in size and brightness
+          const tw = 1 + Math.max(0, Math.sin(t * 3.1)) ** 8 * 0.12 + Math.sin(t * 2) * 0.02;
+          gem.scale.setScalar(tw);
+          edges.scale.setScalar(tw);
+        }
         if (sketchLines.length && t > nextBoil) {
           boil();
           nextBoil = t + 0.12;
