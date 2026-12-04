@@ -76,6 +76,39 @@ async function storeImage(db: Db, src: string, name: string): Promise<string> {
   return `${Deno.env.get('SUPABASE_URL')}/storage/v1/object/public/hub/${path}?v=${Date.now()}`;
 }
 
+/**
+ * The icon a page declares for itself (apple-touch-icon first, then the biggest PNG/ICO icon), from its HTML.
+ * Exported for tests.
+ */
+export function declaredIcon(html: string, pageUrl: string): string | null {
+  const links = [...html.matchAll(/<link\b[^>]*>/gi)].map((m) => m[0]);
+  const attr = (tag: string, name: string) => tag.match(new RegExp(`\\b${name}\\s*=\\s*["']([^"']+)["']`, 'i'))?.[1] ?? '';
+  const cands = links
+    .map((tag) => ({ rel: attr(tag, 'rel').toLowerCase(), href: attr(tag, 'href'), type: attr(tag, 'type').toLowerCase(), size: parseInt(attr(tag, 'sizes')) || 0 }))
+    .filter((c) => c.href && /(^|\s)(apple-touch-icon|icon)(\s|$)/.test(c.rel) && !c.type.includes('svg') && !/\.svg(\?|$)/i.test(c.href) && !c.href.startsWith('data:'));
+  cands.sort((a, b) => Number(b.rel.includes('apple-touch-icon')) - Number(a.rel.includes('apple-touch-icon')) || b.size - a.size);
+  if (!cands.length) return null;
+  try {
+    const u = new URL(cands[0].href, pageUrl);
+    return u.protocol === 'https:' ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The site's own icon if its page declares one (fresh, usually bigger); Google's favicon service otherwise. */
+async function siteIconSrc(url: string): Promise<string> {
+  const google = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(new URL(url).hostname)}&sz=128`;
+  try {
+    const r = await fetch(url, { redirect: 'follow', headers: { 'User-Agent': 'Mozilla/5.0 (samoilov.org link hub)', Accept: 'text/html' }, signal: AbortSignal.timeout(5000) });
+    if (!r.ok || !(r.headers.get('content-type') ?? '').includes('html')) return google;
+    const html = (await r.text()).slice(0, 300_000);
+    return declaredIcon(html, r.url || url) ?? google;
+  } catch {
+    return google;
+  }
+}
+
 const iconSrc = (l: { url: string; icon: IconMode }) => {
   if (l.icon === 'site') return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(new URL(l.url).hostname)}&sz=128`;
   if (l.icon === 'avatar') {
@@ -105,14 +138,18 @@ export async function saveHub(db: Db, userId: string, body: any) {
     const prev = old.get(id);
     let iconUrl = prev && prev.url === url && prev.icon === icon && !l?.refreshIcon ? prev.iconUrl : '';
     if (!iconUrl && icon !== 'none') {
-      const src = iconSrc({ url, icon });
+      const src = icon === 'site' ? await siteIconSrc(url) : iconSrc({ url, icon });
       if (!src) problems.push(`${label || url}: profile pictures work for Instagram, TikTok, X, YouTube (@handle), Twitch, GitHub, Reddit, Bluesky, SoundCloud and Telegram links. Using the site icon instead.`);
       try {
-        iconUrl = await storeImage(db, src ?? iconSrc({ url, icon: 'site' })!, `${id}-${icon}`);
+        iconUrl = await storeImage(db, src ?? (await siteIconSrc(url)), `${id}-${icon}`).catch(async (e) => {
+          // the declared icon failed (too big, wrong type…): Google's favicon is the last resort
+          if (icon !== 'site') throw e;
+          return storeImage(db, iconSrc({ url, icon: 'site' })!, `${id}-site`);
+        });
       } catch {
         if (icon === 'avatar') {
           problems.push(`${label || url}: couldn't get the profile picture right now (the picture service may be busy). Showing the site icon; try “refresh icon” later.`);
-          iconUrl = await storeImage(db, iconSrc({ url, icon: 'site' })!, `${id}-site`).catch(() => '');
+          iconUrl = await storeImage(db, await siteIconSrc(url), `${id}-site`).catch(() => '');
         }
       }
     }

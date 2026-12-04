@@ -28,3 +28,13 @@ Deno.test('saveHub: only the owner', async () => {
   const db = { from: () => { const q: any = { select: () => q, eq: () => q, maybeSingle: async () => ({ data: { role: 'mod' } }) }; return q; } } as any;
   await assertRejects(() => saveHub(db, 'm', {}), HttpError, 'Only the owner');
 });
+
+import { declaredIcon } from '../../supabase/functions/steam/hub.ts';
+Deno.test('declaredIcon: apple-touch-icon first, then the biggest raster icon, never SVG', () => {
+  const html = `<head><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="icon" type="image/png" sizes="32x32" href="/i32.png">
+    <link rel="icon" type="image/png" sizes="64x64" href="/i64.png"><link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon.png"></head>`;
+  assertEquals(declaredIcon(html, 'https://samoilov.org/'), 'https://samoilov.org/images/apple-touch-icon.png');
+  assertEquals(declaredIcon('<link rel="shortcut icon" href="//cdn.x.com/f.ico">', 'https://x.com/a'), 'https://cdn.x.com/f.ico');
+  assertEquals(declaredIcon('<link rel="icon" href="/only.svg">', 'https://x.com/'), null);
+  assertEquals(declaredIcon('<link rel="stylesheet" href="/a.css">', 'https://x.com/'), null);
+});

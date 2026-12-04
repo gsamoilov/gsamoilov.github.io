@@ -10,6 +10,14 @@ type IconMode = 'site' | 'avatar' | 'none';
 interface HubLink { id: string; label: string; url: string; icon: IconMode; iconUrl: string; refreshIcon?: boolean }
 interface Hub { title: string; description: string; avatar: string; theme: string; accent: string; button_style: 'pill' | 'rounded' | 'square' | 'outline'; effects: boolean; links: HubLink[] }
 
+/** Links to samoilov.org itself always show our own save-gem icon (no stale copies from favicon services). */
+const ownIcon = (l: HubLink) => {
+  try {
+    return l.icon === 'site' && /(^|\.)samoilov\.org$/.test(new URL(l.url).hostname) ? '/images/apple-touch-icon.png' : l.iconUrl;
+  } catch {
+    return l.iconUrl;
+  }
+};
 const hexRgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(', ');
 const newId = () => Math.random().toString(36).slice(2, 10);
 
@@ -27,7 +35,7 @@ function HubView({ hub }: { hub: Hub }) {
         {hub.links.map((l) => (
           <li>
             <a class="hub-link" href={l.url} target="_blank" rel="noopener me">
-              {l.icon !== 'none' && (l.iconUrl ? <img class={`hub-ic ${l.icon === 'avatar' ? 'round' : ''}`} src={l.iconUrl} alt="" width={28} height={28} /> : <span class="hub-ic" />)}
+              {l.icon !== 'none' && (ownIcon(l) ? <img class={`hub-ic ${l.icon === 'avatar' ? 'round' : ''}`} src={ownIcon(l)} alt="" width={28} height={28} /> : <span class="hub-ic" />)}
               <span class="hub-label">{l.label}</span>
             </a>
           </li>
