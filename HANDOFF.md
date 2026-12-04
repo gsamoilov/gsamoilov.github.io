@@ -112,6 +112,15 @@ on public pages (reset link, edit/clear bio, clear favorites/showcase/wishlist, 
 the owner can make/remove mods. Rules: mods act on regular users only; owner on everyone but themselves; checked
 in supabase/functions/steam/mod.ts and logged in `mod_log`. Owner/Moderator show as gold badges.
 
+## /go link hub
+samoilov.org/go: the owner's socials page (not linked anywhere, noindex, no site chrome). One row in `link_hub`
+(public read). Owner-only editor on the page (title, description, picture: Steam avatar / a link's profile
+picture / none, theme, accent colour, button style, animated background, up to 40 links with icon: site icon /
+profile picture / none). `hub-save` validates links (https only) and copies each icon into the public `hub` storage
+bucket: site icons via Google's favicon service, profile pictures via unavatar.io (Instagram, TikTok, X, YouTube
+@handles, Twitch, GitHub, Reddit, Bluesky, SoundCloud, Telegram…; unavatar has a small daily anonymous quota, so
+a failed fetch falls back to the site icon and "Refresh icon" retries on the next save).
+
 ## Local dev notes
 - Deno isn't preinstalled in fresh cloud sessions: `curl -fsSL https://deno.land/install.sh | sh -s -- -y`, then
   `~/.deno/bin/deno test --allow-env --allow-read --config tests/deno/deno.json tests/deno/`.

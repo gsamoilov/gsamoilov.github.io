@@ -16,6 +16,8 @@
  *   mod-edit { id, op, bio?, badges? }   reset-handle, set-bio, clear-favorites, clear-showcase, clear-wishlist,
  *                                        remove-badges, hide, unhide
  *   mod-role { id, role }        owner only: make someone a mod or a regular user
+ *   hub-save { title, description, theme, accent, buttonStyle, effects, links[], avatarFrom }
+ *                                owner only: the samoilov.org/go link hub (icons copied into the `hub` bucket)
  *   shelf  { id? }               Games played (auto + added − hidden) and Wishlist, mine or a public page's
  *   igdb   { id }               one game's details from IGDB
  *   landing { appid | igdbId }   game landing page: description, reviews, scores, media, DLC, similar
@@ -51,6 +53,7 @@ import { logo } from './logos.ts';
 import { publicProfile, resolvePublic, searchPeople } from './people.ts';
 import { shelf } from './shelf.ts';
 import { modEdit, roleOf, setRole } from './mod.ts';
+import { saveHub } from './hub.ts';
 import { rates } from './rates.ts';
 import { awardBadge, badgesFor, handleCheck, saveProfile } from './profileEdit.ts';
 
@@ -87,6 +90,8 @@ Deno.serve(async (req) => {
       }
       case 'mod-edit':
         return json(req, await modEdit(db, await userIdFor(db, req), String(body.id ?? ''), String(body.op ?? ''), body));
+      case 'hub-save':
+        return json(req, await saveHub(db, await userIdFor(db, req), body));
       case 'mod-role':
         return json(req, await setRole(db, await userIdFor(db, req), String(body.id ?? ''), String(body.role ?? '')));
       case 'shelf': {

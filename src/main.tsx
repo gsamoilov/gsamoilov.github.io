@@ -15,6 +15,7 @@ import { IgdbLandingPage, SteamLandingPage } from './pages/Landing';
 import { NotFound } from './pages/NotFound';
 import { AuthSteam } from './pages/AuthSteam';
 import { PublicProfilePage } from './pages/PublicProfile';
+import { LinkHubPage } from './pages/LinkHub';
 import { Toasts } from './components/Toasts';
 import { earnBadge, useBadgeSync } from './lib/badges';
 
@@ -58,6 +59,7 @@ function App() {
           <Route path="/playing" component={Playing} />
           <Route path="/profile" component={Profile} />
           <Route path="/u/:steamid" component={PublicProfilePage} />
+          <Route path="/go" component={LinkHubPage} />
           <Route path="/about" component={About} />
           <Route path="/auth/steam" component={AuthSteam} />
           <Route default component={NotFound} />

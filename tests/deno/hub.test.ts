@@ -1,0 +1,30 @@
+// Run: deno test tests/deno/ — link hub: URL checks and profile-picture sources
+import { assertEquals, assertRejects } from 'jsr:@std/assert@1';
+import { avatarSource, safeUrl, saveHub } from '../../supabase/functions/steam/hub.ts';
+import { HttpError } from '../../supabase/functions/steam/logic.ts';
+
+Deno.test('safeUrl: https only, adds the scheme, refuses junk', () => {
+  assertEquals(safeUrl('instagram.com/yum'), 'https://instagram.com/yum');
+  assertEquals(safeUrl('http://tiktok.com/@yum'), 'https://tiktok.com/@yum');
+  assertEquals(safeUrl('javascript:alert(1)'), null);
+  assertEquals(safeUrl('https://user:pw@evil.com'), null);
+  assertEquals(safeUrl('https://localhost/x'), null);
+  assertEquals(safeUrl('https://127.0.0.1/x'), null);
+  assertEquals(safeUrl('not a url'), null);
+});
+
+Deno.test('avatarSource: knows the usual socials', () => {
+  assertEquals(avatarSource('https://www.instagram.com/yum/'), { provider: 'instagram', user: 'yum' });
+  assertEquals(avatarSource('https://www.tiktok.com/@yum'), { provider: 'tiktok', user: 'yum' });
+  assertEquals(avatarSource('https://twitter.com/yum'), { provider: 'x', user: 'yum' });
+  assertEquals(avatarSource('https://youtube.com/@yum'), { provider: 'youtube', user: 'yum' });
+  assertEquals(avatarSource('https://www.reddit.com/user/yum'), { provider: 'reddit', user: 'yum' });
+  assertEquals(avatarSource('https://bsky.app/profile/yum.bsky.social'), { provider: 'bluesky', user: 'yum.bsky.social' });
+  assertEquals(avatarSource('https://discord.gg/abc'), null);
+  assertEquals(avatarSource('https://youtube.com/watch?v=1'), null);
+});
+
+Deno.test('saveHub: only the owner', async () => {
+  const db = { from: () => { const q: any = { select: () => q, eq: () => q, maybeSingle: async () => ({ data: { role: 'mod' } }) }; return q; } } as any;
+  await assertRejects(() => saveHub(db, 'm', {}), HttpError, 'Only the owner');
+});
