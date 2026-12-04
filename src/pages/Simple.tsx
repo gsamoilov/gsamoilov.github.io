@@ -66,6 +66,9 @@ export function About() {
           (MIT License), the community list of independent wikis. Thank you!
         </li>
         <li>
+            Designed by the owner; the code was written by <a href="https://claude.ai" target="_blank" rel="noopener">Claude</a> (Anthropic's AI), every line of it.
+          </li>
+          <li>
           Prices come from <a href="https://www.cheapshark.com" target="_blank" rel="noopener">CheapShark</a> (in US dollars).
           Other currencies are converted with <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">Rates By Exchange Rate API</a>.
           Deal links go through CheapShark.

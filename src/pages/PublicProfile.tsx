@@ -11,6 +11,45 @@ import { badgeInfo } from '../lib/badges';
 import { Shelves } from '../components/Shelf';
 import { ModPanel } from '../components/ModPanel';
 
+/** Crown (owner) or shield (moderator) next to someone's name, with a label on hover/focus. */
+function StaffMark({ role }: { role: 'owner' | 'mod' }) {
+  const label = role === 'owner' ? 'Owner' : 'Moderator';
+  return (
+    <span class={`staff-mark ${role}`} tabIndex={0} aria-label={label} data-tip={label}>
+      {role === 'owner' ? (
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4.5 3.5L12 4l4.5 7.5L21 8l-2 11H5L3 8z" fill="currentColor" /><circle cx="12" cy="4" r="1.6" fill="currentColor" /><circle cx="3" cy="8" r="1.4" fill="currentColor" /><circle cx="21" cy="8" r="1.4" fill="currentColor" /></svg>
+      ) : (
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.3-8 11-4.6-1.7-8-6-8-11V5l8-3z" fill="currentColor" /><path d="M8.5 12l2.5 2.5 4.5-5" fill="none" stroke="var(--bg)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+      )}
+    </span>
+  );
+}
+
+/** Earned badges in a small box: the first few, then "Show all". */
+function BadgeBox({ ids }: { ids: string[] }) {
+  const [open, setOpen] = useState(false);
+  const list = ids.map(badgeInfo).filter((b): b is NonNullable<ReturnType<typeof badgeInfo>> => !!b);
+  if (!list.length) return null;
+  const SHOW = 4;
+  const shown = open ? list : list.slice(0, SHOW);
+  return (
+    <section class="card pad badge-box" aria-label="Achievements">
+      <div class="badge-box-head">
+        <b>Achievements</b>
+        <span class="muted small">{list.length}</span>
+      </div>
+      <ul class="badge-row">
+        {shown.map((b) => <li class="badge" title={b.how}><span class="badge-ic" aria-hidden="true">{b.icon}</span>{b.name}</li>)}
+      </ul>
+      {list.length > SHOW && (
+        <button class="link-btn small" onClick={() => setOpen(!open)} aria-expanded={open}>
+          {open ? 'Show fewer' : `…show all ${list.length} achievements`}
+        </button>
+      )}
+    </section>
+  );
+}
+
 /** samoilov.org/u/<steamid>: someone's public page, shown in the theme they picked. */
 export function PublicProfilePage() {
   const { params } = useRoute();
@@ -55,7 +94,10 @@ export function PublicProfilePage() {
         {p.avatar ? <img class="avatar avatar-lg" src={p.avatar} alt="" width={96} height={96} /> : <span class="avatar avatar-lg" />}
         <div class="profile-id">
           <p class="eyebrow">samoilov.org/u/{p.handle || p.steamid}</p>
-          <h1>{p.name}</h1>
+          <h1 class="pp-name">
+            {p.name}
+            {(p.role === 'owner' || p.role === 'mod') && <StaffMark role={p.role} />}
+          </h1>
           <div class="stat-row-inline">
             {p.consoles.map((c) => (
               <span class={`pill ${c.verified ? '' : 'pill-warn'}`} title={c.verified ? undefined : 'Linked by gamertag, without proof'}>
@@ -74,14 +116,7 @@ export function PublicProfilePage() {
 
       {p.bio && <div class="card pad bio">{p.bio}</div>}
 
-      {p.badges.length > 0 && (
-        <ul class="badge-row" aria-label="Badges">
-          {p.badges.map((id) => {
-            const b = badgeInfo(id);
-            return b ? <li class={`badge ${id === 'owner' || id === 'mod' ? 'badge-staff' : ''}`} title={b.how}><span class="badge-ic" aria-hidden="true">{b.icon}</span>{b.name}</li> : null;
-          })}
-        </ul>
-      )}
+      <BadgeBox ids={p.badges.filter((b) => b !== 'owner' && b !== 'mod')} />
 
       {p.favorites.length > 0 && (
         <section class="profile-section">

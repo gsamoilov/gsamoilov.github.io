@@ -71,16 +71,18 @@ function AccountChip() {
   );
 }
 
+/** Phone tab bar: icons only. Home, Playing in the middle (raised), and your Steam picture for Profile. */
 export function TabBar() {
   const { path } = useLocation();
+  const { session, profile } = useAuth();
+  const [home, , , playing, me] = NAV;
   return (
     <nav class="tabbar" aria-label="Main">
-      {NAV.map(({ href, label, Icon, match }) => (
-        <a href={href} aria-current={match(path) ? 'page' : undefined}>
-          <Icon />
-          {label}
-        </a>
-      ))}
+      <a href={home.href} aria-label="Home" aria-current={home.match(path) ? 'page' : undefined}><IconHome /></a>
+      <a class="tab-main" href={playing.href} aria-label="Playing" aria-current={playing.match(path) ? 'page' : undefined}><span><IconPlay /></span></a>
+      <a href={me.href} aria-label={session ? 'Your profile' : 'Profile (sign in)'} aria-current={me.match(path) ? 'page' : undefined}>
+        {session && profile?.avatar_url ? <img class="tab-avatar" src={profile.avatar_url} alt="" width={30} height={30} /> : <IconUser />}
+      </a>
     </nav>
   );
 }

@@ -82,11 +82,12 @@ export function Home() {
             <br />
             <span class="grad">for every game.</span>
           </h1>
-          <p class="lede">
-            Keep it open next to your PC, PlayStation or Xbox. Your game's wiki, the achievements and trophies you've still
-            got to get, notes on where you left off and the latest patches, all in one place. Link your accounts and
-            your profile fills itself with everything you've played. No ads.
-          </p>
+          <ul class="hero-chips" aria-label="What you get">
+            <li><IconBook class="ic" /> Wiki</li>
+            <li><IconTrophy class="ic" /> Missed achievements</li>
+            <li><IconNote class="ic" /> Where you left off</li>
+            <li><IconNews class="ic" /> Patch notes</li>
+          </ul>
           <div class="hero-cta">
             <SteamButton />
             <a class="btn btn-ghost" href="#popular">
@@ -107,8 +108,8 @@ export function Home() {
         <div class="home-jump"><JumpBackIn limit={4} /></div>
         <div id="popular">
           <ChartRow kind="trending" />
-          <LuckyD20 />
           <ChartRow kind="popular" />
+          <LuckyD20 />
         </div>
 
         <ComingSoonRow />

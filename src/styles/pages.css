@@ -830,3 +830,38 @@ body.hub-no-fx .backdrop { display: none; }
 .hub-problems { margin: 0; padding: 10px 10px 10px 24px; border-radius: var(--rad-sm); border: 1px solid rgba(255,200,87,.5); color: var(--warn); display: grid; gap: 4px; }
 input[type='color'] { width: 44px; height: 32px; padding: 0; border: 1px solid var(--bd); border-radius: 6px; background: none; }
 .hub-foot { position: relative; padding: 4px 12px; border-radius: 999px; background: rgba(var(--bg-rgb), .55); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+
+/* home hero: short feature chips instead of a paragraph */
+.hero-chips { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 4px 0 0; }
+.hero-chips li { display: inline-flex; align-items: center; gap: 7px; padding: 7px 13px; border-radius: var(--pill); font-size: .88rem; font-weight: 600; color: var(--ink-soft);
+  background: var(--card); border: 1px solid var(--bd); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.hero-chips li .ic { color: var(--acc-solid); width: 15px; height: 15px; }
+
+/* theme menu on phones: a full-width panel under the top bar (it was cut off on the left) */
+@media (max-width: 640px) {
+  .theme-menu { position: fixed; left: 10px; right: 10px; top: calc(var(--nav-h) + 6px); width: auto; max-height: calc(100svh - var(--nav-h) - var(--tab-h) - 30px); overflow-y: auto; overscroll-behavior: contain; }
+}
+
+/* staff mark next to a name, with a small label on hover/focus */
+.pp-name { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.staff-mark { position: relative; display: inline-grid; place-items: center; width: 1.05em; height: 1.05em; cursor: default; outline: none; }
+.staff-mark svg { width: 100%; height: 100%; filter: drop-shadow(0 2px 6px rgba(0,0,0,.35)); }
+.staff-mark.owner { color: #f2c75c; }
+.staff-mark.mod { color: #7fb7ff; }
+.staff-mark::after { content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translate(-50%, 4px); white-space: nowrap;
+  font: 700 .72rem/1 var(--font-body, inherit); letter-spacing: .04em; padding: 6px 9px; border-radius: 8px; background: var(--pop-bg); color: var(--ink);
+  border: 1px solid var(--bd); opacity: 0; pointer-events: none; transition: opacity .15s, transform .15s; }
+.staff-mark:hover::after, .staff-mark:focus-visible::after { opacity: 1; transform: translate(-50%, 0); }
+/* achievements box */
+.badge-box { margin: 12px 0 0; display: grid; gap: 8px; }
+.badge-box-head { display: flex; align-items: baseline; gap: 8px; font-family: var(--font-head); }
+.badge-box .badge-row { margin: 0; }
+.badge-box .link-btn { justify-self: start; }
+
+/* Playing page: flex column children must be allowed to shrink, or the game tabs stretch the page sideways */
+.playing-page > *, .now-playing, .np-head, .np-tabs { min-width: 0; max-width: 100%; }
+@media (max-width: 480px) {
+  .np-card { grid-template-columns: 76px 1fr; gap: 12px; padding: 12px; }
+  .np-actions .btn { flex: 1 1 auto; justify-content: center; }
+  .np-stats { font-size: .82rem; }
+}

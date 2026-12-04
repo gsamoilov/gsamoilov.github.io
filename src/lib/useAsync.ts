@@ -26,8 +26,8 @@ export const formatPlaytime = (min: number) => {
   return h < 10 ? `${h.toFixed(1)}h` : `${Math.round(h).toLocaleString()}h`;
 };
 
-export const formatCount = (n: number) =>
-  n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M` : n >= 1e4 ? `${Math.round(n / 1e3)}k` : n.toLocaleString();
+export const formatCount = (n: number | null | undefined): string =>
+  n === null || n === undefined || !Number.isFinite(n) ? '—' : n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M` : n >= 1e4 ? `${Math.round(n / 1e3)}k` : n.toLocaleString();
 
 export const timeAgo = (unixSeconds: number) => {
   const d = Date.now() / 1000 - unixSeconds;
