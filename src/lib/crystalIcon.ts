@@ -23,26 +23,30 @@ const sakuraPath = () => {
   }
   return d + 'Z';
 };
-/** A swirl (spiral band, thin at the centre, thick at the tail) as an outline in unit coords; y up. */
-export function swirlOutline(steps = 60): [number, number][] {
-  const max = Math.PI * 2.6, out: [number, number][] = [], inn: [number, number][] = [];
-  for (let i = 0; i <= steps; i++) {
-    const th = (i / steps) * max, k = th / max;
-    const r = 0.1 + 0.78 * k, wd = 0.04 + 0.2 * k, a = th + Math.PI * 0.35;
-    out.push([Math.cos(a) * (r + wd / 2), Math.sin(a) * (r + wd / 2)]);
-    inn.push([Math.cos(a) * Math.max(0, r - wd / 2), Math.sin(a) * Math.max(0, r - wd / 2)]);
-  }
-  return [...out, ...inn.reverse()];
-}
-const swirlPath = () => swirlOutline().map(([x, y], i) => `${i ? 'L' : 'M'}${(32 + x * 28).toFixed(1)},${(32 - y * 28).toFixed(1)}`).join('') + 'Z';
+/** Path commands on the 64×64 icon grid, shared by the SVG icons and the 3D save point. */
+export type Cmd = ['M' | 'L', number, number] | ['Q', number, number, number, number];
+const mirror = (cmds: Cmd[]): Cmd[] => cmds.map((c) => (c[0] === 'Q' ? ['Q', 64 - c[1], c[2], 64 - c[3], c[4]] : [c[0], 64 - c[1], c[2]]) as Cmd);
+const wingUp: Cmd[] = [['M', 24, 31], ['Q', 14, 19, 5, 24], ['Q', 10, 34, 24, 35]];
+const wingDown: Cmd[] = [['M', 24, 38], ['Q', 12, 38, 8, 47], ['Q', 18, 48, 25, 42]];
+const prong: Cmd[] = [['M', 27.5, 20], ['Q', 22, 12, 24, 6], ['Q', 27, 13, 30.5, 19]];
+/** The Undercity save point: a simplified glowing bug emblem (wings, crown of prongs, a striped body, a tail). */
+export const EMBLEM = {
+  parts: [wingUp, wingDown, mirror(wingUp), mirror(wingDown), prong, mirror(prong),
+    [['M', 30.5, 19], ['L', 32, 4], ['L', 33.5, 19]], [['M', 28, 45], ['Q', 32, 51, 32, 60], ['Q', 32, 51, 36, 45]]] as Cmd[][],
+  body: { cx: 32, cy: 35, rx: 8.5, ry: 12 },
+  head: { cx: 32, cy: 21, r: 3.6 },
+  stripes: [31, 38.5],
+};
+const cmdPath = (cmds: Cmd[]) => cmds.map((c) => c.join(' ')).join(' ') + 'Z';
+const emblemPath = () => EMBLEM.parts.map(cmdPath).join('') + ell(EMBLEM.head.cx, EMBLEM.head.cy, EMBLEM.head.r, EMBLEM.head.r)
+  + ell(EMBLEM.body.cx, EMBLEM.body.cy, EMBLEM.body.rx, EMBLEM.body.ry);
 /** Shapes that need curves: SVG path data. */
 const PATHS: Partial<Record<CrystalShape, string>> = {
   omega: 'M19.1,45.5A21,21 0 1,1 44.9,45.5L40.6,40A14,14 0 1,0 23.4,40ZM8,52H25V45.5H8ZM39,52H56V45.5H39Z',
   ring: 'M48.4,13.6A24,24 0 1,0 55.6,36.2L46.8,34.5A15,15 0 1,1 42.3,20.7Z',
   cluster: 'M28,60L25,22L32,5L39,22L36,60ZM17,60L9,34L13,24L22,32L26,60ZM47,60L42,32L51,24L55,34L47,60Z',
-  bulb: 'M26,59H38V50H26ZM26,48C26,40 14,37 14,25A18,18 0 1,1 50,25C50,37 38,40 38,48Z',
   leaf: 'M32,62L32,55C14,50 10,34 16,22C20,12 28,6 32,2C36,6 44,12 48,22C54,34 50,50 32,55Z',
-  paw: ell(32, 42, 14, 11) + ell(14, 26, 6, 7.5) + ell(25, 15, 6.5, 8) + ell(39, 15, 6.5, 8) + ell(50, 26, 6, 7.5),
+  pillar: 'M14,60H50V53H43V15L38,8L34,14L29,9L21,16V53H14Z',
 };
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 
@@ -63,14 +67,21 @@ export function crystalSvg(t: Theme, opts: { glow?: boolean } = {}): string {
   const c = t.crystal;
   const glowDefs = opts.glow ? `<defs><radialGradient id="g"><stop offset="0" stop-color="${hex(c.light)}" stop-opacity=".5"/><stop offset="1" stop-color="${hex(c.light)}" stop-opacity="0"/></radialGradient></defs><circle cx="32" cy="32" r="31" fill="url(#g)"/>` : '';
   if (c.shape === 'cube') return cubeSvg(t, glowDefs);
-  if (c.shape === 'sakura' || c.shape === 'swirl' || PATHS[c.shape]) {
+  if (c.shape === 'bulb') return bulbSvg(t, glowDefs);
+  if (c.shape === 'emblem') {
+    // white line-glow emblem with dark stripes across the body
+    const bg = '#0a1120', e = hex(c.edge);
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${glowDefs}<path d="${emblemPath()}" fill="${hex(c.body)}" stroke="${e}" stroke-width="1" stroke-linejoin="round"/>`
+      + EMBLEM.stripes.map((y) => `<path d="M25.5,${y}H38.5" stroke="${bg}" stroke-width="1.8" stroke-linecap="round"/>`).join('') + '</svg>';
+  }
+  if (c.shape === 'sakura' || PATHS[c.shape]) {
     // curved shapes: path outline, a soft highlight clipped to the shape, the core in the middle
-    const d = c.shape === 'sakura' ? sakuraPath() : c.shape === 'swirl' ? swirlPath() : PATHS[c.shape]!;
+    const d = c.shape === 'sakura' ? sakuraPath() : PATHS[c.shape]!;
     const id = `s${c.shape}`;
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${glowDefs}<defs><clipPath id="${id}"><path d="${d}"/></clipPath></defs>`
       + `<path d="${d}" fill="${c.wire ? 'none' : hex(c.body)}" fill-rule="nonzero" stroke="${hex(c.edge)}" stroke-width="1.5" stroke-linejoin="round"/>`
       + `<ellipse cx="24" cy="18" rx="16" ry="10" fill="#fff" fill-opacity=".2" clip-path="url(#${id})"/>`
-      + (c.shape === 'bulb' ? `<circle cx="32" cy="27" r="5" fill="${c.core}"/>` : c.shape === 'ring' || c.shape === 'swirl' ? '' : `<polygon points="32,24 35,32 32,40 29,32" fill="${c.core}"/>`)
+      + (c.shape === 'ring' ? '' : `<polygon points="32,24 35,32 32,40 29,32" fill="${c.core}"/>`)
       + '</svg>';
   }
   const pts = OUTLINES[c.shape] ?? OUTLINES.octa!;
@@ -108,4 +119,15 @@ export function setFavicon(t: Theme) {
     document.querySelectorAll<HTMLLinkElement>('link[rel="icon"][type="image/png"]').forEach((l) => (l.href = png));
   };
   img.src = url;
+}
+
+/** A round, tilted light bulb: big glowing globe, white rim, a curly filament, a purple screw base. */
+function bulbSvg(t: Theme, glowDefs: string) {
+  const c = t.crystal;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${glowDefs}<g transform="rotate(-28 32 32)">`
+    + '<path d="M25,46H39V56Q32,60 25,56Z" fill="#7a4fc4" stroke="#b79cff" stroke-width="1"/><path d="M25,50H39M25,53H39" stroke="#b79cff" stroke-width="1.2"/>'
+    + `<circle cx="32" cy="27" r="20" fill="${hex(c.body)}" stroke="#fff" stroke-width="2.5"/>`
+    + `<circle cx="32" cy="29" r="12" fill="${c.core}" fill-opacity=".8"/>`
+    + '<path d="M28,46V36Q24,30 28,28Q32,26 31,31Q30,35 34,33Q38,30 34,28Q31,27 36,36V46" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>'
+    + '<ellipse cx="24" cy="18" rx="5" ry="3.5" fill="#fff" fill-opacity=".9"/></g></svg>';
 }

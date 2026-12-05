@@ -4,21 +4,21 @@
   "description": "Your save point for every game: wiki, missed achievements, notes and patch notes for PC, PlayStation and Xbox.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#141a35",
-  "theme_color": "#141a35",
+  "background_color": "#17283a",
+  "theme_color": "#17283a",
   "icons": [
     {
-      "src": "/images/touch/catnap-192.png",
+      "src": "/images/touch/realm-192.png",
       "sizes": "192x192",
       "type": "image/png"
     },
     {
-      "src": "/images/touch/catnap-512.png",
+      "src": "/images/touch/realm-512.png",
       "sizes": "512x512",
       "type": "image/png"
     },
     {
-      "src": "/images/touch/catnap-maskable.png",
+      "src": "/images/touch/realm-maskable.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

@@ -161,8 +161,8 @@ change (applyTheme). Snack badge now comes from the Alien Sea leviathan. Neon Co
 ## Dec 5 round 3: one save point per theme
 Every theme's save point is a different shape (CrystalShape in theme.ts; 3D in src/three/saveCrystal.ts, 2D icon
 paths in src/lib/crystalIcon.ts): crimson octa, aliensea cluster, void geode, autumn leaf, cyberpunk cube, anime
-sakura, manga diamond (sketch look), underground star, ragnarok omega, hollow swirl (spins slowly), neoncoast ring (spins like a
-loading spinner), lightbulb bulb, catnap paw, terminal dodeca. The 'axe' shape is gone.
+sakura, manga diamond (sketch look), underground star, ragnarok omega, hollow emblem, neoncoast ring (spins like a
+loading spinner), lightbulb bulb, realm pillar, terminal dodeca. The 'axe' shape is gone.
 Ragnarök is a snowy frost forest again (norse.ts) with draugr, runestones and the axe throw.
 Alien Sea (subsea.ts) is now bright shallows: sand, brain/table/tube coral, glowing fans, gently swaying seagrass
 (no cursor physics), schools of yellow big-eyed fish; no leviathan. Snack badge: put the cursor in the big round
@@ -170,6 +170,18 @@ fish's mouth while it gulps.
 New theme Lightbulb (phosphor.ts): a blue night world, a distant tower, glowing phosphor plants and specks; save
 point is a lightbulb. Migration 19 allows it as a page theme; hub.ts THEMES lists it.
 Per-theme touch icons regenerated for all 14 themes (public/images/touch, public/manifests).
+
+## Dec 5 round 4
+- Display names changed (ids unchanged): hollow → Undercity, neoncoast → Afterglow, lightbulb → Phosphor.
+- Undercity save point: a simplified glowing bug emblem ('emblem'; outline data EMBLEM in crystalIcon.ts is
+  shared by the 3D and 2D versions). Replaces the swirl/bench.
+- Phosphor: pixel-art blue wasteland (drawn at 1/4 resolution, scaled up with hard pixels), tall rim-lit tower
+  between the headline and the save point; round tilted bulb with a purple base (vertex colours) and a
+  torus-knot filament as its core.
+- /go: the cat room (catnap.ts) is gone. New hub-only theme Sunlit Realm (id 'realm', realm.ts): golden-hour
+  meadows, snowy mountains, floating islands, broken pillars and rubble, grass that parts round the cursor,
+  golden motes, birds. Save point 'pillar'. Migration 20 moves link_hub from catnap → realm; RENAMED maps
+  catnap/lofi → realm.
 
 ## Local dev notes
 - Deno isn't preinstalled in fresh cloud sessions: `curl -fsSL https://deno.land/install.sh | sh -s -- -y`, then

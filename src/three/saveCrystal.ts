@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { createStage, type Stage } from './stage';
 import { debugState } from '../lib/debug';
 import type { CrystalLook, ShardShape } from '../lib/theme';
-import { swirlOutline } from '../lib/crystalIcon';
+import { EMBLEM, type Cmd } from '../lib/crystalIcon';
 
 export interface CrystalControls {
   stage: Stage;
@@ -74,10 +74,38 @@ export function crystalGeometry(shape: CrystalLook['shape']): THREE.BufferGeomet
     };
     return extrude([band, foot(-1.25, -0.42), foot(0.42, 1.25)], 0.26, 0.08);
   }
-  if (shape === 'swirl') {
-    // a simple swirl, spun slowly like a saving icon
-    const sw = new THREE.Shape(swirlOutline().map(([x, y]) => new THREE.Vector2(x * 1.25, y * 1.25)));
-    return extrude(sw, 0.14, 0.04);
+  if (shape === 'emblem') {
+    // the Undercity emblem, built from the same outline as its icon (64-grid → about ±1.45)
+    const X = (x: number) => (x - 32) / 21, Y = (y: number) => (32 - y) / 21;
+    const shapes = EMBLEM.parts.map((cmds: Cmd[]) => {
+      const sh = new THREE.Shape();
+      for (const c of cmds) {
+        if (c[0] === 'M') sh.moveTo(X(c[1]), Y(c[2]));
+        else if (c[0] === 'L') sh.lineTo(X(c[1]), Y(c[2]));
+        else sh.quadraticCurveTo(X(c[1]), Y(c[2]), X(c[3]!), Y(c[4]!));
+      }
+      sh.closePath();
+      return sh;
+    });
+    const { body: b, head: hd } = EMBLEM;
+    const body = new THREE.Shape();
+    body.absellipse(X(b.cx), Y(b.cy), b.rx / 21, b.ry / 21, 0, Math.PI * 2, false, 0);
+    for (const y of EMBLEM.stripes) {
+      const slit = new THREE.Path();
+      slit.absellipse(X(b.cx), Y(y), 6.6 / 21, 0.9 / 21, 0, Math.PI * 2, true, 0);
+      body.holes.push(slit);
+    }
+    const head = new THREE.Shape();
+    head.absarc(X(hd.cx), Y(hd.cy), hd.r / 21, 0, Math.PI * 2, false);
+    // the body sits a touch in front so it reads as the centre piece
+    const parts = new THREE.ExtrudeGeometry(shapes, { depth: 0.12, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.03, bevelSegments: 2, curveSegments: 10 });
+    const front = new THREE.ExtrudeGeometry([body, head], { depth: 0.2, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.04, bevelSegments: 2, curveSegments: 16 });
+    front.translate(0, 0, -0.04); // the body stands a touch proud of the wings
+    const g = mergeGeometries([parts.toNonIndexed(), front.toNonIndexed()])!;
+    g.computeBoundingBox();
+    const bb = g.boundingBox!;
+    g.translate(-(bb.min.x + bb.max.x) / 2, -(bb.min.y + bb.max.y) / 2, -(bb.min.z + bb.max.z) / 2);
+    return g;
   }
   if (shape === 'ring') {
     // a loading spinner: an open ring (spins round its own centre)
@@ -95,10 +123,22 @@ export function crystalGeometry(shape: CrystalLook['shape']): THREE.BufferGeomet
     return mergeGeometries([one(0.34, 2.4, 0, 0, -0.5), one(0.24, 1.6, 0.3, 0.55, -0.6), one(0.22, 1.5, -0.35, -0.5, -0.6), one(0.18, 1.1, 0.6, -0.15, -0.7), one(0.17, 1.0, -0.5, 0.25, -0.75)])!;
   }
   if (shape === 'bulb') {
-    // a light bulb: glass globe, neck and a ridged screw base
-    const pts: [number, number][] = [[0, -1.75], [0.2, -1.72], [0.3, -1.6], [0.36, -1.5], [0.3, -1.4], [0.36, -1.3], [0.3, -1.2], [0.36, -1.1], [0.34, -0.95],
-      [0.42, -0.75], [0.62, -0.35], [0.88, 0.1], [0.98, 0.5], [0.92, 0.9], [0.68, 1.22], [0.36, 1.38], [0, 1.42]];
-    return new THREE.LatheGeometry(pts.map(([a, b]) => new THREE.Vector2(a, b)), 14);
+    // a round light bulb, tilted: big globe, short neck, ridged screw base
+    const pts: [number, number][] = [[0, -1.72], [0.2, -1.7], [0.32, -1.6], [0.4, -1.52], [0.34, -1.44], [0.4, -1.36], [0.34, -1.28], [0.4, -1.2], [0.42, -1.08],
+      [0.48, -0.95]];
+    for (let i = 0; i <= 14; i++) {
+      // globe: circle of radius 1.05 around (0, 0.1), from just above the neck to the top
+      const a = -Math.PI / 2 + 0.47 + (i / 14) * (Math.PI - 0.47);
+      pts.push([Math.max(0, Math.cos(a) * 1.05), 0.1 + Math.sin(a) * 1.05]);
+    }
+    const g = new THREE.LatheGeometry(pts.map(([a, b]) => new THREE.Vector2(a, b)), 16);
+    // its own colours: a warm glowing globe and a purple screw base (the material is white for this shape)
+    const pos = g.attributes.position, col = new Float32Array(pos.count * 3);
+    const glass = new THREE.Color(0xffe27a), metal = new THREE.Color(0x8a5ad0);
+    for (let i = 0; i < pos.count; i++) (pos.getY(i) < -0.92 ? metal : glass).toArray(col, i * 3);
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.rotateZ(-0.45);
+    return g;
   }
   if (shape === 'leaf') {
     const l = new THREE.Shape();
@@ -132,15 +172,17 @@ export function crystalGeometry(shape: CrystalLook['shape']): THREE.BufferGeomet
     return new THREE.LatheGeometry([[0, -1.45], [1.1, 0.15], [1.12, 0.25], [0.7, 0.72], [0, 0.72]].map(([a, b]) => new THREE.Vector2(a, b)), 8);
   }
   if (shape === 'dodeca') return new THREE.DodecahedronGeometry(1.25, 0);
-  if (shape === 'paw') {
-    const pad = new THREE.Shape();
-    pad.absellipse(0, -0.55, 0.78, 0.62, 0, Math.PI * 2, false, 0);
-    const toes = [[-0.95, 0.25, 0.3, 0.38], [-0.38, 0.78, 0.32, 0.4], [0.38, 0.78, 0.32, 0.4], [0.95, 0.25, 0.3, 0.38]].map(([x, y, rx, ry]) => {
-      const t = new THREE.Shape();
-      t.absellipse(x, y, rx, ry, 0, Math.PI * 2, false, 0);
-      return t;
-    });
-    return extrude([pad, ...toes], 0.24, 0.1);
+  if (shape === 'pillar') {
+    // a broken stone column: square plinth, round shaft, a jagged snapped-off top, leaning a little
+    const g = new THREE.LatheGeometry([[0, -1.45], [0.9, -1.45], [0.9, -1.2], [0.62, -1.1], [0.55, -0.95], [0.5, 1.15], [0, 0.85]].map(([a, b]) => new THREE.Vector2(a, b)), 12);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const y = p.getY(i), x = p.getX(i), z = p.getZ(i);
+      if (y > 1.1) p.setY(i, 1.15 - 0.45 * Math.abs(Math.sin(Math.atan2(z, x) * 2.5 + 1)));
+    }
+    g.computeVertexNormals();
+    g.rotateZ(0.12);
+    return g;
   }
   if (shape === 'geode') {
     const g = new THREE.IcosahedronGeometry(1.15, 0);
@@ -210,7 +252,7 @@ export function mountSaveCrystal(el: HTMLElement, onTap: () => void, look: Cryst
       look.sketch
         ? new THREE.MeshToonMaterial({ color: look.body, gradientMap: toonRamp(), map: hatchTexture(), polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 })
         : new THREE.MeshPhysicalMaterial({
-          color: look.body, emissive: look.emissive, roughness: 0.08, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.05,
+          color: geo.attributes.color ? 0xffffff : look.body, vertexColors: !!geo.attributes.color, emissive: look.emissive, roughness: 0.08, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.05,
           flatShading: true, transparent: true, opacity: look.opacity,
         }),
     );
@@ -247,10 +289,11 @@ export function mountSaveCrystal(el: HTMLElement, onTap: () => void, look: Cryst
     boil();
 
     const coreMat = new THREE.MeshBasicMaterial({ color: coreColor.clone(), transparent: !!look.wire, opacity: look.wire ? 0.8 : 1, wireframe: !!look.wire });
-    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), coreMat);
-    core.scale.y = look.shape === 'icicle' ? 2 : 1.5;
+    // the bulb's core is a curly filament; everything else has a little diamond
+    const core = new THREE.Mesh(look.shape === 'bulb' ? new THREE.TorusKnotGeometry(0.24, 0.035, 64, 6, 2, 5) : new THREE.OctahedronGeometry(0.32, 0), coreMat);
+    core.scale.y = look.shape === 'icicle' ? 2 : look.shape === 'bulb' ? 1 : 1.5;
     s.root.add(core);
-    core.visible = look.shape !== 'swirl'; // the swirl's own centre is the focus
+    core.visible = look.shape !== 'emblem'; // the emblem's body is its own centre
     const glow = new THREE.PointLight(look.light, 6, 5);
     s.root.add(glow);
 
@@ -299,10 +342,6 @@ export function mountSaveCrystal(el: HTMLElement, onTap: () => void, look: Cryst
         const speed = active ? 4.5 : 2.6;
         const pulse = Math.sin(t * speed) * (active ? 0.14 : 0.07);
         flash = Math.max(0, flash - dt * 2.5);
-        if (look.shape === 'swirl') {
-          gem.rotation.z = -t * 1.2;
-          edges.rotation.z = gem.rotation.z;
-        }
         if (look.shape === 'ring') {
           gem.rotation.z = -t * 2.4; // like a loading spinner
           edges.rotation.z = gem.rotation.z;

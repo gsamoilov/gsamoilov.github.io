@@ -1,8 +1,8 @@
 /** Themes: colours (themes.css), the save point's look, the D20, and the animated background. */
 import { useEffect, useState } from 'preact/hooks';
 
-export type BackdropKind = 'embers' | 'space' | 'rain' | 'autumn' | 'cyberpunk' | 'anime' | 'manga' | 'catnap' | 'ruins' | 'norse' | 'hollow' | 'coast' | 'subsea' | 'phosphor';
-export type CrystalShape = 'octa' | 'hex' | 'geode' | 'icicle' | 'cube' | 'star' | 'omega' | 'swirl' | 'ring' | 'cluster' | 'bulb' | 'leaf' | 'sakura' | 'diamond' | 'dodeca' | 'paw';
+export type BackdropKind = 'embers' | 'space' | 'rain' | 'autumn' | 'cyberpunk' | 'anime' | 'manga' | 'realm' | 'ruins' | 'norse' | 'hollow' | 'coast' | 'subsea' | 'phosphor';
+export type CrystalShape = 'octa' | 'hex' | 'geode' | 'icicle' | 'cube' | 'star' | 'omega' | 'emblem' | 'ring' | 'cluster' | 'bulb' | 'leaf' | 'sakura' | 'diamond' | 'dodeca' | 'paw' | 'pillar';
 export type ShardShape = 'octa' | 'sphere' | 'tetra' | 'cube';
 
 export interface CrystalLook {
@@ -89,28 +89,28 @@ export const THEMES: Theme[] = [
     backdrop: { kind: 'norse', colors: ['#c4161c', '#7fd3ff'] },
   },
   {
-    id: 'hollow', name: 'Hollow', blurb: 'A rainy underground city. Lanterns, glowing bugs, a bench', swatch: ['#060a16', '#9ad7ff', '#e6ecf5'], metaColor: '#060a16',
-    crystal: { shape: 'swirl', shards: 'sphere', body: 0xe6ecf5, emissive: 0x1a2640, core: '#9ad7ff', edge: 0xffffff, light: 0x9ad7ff, opacity: 0.85 },
+    id: 'hollow', name: 'Undercity', blurb: 'A rainy city deep underground. Lanterns, glowing bugs, a bench', swatch: ['#060a16', '#9ad7ff', '#e6ecf5'], metaColor: '#060a16',
+    crystal: { shape: 'emblem', shards: 'sphere', body: 0xf4f8ff, emissive: 0x3a4a66, core: '#9ad7ff', edge: 0xffffff, light: 0x9ad7ff, opacity: 0.85 },
     die: { body: 0x101c31, edge: 0xe6ecf5, num: '#e6ecf5' },
     backdrop: { kind: 'hollow', colors: ['#9ad7ff', '#eef4ff'] },
   },
   {
-    id: 'neoncoast', name: 'Neon Coast', blurb: 'Sunset beach city. Palms, a coast road, six stars', swatch: ['#2a0f4a', '#ff8a3d', '#ff4f9a'], metaColor: '#2a0f4a',
+    id: 'neoncoast', name: 'Afterglow', blurb: 'Sunset beach city. Palms, a coast road, six stars', swatch: ['#2a0f4a', '#ff8a3d', '#ff4f9a'], metaColor: '#2a0f4a',
     crystal: { shape: 'ring', shards: 'octa', body: 0xff4f9a, emissive: 0x40102a, core: '#ffd08a', edge: 0x3fe0d0, light: 0xff7a59, opacity: 0.9 },
     die: { body: 0x2a0f4a, edge: 0xff4f9a, num: '#ffd08a' },
     backdrop: { kind: 'coast', colors: ['#ff4f9a', '#ff8a3d', '#3fe0d0'] },
   },
   {
-    id: 'lightbulb', name: 'Lightbulb', blurb: 'A blue world at night. Glowing phosphor, a tower, one warm light', swatch: ['#071233', '#3a7bff', '#ffd77a'], metaColor: '#071233',
-    crystal: { shape: 'bulb', shards: 'sphere', body: 0xffe9a8, emissive: 0x8a6418, core: '#ffd77a', edge: 0xfff8e6, light: 0xffd77a, opacity: 0.8 },
+    id: 'lightbulb', name: 'Phosphor', blurb: 'A pixel wasteland at night. Blue phosphor, a far tower, one warm light', swatch: ['#071233', '#3a7bff', '#ffd77a'], metaColor: '#071233',
+    crystal: { shape: 'bulb', shards: 'sphere', body: 0xffe27a, emissive: 0x8a6812, core: '#fffbe8', edge: 0xffffff, light: 0xffd77a, opacity: 0.88 },
     die: { body: 0x0e1f4d, edge: 0x6fa8ff, num: '#ffd77a' },
     backdrop: { kind: 'phosphor', colors: ['#5fe1ff', '#3a7bff', '#ffd77a'] },
   },
   {
-    id: 'catnap', name: 'Catnap', blurb: 'A cosy cat room at night. Cats, yarn, paw prints', swatch: ['#141a35', '#7a5aa6', '#f4a261'], metaColor: '#141a35', hubOnly: true,
-    crystal: { shape: 'paw', shards: 'sphere', body: 0xf4a261, emissive: 0x3a1a00, core: '#fbe9d0', edge: 0xfbe9d0, light: 0xf4a261, opacity: 0.92 },
-    die: { body: 0x2a2150, edge: 0xf4a261, num: '#fbe9d0' },
-    backdrop: { kind: 'catnap', colors: ['#f4a261', '#7a5aa6'] },
+    id: 'realm', name: 'Sunlit Realm', blurb: 'Golden meadows under a big sky. Old broken pillars, drifting light', swatch: ['#17283a', '#e8b04a', '#7fc77a'], metaColor: '#17283a', hubOnly: true,
+    crystal: { shape: 'pillar', shards: 'octa', body: 0xf3d48a, emissive: 0x4a3008, core: '#fff3c4', edge: 0xfff6dc, light: 0xffc85a, opacity: 0.9 },
+    die: { body: 0x2a3a2a, edge: 0xe8b04a, num: '#fff3c4' },
+    backdrop: { kind: 'realm', colors: ['#ffd27a', '#7fc77a', '#e8b04a'] },
   },
   {
     id: 'terminal', name: 'Terminal', blurb: 'Green on black. Code rain, hidden messages', swatch: ['#020a04', '#1fcf5f', '#47ff86'], metaColor: '#020a04',
@@ -122,7 +122,7 @@ export const THEMES: Theme[] = [
 
 const KEY = 'samoilov:theme';
 /** Retired themes and the ones that replaced them (saved choices keep working). */
-export const RENAMED: Record<string, string> = { abyss: 'aliensea', frost: 'ragnarok', synthwave: 'neoncoast', lofi: 'catnap' };
+export const RENAMED: Record<string, string> = { abyss: 'aliensea', frost: 'ragnarok', synthwave: 'neoncoast', lofi: 'realm', catnap: 'realm' };
 export const themeById = (id: string | null) => THEMES.find((t) => t.id === (id && RENAMED[id] ? RENAMED[id] : id)) ?? THEMES[0];
 
 let current = themeById(typeof localStorage !== 'undefined' ? localStorage.getItem(KEY) : null);
