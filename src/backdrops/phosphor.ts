@@ -1,7 +1,7 @@
 /**
  * Phosphor (theme id 'lightbulb'): a pixel-art wasteland at night, all in blues (the only warm light is the save
  * point's bulb). Drawn at low resolution and scaled up with hard pixels.
- * - a starry deep-blue sky; a very tall dark tower in the distance, in clear view, with lit windows and a beacon
+ * - a starry deep-blue sky; the tower: a plain column rising forever, fading into the sky
  * - layered mesas and cliffs, a cracked rocky plain with scattered boulders
  * - clumps of glowing blue phosphor on the ground and cliffs: they pulse, and flare up when the cursor passes
  * - square phosphor specks float up; near the cursor they drift towards it
@@ -57,34 +57,24 @@ export default function phosphor(colors: string[]): Effect {
       g.fillStyle = bands[i];
       for (let x = 0; x < W; x += 2) g.fillRect(x, y, 1, 1);
     }
-    // the tower: tall and slim, in the open (between the headline and the save point on wide screens)
-    tower = { x: Math.round(W * (w > h ? 0.575 : 0.82)), top: Math.round(H * 0.06), base: ground() - Math.round(H * 0.12) };
+    // the tower: a plain column that goes up forever, dark at the foot and fading into the sky as it rises
+    tower = { x: Math.round(W * (w > h ? 0.575 : 0.82)), top: 0, base: ground() - Math.round(H * 0.12) };
     const tw = Math.max(6, Math.round(W * 0.018));
     mesas(g, ground() - Math.round(H * 0.14), Math.round(H * 0.14), '#0f2259', '#1d3a85', 1.3);
-    for (let y = tower.top; y < tower.base + 4; y++) {
-      const k = (y - tower.top) / (tower.base - tower.top);
-      const half = Math.round(tw * (0.45 + k * 0.55));
-      g.fillStyle = '#050a1e';
-      g.fillRect(tower.x - half, y, half * 2, 1);
-      g.fillStyle = '#2d5bb8'; // rim light on both edges, so it stands out from the sky
-      g.fillRect(tower.x - half, y, 1, 1);
-      g.fillStyle = '#1a3577';
-      g.fillRect(tower.x + half - 1, y, 1, 1);
+    const steps = 10;
+    for (let y = 0; y < tower.base + 4; y++) {
+      const k = y / tower.base; // 0 at the top … 1 at the foot
+      const band = Math.min(steps - 1, Math.floor(k * steps));
+      // checker-dither the boundary rows between bands
+      const next = Math.min(steps - 1, Math.floor((k + 2 / tower.base) * steps));
+      const half = Math.round(tw * 0.5) + (y > tower.base - 3 ? 1 : 0);
+      for (let x = -half; x < half; x++) {
+        const b = next !== band && (x + y) % 2 === 0 ? next : band;
+        const a = 0.12 + (b / (steps - 1)) * 0.88; // opacity grows towards the ground
+        g.fillStyle = `rgba(4,8,26,${a.toFixed(2)})`;
+        g.fillRect(tower.x + x, y, 1, 1);
+      }
     }
-    // segment rings and a crown
-    g.fillStyle = '#2d5bb8';
-    for (let y = tower.top + 14; y < tower.base; y += 16) {
-      const half = Math.round(tw * (0.45 + ((y - tower.top) / (tower.base - tower.top)) * 0.55));
-      g.fillRect(tower.x - half - 1, y, half * 2 + 2, 1);
-    }
-    g.fillStyle = '#050a1e';
-    g.fillRect(tower.x - tw, tower.top - 2, tw * 2, 3);
-    g.fillRect(tower.x - 1, tower.top - 7, 2, 5);
-    g.fillStyle = '#2d5bb8';
-    g.fillRect(tower.x - tw, tower.top - 2, tw * 2, 1);
-    // a few lit windows
-    g.fillStyle = '#8fd8ff';
-    for (let y = tower.top + 8; y < tower.base - 6; y += 7) if ((y * 7) % 5 !== 0) g.fillRect(tower.x + ((y * 13) % 5) - 2, y, 1, 2);
     // nearer cliffs and the plain
     mesas(g, ground() - Math.round(H * 0.04), Math.round(H * 0.08), '#0b1a4a', '#18307a', 4.1);
     g.fillStyle = '#0c1a46';
@@ -153,21 +143,6 @@ export default function phosphor(colors: string[]): Effect {
         c.fillStyle = a > 0.6 ? '#ffffff' : '#7f9bd6';
         c.fillRect(s.x, s.y, 1, 1);
       }
-      // the tower's beacon: a pulsing square glow with a short cross flare
-      const pulse = 0.6 + Math.sin(t * 1.2) * 0.4;
-      c.globalAlpha = 0.25 * pulse;
-      c.fillStyle = cyan;
-      c.fillRect(tower.x - 5, tower.top - 12, 10, 10);
-      c.globalAlpha = 0.6 * pulse;
-      c.fillRect(tower.x - 3, tower.top - 10, 6, 6);
-      c.globalAlpha = 1;
-      c.fillStyle = '#e8fbff';
-      c.fillRect(tower.x - 1, tower.top - 8, 2, 2);
-      c.globalAlpha = 0.5 * pulse;
-      c.fillRect(tower.x - 9, tower.top - 7, 18, 1);
-      c.fillRect(tower.x, tower.top - 16, 1, 18);
-      c.globalAlpha = 1;
-
       for (const wv of waves) wv.r += 1.6;
       for (let i = waves.length - 1; i >= 0; i--) if (waves[i].r > Math.max(W, H)) waves.splice(i, 1);
 
