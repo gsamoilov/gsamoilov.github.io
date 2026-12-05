@@ -1,7 +1,7 @@
 /** Themes: colours (themes.css), the save point's look, the D20, and the animated background. */
 import { useEffect, useState } from 'preact/hooks';
 
-export type BackdropKind = 'embers' | 'abyss' | 'space' | 'winter' | 'rain' | 'synthwave' | 'autumn' | 'cyberpunk' | 'anime' | 'manga' | 'catnap' | 'ruins';
+export type BackdropKind = 'embers' | 'abyss' | 'space' | 'winter' | 'rain' | 'synthwave' | 'autumn' | 'cyberpunk' | 'anime' | 'manga' | 'catnap' | 'ruins' | 'norse' | 'hollow' | 'coast';
 export type CrystalShape = 'octa' | 'hex' | 'geode' | 'icicle' | 'cube' | 'star';
 export type ShardShape = 'octa' | 'sphere' | 'tetra' | 'cube';
 
@@ -93,6 +93,24 @@ export const THEMES: Theme[] = [
     crystal: { shape: 'star', shards: 'sphere', body: 0xffd84a, emissive: 0x8a6400, core: '#fff7c8', edge: 0xfff3a6, light: 0xffd84a, opacity: 1 },
     die: { body: 0x2f1745, edge: 0xffd84a, num: '#fff3a6' },
     backdrop: { kind: 'ruins', colors: ['#ffd84a', '#5d3383'] },
+  },
+  {
+    id: 'ragnarok', name: 'Ragnarök', blurb: 'The frozen north. A world-serpent, runestones, a frost axe', swatch: ['#0d1116', '#7fd3ff', '#c4161c'], metaColor: '#0d1116',
+    crystal: { shape: 'hex', shards: 'tetra', body: 0x8a96a3, emissive: 0x0c1218, core: '#c4161c', edge: 0x9fdcff, light: 0x7fd3ff, opacity: 0.95 },
+    die: { body: 0x20262c, edge: 0xc4161c, num: '#e8e2d6' },
+    backdrop: { kind: 'norse', colors: ['#c4161c', '#7fd3ff'] },
+  },
+  {
+    id: 'hollow', name: 'Hollow', blurb: 'A rainy underground city. Lanterns, glowing bugs, a bench', swatch: ['#060a16', '#9ad7ff', '#e6ecf5'], metaColor: '#060a16',
+    crystal: { shape: 'geode', shards: 'sphere', body: 0xe6ecf5, emissive: 0x1a2640, core: '#9ad7ff', edge: 0xffffff, light: 0x9ad7ff, opacity: 0.85 },
+    die: { body: 0x101c31, edge: 0xe6ecf5, num: '#e6ecf5' },
+    backdrop: { kind: 'hollow', colors: ['#9ad7ff', '#eef4ff'] },
+  },
+  {
+    id: 'neoncoast', name: 'Neon Coast', blurb: 'Sunset beach city. Palms, a coast road, five stars', swatch: ['#2a0f4a', '#ff8a3d', '#ff4f9a'], metaColor: '#2a0f4a',
+    crystal: { shape: 'octa', shards: 'octa', body: 0xff4f9a, emissive: 0x40102a, core: '#ffd08a', edge: 0x3fe0d0, light: 0xff7a59, opacity: 0.9 },
+    die: { body: 0x2a0f4a, edge: 0xff4f9a, num: '#ffd08a' },
+    backdrop: { kind: 'coast', colors: ['#ff4f9a', '#ff8a3d', '#3fe0d0'] },
   },
   {
     id: 'catnap', name: 'Catnap', blurb: 'A cosy cat room at night. Cats, yarn, paw prints', swatch: ['#141a35', '#7a5aa6', '#f4a261'], metaColor: '#141a35', hubOnly: true,

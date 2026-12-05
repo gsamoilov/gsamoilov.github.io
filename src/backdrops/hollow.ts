@@ -1,0 +1,249 @@
+/**
+ * Hollow: a forgotten underground city in the rain (deep blue, pale white, soul blue).
+ * - layers of tall gothic spires and arches in blue silhouette, rain falling through the shafts of light
+ * - lantern posts with glowing glass globes; little glowing bugs drift around them (and follow the cursor a bit)
+ * - thorny vines curling up from the corners; a small bench on the left with a soft light: a place to rest
+ * - click: pale soul wisps rush in to the spot and burst outwards
+ */
+import { rand, type Effect } from './kit';
+
+export default function hollow(colors: string[]): Effect {
+  const [soul, pale] = colors;
+  let w = 0, h = 0;
+  let city: HTMLCanvasElement | null = null;
+  let rain: { x: number; y: number; l: number; s: number }[] = [];
+  let lamps: { x: number; y: number; seed: number }[] = [];
+  let bugs: { x: number; y: number; vx: number; vy: number; home: number; seed: number }[] = [];
+  let motes: { x: number; y: number; s: number }[] = [];
+  let wisps: { x: number; y: number; tx: number; ty: number; vx: number; vy: number; life: number; phase: 'in' | 'out' }[] = [];
+  const ground = () => h - Math.max(40, h * 0.07);
+
+  const buildCity = () => {
+    city = document.createElement('canvas');
+    city.width = w;
+    city.height = h;
+    const g = city.getContext('2d')!;
+    const bg = g.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, '#060a16');
+    bg.addColorStop(1, '#0d1a2e');
+    g.fillStyle = bg;
+    g.fillRect(0, 0, w, h);
+    // shafts of pale light from high up
+    for (const fx of [0.25, 0.6, 0.85]) {
+      const lg = g.createLinearGradient(w * fx, 0, w * fx + 80, h);
+      lg.addColorStop(0, 'rgba(160,200,240,0.09)');
+      lg.addColorStop(1, 'rgba(160,200,240,0)');
+      g.fillStyle = lg;
+      g.beginPath();
+      g.moveTo(w * fx - 30, 0);
+      g.lineTo(w * fx + 30, 0);
+      g.lineTo(w * fx + 160, h);
+      g.lineTo(w * fx + 40, h);
+      g.closePath();
+      g.fill();
+    }
+    // spires: far (lighter, hazier) to near (darker); pointed roofs, thin windows, arches
+    [['#16263f', 0.35, 0.9], ['#101c31', 0.5, 1.15], ['#0a1222', 0.62, 1.4]].forEach(([c, base, scale]) => {
+      let x = rand(-30, 0);
+      while (x < w + 30) {
+        const bw = rand(26, 60) * (scale as number);
+        const bh = h * (1 - (base as number)) * rand(0.5, 1.1);
+        const top = ground() - bh;
+        g.fillStyle = c as string;
+        g.fillRect(x, top, bw, bh + 5);
+        g.beginPath(); // pointed roof
+        g.moveTo(x - 3, top);
+        g.lineTo(x + bw / 2, top - bw * rand(0.9, 1.8));
+        g.lineTo(x + bw + 3, top);
+        g.fill();
+        g.fillStyle = 'rgba(154,215,255,0.12)'; // tall pale windows
+        for (let wy = top + 14; wy < ground() - 20; wy += 34) {
+          if (Math.random() < 0.6) g.fillRect(x + bw / 2 - 2, wy, 4, 16);
+        }
+        x += bw + rand(4, 30);
+      }
+    });
+    // ground and the bench (left): stone floor, a small bench with a light above it
+    g.fillStyle = '#060b15';
+    g.fillRect(0, ground(), w, h - ground());
+  };
+
+  /** A thorny vine curling up from a corner. */
+  const vine = (ctx: CanvasRenderingContext2D, x0: number, dir: number, t: number) => {
+    ctx.strokeStyle = '#04070e';
+    ctx.lineWidth = 6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    let x = x0, y = h;
+    ctx.moveTo(x, y);
+    const pts: [number, number][] = [];
+    for (let i = 1; i <= 8; i++) {
+      x = x0 + dir * (i * 14 + Math.sin(i * 1.3 + t * 0.4) * 10);
+      y = h - i * h * 0.04;
+      ctx.lineTo(x, y);
+      pts.push([x, y]);
+    }
+    ctx.stroke();
+    ctx.fillStyle = '#04070e';
+    for (const [px, py] of pts) {
+      for (const s of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        ctx.lineTo(px + s * 11, py - 4);
+        ctx.lineTo(px + s * 2, py + 3);
+        ctx.fill();
+      }
+    }
+  };
+
+  const bench = (ctx: CanvasRenderingContext2D, t: number) => {
+    const bx = w * (w > h ? 0.1 : 0.16), by = ground();
+    const s = Math.max(0.8, Math.min(1.3, w / 700));
+    const lg = ctx.createRadialGradient(bx, by - 20 * s, 0, bx, by - 20 * s, 110 * s);
+    lg.addColorStop(0, `rgba(230,240,255,${0.22 + Math.sin(t * 1.2) * 0.04})`);
+    lg.addColorStop(1, 'rgba(230,240,255,0)');
+    ctx.fillStyle = lg;
+    ctx.fillRect(bx - 120 * s, by - 140 * s, 240 * s, 160 * s);
+    ctx.fillStyle = '#c7d3e3';
+    ctx.fillRect(bx - 36 * s, by - 20 * s, 72 * s, 5 * s); // seat
+    ctx.fillRect(bx - 36 * s, by - 38 * s, 72 * s, 4 * s); // back rail
+    ctx.fillStyle = '#8fa0b8';
+    for (const lx of [-30, 26]) ctx.fillRect(bx + lx * s, by - 40 * s, 4 * s, 40 * s); // legs/posts
+    ctx.strokeStyle = '#c7d3e3';
+    ctx.lineWidth = 2 * s;
+    for (const cx of [-14, 0, 14]) {
+      ctx.beginPath(); // curled ironwork on the back
+      ctx.arc(bx + cx * s, by - 29 * s, 4 * s, 0, Math.PI * 1.6);
+      ctx.stroke();
+    }
+  };
+
+  return {
+    resize(nw, nh) {
+      w = nw;
+      h = nh;
+      buildCity();
+      rain = Array.from({ length: Math.min(160, Math.round((w * h) / 8000)) }, () => ({ x: rand(0, w), y: rand(0, h), l: rand(10, 22), s: rand(8, 14) }));
+      const n = Math.max(2, Math.round(w / 420));
+      lamps = Array.from({ length: n }, (_, i) => ({ x: (w * (i + 0.5)) / n + rand(-30, 30), y: ground() - rand(h * 0.18, h * 0.26), seed: rand(0, 10) }));
+      bugs = Array.from({ length: n * 4 }, (_, i) => ({ x: lamps[i % n].x + rand(-30, 30), y: lamps[i % n].y + rand(-30, 30), vx: 0, vy: 0, home: i % n, seed: rand(0, 10) }));
+      motes = Array.from({ length: 40 }, () => ({ x: rand(0, w), y: rand(0, h), s: rand(0.2, 0.5) }));
+    },
+    click(x, y) {
+      for (let i = 0; i < 18; i++) {
+        const a = rand(0, Math.PI * 2), r = rand(80, 160);
+        wisps.push({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, tx: x, ty: y, vx: 0, vy: 0, life: 1, phase: 'in' });
+      }
+    },
+    frame({ ctx, t, mouse: m }) {
+      if (city) ctx.drawImage(city, 0, 0);
+      // rain
+      ctx.strokeStyle = 'rgba(154,200,240,0.32)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (const r of rain) {
+        r.y += r.s;
+        r.x -= r.s * 0.08;
+        if (r.y > ground()) {
+          Object.assign(r, { y: rand(-40, 0), x: rand(0, w + 40) });
+        }
+        ctx.moveTo(r.x, r.y);
+        ctx.lineTo(r.x + r.l * 0.08, r.y - r.l);
+      }
+      ctx.stroke();
+      // pale motes floating up
+      ctx.fillStyle = pale;
+      for (const mo of motes) {
+        mo.y -= mo.s;
+        mo.x += Math.sin(t * 0.7 + mo.y * 0.02) * 0.2;
+        if (mo.y < -5) Object.assign(mo, { y: h + 5, x: rand(0, w) });
+        ctx.globalAlpha = 0.35;
+        ctx.beginPath();
+        ctx.arc(mo.x, mo.y, 1.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      // lantern posts
+      for (const l of lamps) {
+        ctx.fillStyle = '#04070e';
+        ctx.fillRect(l.x - 2, l.y, 4, ground() - l.y);
+        ctx.beginPath();
+        ctx.moveTo(l.x - 10, l.y - 2);
+        ctx.lineTo(l.x, l.y - 18);
+        ctx.lineTo(l.x + 10, l.y - 2);
+        ctx.fill();
+        const glow = 0.55 + Math.sin(t * 2 + l.seed) * 0.08;
+        const lg = ctx.createRadialGradient(l.x, l.y + 10, 0, l.x, l.y + 10, 70);
+        lg.addColorStop(0, `rgba(230,245,255,${glow})`);
+        lg.addColorStop(0.2, `rgba(154,215,255,${glow * 0.4})`);
+        lg.addColorStop(1, 'rgba(154,215,255,0)');
+        ctx.fillStyle = lg;
+        ctx.fillRect(l.x - 70, l.y - 60, 140, 140);
+        ctx.fillStyle = '#eef6ff';
+        ctx.beginPath();
+        ctx.arc(l.x, l.y + 10, 8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // little glowing bugs: loop around their lantern, drift towards the cursor when it's close
+      for (const b of bugs) {
+        const home = lamps[b.home];
+        let tx = home.x + Math.cos(t * 0.8 + b.seed) * 40, ty = home.y + 10 + Math.sin(t * 1.1 + b.seed * 2) * 30;
+        if (m.active && Math.hypot(m.x - b.x, m.y - b.y) < 180) [tx, ty] = [m.x + Math.cos(t * 2 + b.seed) * 30, m.y + Math.sin(t * 2.4 + b.seed) * 30];
+        b.vx += (tx - b.x) * 0.002 + rand(-0.05, 0.05);
+        b.vy += (ty - b.y) * 0.002 + rand(-0.05, 0.05);
+        b.vx *= 0.96;
+        b.vy *= 0.96;
+        b.x += b.vx;
+        b.y += b.vy;
+        const blink = 0.5 + Math.sin(t * 5 + b.seed * 3) * 0.5;
+        ctx.globalAlpha = 0.4 + blink * 0.6;
+        ctx.fillStyle = '#f6fbff';
+        ctx.shadowColor = soul;
+        ctx.shadowBlur = 8;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+      ctx.globalAlpha = 1;
+      bench(ctx, t);
+      vine(ctx, -10, 1, t);
+      vine(ctx, w + 10, -1, t + 2);
+
+      // soul wisps: rush in, then burst
+      for (let i = wisps.length - 1; i >= 0; i--) {
+        const s = wisps[i];
+        if (s.phase === 'in') {
+          s.vx += (s.tx - s.x) * 0.02;
+          s.vy += (s.ty - s.y) * 0.02;
+          s.vx *= 0.85;
+          s.vy *= 0.85;
+          if (Math.hypot(s.tx - s.x, s.ty - s.y) < 8) {
+            s.phase = 'out';
+            const a = rand(0, Math.PI * 2), sp = rand(3, 7);
+            [s.vx, s.vy] = [Math.cos(a) * sp, Math.sin(a) * sp];
+          }
+        } else {
+          s.vx *= 0.94;
+          s.vy *= 0.94;
+          s.life -= 0.025;
+        }
+        s.x += s.vx;
+        s.y += s.vy;
+        if (s.life <= 0) {
+          wisps.splice(i, 1);
+          continue;
+        }
+        ctx.globalAlpha = s.life * 0.9;
+        ctx.fillStyle = pale;
+        ctx.shadowColor = soul;
+        ctx.shadowBlur = 14;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, 2.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+      ctx.globalAlpha = 1;
+    },
+  };
+}

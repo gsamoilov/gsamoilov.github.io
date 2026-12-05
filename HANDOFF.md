@@ -140,6 +140,16 @@ works there: effects can set `touch: true`), accent colour recolours the scene, 
 Mobile audit script idea: load each route at iPhone size with fake session + canned data and list elements whose
 right edge passes 390px (see the session notes; needs Vite with fake VITE_SUPABASE_* env).
 
+## Dec 5 round
+Phone design pass (centred profile headers, 2-col button grid, 3-across covers, stacked forms, compact currency).
+`.badge` class clash fixed (achievement badges are `.ach-badge`; `.badge` belongs to Poster). Underground text
+boxes wrap lines (never squeeze with maxWidth). /go theme is now **Catnap** (catnap.ts; lo-fi removed): three cats
+(sleeper on the cat tree, sitter whose eyes follow you and swats toys, walker), yarn + toy mouse with real gravity,
+paw prints; dragging captures touch (effect.capturing → touchmove preventDefault) and the page has no text selection.
+New themes (inspired-by, all original art): Ragnarök (norse.ts: serpent coils, runestones, frost axe throw),
+Hollow (hollow.ts: rainy spire city, lanterns, glowing bugs, a bench, soul wisps), Neon Coast (coast.ts: sunset
+beach, skyline, palms, car, speedboat, five wanted stars on click).
+
 ## Local dev notes
 - Deno isn't preinstalled in fresh cloud sessions: `curl -fsSL https://deno.land/install.sh | sh -s -- -y`, then
   `~/.deno/bin/deno test --allow-env --allow-read --config tests/deno/deno.json tests/deno/`.

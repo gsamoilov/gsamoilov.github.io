@@ -18,6 +18,9 @@ const LOADERS: Record<BackdropKind, () => Promise<{ default: (colors: string[]) 
   anime: () => import('../backdrops/anime'),
   manga: () => import('../backdrops/manga'),
   catnap: () => import('../backdrops/catnap'),
+  norse: () => import('../backdrops/norse'),
+  hollow: () => import('../backdrops/hollow'),
+  coast: () => import('../backdrops/coast'),
   ruins: () => import('../backdrops/ruins'),
 };
 

@@ -123,6 +123,44 @@
   --rad: 20px; --rad-sm: 14px;
 }
 
+/* Ragnarök: ash grey, blood red, frost blue */
+[data-theme='ragnarok'] {
+  --bg: #0d1116; --bg-rgb: 13, 17, 22;
+  --bg-2: #151b22; --bg2-rgb: 21, 27, 34;
+  --ink: #eef1f3; --ink-soft: #cfd6dc; --muted: #8b98a4; --faint: #56626d;
+  --card: rgba(30, 38, 46, 0.55); --card-hi: rgba(127, 211, 255, 0.1); --bd: rgba(196, 22, 28, 0.38); --line-strong: #2a333c;
+  --acc: linear-gradient(100deg, #e0333a, #c4161c 55%, #8a0f14); --acc-solid: #d42027; --acc-2: #7fd3ff;
+  --acc-rgb: 212, 32, 39; --acc2-rgb: 127, 211, 255; --accink: #fff4f2;
+  --hero-a: #1c2630; --pop-bg: #12171d; --tint: #3a4652;
+  --good: #8fe0c0; --warn: #ffc76a; --bad: #ff6b6b;
+  --rad: 6px; --rad-sm: 4px;
+}
+
+/* Hollow: deep blue-black, pale white, soul blue */
+[data-theme='hollow'] {
+  --bg: #060a16; --bg-rgb: 6, 10, 22;
+  --bg-2: #0d1426; --bg2-rgb: 13, 20, 38;
+  --ink: #eef4ff; --ink-soft: #cfdaea; --muted: #8796b0; --faint: #4f5b74;
+  --card: rgba(16, 28, 49, 0.55); --card-hi: rgba(154, 215, 255, 0.1); --bd: rgba(230, 236, 245, 0.28); --line-strong: #16263f;
+  --acc: linear-gradient(100deg, #ffffff, #cfe6ff 50%, #9ad7ff); --acc-solid: #b9defa; --acc-2: #9ad7ff;
+  --acc-rgb: 185, 222, 250; --acc2-rgb: 154, 215, 255; --accink: #08101f;
+  --hero-a: #101c31; --pop-bg: #0a1120; --tint: #1e3556;
+  --good: #9fe6c4; --warn: #ffd98a; --bad: #ff8b8b;
+  --rad: 10px; --rad-sm: 6px;
+}
+
+/* Neon Coast: sunset orange → hot pink → purple, with teal */
+[data-theme='neoncoast'] {
+  --bg: #1a0a30; --bg-rgb: 26, 10, 48;
+  --bg-2: #240e40; --bg2-rgb: 36, 14, 64;
+  --ink: #fff4f8; --ink-soft: #f3d9e6; --muted: #c09ac0; --faint: #7d5a85;
+  --card: rgba(42, 15, 74, 0.5); --card-hi: rgba(255, 79, 154, 0.14); --bd: rgba(255, 138, 61, 0.38); --line-strong: #4a1d6e;
+  --acc: linear-gradient(100deg, #ffb35c, #ff6f61 45%, #ff4f9a); --acc-solid: #ff5f8f; --acc-2: #3fe0d0;
+  --acc-rgb: 255, 95, 143; --acc2-rgb: 63, 224, 208; --accink: #2a0618;
+  --hero-a: #3b1d6e; --pop-bg: #200c38; --tint: #7a1f6e;
+  --good: #7ff0d8; --warn: #ffd08a; --bad: #ff6b8b;
+}
+
 [data-theme='cyberpunk'] {
   --bg: #07060d; --bg-rgb: 7, 6, 13;
   --bg-2: #0e0c18; --bg2-rgb: 14, 12, 24;

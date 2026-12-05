@@ -939,3 +939,5 @@ input[type='color'] { width: 44px; height: 32px; padding: 0; border: 1px solid v
 /* /go: dragging toys never selects text; the editor's fields still work normally */
 body.hub-mode { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 body.hub-mode .hub-editor, body.hub-mode .hub-editor * { -webkit-user-select: text; user-select: text; }
+/* Neon Coast: the gradient headline would vanish into the sunset, so it goes pale with a dark edge */
+[data-theme='neoncoast'] .grad { background: linear-gradient(100deg, #ffffff, #ffe3f0 60%, #c8fff6); -webkit-background-clip: text; background-clip: text; filter: drop-shadow(0 2px 0 rgba(42, 6, 40, 0.65)) drop-shadow(0 6px 18px rgba(42, 6, 40, 0.5)); }
