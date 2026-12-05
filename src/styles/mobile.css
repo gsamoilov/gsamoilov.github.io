@@ -1,0 +1,68 @@
+/*
+ * Phone layouts. Desktop pages are laid out for a wide screen; these rules rebuild the key screens for one thumb:
+ * centred, stacked, full-width controls, swipeable rows and list rows instead of poster grids.
+ */
+
+/* the Playing carousel is a phone thing; desktop keeps the tabs */
+.npc { display: none; }
+
+@media (max-width: 859px) {
+  /* ---------- home: a centred hero ---------- */
+  .hero-inner { text-align: center; display: flex; flex-direction: column; align-items: center; }
+  .hero-inner > * { width: 100%; }
+  .hero-inner h1 { margin-inline: auto; }
+  .hero-chips { justify-content: center; }
+  .hero-cta { flex-direction: column; align-items: stretch; width: 100%; max-width: 420px; margin-inline: auto; }
+  .hero-cta > *, .hero-cta .btn { width: 100%; justify-content: center; }
+  .hero-inner .search { max-width: 420px; margin-inline: auto; text-align: left; }
+
+  /* "what you get": compact rows, icon on the left */
+  .features { gap: 8px; }
+  .feature { display: grid; grid-template-columns: 40px minmax(0, 1fr); column-gap: 14px; align-items: start; padding: 14px; }
+  .feature-ic { grid-row: span 2; margin: 0; }
+  .feature h3 { margin: 2px 0 2px; }
+  .feature p { font-size: .86rem; }
+}
+
+@media (max-width: 639px) {
+  /* ---------- Playing: swipe through big covers ---------- */
+  .np-tabs { display: none; }
+  .np-head { justify-content: center; }
+  .npc { display: grid; gap: 10px; margin-inline: calc(-1 * clamp(16px, 4vw, 32px)); }
+  .npc-track { display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 4px calc(50% - min(25vw, 105px)) 8px; overscroll-behavior-x: contain; }
+  .npc-track::-webkit-scrollbar { display: none; }
+  .npc-item { flex: none; width: 50vw; max-width: 210px; scroll-snap-align: center; scroll-snap-stop: always; transition: transform .35s var(--ease), opacity .35s; transform: scale(.86); opacity: .55; border-radius: var(--rad); }
+  .npc-item[aria-selected='true'] { transform: none; opacity: 1; }
+  .npc-item .poster { border-radius: var(--rad); box-shadow: 0 18px 40px rgba(0, 0, 0, .45); }
+  .npc-dots { display: flex; justify-content: center; gap: 6px; }
+  .npc-dots span { width: 6px; height: 6px; border-radius: 50%; background: var(--faint); transition: width .25s, background .25s; }
+  .npc-dots span.on { width: 18px; border-radius: 3px; background: var(--acc-solid); }
+  /* the card under it: no cover (it's above), centred title and stats, big buttons */
+  .now-playing .np-card { grid-template-columns: 1fr; text-align: center; padding: 16px; }
+  .now-playing .np-cover { display: none; }
+  .now-playing .np-stats { justify-content: center; }
+  .now-playing .np-actions { flex-direction: column; }
+  .now-playing .np-actions .btn { width: 100%; justify-content: center; height: 48px; }
+
+  /* ---------- trending / popular / search: list rows instead of a poster grid ---------- */
+  .browse-page .poster-grid { grid-template-columns: 1fr; gap: 6px; counter-reset: rank; }
+  .browse-page .hit-card { display: grid; grid-template-columns: 58px minmax(0, 1fr); grid-template-areas: 'p name' 'p meta'; column-gap: 14px; align-items: center; padding: 8px; border-radius: var(--rad-sm); background: var(--card); border: 1px solid var(--bd); }
+  .browse-page .hit-card > a, .browse-page .hit-card > div:not(.poster) { display: contents; }
+  .browse-page .hit-card .poster { grid-area: p; border-radius: 8px; }
+  .browse-page .hit-card .poster .badge { top: auto; bottom: 3px; left: 3px; transform: scale(.8); transform-origin: bottom left; }
+  .browse-page .hit-card .poster .fallback { font-size: .6rem; }
+  .browse-page .hit-card .poster-caption { grid-area: name; align-self: end; margin: 0; font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .browse-page .hit-card .hit-meta { grid-area: meta; align-self: start; }
+  .browse-page .poster-grid > .poster.skel { height: 88px; aspect-ratio: auto; }
+
+  /* ---------- companion ---------- */
+  .platform-picker { width: 100%; }
+  .platform-picker button { flex: 1 1 0; padding-inline: 8px; }
+
+  /* ---------- section heads: title on its own line, the link under it ---------- */
+  .section-head h2 { font-size: 1.15rem; }
+}
+
+/* the floating notes button steps aside while the in-page notes strip is visible */
+.notes-dock .notes-fab { transition: opacity .25s, transform .25s var(--ease); }
+.notes-dock.strip-shown .notes-fab { opacity: 0; transform: scale(.6); pointer-events: none; }

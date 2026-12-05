@@ -29,6 +29,20 @@ export function NotesDock({ gameId, platform, userId }: { gameId: number | strin
   const [pinned, setPinned] = useState(() => localStorage.getItem(PIN_KEY) === '1');
   const [open, setOpen] = useState(pinned);
   const box = useRef<HTMLDivElement>(null);
+  // while the in-page "Where I left off" strip is on screen, the floating button would just sit on top of it
+  const [stripShown, setStripShown] = useState(false);
+  useEffect(() => {
+    if (!('IntersectionObserver' in window)) return;
+    const io = new IntersectionObserver(([e]) => setStripShown(e.isIntersecting), { rootMargin: '0px 0px -80px 0px' });
+    let tries = 0, timer = 0;
+    const find = () => {
+      const strip = document.querySelector('.notes-strip');
+      if (strip) io.observe(strip);
+      else if (tries++ < 20) timer = window.setTimeout(find, 300); // the strip renders after the game loads
+    };
+    find();
+    return () => (clearTimeout(timer), io.disconnect());
+  }, []);
 
   useEffect(() => {
     const show = () => {
@@ -59,7 +73,7 @@ export function NotesDock({ gameId, platform, userId }: { gameId: number | strin
   };
 
   return (
-    <div class={`notes-dock ${open ? 'open' : ''} ${pinned ? 'pinned' : ''}`} ref={box}>
+    <div class={`notes-dock ${open ? 'open' : ''} ${pinned ? 'pinned' : ''} ${stripShown && !open ? 'strip-shown' : ''}`} ref={box}>
       {open && (
         <div class="notes-card" role="dialog" aria-label="Where I left off">
           <div class="notes-card-head">

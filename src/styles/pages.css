@@ -866,9 +866,9 @@ input[type='color'] { width: 44px; height: 32px; padding: 0; border: 1px solid v
   .np-stats { font-size: .82rem; }
 }
 
-/* ---------- /go on phones (portrait): content starts under the windowsill so the cat stays visible ---------- */
+/* ---------- /go on phones (portrait): content sits in the sky, above the meadow ---------- */
 @media (max-width: 640px) and (orientation: portrait) {
-  .hub { padding-top: calc(19svh + 6px); padding-bottom: calc(40px + env(safe-area-inset-bottom)); gap: 10px; }
+  .hub { padding-top: calc(9svh + 6px); padding-bottom: calc(40px + env(safe-area-inset-bottom)); gap: 10px; }
   .hub-avatar { width: 88px; height: 88px; }
   .hub-title { font-size: 1.6rem; }
   .hub-link { min-height: 54px; }

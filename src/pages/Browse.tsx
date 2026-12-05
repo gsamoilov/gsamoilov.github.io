@@ -86,7 +86,7 @@ export function ChartPage({ kind }: { kind: 'popular' | 'trending' }) {
       <h1 class="page-title">{title}</h1>
       <p class="muted small">
         {kind === 'trending'
-          ? 'Games climbing Steam’s weekly top 100 most played. ▲ 12 means up 12 places since last week; NEW means it just entered the chart. Biggest jumps first. Hover a badge for details.'
+          ? 'Games climbing Steam’s weekly top 100 most played. ▲ 12 means up 12 places since last week; NEW means it just entered the chart. Biggest jumps first.'
           : 'Steam’s most-played games this week, by peak players.'}
       </p>
       {chart.status === 'loading' && <div class="poster-grid">{Array.from({ length: 12 }, () => <div class="poster skel" />)}</div>}

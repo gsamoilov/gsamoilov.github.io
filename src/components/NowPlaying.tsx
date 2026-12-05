@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { useAuth } from '../lib/auth';
 import { companionHref, setPlaying, setPlayingGame, usePlaying, type PlayingGame } from '../lib/playing';
 import { formatPlaytime, useAsync } from '../lib/useAsync';
@@ -45,6 +45,55 @@ function PlayingCard({ g, userId }: { g: PlayingGame; userId: string }) {
   );
 }
 
+/**
+ * Phones: the Playing games as a row of big covers you swipe through; the one in the middle is the selected game.
+ * Snaps to the nearest cover; tapping a cover slides it to the middle.
+ */
+function CoverCarousel({ games, current, choose }: { games: PlayingGame[]; current: PlayingGame; choose: (id: string) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const settle = useRef(0);
+  const centre = (id: string, smooth = true) => {
+    const el = ref.current;
+    const item = el?.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"]`);
+    if (el && item) el.scrollTo({ left: item.offsetLeft - (el.clientWidth - item.clientWidth) / 2, behavior: smooth ? 'smooth' : 'auto' });
+  };
+  useEffect(() => centre(current.game_id, false), []);
+  const onScroll = () => {
+    clearTimeout(settle.current);
+    settle.current = window.setTimeout(() => {
+      const el = ref.current;
+      if (!el) return;
+      const mid = el.scrollLeft + el.clientWidth / 2;
+      let best: HTMLElement | null = null, bestD = Infinity;
+      for (const c of el.querySelectorAll<HTMLElement>('.npc-item')) {
+        const d = Math.abs(c.offsetLeft + c.clientWidth / 2 - mid);
+        if (d < bestD) [best, bestD] = [c, d];
+      }
+      const id = best?.dataset.id;
+      if (id && id !== current.game_id) choose(id);
+    }, 90);
+  };
+  return (
+    <div class="npc">
+      <div class="npc-track" ref={ref} onScroll={onScroll} role="tablist" aria-label="Your Playing games">
+        {games.map((g) => (
+          <button
+            class="npc-item" data-id={g.game_id} role="tab" aria-selected={g.game_id === current.game_id} aria-label={g.game_name || g.game_id}
+            onClick={() => (choose(g.game_id), centre(g.game_id))}
+          >
+            <Poster appid={g.platform === 'steam' ? Number(g.game_id) : 0} src={g.platform === 'steam' ? undefined : g.cover_url ?? ''} name={g.game_name} caption={false} eager />
+          </button>
+        ))}
+      </div>
+      {games.length > 1 && (
+        <div class="npc-dots" aria-hidden="true">
+          {games.map((g) => <span class={g.game_id === current.game_id ? 'on' : ''} />)}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** Top-of-home section for signed-in users with Playing games. Several games -> tabs. */
 export function NowPlaying() {
   const { session } = useAuth();
@@ -77,6 +126,7 @@ export function NowPlaying() {
           </div>
         )}
       </div>
+      <CoverCarousel games={games} current={current} choose={choose} />
       <PlayingCard key={current.game_id} g={current} userId={session.user.id} />
     </section>
   );

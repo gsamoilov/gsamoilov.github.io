@@ -183,6 +183,15 @@ Per-theme touch icons regenerated for all 14 themes (public/images/touch, public
   golden motes, birds. Save point 'pillar'. Migration 20 moves link_hub from catnap → realm; RENAMED maps
   catnap/lofi → realm.
 
+## Dec 5 round 5: phone layouts
+- src/styles/mobile.css (loaded last) rebuilds phone screens: centred home hero with full-width buttons, compact
+  "what you get" rows; trending/popular/search as list rows; full-width platform switch in the companion.
+- Playing on phones: a swipeable cover carousel (CoverCarousel in NowPlaying.tsx, scroll-snap; the centred
+  cover is the selected game, dots underneath). Desktop keeps the tabs.
+- Notes floating button hides while the in-page "Where I left off" strip is on screen (IntersectionObserver).
+- /go birds now burst out from behind a random pillar (front or mid layer), one by one at random angles.
+- Phosphor tower: a plain column with a dithered gradient that runs off the top of the screen.
+
 ## Local dev notes
 - Deno isn't preinstalled in fresh cloud sessions: `curl -fsSL https://deno.land/install.sh | sh -s -- -y`, then
   `~/.deno/bin/deno test --allow-env --allow-read --config tests/deno/deno.json tests/deno/`.
