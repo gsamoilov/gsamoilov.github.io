@@ -6,6 +6,7 @@ import { crystalSvg } from '../lib/crystalIcon';
 export function ThemeSwitcher() {
   const current = useTheme();
   const [open, setOpen] = useState(false);
+  const [hover, setHover] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -25,25 +26,30 @@ export function ThemeSwitcher() {
         <span class="theme-ico" aria-hidden="true" dangerouslySetInnerHTML={{ __html: crystalSvg(current, { glow: true }) }} />
       </button>
       {open && (
-        <div class="theme-menu" role="menu">
-          <p class="eyebrow">Theme</p>
-          {THEMES.filter((t) => !t.hubOnly).map((t) => (
-            <button
-              role="menuitemradio"
-              aria-checked={t.id === current.id}
-              class="theme-item"
-              onClick={() => {
-                setTheme(t.id);
-                setOpen(false);
-              }}
-            >
-              <span class="theme-swatch" style={{ background: t.swatch[0] }} aria-hidden="true" dangerouslySetInnerHTML={{ __html: crystalSvg(t) }} />
-              <span class="theme-text">
-                <b>{t.name}</b>
-                <span>{t.blurb}</span>
-              </span>
-            </button>
-          ))}
+        <div class="theme-menu" role="menu" aria-label="Themes">
+          <div class="theme-menu-head">
+            <p class="eyebrow">Theme</p>
+            <button class="picker-x" aria-label="Close" onClick={() => setOpen(false)}>✕</button>
+          </div>
+          <div class="theme-grid">
+            {THEMES.filter((t) => !t.hubOnly).map((t) => (
+              <button
+                role="menuitemradio"
+                aria-checked={t.id === current.id}
+                class="theme-tile"
+                style={{ background: `radial-gradient(circle at 50% 35%, ${t.swatch[1]}33, ${t.swatch[0]} 70%)` }}
+                title={t.blurb}
+                onMouseEnter={() => setHover(t.id)}
+                onFocus={() => setHover(t.id)}
+                onMouseLeave={() => setHover(null)}
+                onClick={() => setTheme(t.id)} // stays open so you can try a few
+              >
+                <span class="theme-tile-ic" aria-hidden="true" dangerouslySetInnerHTML={{ __html: crystalSvg(t) }} />
+                <span class="theme-tile-name">{t.name}</span>
+              </button>
+            ))}
+          </div>
+          <p class="theme-blurb">{(THEMES.find((t) => t.id === (hover ?? current.id)) ?? current).blurb}</p>
         </div>
       )}
     </div>

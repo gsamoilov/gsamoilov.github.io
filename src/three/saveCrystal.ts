@@ -47,6 +47,29 @@ export function crystalGeometry(shape: CrystalLook['shape']): THREE.BufferGeomet
     g.translate(0, 0, -0.08);
     return g;
   }
+  if (shape === 'axe') {
+    // a bearded axe: haft + head in one extruded, bevelled piece
+    const haft = new THREE.Shape();
+    haft.moveTo(-0.09, -1.75);
+    haft.lineTo(0.09, -1.75);
+    haft.lineTo(0.09, 1.2);
+    haft.lineTo(-0.09, 1.2);
+    haft.closePath();
+    const head = new THREE.Shape();
+    head.moveTo(0.05, 1.1);
+    head.lineTo(0.95, 1.42);
+    head.quadraticCurveTo(1.22, 0.75, 1.02, -0.2); // the cutting edge
+    head.lineTo(0.62, 0.22); // the "beard"
+    head.lineTo(0.05, 0.42);
+    head.closePath();
+    const pommel = new THREE.Shape();
+    pommel.absarc(0, -1.8, 0.14, 0, Math.PI * 2, false);
+    const g = new THREE.ExtrudeGeometry([haft, head, pommel], { depth: 0.12, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.04, bevelSegments: 2 });
+    g.computeBoundingBox();
+    const bb = g.boundingBox!;
+    g.translate(-(bb.min.x + bb.max.x) / 2, -(bb.min.y + bb.max.y) / 2, -0.06);
+    return g;
+  }
   if (shape === 'geode') {
     const g = new THREE.IcosahedronGeometry(1.15, 0);
     g.scale(1, 1.35, 1);

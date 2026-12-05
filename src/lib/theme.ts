@@ -1,8 +1,8 @@
 /** Themes: colours (themes.css), the save point's look, the D20, and the animated background. */
 import { useEffect, useState } from 'preact/hooks';
 
-export type BackdropKind = 'embers' | 'abyss' | 'space' | 'winter' | 'rain' | 'synthwave' | 'autumn' | 'cyberpunk' | 'anime' | 'manga' | 'catnap' | 'ruins' | 'norse' | 'hollow' | 'coast';
-export type CrystalShape = 'octa' | 'hex' | 'geode' | 'icicle' | 'cube' | 'star';
+export type BackdropKind = 'embers' | 'space' | 'rain' | 'autumn' | 'cyberpunk' | 'anime' | 'manga' | 'catnap' | 'ruins' | 'norse' | 'hollow' | 'coast' | 'subsea';
+export type CrystalShape = 'octa' | 'hex' | 'geode' | 'icicle' | 'cube' | 'star' | 'axe';
 export type ShardShape = 'octa' | 'sphere' | 'tetra' | 'cube';
 
 export interface CrystalLook {
@@ -41,10 +41,10 @@ export const THEMES: Theme[] = [
     backdrop: { kind: 'embers', colors: ['#ff7a90', '#d9445f', '#a11d3b'] },
   },
   {
-    id: 'abyss', name: 'Abyss', blurb: 'Deep sea. Jellyfish, a fish school, an anglerfish', swatch: ['#030a10', '#1f8fd1', '#3fd6e8'], metaColor: '#030a10',
-    crystal: { shape: 'octa', shards: 'sphere', body: 0x1f6fd1, emissive: 0x062040, core: '#c8f1ff', edge: 0xa8e6ff, light: 0x3fc8e6, opacity: 0.88 },
-    die: { body: 0x0b2f55, edge: 0x3fc8e6, num: '#d6f6ff' },
-    backdrop: { kind: 'abyss', colors: ['#7fe6ff', '#3fc8e6', '#1f8fd1'] },
+    id: 'aliensea', name: 'Alien Sea', blurb: 'An alien ocean. Glowing reefs, a wreck, a leviathan', swatch: ['#06384a', '#2fc4cf', '#ffcf6a'], metaColor: '#06384a',
+    crystal: { shape: 'hex', shards: 'sphere', body: 0x2bd4c4, emissive: 0x053a40, core: '#ffe08a', edge: 0xbffcf4, light: 0x2fc4cf, opacity: 0.85 },
+    die: { body: 0x0b4a5c, edge: 0x2fc4cf, num: '#ffe08a' },
+    backdrop: { kind: 'subsea', colors: ['#2fc4cf', '#7ff6ff', '#ff7aa8'] },
   },
   {
     id: 'void', name: 'Void', blurb: 'Deep space. Constellations, supernovas, a UFO', swatch: ['#07040f', '#8a5cf6', '#c9a6ff'], metaColor: '#07040f',
@@ -53,22 +53,10 @@ export const THEMES: Theme[] = [
     backdrop: { kind: 'space', colors: ['#ffffff', '#d9c2ff', '#8a5cf6'] },
   },
   {
-    id: 'frost', name: 'Frost', blurb: 'Winter forest. Aurora, snowy pines, snowballs', swatch: ['#070b12', '#6fa7e6', '#eef8ff'], metaColor: '#070b12',
-    crystal: { shape: 'icicle', shards: 'octa', body: 0xcfe8ff, emissive: 0x0a2340, core: '#ffffff', edge: 0xffffff, light: 0xa9d6ff, opacity: 0.72 },
-    die: { body: 0x2a4a75, edge: 0xa9d6ff, num: '#eef7ff' },
-    backdrop: { kind: 'winter', colors: ['#ffffff', '#d5e8ff'] },
-  },
-  {
     id: 'autumn', name: 'Autumn', blurb: 'Fall forest. Shake the trees, leaves, birds', swatch: ['#120a05', '#e8672a', '#ffb347'], metaColor: '#120a05',
     crystal: { shape: 'hex', shards: 'tetra', body: 0xd2691e, emissive: 0x3a1200, core: '#ffe1a8', edge: 0xffc27a, light: 0xffa040, opacity: 0.9 },
     die: { body: 0x6a2f12, edge: 0xffa040, num: '#ffe9cf' },
     backdrop: { kind: 'autumn', colors: ['#e8672a', '#f2a03c', '#c0392b', '#d4a017'] },
-  },
-  {
-    id: 'synthwave', name: 'Synthwave', blurb: 'Outrun sunset. Neon grid, ripples, a night drive', swatch: ['#0d0221', '#a64dff', '#ff4fd8'], metaColor: '#0d0221',
-    crystal: { shape: 'octa', shards: 'cube', body: 0xff2bd6, emissive: 0x3a0040, core: '#7df9ff', edge: 0x7df9ff, light: 0xff2bd6, opacity: 0.88 },
-    die: { body: 0x3a0a5a, edge: 0xff4fd8, num: '#7df9ff' },
-    backdrop: { kind: 'synthwave', colors: ['#ff4fd8', '#a64dff', '#2de2ff'] },
   },
   {
     id: 'cyberpunk', name: 'Cyberpunk', blurb: 'Neon city. Rain, flying cars, glitches', swatch: ['#07060d', '#00f0ff', '#f5e400'], metaColor: '#07060d',
@@ -95,9 +83,9 @@ export const THEMES: Theme[] = [
     backdrop: { kind: 'ruins', colors: ['#ffd84a', '#5d3383'] },
   },
   {
-    id: 'ragnarok', name: 'Ragnarök', blurb: 'The frozen north. A world-serpent, runestones, a frost axe', swatch: ['#0d1116', '#7fd3ff', '#c4161c'], metaColor: '#0d1116',
-    crystal: { shape: 'hex', shards: 'tetra', body: 0x8a96a3, emissive: 0x0c1218, core: '#c4161c', edge: 0x9fdcff, light: 0x7fd3ff, opacity: 0.95 },
-    die: { body: 0x20262c, edge: 0xc4161c, num: '#e8e2d6' },
+    id: 'ragnarok', name: 'Ragnarök', blurb: 'A dark Norse forest. Draugr in the trees, a frost axe', swatch: ['#0a0f0e', '#7fd3ff', '#c4161c'], metaColor: '#0a0f0e',
+    crystal: { shape: 'axe', shards: 'tetra', body: 0xc8d2da, emissive: 0x0a1a22, core: '#e0262d', edge: 0x9fdcff, light: 0x7fd3ff, opacity: 1 },
+    die: { body: 0x1b2420, edge: 0xc4161c, num: '#e8e2d6' },
     backdrop: { kind: 'norse', colors: ['#c4161c', '#7fd3ff'] },
   },
   {
@@ -107,7 +95,7 @@ export const THEMES: Theme[] = [
     backdrop: { kind: 'hollow', colors: ['#9ad7ff', '#eef4ff'] },
   },
   {
-    id: 'neoncoast', name: 'Neon Coast', blurb: 'Sunset beach city. Palms, a coast road, five stars', swatch: ['#2a0f4a', '#ff8a3d', '#ff4f9a'], metaColor: '#2a0f4a',
+    id: 'neoncoast', name: 'Neon Coast', blurb: 'Sunset beach city. Palms, a coast road, six stars', swatch: ['#2a0f4a', '#ff8a3d', '#ff4f9a'], metaColor: '#2a0f4a',
     crystal: { shape: 'octa', shards: 'octa', body: 0xff4f9a, emissive: 0x40102a, core: '#ffd08a', edge: 0x3fe0d0, light: 0xff7a59, opacity: 0.9 },
     die: { body: 0x2a0f4a, edge: 0xff4f9a, num: '#ffd08a' },
     backdrop: { kind: 'coast', colors: ['#ff4f9a', '#ff8a3d', '#3fe0d0'] },
@@ -127,7 +115,9 @@ export const THEMES: Theme[] = [
 ];
 
 const KEY = 'samoilov:theme';
-export const themeById = (id: string | null) => THEMES.find((t) => t.id === id) ?? THEMES[0];
+/** Retired themes and the ones that replaced them (saved choices keep working). */
+export const RENAMED: Record<string, string> = { abyss: 'aliensea', frost: 'ragnarok', synthwave: 'neoncoast', lofi: 'catnap' };
+export const themeById = (id: string | null) => THEMES.find((t) => t.id === (id && RENAMED[id] ? RENAMED[id] : id)) ?? THEMES[0];
 
 let current = themeById(typeof localStorage !== 'undefined' ? localStorage.getItem(KEY) : null);
 const listeners = new Set<(t: Theme) => void>();
@@ -139,6 +129,15 @@ export function applyTheme(t: Theme) {
   // "Add to home screen" copies the icon at that moment: point it at this theme's gem
   document.querySelector('link[rel="apple-touch-icon"]')?.setAttribute('href', `/images/touch/${t.id}-180.png`);
   document.querySelector('link[rel="manifest"]')?.setAttribute('href', `/manifests/${t.id}.webmanifest`);
+  // Safari doesn't repaint gradient text (background-clip: text) when the colour variables change:
+  // nudge every gradient headline so it picks up the new theme's colours
+  requestAnimationFrame(() =>
+    document.querySelectorAll<HTMLElement>('.grad').forEach((el) => {
+      el.style.backgroundImage = 'none';
+      void el.offsetWidth;
+      el.style.backgroundImage = '';
+    }),
+  );
 }
 
 /** Someone's public page shows in the theme they chose, without changing yours. null = back to yours. */

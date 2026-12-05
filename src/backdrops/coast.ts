@@ -3,7 +3,7 @@
  * - a big low sun melting into the ocean, its reflection broken up by the waves
  * - a neon skyline along the shore, palm silhouettes swaying in the foreground, gulls overhead
  * - a convertible drives the coast road now and then; a speedboat crosses leaving a white wake
- * - click: five "wanted" stars pop up in an arc and fade
+ * - click: six "wanted" stars pop up in an arc and fade
  */
 import { rand, type Effect } from './kit';
 
@@ -107,8 +107,8 @@ export default function coast(colors: string[]): Effect {
       gulls = Array.from({ length: 3 }, () => ({ x: rand(0, w), y: rand(h * 0.12, h * 0.35), vx: rand(0.4, 0.8), flap: rand(0, 6) }));
     },
     click(x, y) {
-      // the five stars, in a small arc above the spot
-      for (let i = 0; i < 5; i++) stars.push({ x: x + (i - 2) * 30, y: y - 30 - Math.abs(i - 2) * -6, life: 1.4, delay: i * 0.08 });
+      // the six stars, in a small arc above the spot
+      for (let i = 0; i < 6; i++) stars.push({ x: x + (i - 2.5) * 28, y: y - 30 + Math.abs(i - 2.5) * 5, life: 1.4, delay: i * 0.08 });
     },
     frame({ ctx, t }) {
       if (sky) ctx.drawImage(sky, 0, 0);

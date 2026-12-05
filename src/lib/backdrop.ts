@@ -8,11 +8,8 @@ import type { Effect, Frame, Mouse } from '../backdrops/kit';
 
 const LOADERS: Record<BackdropKind, () => Promise<{ default: (colors: string[]) => Effect }>> = {
   embers: () => import('../backdrops/embers'),
-  abyss: () => import('../backdrops/abyss'),
   space: () => import('../backdrops/space'),
-  winter: () => import('../backdrops/winter'),
   rain: () => import('../backdrops/code'),
-  synthwave: () => import('../backdrops/synthwave'),
   autumn: () => import('../backdrops/autumn'),
   cyberpunk: () => import('../backdrops/cyberpunk'),
   anime: () => import('../backdrops/anime'),
@@ -21,6 +18,7 @@ const LOADERS: Record<BackdropKind, () => Promise<{ default: (colors: string[]) 
   norse: () => import('../backdrops/norse'),
   hollow: () => import('../backdrops/hollow'),
   coast: () => import('../backdrops/coast'),
+  subsea: () => import('../backdrops/subsea'),
   ruins: () => import('../backdrops/ruins'),
 };
 

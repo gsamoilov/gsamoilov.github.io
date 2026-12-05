@@ -941,3 +941,16 @@ body.hub-mode { -webkit-user-select: none; user-select: none; -webkit-touch-call
 body.hub-mode .hub-editor, body.hub-mode .hub-editor * { -webkit-user-select: text; user-select: text; }
 /* Neon Coast: the gradient headline would vanish into the sunset, so it goes pale with a dark edge */
 [data-theme='neoncoast'] .grad { background: linear-gradient(100deg, #ffffff, #ffe3f0 60%, #c8fff6); -webkit-background-clip: text; background-clip: text; filter: drop-shadow(0 2px 0 rgba(42, 6, 40, 0.65)) drop-shadow(0 6px 18px rgba(42, 6, 40, 0.5)); }
+
+/* theme picker: a compact grid of tiles (it stays open so you can try themes) */
+.theme-menu { width: min(380px, 92vw); max-height: min(80vh, 640px); overflow-y: auto; overscroll-behavior: contain; gap: 8px; }
+.theme-menu-head { display: flex; align-items: center; justify-content: space-between; padding: 0 2px 0 6px; }
+.theme-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.theme-tile { display: grid; justify-items: center; gap: 6px; padding: 12px 6px 9px; border-radius: var(--rad-sm); border: 1px solid rgba(255,255,255,.12); transition: transform .12s, border-color .12s; }
+.theme-tile:hover { transform: translateY(-2px); border-color: rgba(255,255,255,.35); }
+.theme-tile[aria-checked='true'] { border-color: var(--acc-solid); box-shadow: 0 0 0 2px var(--acc-solid) inset, 0 6px 20px rgba(var(--acc-rgb), .3); }
+.theme-tile-ic { width: 34px; height: 34px; display: block; }
+.theme-tile-ic svg { width: 100%; height: 100%; display: block; }
+.theme-tile-name { font-size: .78rem; font-weight: 700; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.6); line-height: 1.15; text-align: center; }
+.theme-blurb { margin: 2px 4px 0; font-size: .78rem; color: var(--muted); min-height: 2.4em; }
+@media (max-width: 640px) { .theme-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; } .theme-tile { padding: 10px 4px 8px; } .theme-tile-name { font-size: .7rem; } }

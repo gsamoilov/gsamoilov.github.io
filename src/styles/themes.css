@@ -14,16 +14,6 @@
   --spec: rgba(var(--acc-rgb), 0.18);
 }
 
-[data-theme='abyss'] {
-  --bg: #030a10; --bg-rgb: 3, 10, 16;
-  --bg-2: #071421; --bg2-rgb: 7, 20, 33;
-  --ink: #e6f6ff; --ink-soft: #c4dce8; --muted: #7fa3b8; --faint: #4a6676;
-  --card: rgba(40, 150, 200, 0.05); --card-hi: rgba(50, 160, 210, 0.09); --bd: rgba(60, 170, 220, 0.17); --line-strong: #16324a;
-  --acc: linear-gradient(100deg, #3fd6e8, #1f8fd1 55%, #1a4fa8); --acc-solid: #3fc8e6; --acc-2: #1f8fd1;
-  --acc-rgb: 63, 200, 230; --acc2-rgb: 31, 143, 209; --accink: #02131c;
-  --hero-a: #082238; --pop-bg: #0b1d2c; --tint: #0b3d63;
-  --good: #7ff0c0; --warn: #ffd27a; --bad: #ff7a8a;
-}
 
 [data-theme='void'] {
   --bg: #07040f; --bg-rgb: 7, 4, 15;
@@ -36,16 +26,6 @@
   --good: #8fe6c4; --warn: #ffd27a; --bad: #ff7aa8;
 }
 
-[data-theme='frost'] {
-  --bg: #070b12; --bg-rgb: 7, 11, 18;
-  --bg-2: #0d1420; --bg2-rgb: 13, 20, 32;
-  --ink: #f2f7ff; --ink-soft: #d5e2f2; --muted: #93a6bf; --faint: #586a82;
-  --card: rgba(170, 210, 255, 0.05); --card-hi: rgba(180, 215, 255, 0.09); --bd: rgba(180, 215, 255, 0.17); --line-strong: #22324a;
-  --acc: linear-gradient(100deg, #eef8ff, #9fd0ff 55%, #5b8fd6); --acc-solid: #a9d6ff; --acc-2: #6fa7e6;
-  --acc-rgb: 169, 214, 255; --acc2-rgb: 111, 167, 230; --accink: #06101e;
-  --hero-a: #142439; --pop-bg: #121c2b; --tint: #2a4a75;
-  --good: #9ff0c8; --warn: #ffd98a; --bad: #ff8fa0;
-}
 
 [data-theme='terminal'] {
   --bg: #020a04; --bg-rgb: 2, 10, 4;
@@ -73,16 +53,6 @@
   --good: #b6e07a; --warn: #ffd166; --bad: #ff6b5a;
 }
 
-[data-theme='synthwave'] {
-  --bg: #0d0221; --bg-rgb: 13, 2, 33;
-  --bg-2: #1a0533; --bg2-rgb: 26, 5, 51;
-  --ink: #fde7ff; --ink-soft: #e6c8f2; --muted: #b48fd0; --faint: #6e4f8a;
-  --card: rgba(255, 60, 200, 0.06); --card-hi: rgba(255, 70, 210, 0.1); --bd: rgba(255, 90, 220, 0.2); --line-strong: #3a1258;
-  --acc: linear-gradient(100deg, #ff2bd6, #a64dff 55%, #2de2ff); --acc-solid: #ff4fd8; --acc-2: #a64dff;
-  --acc-rgb: 255, 79, 216; --acc2-rgb: 166, 77, 255; --accink: #1a0326;
-  --hero-a: #2a0a4a; --pop-bg: #22093d; --tint: #5a1a8a;
-  --good: #7dffcf; --warn: #ffd166; --bad: #ff5c8a;
-}
 
 [data-theme='anime'] {
   --bg: #0e0a1f; --bg-rgb: 14, 10, 31;
@@ -159,6 +129,19 @@
   --acc-rgb: 255, 95, 143; --acc2-rgb: 63, 224, 208; --accink: #2a0618;
   --hero-a: #3b1d6e; --pop-bg: #200c38; --tint: #7a1f6e;
   --good: #7ff0d8; --warn: #ffd08a; --bad: #ff6b8b;
+}
+
+/* Alien Sea: turquoise shallows, glowing reef, warm gold */
+[data-theme='aliensea'] {
+  --bg: #04202e; --bg-rgb: 4, 32, 46;
+  --bg-2: #072b3b; --bg2-rgb: 7, 43, 59;
+  --ink: #effcfb; --ink-soft: #cdeceb; --muted: #84b6bb; --faint: #4d7c83;
+  --card: rgba(6, 56, 74, 0.5); --card-hi: rgba(47, 196, 207, 0.14); --bd: rgba(127, 246, 255, 0.3); --line-strong: #0b5f7a;
+  --acc: linear-gradient(100deg, #7ff6ff, #2fc4cf 50%, #ffcf6a); --acc-solid: #3fd2dc; --acc-2: #ffcf6a;
+  --acc-rgb: 63, 210, 220; --acc2-rgb: 255, 207, 106; --accink: #031a22;
+  --hero-a: #08506a; --pop-bg: #052230; --tint: #0b6a80;
+  --good: #8ff0c8; --warn: #ffd98a; --bad: #ff8fa8;
+  --rad: 16px; --rad-sm: 10px;
 }
 
 [data-theme='cyberpunk'] {

@@ -150,6 +150,14 @@ New themes (inspired-by, all original art): Ragnarök (norse.ts: serpent coils, 
 Hollow (hollow.ts: rainy spire city, lanterns, glowing bugs, a bench, soul wisps), Neon Coast (coast.ts: sunset
 beach, skyline, palms, car, speedboat, five wanted stars on click).
 
+## Dec 5 round 2
+Theme list now: Crimson, Alien Sea, Void, Autumn, Cyberpunk, Anime, Manga, Underground, Ragnarök, Hollow,
+Neon Coast, Terminal (+ Catnap for /go only). Retired: Abyss → Alien Sea (subsea.ts), Frost → Ragnarök (now a dark
+Norse forest with draugr peeking from trees; 3D axe save point, CrystalShape 'axe'), Synthwave → Neon Coast. Old ids
+map to the new ones (RENAMED in theme.ts, the pre-paint script in index.html, and migration 18 for DB rows).
+Theme picker is a tile grid that stays open while you try themes. Safari gradient-text repaint is forced on theme
+change (applyTheme). Snack badge now comes from the Alien Sea leviathan. Neon Coast: six stars.
+
 ## Local dev notes
 - Deno isn't preinstalled in fresh cloud sessions: `curl -fsSL https://deno.land/install.sh | sh -s -- -y`, then
   `~/.deno/bin/deno test --allow-env --allow-read --config tests/deno/deno.json tests/deno/`.
