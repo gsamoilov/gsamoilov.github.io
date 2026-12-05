@@ -102,3 +102,40 @@ export const SCENERY_ALPHA = 0.85;
 
 /** Tell the app something badge-worthy happened (it decides whether that earns a badge). */
 export const badgeEvent = (id: string) => dispatchEvent(new CustomEvent('samoilov:badge', { detail: id }));
+
+/** '#rrggbb' (or '#rgb') → 'rgba(r,g,b,a)'. Anything else is returned unchanged. */
+export function hexA(c: string, a: number) {
+  let h = c.trim();
+  if (!h.startsWith('#')) return h;
+  if (h.length === 4) h = '#' + [...h.slice(1)].map((x) => x + x).join('');
+  const n = parseInt(h.slice(1, 7), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
+
+const sprites = new Map<string, HTMLCanvasElement>();
+/**
+ * A soft glowing dot, drawn once per colour and reused. Much cheaper than canvas shadowBlur, which re-blurs
+ * every shape every frame.
+ */
+export function glowSprite(c: string): HTMLCanvasElement {
+  let s = sprites.get(c);
+  if (s) return s;
+  s = document.createElement('canvas');
+  s.width = s.height = 64;
+  const g = s.getContext('2d')!;
+  const grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grd.addColorStop(0, hexA(c, 1));
+  grd.addColorStop(0.16, hexA(c, 1));
+  grd.addColorStop(0.3, hexA(c, 0.4));
+  grd.addColorStop(1, hexA(c, 0));
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 64, 64);
+  sprites.set(c, s);
+  return s;
+}
+/** Draw a glowing dot of core radius r (the glow reaches about 6r). */
+export function drawGlow(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, c: string, a = 1) {
+  const R = r * 6;
+  ctx.globalAlpha = a;
+  ctx.drawImage(glowSprite(c), x - R, y - R, R * 2, R * 2);
+}

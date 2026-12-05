@@ -4,7 +4,7 @@
  * - hold the mouse button: embers swirl into a vortex around the cursor; release and they scatter
  * - click: an ember firework
  */
-import { bit, rand, pick, stepBits, type Bit, type Effect } from './kit';
+import { bit, drawGlow, rand, pick, stepBits, type Bit, type Effect } from './kit';
 
 interface Ember { x: number; y: number; vx: number; vy: number; r: number; a: number; seed: number; c: string }
 
@@ -17,16 +17,7 @@ export default function embers(colors: string[]): Effect {
     x: rand(0, w), y: initial ? rand(0, h) : h + 10, vx: 0, vy: -rand(0.3, 0.9), r: rand(0.8, 2.4), a: rand(0.4, 0.95), seed: Math.random() * 100, c: pick(colors),
   });
 
-  const glowDot = (ctx: CanvasRenderingContext2D, x: number, y: number, r: number, c: string, a: number) => {
-    ctx.globalAlpha = a;
-    ctx.fillStyle = c;
-    ctx.shadowColor = c;
-    ctx.shadowBlur = r * 5;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.shadowBlur = 0;
-  };
+  const glowDot = (ctx: CanvasRenderingContext2D, x: number, y: number, r: number, c: string, a: number) => drawGlow(ctx, x, y, r, c, a);
 
   return {
     resize(nw, nh) {

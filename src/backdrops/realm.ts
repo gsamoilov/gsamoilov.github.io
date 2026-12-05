@@ -8,7 +8,7 @@
  * - tap: a burst of golden light, and birds lift out of the grass
  * Works with touch.
  */
-import { rand, type Effect } from './kit';
+import { drawGlow, rand, type Effect } from './kit';
 
 interface Bird { x: number; y: number; vx: number; vy: number; flap: number; wait: number; layer: number; s: number }
 /** Where a pillar stands (layer coordinates), so birds can burst out from behind it. */
@@ -373,9 +373,6 @@ export default function realm(colors: string[]): Effect {
       }
 
       // golden motes
-      ctx.fillStyle = gold;
-      ctx.shadowColor = gold;
-      ctx.shadowBlur = 6;
       for (let i = motes.length - 1; i >= 0; i--) {
         const p = motes[i];
         if (m.active) {
@@ -396,12 +393,8 @@ export default function realm(colors: string[]): Effect {
           }
           Object.assign(p, { x: rand(0, w), y: h + 5, vx: 0, vy: 0 });
         }
-        ctx.globalAlpha = 0.45 + Math.sin(t * 2 + p.s * 5) * 0.3;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.s, 0, Math.PI * 2);
-        ctx.fill();
+        drawGlow(ctx, p.x, p.y, p.s * 0.8, gold, 0.45 + Math.sin(t * 2 + p.s * 5) * 0.3);
       }
-      ctx.shadowBlur = 0;
       ctx.globalAlpha = 1;
 
       // tap rings of light

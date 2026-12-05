@@ -629,14 +629,21 @@
 @media (max-width: 859px) { .hero.hero-full { min-height: calc(100svh - var(--nav-h) - var(--tab-h)); } }
 .hero-full .hero-inner { padding-top: 40px; padding-bottom: 64px; }
 .hero-more { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: grid; justify-items: center; gap: 2px;
-  font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); opacity: calc(1 - var(--p, 0) * 3); }
+  font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .hero-more svg { width: 22px; height: 22px; animation: nudge 1.8s ease-in-out infinite; }
 @keyframes nudge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(5px); } }
 .hero-pin.is-pinned { height: calc(100svh - var(--nav-h) + 55vh); }
 .hero-pin.is-pinned .hero { position: sticky; top: var(--nav-h); height: calc(100svh - var(--nav-h)); min-height: 0; }
 @media (max-width: 859px) { .hero-pin.is-pinned .hero { height: calc(100svh - var(--nav-h) - var(--tab-h)); } }
-.hero-pin.is-pinned .hero-inner { transform: translateY(calc(var(--p, 0) * -28px)) scale(calc(1 - var(--p, 0) * .05)); opacity: max(0, calc(1 - var(--p, 0) * 1.25));
-  transform-origin: 50% 40%; will-change: transform, opacity; }
+.hero-pin.is-pinned .hero-inner { transform-origin: 50% 40%; will-change: transform, opacity; }
+/* scroll-driven fade where the browser supports it (runs on the compositor); otherwise Home.tsx sets the styles */
+@supports (animation-timeline: scroll()) {
+  .hero-pin.is-pinned .hero-inner { animation: hero-out linear both; animation-timeline: scroll(root); animation-range: 0 55vh; }
+  .hero-pin.is-pinned .hero-more { animation: hero-more-out linear both; animation-timeline: scroll(root); animation-range: 0 18vh; }
+}
+@keyframes hero-out { 80% { opacity: 0; } to { transform: translate3d(0, -28px, 0) scale(.95); opacity: 0; } }
+@keyframes hero-more-out { to { opacity: 0; } }
+.hero-pin.is-scrolled .hero-inner * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 /* the rest rises over the pinned hero */
 .hero-pin.is-pinned + .home-rest { position: relative; z-index: 2; margin-top: -24vh; }
 .home-rest > :first-child { padding-top: 8px; }

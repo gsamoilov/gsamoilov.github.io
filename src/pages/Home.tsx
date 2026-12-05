@@ -26,7 +26,12 @@ function useHeroPin() {
     const el = pin.current;
     if (!el) return;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // browsers with scroll-driven animations run the fade in CSS, off the main thread (see pages.css)
+    const native = CSS.supports?.('animation-timeline: scroll()') ?? false;
+    const inner = el.querySelector<HTMLElement>('.hero-inner');
+    const more = el.querySelector<HTMLElement>('.hero-more');
     let raf = 0;
+    let scrolled = false;
     const touch = matchMedia('(hover: none)').matches;
     let lastW = 0;
     const range = { px: innerHeight * 0.55 };
@@ -35,16 +40,27 @@ function useHeroPin() {
       if (touch && lastW === innerWidth) return;
       lastW = innerWidth;
       range.px = innerHeight * 0.55;
-      const hero = el.querySelector<HTMLElement>('.hero-inner');
       const nav = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--nav-h')) || 60;
-      const fits = !!hero && hero.offsetHeight <= innerHeight - nav - 8;
+      const fits = !!inner && inner.offsetHeight <= innerHeight - nav - 8;
       el.classList.toggle('is-pinned', fits && !reduced);
       update();
     };
     const update = () => {
+      // while the hero is fading, its frosted-glass chips/fields drop their blur (re-blurring every frame is slow)
+      const now = scrollY > 4;
+      if (now !== scrolled) el.classList.toggle('is-scrolled', (scrolled = now));
+      if (native || !inner) return;
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
-        el.style.setProperty('--p', String(Math.min(1, Math.max(0, scrollY / range.px))));
+        if (!el.classList.contains('is-pinned')) {
+          inner.style.transform = inner.style.opacity = '';
+          return;
+        }
+        // only transform and opacity change: no layout, no restyling of the hero's contents
+        const p = Math.min(1, Math.max(0, scrollY / range.px));
+        inner.style.transform = `translate3d(0, ${(-28 * p).toFixed(1)}px, 0) scale(${(1 - 0.05 * p).toFixed(4)})`;
+        inner.style.opacity = String(Math.max(0, 1 - p * 1.25));
+        if (more) more.style.opacity = String(Math.max(0, 1 - p * 3));
       });
     };
     measure();
@@ -52,7 +68,7 @@ function useHeroPin() {
       lastW = 0; // content size changed (fonts, search results): measure again
       measure();
     });
-    ro.observe(el.querySelector('.hero-inner')!);
+    if (inner) ro.observe(inner);
     addEventListener('resize', measure);
     addEventListener('scroll', update, { passive: true });
     return () => {

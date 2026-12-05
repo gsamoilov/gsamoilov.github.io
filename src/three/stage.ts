@@ -42,7 +42,8 @@ export function createStage(
   opts: { idleSpin?: number; damping?: number; fov?: number; z?: number; /** bigger area that starts a drag (defaults to el) */ dragEl?: HTMLElement; /** rim light colour */ rim?: number; /** seconds after the last touch before easing back upright */ realignAfter?: number } = {},
 ): Stage {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  // phones have 3× screens; 1.5× is sharp enough for a glowing gem and draws far fewer pixels
+  renderer.setPixelRatio(Math.min(devicePixelRatio, matchMedia('(hover: none)').matches ? 1.5 : 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.domElement.style.cssText = 'display:block;width:100%;height:100%;touch-action:none';
   el.prepend(renderer.domElement);
@@ -178,6 +179,7 @@ export function createStage(
   let visible = true;
   const io = new IntersectionObserver(([e]) => (visible = e.isIntersecting));
   io.observe(el);
+  const pinned = !!el.closest('.hero-pin');
 
   const upright = new THREE.Quaternion();
   const prevQ = new THREE.Quaternion();
@@ -185,6 +187,8 @@ export function createStage(
   renderer.setAnimationLoop(() => {
     const dt = Math.min(clock.getDelta(), 0.05);
     if (!visible || document.hidden) return;
+    // on the home page the hero stays pinned (so it still "intersects") after it has faded out under the page
+    if (pinned && scrollY > innerHeight * 0.45) return;
     const t = clock.elapsedTime;
     if (!stage.dragging) {
       rotate(stage.vel.x, stage.vel.y);

@@ -144,16 +144,16 @@
   --rad: 16px; --rad-sm: 10px;
 }
 
-/* Phosphor (id lightbulb): deep night blues, glowing cyan phosphor, one warm gold light */
+/* Phosphor (id lightbulb): near-black violet, a purple hill, lavender light, one warm gold bulb */
 [data-theme='lightbulb'] {
-  --bg: #050c28; --bg-rgb: 5, 12, 40;
-  --bg-2: #0a1640; --bg2-rgb: 10, 22, 64;
-  --ink: #eef4ff; --ink-soft: #cfdcf6; --muted: #8aa0cc; --faint: #4f6494;
-  --card: rgba(12, 28, 80, 0.5); --card-hi: rgba(95, 225, 255, 0.12); --bd: rgba(111, 168, 255, 0.32); --line-strong: #1a3270;
-  --acc: linear-gradient(100deg, #ffe6a8, #ffd77a 45%, #5fe1ff); --acc-solid: #ffd77a; --acc-2: #5fe1ff;
-  --acc-rgb: 255, 215, 122; --acc2-rgb: 95, 225, 255; --accink: #1a1400;
-  --hero-a: #0b1d52; --pop-bg: #081232; --tint: #1a3a8a;
-  --good: #8ff0d0; --warn: #ffd77a; --bad: #ff8fa0;
+  --bg: #0a0612; --bg-rgb: 10, 6, 18;
+  --bg-2: #130c24; --bg2-rgb: 19, 12, 36;
+  --ink: #f1efff; --ink-soft: #d6d1f4; --muted: #9a92c8; --faint: #5a5288;
+  --card: rgba(34, 26, 92, 0.45); --card-hi: rgba(185, 178, 255, 0.12); --bd: rgba(169, 156, 255, 0.3); --line-strong: #2c2271;
+  --acc: linear-gradient(100deg, #ffe6a8, #ffd77a 45%, #b9b2ff); --acc-solid: #ffd77a; --acc-2: #b9b2ff;
+  --acc-rgb: 255, 215, 122; --acc2-rgb: 185, 178, 255; --accink: #1a1400;
+  --hero-a: #1f1752; --pop-bg: #120b22; --tint: #3b2d8f;
+  --good: #9ff0c8; --warn: #ffd77a; --bad: #ff8fa0;
   --rad: 12px; --rad-sm: 8px;
 }
 

@@ -4,7 +4,7 @@ import { IconPlay } from '../components/Icons';
 import { useAuth } from '../lib/auth';
 import { companionHref, usePlaying } from '../lib/playing';
 import { JumpBackIn, NowPlaying } from '../components/NowPlaying';
-import { useEffect } from 'preact/hooks';
+import { useEffect, useRef } from 'preact/hooks';
 import { useLocation } from 'preact-iso';
 
 export function Playing() {
@@ -12,9 +12,11 @@ export function Playing() {
   const { ready, session } = useAuth();
   const playing = usePlaying();
   const { route } = useLocation();
-  const only = playing.status === 'ok' && playing.games.length === 1 ? playing.games[0] : null;
+  // exactly one Playing game when the page opens: go straight to it (not later, e.g. after removing games in the editor)
+  const first = useRef<boolean | null>(null);
+  if (first.current === null && playing.status === 'ok') first.current = playing.games.length === 1;
+  const only = first.current && playing.games.length === 1 ? playing.games[0] : null;
 
-  // exactly one Playing game: go straight to it
   useEffect(() => {
     if (only) route(companionHref(only.platform, only.game_id), true);
   }, [only?.game_id]);
@@ -22,7 +24,7 @@ export function Playing() {
   if (!ready || (session && playing.status !== 'ok' && playing.status !== 'error') || only) {
     return <div class="wrap empty-page"><div class="spinner" aria-hidden="true" /></div>;
   }
-  if (session && playing.games.length > 1) {
+  if (session && playing.games.length >= 1) {
     return (
       <div class="wrap playing-page">
         <NowPlaying />

@@ -1,16 +1,17 @@
 /**
- * Phosphor (theme id 'lightbulb'): a pixel-art wasteland at night, all in blues (the only warm light is the save
+ * Phosphor (theme id 'lightbulb'): a pixel-art night on a barren violet hill (the only warm light is the save
  * point's bulb). Drawn at low resolution and scaled up with hard pixels.
- * - a starry deep-blue sky; the tower: a plain column rising forever, fading into the sky
- * - layered mesas and cliffs, a cracked rocky plain with scattered boulders
- * - clumps of glowing blue phosphor on the ground and cliffs: they pulse, and flare up when the cursor passes
- * - square phosphor specks float up; near the cursor they drift towards it
- * - click: a pixel ring of light runs out across the ground, lighting every clump it touches, plus a burst of specks
+ * - a near-black violet sky with a few faint stars
+ * - the tower: a pale beam of light rising from behind the hill forever, thin at the top, bright at its foot
+ * - a big rounded purple hill with craters, a lit crest, and a crowd of little spires at the beam's foot
+ * - glowing phosphor specks on the ground: they pulse, and flare up when the cursor passes
+ * - square specks float up; near the cursor they drift towards it
+ * - click: a pixel ring of light runs out across the ground, lighting every speck it touches
  */
 import { rand, type Effect } from './kit';
 
 export default function phosphor(colors: string[]): Effect {
-  const [cyan, blue] = colors;
+  const [glowCol, deep] = colors;
   let w = 0, h = 0, S = 4, W = 0, H = 0;
   let low: HTMLCanvasElement | null = null, lc: CanvasRenderingContext2D | null = null;
   let bg: HTMLCanvasElement | null = null;
@@ -18,20 +19,9 @@ export default function phosphor(colors: string[]): Effect {
   let clumps: { x: number; y: number; n: number; seed: number; glow: number }[] = [];
   let specks: { x: number; y: number; vx: number; vy: number }[] = [];
   const waves: { x: number; y: number; r: number }[] = [];
-  let tower = { x: 0, top: 0, base: 0 };
-  const ground = () => Math.round(H * 0.8);
-
-  /** A skyline of mesas: flat tops in steps, steep sides, with a lit rim along the top. */
-  const mesas = (g: CanvasRenderingContext2D, y0: number, amp: number, col: string, rim: string, seed: number) => {
-    for (let x = 0; x < W; x++) {
-      const n = Math.sin(x * 0.021 + seed) * 0.5 + Math.sin(x * 0.053 + seed * 2.1) * 0.3 + Math.sin(x * 0.13 + seed * 3.3) * 0.2;
-      const y = y0 - Math.round(Math.max(0, n + 0.2) * amp / 3) * 3;
-      g.fillStyle = col;
-      g.fillRect(x, y, 1, H - y);
-      g.fillStyle = rim;
-      g.fillRect(x, y, 1, 1);
-    }
-  };
+  let beam = { x: 0, foot: 0, wide: 0 };
+  /** The hill's top edge (a broad dome, highest to the right of centre). */
+  const crest = (x: number) => Math.round(H * 0.72 - Math.cos((x / W - 0.62) * 2.4) * H * 0.1 + Math.sin(x * 0.05) * 1.5);
 
   const build = () => {
     S = w < 700 ? 3 : 4;
@@ -45,67 +35,85 @@ export default function phosphor(colors: string[]): Effect {
     bg.width = W;
     bg.height = H;
     const g = bg.getContext('2d')!;
-    // sky in hard bands (pixel-art dithering steps)
-    const bands = ['#030820', '#050c28', '#071131', '#09163b', '#0c1c47', '#102454', '#152c62', '#1b3672', '#224183'];
+    // sky in hard bands, checker-dithered at each edge
+    const bands = ['#07040d', '#0a0612', '#0d0817', '#110a1e', '#150c25', '#1a0f2d'];
+    const bandY = (i: number) => Math.round((i / bands.length) * H * 0.72);
     bands.forEach((c, i) => {
       g.fillStyle = c;
-      g.fillRect(0, Math.round((i / bands.length) * H * 0.75), W, H);
+      g.fillRect(0, bandY(i), W, H);
     });
     for (let i = 1; i < bands.length; i++) {
-      // checker-dither one row above each band edge in the next colour
-      const y = Math.round((i / bands.length) * H * 0.75) - 1;
       g.fillStyle = bands[i];
-      for (let x = 0; x < W; x += 2) g.fillRect(x, y, 1, 1);
+      for (let x = 0; x < W; x += 2) g.fillRect(x, bandY(i) - 1, 1, 1);
     }
-    // the tower: a plain column that goes up forever, dark at the foot and fading into the sky as it rises
-    tower = { x: Math.round(W * (w > h ? 0.575 : 0.82)), top: 0, base: ground() - Math.round(H * 0.12) };
-    const tw = Math.max(6, Math.round(W * 0.018));
-    mesas(g, ground() - Math.round(H * 0.14), Math.round(H * 0.14), '#0f2259', '#1d3a85', 1.3);
-    const steps = 10;
-    for (let y = 0; y < tower.base + 4; y++) {
-      const k = y / tower.base; // 0 at the top … 1 at the foot
-      const band = Math.min(steps - 1, Math.floor(k * steps));
-      // checker-dither the boundary rows between bands
-      const next = Math.min(steps - 1, Math.floor((k + 2 / tower.base) * steps));
-      const half = Math.round(tw * 0.5) + (y > tower.base - 3 ? 1 : 0);
-      for (let x = -half; x < half; x++) {
-        const b = next !== band && (x + y) % 2 === 0 ? next : band;
-        const a = 0.12 + (b / (steps - 1)) * 0.88; // opacity grows towards the ground
-        g.fillStyle = `rgba(4,8,26,${a.toFixed(2)})`;
-        g.fillRect(tower.x + x, y, 1, 1);
+
+    // the beam: from the very top down to the crest, widening and brightening as it falls
+    beam = { x: Math.round(W * (w > h ? 0.57 : 0.72)), foot: 0, wide: Math.max(6, Math.round(W * 0.026)) };
+    beam.foot = crest(beam.x) + 2;
+    const shades = ['#1b1438', '#251c4c', '#30265f', '#3d3374', '#4c438a', '#5e56a1', '#736db8', '#8b87cc', '#a6a3de', '#c4c2ee', '#e0dffa'];
+    for (let y = 0; y < beam.foot; y++) {
+      const k = y / beam.foot;
+      const half = Math.max(0.5, ((0.12 + Math.pow(k, 1.6) * 0.88) * beam.wide) / 2);
+      // pale all the way up, brightest at the foot
+      const idx = Math.min(shades.length - 1, 4 + Math.floor(Math.pow(k, 1.3) * (shades.length - 4)));
+      for (let x = Math.floor(-half); x < Math.ceil(half); x++) {
+        const edge = Math.abs(x + 0.5) > half - 1;
+        const s = edge ? Math.max(0, idx - 2) : (x + y) % 2 && idx < shades.length - 1 ? idx + 1 : idx;
+        g.fillStyle = shades[s];
+        g.fillRect(beam.x + x, y, 1, 1);
       }
     }
-    // nearer cliffs and the plain
-    mesas(g, ground() - Math.round(H * 0.04), Math.round(H * 0.08), '#0b1a4a', '#18307a', 4.1);
-    g.fillStyle = '#0c1a46';
-    g.fillRect(0, ground(), W, H - ground());
-    g.fillStyle = '#122459'; // ground top edge
-    g.fillRect(0, ground(), W, 1);
-    // cracks and pebbles
-    g.fillStyle = '#081236';
-    for (let i = 0; i < W / 6; i++) {
-      let x = Math.round(rand(0, W)), y = Math.round(rand(ground() + 3, H));
-      for (let j = 0; j < 6; j++) {
-        g.fillRect(x, y, 1, 1);
-        x += Math.random() < 0.5 ? 1 : -1;
-        y += Math.random() < 0.6 ? 1 : 0;
-      }
+    // a soft halo round the bottom of the beam
+    const halo = g.createRadialGradient(beam.x, beam.foot, 0, beam.x, beam.foot, H * 0.22);
+    halo.addColorStop(0, 'rgba(150,140,230,0.28)');
+    halo.addColorStop(1, 'rgba(150,140,230,0)');
+    g.fillStyle = halo;
+    g.fillRect(0, 0, W, H);
+
+    // little spires crowding the beam's foot (behind the crest)
+    for (let i = -14; i <= 14; i++) {
+      if (!i) continue;
+      const sx = beam.x + i * 2 + Math.round(Math.sin(i * 7));
+      const sh = Math.round((2 + Math.abs(Math.sin(i * 3.1)) * 5) * (1 - Math.abs(i) / 18));
+      g.fillStyle = '#3a2f7a';
+      g.fillRect(sx, crest(sx) - sh, 1, sh + 2);
+      g.fillStyle = '#6b62b8';
+      g.fillRect(sx, crest(sx) - sh, 1, 1);
     }
-    g.fillStyle = '#18306c';
-    for (let i = 0; i < W / 4; i++) g.fillRect(Math.round(rand(0, W)), Math.round(rand(ground() + 2, H)), 1, 1);
-    // boulders
-    for (let i = 0; i < Math.round(W / 40); i++) {
-      const bx = Math.round(rand(0, W)), by = Math.round(rand(ground() + 4, H - 4)), r = Math.round(rand(3, 7));
-      for (let yy = -r; yy <= 0; yy++)
-        for (let xx = -r * 1.4; xx <= r * 1.4; xx++)
-          if ((xx / 1.4) ** 2 + yy * yy <= r * r) {
-            g.fillStyle = yy < -r * 0.5 && xx < 0 ? '#1d3a7c' : '#12285e';
-            g.fillRect(bx + Math.round(xx), by + yy, 1, 1);
-          }
+
+    // the hill, in bands getting darker further down
+    const hill = ['#3b2d8f', '#33277f', '#2c2271', '#261d63', '#201856'];
+    for (let x = 0; x < W; x++) {
+      const top = crest(x);
+      for (let b = 0; b < hill.length; b++) {
+        const y0 = top + Math.round(((H - top) * b) / hill.length);
+        g.fillStyle = hill[b];
+        g.fillRect(x, y0, 1, H - y0);
+      }
+      g.fillStyle = '#5b4bc0'; // lit crest
+      g.fillRect(x, top, 1, 1);
+    }
+    g.fillStyle = '#4a3ba6'; // speckle
+    for (let i = 0; i < W / 2; i++) {
+      const x = Math.round(rand(0, W));
+      g.fillRect(x, Math.round(rand(crest(x) + 3, H)), 1, 1);
+    }
+    // craters: dark bowls with a lit lower rim
+    for (let i = 0; i < Math.round(W / 22); i++) {
+      const cx = Math.round(rand(0, W));
+      const cy = Math.round(rand(crest(cx) + 6, H - 3));
+      const rx = Math.max(3, Math.round(rand(4, 14) * (0.6 + (cy - crest(cx)) / (H - crest(cx))))), ry = Math.max(2, Math.round(rx * 0.32));
+      for (let yy = -ry; yy <= ry; yy++)
+        for (let xx = -rx; xx <= rx; xx++) {
+          const d = (xx / rx) ** 2 + (yy / ry) ** 2;
+          if (d > 1) continue;
+          g.fillStyle = d > 0.62 ? (yy > 0 ? '#5444b0' : '#1a1348') : '#1f1752';
+          g.fillRect(cx + xx, cy + yy, 1, 1);
+        }
     }
   };
 
-  /** A pixel ring (for click waves). */
+  /** A pixel ring (for click waves), squashed to lie on the ground. */
   const pixelRing = (c: CanvasRenderingContext2D, x: number, y: number, r: number) => {
     const steps = Math.max(12, Math.round(r * 6));
     for (let i = 0; i < steps; i++) {
@@ -119,11 +127,12 @@ export default function phosphor(colors: string[]): Effect {
       w = nw;
       h = nh;
       build();
-      stars = Array.from({ length: Math.round(W * H * 0.004) }, () => ({ x: Math.round(rand(0, W)), y: Math.round(rand(0, H * 0.6)), s: rand(0, 6) }));
-      clumps = Array.from({ length: Math.round(W / 9) }, () => ({ x: Math.round(rand(0, W)), y: Math.round(rand(ground() + 1, H - 2)), n: Math.round(rand(2, 6)), seed: rand(0, 10), glow: 0 }));
-      // a few up on the cliff edges too
-      for (let i = 0; i < W / 40; i++) clumps.push({ x: Math.round(rand(0, W)), y: ground() - Math.round(rand(2, H * 0.06)), n: Math.round(rand(2, 4)), seed: rand(0, 10), glow: 0 });
-      specks = Array.from({ length: 30 }, () => ({ x: rand(0, W), y: rand(H * 0.3, H), vx: 0, vy: -rand(0.04, 0.12) }));
+      stars = Array.from({ length: Math.round(W * H * 0.0015) }, () => ({ x: Math.round(rand(0, W)), y: Math.round(rand(0, H * 0.55)), s: rand(0, 6) }));
+      clumps = Array.from({ length: Math.round(W / 12) }, () => {
+        const x = Math.round(rand(0, W));
+        return { x, y: Math.round(rand(crest(x) + 3, H - 2)), n: Math.round(rand(1, 4)), seed: rand(0, 10), glow: 0 };
+      });
+      specks = Array.from({ length: 24 }, () => ({ x: rand(0, W), y: rand(H * 0.3, H), vx: 0, vy: -rand(0.04, 0.12) }));
     },
     click(x, y) {
       waves.push({ x: x / S, y: y / S, r: 0 });
@@ -137,16 +146,19 @@ export default function phosphor(colors: string[]): Effect {
       const c = lc;
       c.drawImage(bg, 0, 0);
       const mx = m.x / S, my = m.y / S;
-      // stars (a few twinkle)
       for (const s of stars) {
-        const a = Math.sin(t * 1.3 + s.s * 3);
-        c.fillStyle = a > 0.6 ? '#ffffff' : '#7f9bd6';
+        c.fillStyle = Math.sin(t * 1.3 + s.s * 3) > 0.7 ? '#cfc8ff' : '#3c3366';
         c.fillRect(s.x, s.y, 1, 1);
       }
+      // the beam's bright core shimmers a little
+      c.globalAlpha = 0.25 + Math.sin(t * 1.7) * 0.12;
+      c.fillStyle = '#f2f0ff';
+      c.fillRect(beam.x - 1, beam.foot - Math.round(H * 0.25), 2, Math.round(H * 0.25));
+      c.globalAlpha = 1;
+
       for (const wv of waves) wv.r += 1.6;
       for (let i = waves.length - 1; i >= 0; i--) if (waves[i].r > Math.max(W, H)) waves.splice(i, 1);
 
-      // phosphor clumps
       for (const p of clumps) {
         const near = m.active ? Math.max(0, 1 - Math.hypot(mx - p.x, (my - p.y) * 1.6) / 30) : 0;
         let hit = 0;
@@ -155,31 +167,27 @@ export default function phosphor(colors: string[]): Effect {
           if (d < 8) hit = Math.max(hit, 1 - d / 8);
         }
         p.glow += (Math.max(near, hit) - p.glow) * 0.12;
-        const lvl = 0.45 + Math.sin(t * 1.4 + p.seed) * 0.2 + p.glow * 0.6;
-        // halo
-        c.globalAlpha = Math.min(0.5, lvl * 0.3);
-        c.fillStyle = blue;
-        c.fillRect(p.x - 2, p.y - 3, p.n + 4, 4);
-        // glowing pixels
+        const lvl = 0.4 + Math.sin(t * 1.4 + p.seed) * 0.2 + p.glow * 0.6;
+        c.globalAlpha = Math.min(0.45, lvl * 0.3);
+        c.fillStyle = deep;
+        c.fillRect(p.x - 2, p.y - 2, p.n + 4, 3);
         c.globalAlpha = Math.min(1, lvl);
-        c.fillStyle = cyan;
-        for (let i = 0; i < p.n; i++) c.fillRect(p.x + i, p.y - ((i * 7 + Math.floor(p.seed)) % 3 === 0 ? 2 : 1), 1, 1);
+        c.fillStyle = glowCol;
+        for (let i = 0; i < p.n; i++) c.fillRect(p.x + i, p.y - ((i * 7 + Math.floor(p.seed)) % 3 === 0 ? 1 : 0), 1, 1);
         if (p.glow > 0.4) {
-          c.fillStyle = '#e8fbff';
-          c.fillRect(p.x + Math.floor(p.n / 2), p.y - 2, 1, 1);
+          c.fillStyle = '#ffffff';
+          c.fillRect(p.x + Math.floor(p.n / 2), p.y - 1, 1, 1);
         }
       }
       c.globalAlpha = 1;
 
-      // click waves
       for (const wv of waves) {
-        c.globalAlpha = Math.max(0, 1 - wv.r / Math.max(W, H) * 1.5);
-        c.fillStyle = cyan;
+        c.globalAlpha = Math.max(0, 1 - (wv.r / Math.max(W, H)) * 1.5);
+        c.fillStyle = glowCol;
         pixelRing(c, wv.x, wv.y, wv.r);
       }
       c.globalAlpha = 1;
 
-      // floating specks
       for (let i = specks.length - 1; i >= 0; i--) {
         const s = specks[i];
         if (m.active) {
@@ -194,14 +202,14 @@ export default function phosphor(colors: string[]): Effect {
         s.x += s.vx + Math.sin(t + i) * 0.03;
         s.y += s.vy;
         if (s.y < -3) {
-          if (specks.length > 30) {
+          if (specks.length > 24) {
             specks.splice(i, 1);
             continue;
           }
           Object.assign(s, { y: H + 2, x: rand(0, W), vx: 0, vy: -rand(0.04, 0.12) });
         }
-        c.globalAlpha = 0.55 + Math.sin(t * 3 + i) * 0.35;
-        c.fillStyle = cyan;
+        c.globalAlpha = 0.5 + Math.sin(t * 3 + i) * 0.35;
+        c.fillStyle = glowCol;
         c.fillRect(Math.round(s.x), Math.round(s.y), 1, 1);
       }
       c.globalAlpha = 1;

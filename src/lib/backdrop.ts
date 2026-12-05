@@ -45,6 +45,14 @@ export function startBackdrop(canvas: HTMLCanvasElement, kind: BackdropKind, col
   // Rebuilding then re-randomised the whole scene every frame, so on touch devices we only rebuild when the
   // width changes, and draw at the tallest height seen (the canvas is sized to the large viewport in CSS).
   const touch = matchMedia('(hover: none)').matches;
+  if (touch) {
+    // phones: canvas shadowBlur (glows) re-blurs every shape every frame and is the slowest thing effects do;
+    // drop it there (most glows are cached sprites anyway)
+    Object.defineProperty(ctx, 'shadowBlur', { get: () => 0, set: () => {}, configurable: true });
+  }
+  // phones: hold the animation still while the page is being scrolled, so scrolling gets the whole frame
+  let scrollingUntil = 0;
+  const onScroll = () => (scrollingUntil = performance.now() + 140);
   const resize = () => {
     const dpr = Math.min(devicePixelRatio || 1, touch ? 1.25 : 1.5);
     if (touch && effect && innerWidth === w) {
@@ -98,6 +106,10 @@ export function startBackdrop(canvas: HTMLCanvasElement, kind: BackdropKind, col
   const loop = () => {
     raf = requestAnimationFrame(loop);
     if (document.hidden || !effect) return;
+    if (touch && performance.now() < scrollingUntil) {
+      last = performance.now(); // don't count the pause as one huge frame
+      return;
+    }
     const f = frameInfo();
     mouse.vx *= 0.9;
     mouse.vy *= 0.9;
@@ -117,6 +129,7 @@ export function startBackdrop(canvas: HTMLCanvasElement, kind: BackdropKind, col
   });
 
   addEventListener('resize', resize);
+  if (touch) addEventListener('scroll', onScroll, { passive: true });
   addEventListener('pointermove', onMove, { passive: true });
   addEventListener('pointerdown', onDown, { passive: true });
   // while dragging a toy with a finger, stop the page from scrolling under it
@@ -129,6 +142,7 @@ export function startBackdrop(canvas: HTMLCanvasElement, kind: BackdropKind, col
     alive = false;
     cancelAnimationFrame(raf);
     removeEventListener('resize', resize);
+    removeEventListener('scroll', onScroll);
     removeEventListener('pointermove', onMove);
     removeEventListener('pointerdown', onDown);
     removeEventListener('touchmove', onTouchMove);

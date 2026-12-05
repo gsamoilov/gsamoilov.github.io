@@ -38,7 +38,7 @@ function SavePicker({ games, onClose }: { games: PlayingGame[]; onClose: () => v
             </li>
           ))}
         </ul>
-        <p class="muted small">These are the games you've marked as Playing. Manage them from each game's page.</p>
+        <p class="muted small">These are the games you've marked as Playing. Reorder, add or remove them with the pencil on the Playing tab.</p>
       </div>
     </div>
   );

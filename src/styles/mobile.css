@@ -31,8 +31,7 @@
   .npc { display: grid; gap: 10px; margin-inline: calc(-1 * clamp(16px, 4vw, 32px)); }
   .npc-track { display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 4px calc(50% - min(25vw, 105px)) 8px; overscroll-behavior-x: contain; }
   .npc-track::-webkit-scrollbar { display: none; }
-  .npc-item { flex: none; width: 50vw; max-width: 210px; scroll-snap-align: center; scroll-snap-stop: always; transition: transform .35s var(--ease), opacity .35s; transform: scale(.86); opacity: .55; border-radius: var(--rad); }
-  .npc-item[aria-selected='true'] { transform: none; opacity: 1; }
+  .npc-item { flex: none; width: 50vw; max-width: 210px; scroll-snap-align: center; scroll-snap-stop: always; transform: scale(.86); opacity: .55; border-radius: var(--rad); will-change: transform; }
   .npc-item .poster { border-radius: var(--rad); box-shadow: 0 18px 40px rgba(0, 0, 0, .45); }
   .npc-dots { display: flex; justify-content: center; gap: 6px; }
   .npc-dots span { width: 6px; height: 6px; border-radius: 50%; background: var(--faint); transition: width .25s, background .25s; }
@@ -66,3 +65,16 @@
 /* the floating notes button steps aside while the in-page notes strip is visible */
 .notes-dock .notes-fab { transition: opacity .25s, transform .25s var(--ease); }
 .notes-dock.strip-shown .notes-fab { opacity: 0; transform: scale(.6); pointer-events: none; }
+
+/* Playing: the pencil button and the edit sheet */
+.np-edit { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; color: var(--muted); border: 1px solid var(--bd); background: var(--card); }
+.np-edit:hover { color: var(--ink); border-color: var(--acc-solid); }
+.np-edit .ic { width: 15px; height: 15px; }
+.np-ed-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.np-ed-list li { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 6px 8px; border-radius: var(--rad-sm); background: var(--card); border: 1px solid var(--bd); }
+.np-ed-list .picker-cover { width: 40px; }
+.np-ed-list .picker-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.np-ed-btns { display: flex; gap: 4px; }
+.np-ed-btns button { width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--bd); color: var(--ink-soft); font-size: 1rem; }
+.np-ed-btns button:disabled { opacity: .3; }
+.np-ed-btns .np-ed-x { color: var(--bad); }

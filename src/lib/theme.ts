@@ -101,10 +101,10 @@ export const THEMES: Theme[] = [
     backdrop: { kind: 'coast', colors: ['#ff4f9a', '#ff8a3d', '#3fe0d0'] },
   },
   {
-    id: 'lightbulb', name: 'Phosphor', blurb: 'A pixel wasteland at night. Blue phosphor, a far tower, one warm light', swatch: ['#071233', '#3a7bff', '#ffd77a'], metaColor: '#071233',
+    id: 'lightbulb', name: 'Phosphor', blurb: 'A pixel hill at night. Craters, a tower of light, one warm bulb', swatch: ['#0a0612', '#7a6cf0', '#ffd77a'], metaColor: '#0a0612',
     crystal: { shape: 'bulb', shards: 'sphere', body: 0xffe27a, emissive: 0x8a6812, core: '#fffbe8', edge: 0xffffff, light: 0xffd77a, opacity: 0.88 },
-    die: { body: 0x0e1f4d, edge: 0x6fa8ff, num: '#ffd77a' },
-    backdrop: { kind: 'phosphor', colors: ['#5fe1ff', '#3a7bff', '#ffd77a'] },
+    die: { body: 0x221a5c, edge: 0xa99cff, num: '#ffd77a' },
+    backdrop: { kind: 'phosphor', colors: ['#b9b2ff', '#6a5cd8', '#ffd77a'] },
   },
   {
     id: 'realm', name: 'Sunlit Realm', blurb: 'Golden meadows under a big sky. Old broken pillars, drifting light', swatch: ['#17283a', '#e8b04a', '#7fc77a'], metaColor: '#17283a', hubOnly: true,

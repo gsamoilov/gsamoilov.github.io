@@ -4,8 +4,8 @@
   "description": "Your save point for every game: wiki, missed achievements, notes and patch notes for PC, PlayStation and Xbox.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#071233",
-  "theme_color": "#071233",
+  "background_color": "#0a0612",
+  "theme_color": "#0a0612",
   "icons": [
     {
       "src": "/images/touch/lightbulb-192.png",

@@ -192,6 +192,20 @@ Per-theme touch icons regenerated for all 14 themes (public/images/touch, public
 - /go birds now burst out from behind a random pillar (front or mid layer), one by one at random angles.
 - Phosphor tower: a plain column with a dithered gradient that runs off the top of the screen.
 
+## Dec 5 round 6
+- Phosphor redone after a reference shot: near-black violet sky, a big purple cratered hill, the tower as a pale
+  lavender beam of light (thin at the top, wide and bright at its foot, little spires round it). Theme tokens
+  moved to violet.
+- Playing: pencil button opens an edit sheet (↑/↓ reorder, ✕ remove, add via search). Order is saved in
+  playing.position (migration 21; nulls = new games, shown first). "Stop playing" button removed. The /playing
+  page now only auto-redirects when it opens with exactly one game.
+- Carousel: covers scale/fade with the scroll position every frame (no late highlight).
+- Performance: home hero fade uses CSS scroll-driven animation where supported, else writes transform/opacity
+  directly (no --p custom property restyling the subtree); hero chips drop backdrop blur once scrolled.
+  Backdrop canvas on phones: shadowBlur disabled, drawing paused while the page scrolls. Embers and /go motes
+  use a cached glow sprite (kit.ts drawGlow). Save point WebGL: pixel ratio ≤1.5 on phones, stops rendering
+  once the pinned hero has faded out. Measured (4× CPU throttle, phone emulation): p95 frame 50ms → 17ms.
+
 ## Local dev notes
 - Deno isn't preinstalled in fresh cloud sessions: `curl -fsSL https://deno.land/install.sh | sh -s -- -y`, then
   `~/.deno/bin/deno test --allow-env --allow-read --config tests/deno/deno.json tests/deno/`.

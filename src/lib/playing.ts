@@ -10,6 +10,7 @@ export interface PlayingGame {
   game_name: string;
   cover_url?: string;
   added_at: string;
+  position?: number | null;
 }
 /** Identifies a game across platforms. Steam games use the appid; others the IGDB id. */
 export interface GameKey {
@@ -36,7 +37,8 @@ async function load(userId: string) {
   emit({ status: 'loading', userId });
   const { data, error } = await supabase
     .from('playing')
-    .select('platform, game_id, game_name, cover_url, added_at')
+    .select('platform, game_id, game_name, cover_url, added_at, position')
+    .order('position', { ascending: true, nullsFirst: true })
     .order('added_at', { ascending: false });
   if (state.userId !== userId) return; // signed out / switched meanwhile
   emit(error ? { status: 'error' } : { status: 'ok', games: (data ?? []) as PlayingGame[] });
@@ -74,6 +76,22 @@ export async function setPlayingGame(userId: string, g: GameKey, on: boolean): P
     ? await supabase.from('playing').insert({ user_id: userId, platform: g.platform, game_id: g.id, game_name: g.name, cover_url: g.cover ?? '' })
     : await supabase.from('playing').delete().eq('platform', g.platform).eq('game_id', g.id);
   if (error && !(on && error.code === '23505')) {
+    emit({ games: before });
+    return false;
+  }
+  return true;
+}
+
+/** Save the Playing list in this order (the user's own order from the edit sheet). */
+export async function reorderPlaying(games: PlayingGame[]): Promise<boolean> {
+  if (!supabase) return false;
+  const before = state.games;
+  const ordered = games.map((g, i) => ({ ...g, position: i }));
+  emit({ games: ordered });
+  const results = await Promise.all(
+    ordered.map((g) => supabase!.from('playing').update({ position: g.position }).eq('platform', g.platform).eq('game_id', g.game_id)),
+  );
+  if (results.some((r) => r.error)) {
     emit({ games: before });
     return false;
   }
