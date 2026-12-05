@@ -4,6 +4,7 @@ import './styles/themes.css';
 import './styles/base.css';
 import './styles/pages.css';
 import './styles/mobile.css';
+import './styles/motion.css';
 import { TopNav, TabBar, Footer } from './components/Chrome';
 import { Backdrop } from './components/Backdrop';
 import { applyTheme, getTheme } from './lib/theme';
@@ -18,6 +19,7 @@ import { AuthSteam } from './pages/AuthSteam';
 import { PublicProfilePage } from './pages/PublicProfile';
 import { LinkHubPage } from './pages/LinkHub';
 import { Toasts } from './components/Toasts';
+import { SmoothNav } from './components/SmoothNav';
 import { earnBadge, useBadgeSync } from './lib/badges';
 
 import { debugAwards, initDebug, isDebug } from './lib/debug';
@@ -43,6 +45,7 @@ function App() {
   useBadgeSync();
   return (
     <LocationProvider>
+      <SmoothNav />
       <Backdrop />
       <Toasts />
       {isDebug() && <DebugPanel />}

@@ -1,0 +1,56 @@
+/*
+ * Motion: everything eases in instead of snapping. One soft curve everywhere; nothing here animates layout
+ * (only transform, opacity, filter), so it stays smooth on phones. All of it is off with reduced motion.
+ */
+:root { --flow: cubic-bezier(.22, 1, .36, 1); }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* ---------- page changes (View Transitions; SmoothNav.tsx) ---------- */
+  /* the bars stay put; only the page itself moves */
+  .topnav { view-transition-name: topbar; }
+  .tabbar { view-transition-name: tabbar; }
+  main { view-transition-name: page; }
+  ::view-transition-group(root) { animation: none; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+  ::view-transition-group(topbar), ::view-transition-group(tabbar) { animation: none; }
+  ::view-transition-old(page) { animation: page-out .22s var(--flow) both; }
+  ::view-transition-new(page) { animation: page-in .5s var(--flow) both; }
+  ::view-transition-group(page) { animation-duration: .5s; animation-timing-function: var(--flow); }
+  @keyframes page-out { to { opacity: 0; transform: translateY(-10px) scale(.985); filter: blur(4px); } }
+  @keyframes page-in { from { opacity: 0; transform: translateY(18px) scale(.99); filter: blur(6px); } }
+
+  /* browsers without View Transitions (and the first load): the page still rises in */
+  main > * { animation: page-rise .55s var(--flow) backwards; }
+  @keyframes page-rise { from { opacity: 0; transform: translateY(16px); } }
+  @supports (view-transition-name: a) { html:active-view-transition main > * { animation: none; } }
+
+  /* ---------- content flows in as it scrolls into view (scroll-driven: no JS, off the main thread) ---------- */
+  @supports (animation-timeline: view()) {
+    .home-rest .section, .home-rest .lucky, .features .feature, .browse-page .hit-card, .shelf, .stats-grid > *, .profile-section,
+    .panel.is-active > *, .badge-box, .np-ed-list li, .review-list > *, .news-item {
+      animation: flow-in linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 55%;
+    }
+    @keyframes flow-in { from { opacity: 0; transform: translateY(26px) scale(.985); } }
+  }
+
+  /* ---------- sheets and popovers ---------- */
+  .picker-backdrop { animation: fade .3s var(--flow) backwards; }
+  .picker { animation: sheet-up .45s var(--flow) backwards; }
+  @media (min-width: 640px) { .picker { animation-name: pop-in; } }
+  @keyframes fade { from { opacity: 0; } }
+  @keyframes sheet-up { from { transform: translateY(40px); opacity: 0; } }
+  @keyframes pop-in { from { transform: translateY(14px) scale(.97); opacity: 0; } }
+  .notes-card, .friends-pop, .theme-menu, .search-hits { animation: pop-in .3s var(--flow) backwards; }
+
+  /* ---------- touch feedback: everything tappable gives a little ---------- */
+  .btn, .hub-link, .theme-chip, .np-edit, .npc-item, .chip, .tabbar a, .account, .nav-search-btn { transition: transform .35s var(--flow), background .25s, border-color .25s, box-shadow .25s, opacity .25s; }
+  .btn:active, .hub-link:active, .theme-chip:active, .np-edit:active, .tabbar a:active, .account:active, .nav-search-btn:active { transform: scale(.96); transition-duration: .08s; }
+  .poster { transition: transform .45s var(--flow), box-shadow .45s var(--flow); }
+  .poster img { transition: opacity .6s var(--flow), transform .9s var(--flow); }
+  .poster img:not(.loaded) { transform: scale(1.04); }
+
+  /* tabs and panels inside a page */
+  .panel.is-active { animation: page-rise .45s var(--flow) backwards; }
+}
