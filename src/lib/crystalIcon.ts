@@ -1,14 +1,37 @@
 /** 2D icon of a theme's save point: used for the favicon and the top-bar logo. */
 import type { CrystalShape, Theme } from './theme';
 
-const OUTLINES: Record<CrystalShape, string> = {
+const OUTLINES: Partial<Record<CrystalShape, string>> = {
   octa: '32,3 49,32 32,61 15,32',
   hex: '32,3 46,15 46,49 32,61 18,49 18,15',
   geode: '32,4 50,17 53,40 34,60 13,47 12,22',
   icicle: '32,2 41,34 32,62 23,34',
   cube: '32,4 56,18 56,46 32,60 8,46 8,18',
   star: '32,2 39,25 62,32 39,39 32,62 25,39 2,32 25,25',
-  axe: '27,4 31,4 31,10 50,4 56,20 52,38 42,28 31,30 31,62 27,62',
+  diamond: '12,24 22,12 42,12 52,24 32,58',
+  dodeca: '32,4 58,23 48,56 16,56 6,23',
+};
+
+const ell = (cx: number, cy: number, rx: number, ry: number) => `M${cx - rx},${cy}a${rx},${ry} 0 1,0 ${rx * 2},0a${rx},${ry} 0 1,0 ${-rx * 2},0Z`;
+const sakuraPath = () => {
+  let d = '';
+  for (let i = 0; i <= 120; i++) {
+    const a = (i / 120) * Math.PI * 2 - Math.PI / 2;
+    const k = ((a + Math.PI / 2) * 5) / (Math.PI * 2), p = k - Math.floor(k);
+    const r = (0.55 + 0.75 * Math.sin(Math.PI * p) ** 0.7 - 0.28 * Math.exp(-(((p - 0.5) / 0.06) ** 2))) * 22.5;
+    d += `${i ? 'L' : 'M'}${(32 + Math.cos(a) * r).toFixed(1)},${(32 + Math.sin(a) * r).toFixed(1)}`;
+  }
+  return d + 'Z';
+};
+/** Shapes that need curves: SVG path data. */
+const PATHS: Partial<Record<CrystalShape, string>> = {
+  omega: 'M19.1,45.5A21,21 0 1,1 44.9,45.5L40.6,40A14,14 0 1,0 23.4,40ZM8,52H25V45.5H8ZM39,52H56V45.5H39Z',
+  bench: 'M6,12H58V17H6ZM4,33H60V38H4ZM9,12H14V58H9ZM50,12H55V58H50ZM18,38H22V58H18ZM42,38H46V58H42Z' + ell(22, 25, 5, 5) + ell(32, 25, 5, 5) + ell(42, 25, 5, 5),
+  ring: 'M48.4,13.6A24,24 0 1,0 55.6,36.2L46.8,34.5A15,15 0 1,1 42.3,20.7Z',
+  cluster: 'M28,60L25,22L32,5L39,22L36,60ZM17,60L9,34L13,24L22,32L26,60ZM47,60L42,32L51,24L55,34L47,60Z',
+  bulb: 'M26,59H38V50H26ZM26,48C26,40 14,37 14,25A18,18 0 1,1 50,25C50,37 38,40 38,48Z',
+  leaf: 'M32,62L32,55C14,50 10,34 16,22C20,12 28,6 32,2C36,6 44,12 48,22C54,34 50,50 32,55Z',
+  paw: ell(32, 42, 14, 11) + ell(14, 26, 6, 7.5) + ell(25, 15, 6.5, 8) + ell(39, 15, 6.5, 8) + ell(50, 26, 6, 7.5),
 };
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 
@@ -29,7 +52,17 @@ export function crystalSvg(t: Theme, opts: { glow?: boolean } = {}): string {
   const c = t.crystal;
   const glowDefs = opts.glow ? `<defs><radialGradient id="g"><stop offset="0" stop-color="${hex(c.light)}" stop-opacity=".5"/><stop offset="1" stop-color="${hex(c.light)}" stop-opacity="0"/></radialGradient></defs><circle cx="32" cy="32" r="31" fill="url(#g)"/>` : '';
   if (c.shape === 'cube') return cubeSvg(t, glowDefs);
-  const pts = OUTLINES[c.shape];
+  if (c.shape === 'sakura' || PATHS[c.shape]) {
+    // curved shapes: path outline, a soft highlight clipped to the shape, the core in the middle
+    const d = c.shape === 'sakura' ? sakuraPath() : PATHS[c.shape]!;
+    const id = `s${c.shape}`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${glowDefs}<defs><clipPath id="${id}"><path d="${d}"/></clipPath></defs>`
+      + `<path d="${d}" fill="${c.wire ? 'none' : hex(c.body)}" fill-rule="nonzero" stroke="${hex(c.edge)}" stroke-width="1.5" stroke-linejoin="round"/>`
+      + `<ellipse cx="24" cy="18" rx="16" ry="10" fill="#fff" fill-opacity=".2" clip-path="url(#${id})"/>`
+      + (c.shape === 'bulb' ? `<circle cx="32" cy="27" r="5" fill="${c.core}"/>` : c.shape === 'ring' || c.shape === 'bench' ? '' : `<polygon points="32,24 35,32 32,40 29,32" fill="${c.core}"/>`)
+      + '</svg>';
+  }
+  const pts = OUTLINES[c.shape] ?? OUTLINES.octa!;
   const [first, ...rest] = pts.split(' ');
   const body = hex(c.body);
   const edge = hex(c.edge);

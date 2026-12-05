@@ -1,8 +1,8 @@
 /** Themes: colours (themes.css), the save point's look, the D20, and the animated background. */
 import { useEffect, useState } from 'preact/hooks';
 
-export type BackdropKind = 'embers' | 'space' | 'rain' | 'autumn' | 'cyberpunk' | 'anime' | 'manga' | 'catnap' | 'ruins' | 'norse' | 'hollow' | 'coast' | 'subsea';
-export type CrystalShape = 'octa' | 'hex' | 'geode' | 'icicle' | 'cube' | 'star' | 'axe';
+export type BackdropKind = 'embers' | 'space' | 'rain' | 'autumn' | 'cyberpunk' | 'anime' | 'manga' | 'catnap' | 'ruins' | 'norse' | 'hollow' | 'coast' | 'subsea' | 'phosphor';
+export type CrystalShape = 'octa' | 'hex' | 'geode' | 'icicle' | 'cube' | 'star' | 'omega' | 'bench' | 'ring' | 'cluster' | 'bulb' | 'leaf' | 'sakura' | 'diamond' | 'dodeca' | 'paw';
 export type ShardShape = 'octa' | 'sphere' | 'tetra' | 'cube';
 
 export interface CrystalLook {
@@ -41,8 +41,8 @@ export const THEMES: Theme[] = [
     backdrop: { kind: 'embers', colors: ['#ff7a90', '#d9445f', '#a11d3b'] },
   },
   {
-    id: 'aliensea', name: 'Alien Sea', blurb: 'An alien ocean. Glowing reefs, a wreck, a leviathan', swatch: ['#06384a', '#2fc4cf', '#ffcf6a'], metaColor: '#06384a',
-    crystal: { shape: 'hex', shards: 'sphere', body: 0x2bd4c4, emissive: 0x053a40, core: '#ffe08a', edge: 0xbffcf4, light: 0x2fc4cf, opacity: 0.85 },
+    id: 'aliensea', name: 'Alien Sea', blurb: 'Sunny alien shallows. Coral, bubbles, little big-eyed fish', swatch: ['#06384a', '#2fc4cf', '#ffcf6a'], metaColor: '#06384a',
+    crystal: { shape: 'cluster', shards: 'sphere', body: 0x2bd4c4, emissive: 0x053a40, core: '#ffe08a', edge: 0xbffcf4, light: 0x2fc4cf, opacity: 0.85 },
     die: { body: 0x0b4a5c, edge: 0x2fc4cf, num: '#ffe08a' },
     backdrop: { kind: 'subsea', colors: ['#2fc4cf', '#7ff6ff', '#ff7aa8'] },
   },
@@ -54,7 +54,7 @@ export const THEMES: Theme[] = [
   },
   {
     id: 'autumn', name: 'Autumn', blurb: 'Fall forest. Shake the trees, leaves, birds', swatch: ['#120a05', '#e8672a', '#ffb347'], metaColor: '#120a05',
-    crystal: { shape: 'hex', shards: 'tetra', body: 0xd2691e, emissive: 0x3a1200, core: '#ffe1a8', edge: 0xffc27a, light: 0xffa040, opacity: 0.9 },
+    crystal: { shape: 'leaf', shards: 'tetra', body: 0xd2691e, emissive: 0x3a1200, core: '#ffe1a8', edge: 0xffc27a, light: 0xffa040, opacity: 0.9 },
     die: { body: 0x6a2f12, edge: 0xffa040, num: '#ffe9cf' },
     backdrop: { kind: 'autumn', colors: ['#e8672a', '#f2a03c', '#c0392b', '#d4a017'] },
   },
@@ -66,13 +66,13 @@ export const THEMES: Theme[] = [
   },
   {
     id: 'anime', name: 'Anime', blurb: 'Sakura dusk. Petals, rim-lit clouds, a little train', swatch: ['#0e0a1f', '#b69cff', '#ff8fb7'], metaColor: '#0e0a1f',
-    crystal: { shape: 'hex', shards: 'octa', body: 0xe8669a, emissive: 0x3a0a22, core: '#fff4c2', edge: 0xffe0ee, light: 0xff8fb7, opacity: 0.9 },
+    crystal: { shape: 'sakura', shards: 'octa', body: 0xe8669a, emissive: 0x3a0a22, core: '#fff4c2', edge: 0xffe0ee, light: 0xff8fb7, opacity: 0.9 },
     die: { body: 0x2a1f4a, edge: 0xff8fb7, num: '#ffe0ee' },
     backdrop: { kind: 'anime', colors: ['#ffa6c9', '#ffe3ee', '#fff4c2'] },
   },
   {
     id: 'manga', name: 'Manga', blurb: 'Ink on paper. Screentone, line art, sound effects', swatch: ['#ece6da', '#6b645a', '#1d1a16'], metaColor: '#ece6da',
-    crystal: { shape: 'octa', shards: 'octa', body: 0xf3eee4, emissive: 0x000000, core: '#1d1a16', edge: 0x1d1a16, light: 0xffffff, opacity: 1, sketch: true },
+    crystal: { shape: 'diamond', shards: 'octa', body: 0xf3eee4, emissive: 0x000000, core: '#1d1a16', edge: 0x1d1a16, light: 0xffffff, opacity: 1, sketch: true },
     die: { body: 0xf3eee4, edge: 0x1d1a16, num: '#1d1a16' },
     backdrop: { kind: 'manga', colors: ['#1d1a16'] },
   },
@@ -83,32 +83,38 @@ export const THEMES: Theme[] = [
     backdrop: { kind: 'ruins', colors: ['#ffd84a', '#5d3383'] },
   },
   {
-    id: 'ragnarok', name: 'Ragnarök', blurb: 'A dark Norse forest. Draugr in the trees, a frost axe', swatch: ['#0a0f0e', '#7fd3ff', '#c4161c'], metaColor: '#0a0f0e',
-    crystal: { shape: 'axe', shards: 'tetra', body: 0xc8d2da, emissive: 0x0a1a22, core: '#e0262d', edge: 0x9fdcff, light: 0x7fd3ff, opacity: 1 },
+    id: 'ragnarok', name: 'Ragnarök', blurb: 'A frozen Norse forest. Draugr in the trees, a frost axe', swatch: ['#0b1622', '#7fd3ff', '#c4161c'], metaColor: '#0b1622',
+    crystal: { shape: 'omega', shards: 'tetra', body: 0xb9d6e8, emissive: 0x0a1a2a, core: '#e0262d', edge: 0xdff4ff, light: 0x7fd3ff, opacity: 0.92 },
     die: { body: 0x1b2420, edge: 0xc4161c, num: '#e8e2d6' },
     backdrop: { kind: 'norse', colors: ['#c4161c', '#7fd3ff'] },
   },
   {
     id: 'hollow', name: 'Hollow', blurb: 'A rainy underground city. Lanterns, glowing bugs, a bench', swatch: ['#060a16', '#9ad7ff', '#e6ecf5'], metaColor: '#060a16',
-    crystal: { shape: 'geode', shards: 'sphere', body: 0xe6ecf5, emissive: 0x1a2640, core: '#9ad7ff', edge: 0xffffff, light: 0x9ad7ff, opacity: 0.85 },
+    crystal: { shape: 'bench', shards: 'sphere', body: 0xe6ecf5, emissive: 0x1a2640, core: '#9ad7ff', edge: 0xffffff, light: 0x9ad7ff, opacity: 0.85 },
     die: { body: 0x101c31, edge: 0xe6ecf5, num: '#e6ecf5' },
     backdrop: { kind: 'hollow', colors: ['#9ad7ff', '#eef4ff'] },
   },
   {
     id: 'neoncoast', name: 'Neon Coast', blurb: 'Sunset beach city. Palms, a coast road, six stars', swatch: ['#2a0f4a', '#ff8a3d', '#ff4f9a'], metaColor: '#2a0f4a',
-    crystal: { shape: 'octa', shards: 'octa', body: 0xff4f9a, emissive: 0x40102a, core: '#ffd08a', edge: 0x3fe0d0, light: 0xff7a59, opacity: 0.9 },
+    crystal: { shape: 'ring', shards: 'octa', body: 0xff4f9a, emissive: 0x40102a, core: '#ffd08a', edge: 0x3fe0d0, light: 0xff7a59, opacity: 0.9 },
     die: { body: 0x2a0f4a, edge: 0xff4f9a, num: '#ffd08a' },
     backdrop: { kind: 'coast', colors: ['#ff4f9a', '#ff8a3d', '#3fe0d0'] },
   },
   {
+    id: 'lightbulb', name: 'Lightbulb', blurb: 'A blue world at night. Glowing phosphor, a tower, one warm light', swatch: ['#071233', '#3a7bff', '#ffd77a'], metaColor: '#071233',
+    crystal: { shape: 'bulb', shards: 'sphere', body: 0xffe9a8, emissive: 0x8a6418, core: '#ffd77a', edge: 0xfff8e6, light: 0xffd77a, opacity: 0.8 },
+    die: { body: 0x0e1f4d, edge: 0x6fa8ff, num: '#ffd77a' },
+    backdrop: { kind: 'phosphor', colors: ['#5fe1ff', '#3a7bff', '#ffd77a'] },
+  },
+  {
     id: 'catnap', name: 'Catnap', blurb: 'A cosy cat room at night. Cats, yarn, paw prints', swatch: ['#141a35', '#7a5aa6', '#f4a261'], metaColor: '#141a35', hubOnly: true,
-    crystal: { shape: 'hex', shards: 'sphere', body: 0xf4a261, emissive: 0x3a1a00, core: '#fbe9d0', edge: 0xfbe9d0, light: 0xf4a261, opacity: 0.92 },
+    crystal: { shape: 'paw', shards: 'sphere', body: 0xf4a261, emissive: 0x3a1a00, core: '#fbe9d0', edge: 0xfbe9d0, light: 0xf4a261, opacity: 0.92 },
     die: { body: 0x2a2150, edge: 0xf4a261, num: '#fbe9d0' },
     backdrop: { kind: 'catnap', colors: ['#f4a261', '#7a5aa6'] },
   },
   {
     id: 'terminal', name: 'Terminal', blurb: 'Green on black. Code rain, hidden messages', swatch: ['#020a04', '#1fcf5f', '#47ff86'], metaColor: '#020a04',
-    crystal: { shape: 'octa', shards: 'cube', body: 0x02140a, emissive: 0x001a08, core: '#47ff86', edge: 0x47ff86, light: 0x47ff86, opacity: 0.35, wire: true },
+    crystal: { shape: 'dodeca', shards: 'cube', body: 0x02140a, emissive: 0x001a08, core: '#47ff86', edge: 0x47ff86, light: 0x47ff86, opacity: 0.35, wire: true },
     die: { body: 0x021a0a, edge: 0x47ff86, num: '#47ff86' },
     backdrop: { kind: 'rain', colors: ['#47ff86', '#1fcf5f'] },
   },

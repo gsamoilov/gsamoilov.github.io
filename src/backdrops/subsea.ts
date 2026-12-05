@@ -1,87 +1,123 @@
 /**
- * Alien Sea: an alien ocean planet (turquoise shallows into the deep).
- * - sunlight shimmering on the surface (caustics) and shafts of light coming down
- * - the seabed: tall swaying vines with glowing seed pods, pink coral tubes, fans that glow in the dark
- * - a huge crashed starship half-buried in the haze, its lights blinking
- * - schools of round, big-eyed alien fish that scatter from the cursor; bubbles rising from vents
- * - rarely: an enormous leviathan's shadow gliding through the deep
+ * Alien Sea: sunny alien shallows (bright turquoise water over pale sand).
+ * - sunlight shimmering on the surface and swaying light shafts; a wreck far off in the haze
+ * - coral everywhere: brain-coral domes, orange table coral, purple tube coral, glowing fans; seagrass that
+ *   sways gently
+ * - schools of little yellow big-eyed fish (they scatter from the cursor); bubbles rising
+ * - now and then a big round fish cruises through, mouth opening and closing (get your cursor in its mouth:
+ *   that's the Snack badge)
  * - click: a scanner pulse (ring + grid sweep) and a burst of bubbles
  */
 import { badgeEvent, rand, type Effect } from './kit';
 
-interface Fish { x: number; y: number; vx: number; vy: number; s: number; hue: string; school: number }
+interface Fish { x: number; y: number; vx: number; vy: number; s: number; school: number }
 
 export default function subsea(colors: string[]): Effect {
-  const [teal, glow, coral] = colors;
+  const [teal, glow, coralPink] = colors;
   let w = 0, h = 0;
   let back: HTMLCanvasElement | null = null;
-  let vines: { x: number; hgt: number; seed: number; pods: number[] }[] = [];
+  let grass: { x: number; hgt: number; seed: number }[] = [];
   let fans: { x: number; s: number; seed: number }[] = [];
   let fish: Fish[] = [];
   let bubbles: { x: number; y: number; r: number; vy: number }[] = [];
   let scans: { x: number; y: number; r: number }[] = [];
-  let leviathan: { x: number; dir: number; y: number } | null = null;
-  let nextLev = rand(25, 45);
-  const bed = () => h - Math.max(60, h * 0.13);
+  let big: { x: number; y: number; dir: number; t: number } | null = null;
+  let nextBig = rand(12, 22);
+  const bed = () => h - Math.max(50, h * 0.11);
 
+  /** Water, the far wreck, sand and the coral (static). */
   const buildBack = () => {
     back = document.createElement('canvas');
     back.width = w;
     back.height = h;
     const g = back.getContext('2d')!;
     const sea = g.createLinearGradient(0, 0, 0, h);
-    sea.addColorStop(0, '#2fc4cf');
-    sea.addColorStop(0.25, '#118aa0');
-    sea.addColorStop(0.6, '#08506a');
-    sea.addColorStop(1, '#031a2b');
+    sea.addColorStop(0, '#7beff0');
+    sea.addColorStop(0.35, '#2fc0cf');
+    sea.addColorStop(1, '#12809a');
     g.fillStyle = sea;
     g.fillRect(0, 0, w, h);
-    // the wreck: a huge angular hull, half-buried, hazy with distance
-    const wx = w * (w > h ? 0.72 : 0.6), wy = bed() - h * 0.04, ws = Math.min(w, h) * 0.9;
-    g.globalAlpha = 0.35;
-    g.fillStyle = '#0a3a4c';
+    // the wreck, small and hazy in the distance
+    const wx = w * 0.78, wy = bed() - h * 0.1, ws = Math.min(w, h) * 0.45;
+    g.globalAlpha = 0.18;
+    g.fillStyle = '#0b5a6e';
     g.beginPath();
     g.moveTo(wx - ws * 0.5, wy);
-    g.lineTo(wx - ws * 0.38, wy - ws * 0.22);
-    g.lineTo(wx + ws * 0.05, wy - ws * 0.3);
-    g.lineTo(wx + ws * 0.28, wy - ws * 0.18);
-    g.lineTo(wx + ws * 0.22, wy - ws * 0.42); // the broken tower
-    g.lineTo(wx + ws * 0.3, wy - ws * 0.44);
-    g.lineTo(wx + ws * 0.36, wy - ws * 0.16);
-    g.lineTo(wx + ws * 0.55, wy);
+    g.lineTo(wx - ws * 0.3, wy - ws * 0.2);
+    g.lineTo(wx + ws * 0.15, wy - ws * 0.26);
+    g.lineTo(wx + ws * 0.2, wy - ws * 0.45);
+    g.lineTo(wx + ws * 0.28, wy - ws * 0.42);
+    g.lineTo(wx + ws * 0.32, wy - ws * 0.14);
+    g.lineTo(wx + ws * 0.5, wy);
     g.closePath();
     g.fill();
     g.globalAlpha = 1;
-    // the seabed: dunes of pale sand with darker rock
-    g.fillStyle = '#0d3a44';
+    // pale sand dunes
+    g.fillStyle = '#d8c99c';
     g.beginPath();
     g.moveTo(0, h);
-    for (let x = 0; x <= w + 20; x += 20) g.lineTo(x, bed() - Math.sin(x * 0.008) * 18 - Math.sin(x * 0.02) * 6);
+    for (let x = 0; x <= w + 20; x += 20) g.lineTo(x, bed() - Math.sin(x * 0.008) * 14 - Math.sin(x * 0.021) * 5);
     g.lineTo(w, h);
     g.closePath();
     g.fill();
-    g.fillStyle = '#06222c';
-    g.fillRect(0, bed() + 20, w, h);
+    g.fillStyle = 'rgba(120,100,60,0.18)';
+    for (let i = 0; i < w / 6; i++) g.fillRect(rand(0, w), rand(bed(), h), 2, 1); // grains
+    // coral: brain domes, table coral, tube coral (stay put; the glowing fans are animated)
+    const k = Math.max(0.8, Math.min(1.4, w / 900));
+    for (let i = 0; i < Math.round(w / 150); i++) {
+      const x = rand(0, w), y = bed() + rand(0, 14);
+      const type = i % 3;
+      if (type === 0) {
+        // brain coral: a bumpy dome with ridges
+        const r = rand(18, 30) * k;
+        g.fillStyle = ['#e07aa8', '#b07ad8', '#ff9e7a'][i % 3];
+        g.beginPath();
+        g.ellipse(x, y, r, r * 0.75, 0, Math.PI, 0);
+        g.fill();
+        g.strokeStyle = 'rgba(0,0,0,0.18)';
+        g.lineWidth = 1.5;
+        for (let j = 1; j < 4; j++) {
+          g.beginPath();
+          g.ellipse(x, y, r * (j / 4), r * 0.75 * (j / 4), 0, Math.PI * 1.1, Math.PI * 1.9);
+          g.stroke();
+        }
+      } else if (type === 1) {
+        // table coral: a stalk and flat plates
+        g.fillStyle = '#f0a050';
+        g.fillRect(x - 3 * k, y - 26 * k, 6 * k, 26 * k);
+        for (const [dy, pw] of [[-26, 34], [-16, 24]]) {
+          g.beginPath();
+          g.ellipse(x, y + dy * k, pw * k, 5 * k, 0, 0, Math.PI * 2);
+          g.fill();
+        }
+      } else {
+        // tube coral: a bunch of purple tubes with lighter rims
+        for (let j = 0; j < 5; j++) {
+          const tx = x + (j - 2) * 7 * k, th = rand(18, 40) * k;
+          g.fillStyle = '#8a5ad0';
+          g.fillRect(tx - 3 * k, y - th, 6 * k, th);
+          g.fillStyle = '#c9a6ff';
+          g.beginPath();
+          g.ellipse(tx, y - th, 3.5 * k, 1.8 * k, 0, 0, Math.PI * 2);
+          g.fill();
+        }
+      }
+    }
   };
-
-  const newFish = (school: number, x: number, y: number): Fish => ({
-    x: x + rand(-40, 40), y: y + rand(-25, 25), vx: rand(0.4, 1) * (Math.random() < 0.5 ? 1 : -1), vy: 0, s: rand(5, 9),
-    hue: ['#ffcf6a', '#ff8fb0', '#8ff0e0'][school % 3], school,
-  });
 
   return {
     resize(nw, nh) {
       w = nw;
       h = nh;
       buildBack();
-      vines = Array.from({ length: Math.round(w / 90) }, () => ({ x: rand(0, w), hgt: rand(h * 0.25, h * 0.6), seed: rand(0, 10), pods: Array.from({ length: 4 }, () => rand(0.3, 0.9)) }));
-      fans = Array.from({ length: Math.round(w / 140) }, () => ({ x: rand(0, w), s: rand(0.7, 1.3), seed: rand(0, 10) }));
+      grass = Array.from({ length: Math.round(w / 18) }, () => ({ x: rand(0, w), hgt: rand(14, 34), seed: rand(0, 10) }));
+      fans = Array.from({ length: Math.round(w / 220) }, () => ({ x: rand(0, w), s: rand(0.7, 1.2), seed: rand(0, 10) }));
       fish = [];
       for (let sc = 0; sc < 3; sc++) {
-        const cx = rand(w * 0.1, w * 0.9), cy = rand(h * 0.2, h * 0.65);
-        for (let i = 0; i < 7; i++) fish.push(newFish(sc, cx, cy));
+        const cx = rand(w * 0.1, w * 0.9), cy = rand(h * 0.25, h * 0.7);
+        for (let i = 0; i < 6; i++) fish.push({ x: cx + rand(-40, 40), y: cy + rand(-25, 25), vx: rand(0.5, 1) * (sc % 2 ? -1 : 1), vy: 0, s: rand(5, 8), school: sc });
       }
-      bubbles = Array.from({ length: 30 }, () => ({ x: rand(0, w), y: rand(0, h), r: rand(1, 4), vy: rand(0.4, 1.2) }));
+      bubbles = Array.from({ length: 25 }, () => ({ x: rand(0, w), y: rand(0, h), r: rand(1, 4), vy: rand(0.4, 1.2) }));
     },
     click(x, y) {
       scans.push({ x, y, r: 0 });
@@ -89,8 +125,8 @@ export default function subsea(colors: string[]): Effect {
     },
     frame({ ctx, t, mouse: m }) {
       if (back) ctx.drawImage(back, 0, 0);
-      // caustics: wavy bright lines near the surface
-      ctx.strokeStyle = 'rgba(210,255,250,0.22)';
+      // caustics near the surface
+      ctx.strokeStyle = 'rgba(255,255,255,0.3)';
       ctx.lineWidth = 2;
       for (let row = 0; row < 6; row++) {
         ctx.beginPath();
@@ -107,70 +143,67 @@ export default function subsea(colors: string[]): Effect {
       // light shafts
       for (const fx of [0.2, 0.5, 0.78]) {
         const sway = Math.sin(t * 0.3 + fx * 7) * 30;
-        const lg = ctx.createLinearGradient(0, 0, 0, h * 0.8);
-        lg.addColorStop(0, 'rgba(220,255,250,0.13)');
-        lg.addColorStop(1, 'rgba(220,255,250,0)');
+        const lg = ctx.createLinearGradient(0, 0, 0, h * 0.85);
+        lg.addColorStop(0, 'rgba(255,255,250,0.16)');
+        lg.addColorStop(1, 'rgba(255,255,250,0)');
         ctx.fillStyle = lg;
         ctx.beginPath();
         ctx.moveTo(w * fx - 30 + sway, 0);
         ctx.lineTo(w * fx + 30 + sway, 0);
-        ctx.lineTo(w * fx + 120 + sway * 2, h * 0.8);
-        ctx.lineTo(w * fx - 20 + sway * 2, h * 0.8);
+        ctx.lineTo(w * fx + 120 + sway * 2, h * 0.85);
+        ctx.lineTo(w * fx - 20 + sway * 2, h * 0.85);
         ctx.closePath();
         ctx.fill();
       }
-      // the wreck's lights blink
-      const wx = w * (w > h ? 0.72 : 0.6), wy = bed() - h * 0.04, ws = Math.min(w, h) * 0.9;
-      for (const [lx, ly, ph] of [[0.26, -0.41, 0], [0.05, -0.29, 1.3], [-0.3, -0.2, 2.1]] as [number, number, number][]) {
-        ctx.globalAlpha = Math.sin(t * 2 + ph) > 0.6 ? 0.9 : 0.15;
-        ctx.fillStyle = '#ffb14a';
-        ctx.beginPath();
-        ctx.arc(wx + lx * ws, wy + ly * ws, 3, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.globalAlpha = 1;
 
-      // the leviathan: rare, huge, slow, a dark shape in the deep
-      nextLev -= 1 / 60;
-      if (!leviathan && nextLev <= 0) {
+      // the big round fish: cruises through now and then, gulping
+      nextBig -= 1 / 60;
+      if (!big && nextBig <= 0) {
         const dir = Math.random() < 0.5 ? 1 : -1;
-        leviathan = { x: dir > 0 ? -w * 0.6 : w * 1.6, dir, y: rand(h * 0.35, h * 0.6) };
-        nextLev = rand(50, 90);
+        big = { x: dir > 0 ? -120 : w + 120, y: rand(h * 0.3, h * 0.6), dir, t: 0 };
+        nextBig = rand(25, 45);
       }
-      if (leviathan) {
-        const L = leviathan, len = Math.min(w * 0.7, 700);
-        L.x += L.dir * 0.9;
-        // it swims right over your cursor: you've been eaten (badge)
-        if (m.active && Math.hypot(m.x - L.x, m.y - L.y) < 60) badgeEvent('snack');
+      if (big) {
+        const B = big, s = Math.max(0.9, Math.min(1.6, w / 800));
+        B.t += 1 / 60;
+        B.x += B.dir * 1.1;
+        const gulp = Math.max(0, Math.sin(B.t * 2.2)); // mouth opening
+        const mx = B.x + B.dir * 46 * s, my = B.y + 6 * s;
+        if (m.active && gulp > 0.4 && Math.hypot(m.x - mx, m.y - my) < 26 * s) badgeEvent('snack');
         ctx.save();
-        ctx.translate(L.x, L.y);
-        ctx.scale(L.dir, 1);
-        ctx.globalAlpha = 0.28;
-        ctx.fillStyle = '#021018';
+        ctx.translate(B.x, B.y);
+        ctx.scale(B.dir * s, s);
+        ctx.fillStyle = '#ff9a3c';
         ctx.beginPath();
-        // a long tapering body that undulates, with a broad head and fins
-        ctx.moveTo(0, 0);
-        for (let i = 0; i <= 20; i++) {
-          const k = i / 20;
-          ctx.lineTo(-k * len, Math.sin(t * 1.2 - k * 5) * 14 * k - (1 - k) * 26);
-        }
-        for (let i = 20; i >= 0; i--) {
-          const k = i / 20;
-          ctx.lineTo(-k * len, Math.sin(t * 1.2 - k * 5) * 14 * k + (1 - k) * 22);
-        }
+        ctx.ellipse(0, 0, 50, 36, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath(); // tail
+        ctx.moveTo(-44, 0);
+        ctx.lineTo(-78, -24 + Math.sin(B.t * 6) * 4);
+        ctx.lineTo(-78, 24 + Math.sin(B.t * 6) * 4);
         ctx.closePath();
         ctx.fill();
+        ctx.fillStyle = '#ffd27a'; // belly
         ctx.beginPath();
-        ctx.moveTo(-len * 0.15, 10);
-        ctx.lineTo(-len * 0.28, 55 + Math.sin(t * 2) * 6);
-        ctx.lineTo(-len * 0.3, 14);
+        ctx.ellipse(6, 14, 34, 16, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#5a2a10'; // mouth
+        ctx.beginPath();
+        ctx.ellipse(44, 6, 10, 2 + gulp * 12, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fff'; // eye
+        ctx.beginPath();
+        ctx.arc(24, -12, 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#0b1820';
+        ctx.beginPath();
+        ctx.arc(26, -12, 4.5, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
-        ctx.globalAlpha = 1;
-        if (L.x < -w * 0.8 || L.x > w * 1.8) leviathan = null;
+        if (B.x < -260 || B.x > w + 260) big = null;
       }
 
-      // fish: schools that swim and wrap round, scatter away from the cursor
+      // little yellow big-eyed fish, in schools; they scatter from the cursor
       for (const f of fish) {
         const mates = fish.filter((o) => o.school === f.school);
         const cx = mates.reduce((a, o) => a + o.x, 0) / mates.length, cy = mates.reduce((a, o) => a + o.y, 0) / mates.length;
@@ -178,93 +211,76 @@ export default function subsea(colors: string[]): Effect {
         f.vy += (cy - f.y) * 0.0006 + Math.sin(t + f.s) * 0.005;
         if (m.active) {
           const d = Math.hypot(f.x - m.x, f.y - m.y);
-          if (d < 110) {
-            f.vx += ((f.x - m.x) / d) * 0.25;
-            f.vy += ((f.y - m.y) / d) * 0.25;
+          if (d < 100) {
+            f.vx += ((f.x - m.x) / d) * 0.22;
+            f.vy += ((f.y - m.y) / d) * 0.22;
           }
         }
         const sp = Math.hypot(f.vx, f.vy);
-        if (sp > 2.4) [f.vx, f.vy] = [(f.vx / sp) * 2.4, (f.vy / sp) * 2.4];
+        if (sp > 2.2) [f.vx, f.vy] = [(f.vx / sp) * 2.2, (f.vy / sp) * 2.2];
         if (sp < 0.5) f.vx += Math.sign(f.vx || 1) * 0.05;
         f.x += f.vx;
         f.y += f.vy;
         if (f.x < -30) f.x = w + 30;
         if (f.x > w + 30) f.x = -30;
-        f.y = Math.max(h * 0.12, Math.min(bed() - 20, f.y));
-        // round body, tail, big eye
+        f.y = Math.max(h * 0.12, Math.min(bed() - 30, f.y));
         const dir = f.vx >= 0 ? 1 : -1;
         ctx.save();
         ctx.translate(f.x, f.y);
         ctx.scale(dir, 1);
-        ctx.fillStyle = f.hue;
+        ctx.fillStyle = '#ffd23a';
         ctx.beginPath();
-        ctx.ellipse(0, 0, f.s, f.s * 0.8, 0, 0, Math.PI * 2);
-        ctx.moveTo(-f.s * 0.8, 0);
-        ctx.lineTo(-f.s * 1.7, -f.s * 0.6 + Math.sin(t * 10 + f.s) * 1.5);
-        ctx.lineTo(-f.s * 1.7, f.s * 0.6 + Math.sin(t * 10 + f.s) * 1.5);
+        ctx.ellipse(0, 0, f.s * 1.1, f.s * 0.7, 0, 0, Math.PI * 2);
+        ctx.moveTo(-f.s, 0);
+        ctx.lineTo(-f.s * 1.8, -f.s * 0.55 + Math.sin(t * 12 + f.s) * 1.5);
+        ctx.lineTo(-f.s * 1.8, f.s * 0.55 + Math.sin(t * 12 + f.s) * 1.5);
         ctx.closePath();
         ctx.fill();
-        ctx.fillStyle = '#fff';
+        ctx.fillStyle = '#fff'; // one big eye at the front
         ctx.beginPath();
-        ctx.arc(f.s * 0.35, -f.s * 0.15, f.s * 0.38, 0, Math.PI * 2);
+        ctx.arc(f.s * 0.5, -f.s * 0.05, f.s * 0.42, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = '#071820';
+        ctx.fillStyle = '#0b1820';
         ctx.beginPath();
-        ctx.arc(f.s * 0.45, -f.s * 0.15, f.s * 0.2, 0, Math.PI * 2);
+        ctx.arc(f.s * 0.62, -f.s * 0.05, f.s * 0.22, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       }
 
-      // seabed life: vines with glowing pods, coral tubes, glowing fans
-      for (const v of vines) {
-        const base = bed() + 6;
-        ctx.strokeStyle = '#2f6b3a';
-        ctx.lineWidth = 5;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(v.x, base);
-        const seg = 12;
-        const pts: [number, number][] = [];
-        for (let i = 1; i <= seg; i++) {
-          const k = i / seg;
-          const px = v.x + Math.sin(t * 0.7 + v.seed + k * 3) * 14 * k + (m.active && Math.abs(m.x - v.x) < 80 ? m.vx * k * 0.8 : 0);
-          const py = base - v.hgt * k;
-          ctx.lineTo(px, py);
-          pts.push([px, py]);
-        }
-        ctx.stroke();
-        for (const pk of v.pods) {
-          const [px, py] = pts[Math.min(seg - 1, Math.floor(pk * seg))];
-          ctx.fillStyle = '#f2e36a';
-          ctx.shadowColor = '#f2e36a';
-          ctx.shadowBlur = 10;
+      // seagrass: short blades swaying gently in the current (no cursor physics)
+      ctx.strokeStyle = '#4fa070';
+      ctx.lineWidth = 2;
+      ctx.lineCap = 'round';
+      for (const gr of grass) {
+        const base = bed() + 8;
+        for (const dx of [-3, 0, 3]) {
+          const sway = Math.sin(t * 1.1 + gr.seed + dx * 0.3) * 5;
           ctx.beginPath();
-          ctx.arc(px + 5, py, 3.2, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.shadowBlur = 0;
+          ctx.moveTo(gr.x + dx, base);
+          ctx.quadraticCurveTo(gr.x + dx + sway * 0.4, base - gr.hgt * 0.6, gr.x + dx + sway, base - gr.hgt);
+          ctx.stroke();
         }
       }
+      // glowing sea fans
       for (const f of fans) {
-        const base = bed() + 10, s = f.s * Math.max(0.8, w / 900);
-        ctx.fillStyle = coral;
-        for (const dx of [-8, 0, 8]) ctx.fillRect(f.x + dx * s - 3 * s, base - (26 + Math.abs(dx) * -1.2) * s, 6 * s, (26 + Math.abs(dx) * -1.2) * s); // coral tubes
+        const base = bed() + 12, s = f.s * Math.max(0.8, w / 900);
         const pulse = 0.5 + Math.sin(t * 1.5 + f.seed) * 0.3;
-        ctx.globalAlpha = 0.5 + pulse * 0.4;
-        ctx.fillStyle = glow;
-        ctx.shadowColor = glow;
-        ctx.shadowBlur = 16;
+        ctx.globalAlpha = 0.55 + pulse * 0.35;
+        ctx.fillStyle = f.seed > 5 ? glow : coralPink;
+        ctx.shadowColor = ctx.fillStyle as string;
+        ctx.shadowBlur = 12;
         ctx.beginPath();
-        ctx.moveTo(f.x + 22 * s, base);
-        ctx.arc(f.x + 22 * s, base, 18 * s, Math.PI * 1.1, Math.PI * 1.9);
+        ctx.moveTo(f.x, base);
+        ctx.arc(f.x, base, 22 * s, Math.PI * 1.1, Math.PI * 1.9);
         ctx.closePath();
         ctx.fill();
         ctx.shadowBlur = 0;
         ctx.globalAlpha = 1;
       }
 
-      // bubbles rising (from vents along the bed, and from clicks)
-      if (Math.random() < 0.1) bubbles.push({ x: rand(0, w), y: bed() + 10, r: rand(1, 3.5), vy: rand(0.5, 1.4) });
-      ctx.strokeStyle = 'rgba(220,255,250,0.6)';
+      // bubbles
+      if (Math.random() < 0.08) bubbles.push({ x: rand(0, w), y: bed() + 10, r: rand(1, 3.5), vy: rand(0.5, 1.4) });
+      ctx.strokeStyle = 'rgba(255,255,255,0.7)';
       ctx.lineWidth = 1;
       for (let i = bubbles.length - 1; i >= 0; i--) {
         const b = bubbles[i];

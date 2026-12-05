@@ -1,9 +1,9 @@
 /**
- * Ragnarök: a dark Norse forest at dusk (forest black-green, blood red, frost blue).
- * - layers of pines fading into mist, huge near trunks at the sides, shafts of pale light, drifting mist bands
+ * Ragnarök: a frozen Norse forest (cold blues, snow, blood red accents, frost-blue runes).
+ * - snowy pines fading into pale blue mist, huge near trunks at the sides, shafts of pale light, drifting mist
  * - undead warriors (draugr) lean out from behind trunks now and then: horned helm, glowing orange eyes. They
  *   look around and slip back; get close with the cursor and they duck away fast
- * - embers and ash drift through the air (no snow: this isn't the old frost theme); runestones glow frost blue
+ * - snow falls (the cursor stirs it); runestones glow frost blue
  * - click: a frost axe spins in, bites into the spot with frost cracks and flies back to the thrower's hand;
  *   hit a lurking draugr and it bursts into ash
  */
@@ -15,7 +15,7 @@ interface Trunk { x: number; w: number; layer: number }
 interface Draugr { trunk: Trunk; side: number; t: number; out: number; state: 'in' | 'peek' | 'back' | 'flee'; hold: number; dead: boolean }
 
 export default function norse(colors: string[]): Effect {
-  const [red, frost] = colors;
+  const [, frost] = colors; // colors[0] (blood red) is the page accent
   let w = 0, h = 0;
   let back: HTMLCanvasElement | null = null;
   let trunks: Trunk[] = [];
@@ -34,10 +34,19 @@ export default function norse(colors: string[]): Effect {
     // (no visible trunk: in the misty distance the branches reach the ground)
     for (let i = 0; i < 5; i++) {
       const ty = base - i * ph * 0.17, tw = ph * (0.34 - i * 0.055);
+      g.fillStyle = color;
       g.beginPath();
       g.moveTo(x - tw, ty);
       g.lineTo(x, ty - ph * 0.3);
       g.lineTo(x + tw, ty);
+      g.closePath();
+      g.fill();
+      // snow resting on the tier
+      g.fillStyle = 'rgba(235,245,255,0.75)';
+      g.beginPath();
+      g.moveTo(x - tw * 0.55, ty - ph * 0.12);
+      g.quadraticCurveTo(x, ty - ph * 0.2, x + tw * 0.55, ty - ph * 0.12);
+      g.lineTo(x, ty - ph * 0.28);
       g.closePath();
       g.fill();
     }
@@ -50,36 +59,36 @@ export default function norse(colors: string[]): Effect {
     back.height = h;
     const g = back.getContext('2d')!;
     const sky = g.createLinearGradient(0, 0, 0, h);
-    sky.addColorStop(0, '#0a0f0e');
-    sky.addColorStop(0.5, '#1a2420');
-    sky.addColorStop(1, '#0c1210');
+    sky.addColorStop(0, '#0a1422');
+    sky.addColorStop(0.55, '#2a4258');
+    sky.addColorStop(1, '#1a2a3a');
     g.fillStyle = sky;
     g.fillRect(0, 0, w, h);
-    // a low red sun glowing through the trees
-    const sun = g.createRadialGradient(w * 0.62, h * 0.45, 0, w * 0.62, h * 0.45, h * 0.5);
-    sun.addColorStop(0, 'rgba(196,60,40,0.28)');
-    sun.addColorStop(1, 'rgba(196,60,40,0)');
+    // a pale, low winter sun through the trees
+    const sun = g.createRadialGradient(w * 0.62, h * 0.4, 0, w * 0.62, h * 0.4, h * 0.5);
+    sun.addColorStop(0, 'rgba(225,240,255,0.3)');
+    sun.addColorStop(1, 'rgba(225,240,255,0)');
     g.fillStyle = sun;
     g.fillRect(0, 0, w, h);
     // far pines (pale in the mist), then mid pines (darker)
-    for (const [color, count, hMin, hMax, alpha] of [['#33433d', w / 26, 0.3, 0.5, 0.55], ['#1d2a25', w / 40, 0.45, 0.75, 0.85]] as [string, number, number, number, number][]) {
+    for (const [color, count, hMin, hMax, alpha] of [['#3a5268', w / 26, 0.3, 0.5, 0.55], ['#1d3042', w / 40, 0.45, 0.75, 0.85]] as [string, number, number, number, number][]) {
       g.globalAlpha = alpha;
       for (let i = 0; i < count; i++) pine(g, rand(-20, w + 20), ground() + 6, h * rand(hMin, hMax), color);
       // mist between the layers
       const m = g.createLinearGradient(0, h * 0.45, 0, ground());
-      m.addColorStop(0, 'rgba(150,170,160,0)');
-      m.addColorStop(1, 'rgba(150,170,160,0.09)');
+      m.addColorStop(0, 'rgba(200,225,245,0)');
+      m.addColorStop(1, 'rgba(200,225,245,0.12)');
       g.globalAlpha = 1;
       g.fillStyle = m;
       g.fillRect(0, h * 0.45, w, ground() - h * 0.45);
     }
     // the forest floor fades up into shadow (so the bases of the far trees sink into darkness)
     const fl = g.createLinearGradient(0, ground() - h * 0.16, 0, ground());
-    fl.addColorStop(0, 'rgba(7,11,10,0)');
-    fl.addColorStop(1, 'rgba(7,11,10,0.95)');
+    fl.addColorStop(0, 'rgba(200,220,240,0)');
+    fl.addColorStop(1, 'rgba(200,220,240,0.35)');
     g.fillStyle = fl;
     g.fillRect(0, ground() - h * 0.16, w, h * 0.16);
-    g.fillStyle = '#070b0a';
+    g.fillStyle = '#d6e4f0'; // snow on the ground
     g.fillRect(0, ground(), w, h - ground());
   };
 
@@ -229,8 +238,8 @@ export default function norse(colors: string[]): Effect {
         ctx.translate(mb.x + mb.w / 2, mb.y);
         ctx.scale(1, 0.18);
         const mg = ctx.createRadialGradient(0, 0, 0, 0, 0, mb.w / 2);
-        mg.addColorStop(0, 'rgba(170,185,175,0.13)');
-        mg.addColorStop(1, 'rgba(170,185,175,0)');
+        mg.addColorStop(0, 'rgba(215,232,248,0.16)');
+        mg.addColorStop(1, 'rgba(215,232,248,0)');
         ctx.fillStyle = mg;
         ctx.beginPath();
         ctx.arc(0, 0, mb.w / 2, 0, Math.PI * 2);
@@ -267,9 +276,9 @@ export default function norse(colors: string[]): Effect {
       // near trunks with bark lines, drawn over the draugr so they're "behind" the trees
       for (const tr of trunks) {
         const tg = ctx.createLinearGradient(tr.x - tr.w / 2, 0, tr.x + tr.w / 2, 0);
-        tg.addColorStop(0, '#0d1311');
-        tg.addColorStop(0.35, '#1b2420');
-        tg.addColorStop(1, '#070a09');
+        tg.addColorStop(0, '#0e1620');
+        tg.addColorStop(0.35, '#22303c');
+        tg.addColorStop(1, '#080d13');
         ctx.fillStyle = tg;
         ctx.fillRect(tr.x - tr.w / 2, 0, tr.w, ground() + 4);
         ctx.strokeStyle = 'rgba(0,0,0,0.45)';
@@ -282,16 +291,16 @@ export default function norse(colors: string[]): Effect {
           ctx.stroke();
         }
         // roots
-        ctx.fillStyle = '#080c0b';
+        ctx.fillStyle = '#e4eef7';
         ctx.beginPath();
-        ctx.ellipse(tr.x, ground() + 4, tr.w * 0.95, 18, 0, Math.PI, 0); // roots spreading into the floor
+        ctx.ellipse(tr.x, ground() + 4, tr.w * 0.95, 16, 0, Math.PI, 0); // snow drifted against the roots
         ctx.fill();
       }
 
       // runestones
       for (const st of stones) {
         const top = ground() - st.h;
-        ctx.fillStyle = '#1d2521';
+        ctx.fillStyle = '#243240';
         ctx.beginPath();
         ctx.moveTo(st.x - st.w / 2, ground() + 4);
         ctx.lineTo(st.x - st.w / 2 + 4, top + st.w * 0.3);
@@ -318,13 +327,13 @@ export default function norse(colors: string[]): Effect {
         f.vx += m.vx * near * 0.03 + Math.sin(t * 0.8 + f.seed) * 0.01;
         f.vx *= 0.97;
         f.x += f.vx;
-        f.y += f.ember ? -f.vy : f.vy * 0.7;
+        f.y += f.vy * 1.6;
         if (f.y > h + 5) Object.assign(f, { y: -5, x: rand(0, w) });
         if (f.y < -5) Object.assign(f, { y: h + 5, x: rand(0, w) });
-        ctx.globalAlpha = f.ember ? 0.65 + Math.sin(t * 6 + f.seed) * 0.3 : 0.4;
-        ctx.fillStyle = f.ember ? (Math.sin(f.seed) > 0 ? red : '#ff8a3a') : '#9aa39d';
+        ctx.globalAlpha = 0.8;
+        ctx.fillStyle = '#f2f8ff';
         ctx.beginPath();
-        ctx.arc(f.x, f.y, f.r * (f.ember ? 0.8 : 1), 0, Math.PI * 2);
+        ctx.arc(f.x, f.y, f.r * 1.1, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.globalAlpha = 1;

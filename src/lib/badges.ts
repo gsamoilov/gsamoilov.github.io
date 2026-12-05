@@ -1,6 +1,6 @@
 /**
  * Site badges: little achievements for using samoilov. Fun ones are earned in the browser (glitching the
- * Cyberpunk save point, getting eaten by the anglerfish…) and saved to your account; others are worked out on
+ * Cyberpunk save point, getting gulped by the big fish…) and saved to your account; others are worked out on
  * the server. Signed out, they wait on this device and sync when you sign in.
  */
 import { callSteam } from '../platform/steamClient';
@@ -12,7 +12,7 @@ export const BADGES: BadgeInfo[] = [
   { id: 'owner', name: 'Owner', how: 'Runs samoilov.org', icon: '♛' },
   { id: 'mod', name: 'Moderator', how: 'Keeps samoilov.org tidy', icon: '⚑' },
   { id: 'glitched', name: 'Glitched', how: 'Spun the Cyberpunk save point until it glitched', icon: '⌁' },
-  { id: 'snack', name: 'Snack', how: 'Got eaten by the leviathan in the Alien Sea', icon: '🐟' },
+  { id: 'snack', name: 'Snack', how: 'Got gulped by the big fish in the Alien Sea', icon: '🐟' },
   { id: 'nat20', name: 'Natural 20', how: 'Rolled a 20 on the D20', icon: '⬢' },
   { id: 'theme-hopper', name: 'Theme hopper', how: 'Tried every theme', icon: '◐' },
   { id: 'save-made', name: 'Saved', how: 'Marked a game as Playing', icon: '◆' },

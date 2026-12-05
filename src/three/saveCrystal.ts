@@ -1,5 +1,6 @@
 /** The samoilov centrepiece: a floating save-point crystal, shaped and coloured by the theme. */
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { createStage, type Stage } from './stage';
 import { debugState } from '../lib/debug';
 import type { CrystalLook, ShardShape } from '../lib/theme';
@@ -47,28 +48,114 @@ export function crystalGeometry(shape: CrystalLook['shape']): THREE.BufferGeomet
     g.translate(0, 0, -0.08);
     return g;
   }
-  if (shape === 'axe') {
-    // a bearded axe: haft + head in one extruded, bevelled piece
-    const haft = new THREE.Shape();
-    haft.moveTo(-0.09, -1.75);
-    haft.lineTo(0.09, -1.75);
-    haft.lineTo(0.09, 1.2);
-    haft.lineTo(-0.09, 1.2);
-    haft.closePath();
-    const head = new THREE.Shape();
-    head.moveTo(0.05, 1.1);
-    head.lineTo(0.95, 1.42);
-    head.quadraticCurveTo(1.22, 0.75, 1.02, -0.2); // the cutting edge
-    head.lineTo(0.62, 0.22); // the "beard"
-    head.lineTo(0.05, 0.42);
-    head.closePath();
-    const pommel = new THREE.Shape();
-    pommel.absarc(0, -1.8, 0.14, 0, Math.PI * 2, false);
-    const g = new THREE.ExtrudeGeometry([haft, head, pommel], { depth: 0.12, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.04, bevelSegments: 2 });
+  const extrude = (shapes: THREE.Shape | THREE.Shape[], depth = 0.22, bevel = 0.08) => {
+    const g = new THREE.ExtrudeGeometry(shapes, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel * 0.7, bevelSegments: 2, curveSegments: 10 });
     g.computeBoundingBox();
     const bb = g.boundingBox!;
-    g.translate(-(bb.min.x + bb.max.x) / 2, -(bb.min.y + bb.max.y) / 2, -0.06);
+    g.translate(-(bb.min.x + bb.max.x) / 2, -(bb.min.y + bb.max.y) / 2, -(bb.min.z + bb.max.z) / 2);
     return g;
+  };
+  const deg = (d: number) => (d * Math.PI) / 180;
+  if (shape === 'omega') {
+    // Ω: an open-bottomed ring with two feet
+    const band = new THREE.Shape();
+    band.absarc(0, 0.15, 1.05, deg(-52), deg(232), false);
+    band.absarc(0, 0.15, 0.68, deg(232), deg(-52), true);
+    band.closePath();
+    const foot = (x0: number, x1: number) => {
+      const f = new THREE.Shape();
+      f.moveTo(x0, -0.95);
+      f.lineTo(x1, -0.95);
+      f.lineTo(x1, -0.62);
+      f.lineTo(x0, -0.62);
+      f.closePath();
+      return f;
+    };
+    return extrude([band, foot(-1.25, -0.42), foot(0.42, 1.25)], 0.26, 0.08);
+  }
+  if (shape === 'bench') {
+    // a small park bench seen from the front: back rail, seat, legs, curled ironwork
+    const rect = (x0: number, y0: number, x1: number, y1: number) => {
+      const r = new THREE.Shape();
+      r.moveTo(x0, y0);
+      r.lineTo(x1, y0);
+      r.lineTo(x1, y1);
+      r.lineTo(x0, y1);
+      r.closePath();
+      return r;
+    };
+    const curls = [-0.55, 0, 0.55].map((x) => {
+      const c = new THREE.Shape();
+      c.absarc(x, 0.55, 0.2, 0, Math.PI * 2, false);
+      const hole = new THREE.Path();
+      hole.absarc(x, 0.55, 0.11, 0, Math.PI * 2, true);
+      c.holes.push(hole);
+      return c;
+    });
+    return extrude([rect(-1.3, 0.85, 1.3, 1.02), rect(-1.4, 0.0, 1.4, 0.2), rect(-1.2, -1.0, -1.04, 1.02), rect(1.04, -1.0, 1.2, 1.02), rect(-0.95, -1.0, -0.8, 0.0), rect(0.8, -1.0, 0.95, 0.0), ...curls], 0.42, 0.05);
+  }
+  if (shape === 'ring') {
+    // a loading spinner: an open ring (spins round its own centre)
+    return new THREE.TorusGeometry(1.0, 0.24, 6, 28, Math.PI * 1.55);
+  }
+  if (shape === 'cluster') {
+    // a cluster of glowing crystals growing from one base
+    const one = (r: number, len: number, rx: number, rz: number, y: number) => {
+      const g = new THREE.LatheGeometry([[0, -len * 0.5], [r, -len * 0.38], [r, len * 0.3], [0, len * 0.5]].map(([a, b]) => new THREE.Vector2(a, b)), 6);
+      g.rotateX(rx);
+      g.rotateZ(rz);
+      g.translate(Math.sin(-rz) * len * 0.35, y + Math.cos(rz) * len * 0.35, Math.sin(rx) * len * 0.35);
+      return g;
+    };
+    return mergeGeometries([one(0.34, 2.4, 0, 0, -0.5), one(0.24, 1.6, 0.3, 0.55, -0.6), one(0.22, 1.5, -0.35, -0.5, -0.6), one(0.18, 1.1, 0.6, -0.15, -0.7), one(0.17, 1.0, -0.5, 0.25, -0.75)])!;
+  }
+  if (shape === 'bulb') {
+    // a light bulb: glass globe, neck and a ridged screw base
+    const pts: [number, number][] = [[0, -1.75], [0.2, -1.72], [0.3, -1.6], [0.36, -1.5], [0.3, -1.4], [0.36, -1.3], [0.3, -1.2], [0.36, -1.1], [0.34, -0.95],
+      [0.42, -0.75], [0.62, -0.35], [0.88, 0.1], [0.98, 0.5], [0.92, 0.9], [0.68, 1.22], [0.36, 1.38], [0, 1.42]];
+    return new THREE.LatheGeometry(pts.map(([a, b]) => new THREE.Vector2(a, b)), 14);
+  }
+  if (shape === 'leaf') {
+    const l = new THREE.Shape();
+    l.moveTo(0, -1.6); // stem tip
+    l.lineTo(0.06, -1.15);
+    l.quadraticCurveTo(1.05, -0.85, 0.95, 0.15);
+    l.quadraticCurveTo(0.8, 1.0, 0, 1.55);
+    l.quadraticCurveTo(-0.8, 1.0, -0.95, 0.15);
+    l.quadraticCurveTo(-1.05, -0.85, -0.06, -1.15);
+    l.closePath();
+    return extrude(l, 0.12, 0.08);
+  }
+  if (shape === 'sakura') {
+    // five notched petals, drawn from a polar curve
+    const f = new THREE.Shape();
+    const N = 240;
+    for (let i = 0; i <= N; i++) {
+      const a = (i / N) * Math.PI * 2 + Math.PI / 2;
+      const k = ((a - Math.PI / 2) * 5) / (Math.PI * 2);
+      const p = k - Math.floor(k); // 0..1 across each petal
+      let r = 0.55 + 0.75 * Math.sin(Math.PI * p) ** 0.7;
+      r -= 0.28 * Math.exp(-(((p - 0.5) / 0.06) ** 2)); // the notch at the tip
+      const x = Math.cos(a) * r, y = Math.sin(a) * r;
+      if (i === 0) f.moveTo(x, y);
+      else f.lineTo(x, y);
+    }
+    return extrude(f, 0.16, 0.08);
+  }
+  if (shape === 'diamond') {
+    // a brilliant-cut diamond: flat table, crown, girdle, pointed pavilion
+    return new THREE.LatheGeometry([[0, -1.45], [1.1, 0.15], [1.12, 0.25], [0.7, 0.72], [0, 0.72]].map(([a, b]) => new THREE.Vector2(a, b)), 8);
+  }
+  if (shape === 'dodeca') return new THREE.DodecahedronGeometry(1.25, 0);
+  if (shape === 'paw') {
+    const pad = new THREE.Shape();
+    pad.absellipse(0, -0.55, 0.78, 0.62, 0, Math.PI * 2, false, 0);
+    const toes = [[-0.95, 0.25, 0.3, 0.38], [-0.38, 0.78, 0.32, 0.4], [0.38, 0.78, 0.32, 0.4], [0.95, 0.25, 0.3, 0.38]].map(([x, y, rx, ry]) => {
+      const t = new THREE.Shape();
+      t.absellipse(x, y, rx, ry, 0, Math.PI * 2, false, 0);
+      return t;
+    });
+    return extrude([pad, ...toes], 0.24, 0.1);
   }
   if (shape === 'geode') {
     const g = new THREE.IcosahedronGeometry(1.15, 0);
@@ -226,6 +313,10 @@ export function mountSaveCrystal(el: HTMLElement, onTap: () => void, look: Cryst
         const speed = active ? 4.5 : 2.6;
         const pulse = Math.sin(t * speed) * (active ? 0.14 : 0.07);
         flash = Math.max(0, flash - dt * 2.5);
+        if (look.shape === 'ring') {
+          gem.rotation.z = -t * 2.4; // like a loading spinner
+          edges.rotation.z = gem.rotation.z;
+        }
         if (look.shape === 'star') {
           // twinkle: a little pulse in size and brightness
           const tw = 1 + Math.max(0, Math.sin(t * 3.1)) ** 8 * 0.12 + Math.sin(t * 2) * 0.02;

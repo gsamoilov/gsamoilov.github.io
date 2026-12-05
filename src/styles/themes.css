@@ -144,6 +144,19 @@
   --rad: 16px; --rad-sm: 10px;
 }
 
+/* Lightbulb: deep night blues, glowing cyan phosphor, one warm gold light */
+[data-theme='lightbulb'] {
+  --bg: #050c28; --bg-rgb: 5, 12, 40;
+  --bg-2: #0a1640; --bg2-rgb: 10, 22, 64;
+  --ink: #eef4ff; --ink-soft: #cfdcf6; --muted: #8aa0cc; --faint: #4f6494;
+  --card: rgba(12, 28, 80, 0.5); --card-hi: rgba(95, 225, 255, 0.12); --bd: rgba(111, 168, 255, 0.32); --line-strong: #1a3270;
+  --acc: linear-gradient(100deg, #ffe6a8, #ffd77a 45%, #5fe1ff); --acc-solid: #ffd77a; --acc-2: #5fe1ff;
+  --acc-rgb: 255, 215, 122; --acc2-rgb: 95, 225, 255; --accink: #1a1400;
+  --hero-a: #0b1d52; --pop-bg: #081232; --tint: #1a3a8a;
+  --good: #8ff0d0; --warn: #ffd77a; --bad: #ff8fa0;
+  --rad: 12px; --rad-sm: 8px;
+}
+
 [data-theme='cyberpunk'] {
   --bg: #07060d; --bg-rgb: 7, 6, 13;
   --bg-2: #0e0c18; --bg2-rgb: 14, 12, 24;

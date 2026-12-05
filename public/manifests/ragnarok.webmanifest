@@ -4,8 +4,8 @@
   "description": "Your save point for every game: wiki, missed achievements, notes and patch notes for PC, PlayStation and Xbox.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0a0f0e",
-  "theme_color": "#0a0f0e",
+  "background_color": "#0b1622",
+  "theme_color": "#0b1622",
   "icons": [
     {
       "src": "/images/touch/ragnarok-192.png",

@@ -19,6 +19,7 @@ const LOADERS: Record<BackdropKind, () => Promise<{ default: (colors: string[]) 
   hollow: () => import('../backdrops/hollow'),
   coast: () => import('../backdrops/coast'),
   subsea: () => import('../backdrops/subsea'),
+  phosphor: () => import('../backdrops/phosphor'),
   ruins: () => import('../backdrops/ruins'),
 };
 

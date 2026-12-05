@@ -158,6 +158,19 @@ map to the new ones (RENAMED in theme.ts, the pre-paint script in index.html, an
 Theme picker is a tile grid that stays open while you try themes. Safari gradient-text repaint is forced on theme
 change (applyTheme). Snack badge now comes from the Alien Sea leviathan. Neon Coast: six stars.
 
+## Dec 5 round 3: one save point per theme
+Every theme's save point is a different shape (CrystalShape in theme.ts; 3D in src/three/saveCrystal.ts, 2D icon
+paths in src/lib/crystalIcon.ts): crimson octa, aliensea cluster, void geode, autumn leaf, cyberpunk cube, anime
+sakura, manga diamond (sketch look), underground star, ragnarok omega, hollow bench, neoncoast ring (spins like a
+loading spinner), lightbulb bulb, catnap paw, terminal dodeca. The 'axe' shape is gone.
+Ragnarök is a snowy frost forest again (norse.ts) with draugr, runestones and the axe throw.
+Alien Sea (subsea.ts) is now bright shallows: sand, brain/table/tube coral, glowing fans, gently swaying seagrass
+(no cursor physics), schools of yellow big-eyed fish; no leviathan. Snack badge: put the cursor in the big round
+fish's mouth while it gulps.
+New theme Lightbulb (phosphor.ts): a blue night world, a distant tower, glowing phosphor plants and specks; save
+point is a lightbulb. Migration 19 allows it as a page theme; hub.ts THEMES lists it.
+Per-theme touch icons regenerated for all 14 themes (public/images/touch, public/manifests).
+
 ## Local dev notes
 - Deno isn't preinstalled in fresh cloud sessions: `curl -fsSL https://deno.land/install.sh | sh -s -- -y`, then
   `~/.deno/bin/deno test --allow-env --allow-read --config tests/deno/deno.json tests/deno/`.
@@ -165,6 +178,7 @@ change (applyTheme). Snack badge now comes from the Alien Sea leviathan. Neon Co
   intercept `**/functions/v1/steam` in Playwright with canned JSON.
 
 ## Themes (current)
-Crimson (default, maroon), Abyss, Void, Frost (winter forest), Autumn, Synthwave, Cyberpunk, Terminal.
+Crimson (default), Alien Sea, Void, Autumn, Cyberpunk, Anime, Manga, Underground, Ragnarök, Hollow, Neon Coast,
+Lightbulb, Terminal (+ Catnap).
 Each: CSS tokens in `src/styles/themes.css`, save-point look + D20 + backdrop in `src/lib/theme.ts`,
 animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/backdrop.ts`).
