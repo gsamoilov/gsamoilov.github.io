@@ -121,7 +121,7 @@ export default function ruins(colors: string[]): Effect {
         sparks.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 1, r: rand(4, 8) });
       }
       const bw = Math.min(360, w - 24);
-      box = { text: pick(LINES), shown: 0, life: 1, x: Math.max(12, Math.min(w - bw - 12, x - bw / 2)), y: Math.min(h - 90, y + 20) };
+      box = { text: pick(LINES), shown: 0, life: 1, x: Math.max(12, Math.min(w - bw - 12, x - bw / 2)), y: Math.min(h - 120, y + 20) };
     },
     frame({ ctx, t, mouse: m }) {
       if (wall) ctx.drawImage(wall, 0, 0);
@@ -190,20 +190,36 @@ export default function ruins(colors: string[]): Effect {
       }
       ctx.globalAlpha = 1;
 
-      // text box: black with a white border, typed out
+      // text box: black with a white border, typed out. Wrapped into lines up front (never squeezed to fit).
       if (box) {
         box.shown = Math.min(box.text.length, box.shown + 0.6);
         if (box.shown >= box.text.length) box.life -= 0.008;
         const bw = Math.min(360, w - 24);
+        ctx.font = '16px ui-monospace, "Courier New", monospace';
+        const lines: string[] = [];
+        let line = '';
+        for (const word of box.text.split(' ')) {
+          const next = line ? `${line} ${word}` : word;
+          if (ctx.measureText(next).width > bw - 28 && line) {
+            lines.push(line);
+            line = word;
+          } else line = next;
+        }
+        lines.push(line);
+        const bh = 30 + lines.length * 22;
         ctx.globalAlpha = Math.max(0, Math.min(1, box.life * 3));
         ctx.fillStyle = '#000';
-        ctx.fillRect(box.x, box.y, bw, 58);
+        ctx.fillRect(box.x, box.y, bw, bh);
         ctx.strokeStyle = '#fff';
         ctx.lineWidth = PX;
-        ctx.strokeRect(box.x + 1.5, box.y + 1.5, bw - 3, 55);
+        ctx.strokeRect(box.x + 1.5, box.y + 1.5, bw - 3, bh - 3);
         ctx.fillStyle = '#fff';
-        ctx.font = '16px ui-monospace, "Courier New", monospace';
-        ctx.fillText(box.text.slice(0, Math.floor(box.shown)), box.x + 14, box.y + 34, bw - 28);
+        let left = Math.floor(box.shown);
+        lines.forEach((l, i) => {
+          if (left <= 0) return;
+          ctx.fillText(l.slice(0, left), box!.x + 14, box!.y + 30 + i * 22);
+          left -= l.length + 1;
+        });
         ctx.globalAlpha = 1;
         if (box.life <= 0) box = null;
       }

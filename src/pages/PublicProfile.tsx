@@ -39,7 +39,7 @@ function BadgeBox({ ids }: { ids: string[] }) {
         <span class="muted small">{list.length}</span>
       </div>
       <ul class="badge-row">
-        {shown.map((b) => <li class="badge" title={b.how}><span class="badge-ic" aria-hidden="true">{b.icon}</span>{b.name}</li>)}
+        {shown.map((b) => <li class="ach-badge" title={b.how}><span class="badge-ic" aria-hidden="true">{b.icon}</span>{b.name}</li>)}
       </ul>
       {list.length > SHOW && (
         <button class="link-btn small" onClick={() => setOpen(!open)} aria-expanded={open}>
