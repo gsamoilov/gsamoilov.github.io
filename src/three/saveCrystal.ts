@@ -107,6 +107,25 @@ export function crystalGeometry(shape: CrystalLook['shape']): THREE.BufferGeomet
     g.translate(-(bb.min.x + bb.max.x) / 2, -(bb.min.y + bb.max.y) / 2, -(bb.min.z + bb.max.z) / 2);
     return g;
   }
+  if (shape === 'wanted') {
+    // a five-point wanted star cut like a gem: every arm is a ridge, every face a flat facet
+    const ring: THREE.Vector3[] = [];
+    for (let i = 0; i < 10; i++) {
+      const a = Math.PI / 2 + (i * Math.PI) / 5;
+      const r = i % 2 ? 0.55 : 1.4;
+      ring.push(new THREE.Vector3(Math.cos(a) * r, Math.sin(a) * r, 0));
+    }
+    const front = new THREE.Vector3(0, 0, 0.55), back = new THREE.Vector3(0, 0, -0.55);
+    const pos: number[] = [];
+    for (let i = 0; i < 10; i++) {
+      const p = ring[i], q = ring[(i + 1) % 10];
+      pos.push(...front.toArray(), ...p.toArray(), ...q.toArray()); // front facet
+      pos.push(...back.toArray(), ...q.toArray(), ...p.toArray()); // back facet
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    return g;
+  }
   if (shape === 'ring') {
     // a loading spinner: an open ring (spins round its own centre)
     return new THREE.TorusGeometry(1.0, 0.24, 6, 28, Math.PI * 1.55);

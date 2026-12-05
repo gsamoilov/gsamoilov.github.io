@@ -8,6 +8,7 @@ const OUTLINES: Partial<Record<CrystalShape, string>> = {
   icicle: '32,2 41,34 32,62 23,34',
   cube: '32,4 56,18 56,46 32,60 8,46 8,18',
   star: '32,2 39,25 62,32 39,39 32,62 25,39 2,32 25,25',
+  wanted: '32,3 39.6,21.5 59.6,23 44.4,36 49,55.5 32,45 15,55.5 19.6,36 4.4,23 24.4,21.5',
   diamond: '12,24 22,12 42,12 52,24 32,58',
   dodeca: '32,4 58,23 48,56 16,56 6,23',
 };
@@ -68,6 +69,17 @@ export function crystalSvg(t: Theme, opts: { glow?: boolean } = {}): string {
   const glowDefs = opts.glow ? `<defs><radialGradient id="g"><stop offset="0" stop-color="${hex(c.light)}" stop-opacity=".5"/><stop offset="1" stop-color="${hex(c.light)}" stop-opacity="0"/></radialGradient></defs><circle cx="32" cy="32" r="31" fill="url(#g)"/>` : '';
   if (c.shape === 'cube') return cubeSvg(t, glowDefs);
   if (c.shape === 'bulb') return bulbSvg(t, glowDefs);
+  if (c.shape === 'wanted') {
+    // gem-cut star: each arm's two halves catch the light differently
+    const p = OUTLINES.wanted!.split(' ');
+    let facets = '';
+    for (let i = 0; i < 10; i++) {
+      const lit = i % 2 === 0;
+      facets += `<polygon points="32,31 ${p[i]} ${p[(i + 1) % 10]}" fill="${lit ? '#fff' : '#000'}" fill-opacity="${lit ? 0.22 : 0.18}"/>`;
+    }
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${glowDefs}<polygon points="${OUTLINES.wanted}" fill="${hex(c.body)}"/>${facets}`
+      + `<polygon points="${OUTLINES.wanted}" fill="none" stroke="${hex(c.edge)}" stroke-width="1.5" stroke-linejoin="round"/><polygon points="32,25 35,31 32,37 29,31" fill="${c.core}"/></svg>`;
+  }
   if (c.shape === 'emblem') {
     // white line-glow emblem with dark stripes across the body
     const bg = '#0a1120', e = hex(c.edge);

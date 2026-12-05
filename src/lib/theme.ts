@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'preact/hooks';
 
 export type BackdropKind = 'embers' | 'space' | 'rain' | 'autumn' | 'cyberpunk' | 'anime' | 'manga' | 'realm' | 'ruins' | 'norse' | 'hollow' | 'coast' | 'subsea' | 'phosphor';
-export type CrystalShape = 'octa' | 'hex' | 'geode' | 'icicle' | 'cube' | 'star' | 'omega' | 'emblem' | 'ring' | 'cluster' | 'bulb' | 'leaf' | 'sakura' | 'diamond' | 'dodeca' | 'paw' | 'pillar';
+export type CrystalShape = 'octa' | 'hex' | 'geode' | 'icicle' | 'cube' | 'star' | 'omega' | 'emblem' | 'ring' | 'wanted' | 'cluster' | 'bulb' | 'leaf' | 'sakura' | 'diamond' | 'dodeca' | 'paw' | 'pillar';
 export type ShardShape = 'octa' | 'sphere' | 'tetra' | 'cube';
 
 export interface CrystalLook {
@@ -96,7 +96,7 @@ export const THEMES: Theme[] = [
   },
   {
     id: 'neoncoast', name: 'Afterglow', blurb: 'Sunset beach city. Palms, a coast road, six stars', swatch: ['#2a0f4a', '#ff8a3d', '#ff4f9a'], metaColor: '#2a0f4a',
-    crystal: { shape: 'ring', shards: 'octa', body: 0xff4f9a, emissive: 0x40102a, core: '#ffd08a', edge: 0x3fe0d0, light: 0xff7a59, opacity: 0.9 },
+    crystal: { shape: 'wanted', shards: 'octa', body: 0xff4f9a, emissive: 0x40102a, core: '#ffd08a', edge: 0x3fe0d0, light: 0xff7a59, opacity: 0.9 },
     die: { body: 0x2a0f4a, edge: 0xff4f9a, num: '#ffd08a' },
     backdrop: { kind: 'coast', colors: ['#ff4f9a', '#ff8a3d', '#3fe0d0'] },
   },
