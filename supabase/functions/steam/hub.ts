@@ -11,7 +11,7 @@ type Db = ReturnType<typeof adminClient>;
 export type IconMode = 'site' | 'avatar' | 'custom' | 'none';
 export interface HubLink { id: string; label: string; url: string; icon: IconMode; iconUrl: string }
 
-const THEMES = new Set(['crimson', 'abyss', 'void', 'frost', 'autumn', 'synthwave', 'cyberpunk', 'anime', 'manga', 'terminal', 'lofi', 'underground']);
+const THEMES = new Set(['crimson', 'abyss', 'void', 'frost', 'autumn', 'synthwave', 'cyberpunk', 'anime', 'manga', 'terminal', 'catnap', 'underground']);
 
 /** https URL, no credentials, no localhost/IPs; returns the normalised URL or null. Exported for tests. */
 export function safeUrl(raw: string): string | null {

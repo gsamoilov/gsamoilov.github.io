@@ -30,6 +30,8 @@ export interface Effect {
   click?(x: number, y: number, f: Frame): void;
   /** also react to fingers (most effects are cursor-only on touch screens) */
   touch?: boolean;
+  /** true while the effect is holding the pointer (dragging something): the page shouldn't scroll */
+  capturing?(): boolean;
 }
 
 export const rand = (a: number, b: number) => a + Math.random() * (b - a);

@@ -1,7 +1,7 @@
 /** Themes: colours (themes.css), the save point's look, the D20, and the animated background. */
 import { useEffect, useState } from 'preact/hooks';
 
-export type BackdropKind = 'embers' | 'abyss' | 'space' | 'winter' | 'rain' | 'synthwave' | 'autumn' | 'cyberpunk' | 'anime' | 'manga' | 'lofi' | 'ruins';
+export type BackdropKind = 'embers' | 'abyss' | 'space' | 'winter' | 'rain' | 'synthwave' | 'autumn' | 'cyberpunk' | 'anime' | 'manga' | 'catnap' | 'ruins';
 export type CrystalShape = 'octa' | 'hex' | 'geode' | 'icicle' | 'cube' | 'star';
 export type ShardShape = 'octa' | 'sphere' | 'tetra' | 'cube';
 
@@ -95,10 +95,10 @@ export const THEMES: Theme[] = [
     backdrop: { kind: 'ruins', colors: ['#ffd84a', '#5d3383'] },
   },
   {
-    id: 'lofi', name: 'Midnight', blurb: 'Lo-fi room at night. Rain, lamp light, visualiser', swatch: ['#071a1f', '#2bb3a3', '#e9b949'], metaColor: '#071a1f', hubOnly: true,
-    crystal: { shape: 'hex', shards: 'sphere', body: 0xe9b949, emissive: 0x2a1c00, core: '#fff3cf', edge: 0x7fe0d4, light: 0xe9b949, opacity: 0.9 },
-    die: { body: 0x0c2a30, edge: 0xe9b949, num: '#fff3cf' },
-    backdrop: { kind: 'lofi', colors: ['#e9b949', '#2bb3a3'] },
+    id: 'catnap', name: 'Catnap', blurb: 'A cosy cat room at night. Cats, yarn, paw prints', swatch: ['#141a35', '#7a5aa6', '#f4a261'], metaColor: '#141a35', hubOnly: true,
+    crystal: { shape: 'hex', shards: 'sphere', body: 0xf4a261, emissive: 0x3a1a00, core: '#fbe9d0', edge: 0xfbe9d0, light: 0xf4a261, opacity: 0.92 },
+    die: { body: 0x2a2150, edge: 0xf4a261, num: '#fbe9d0' },
+    backdrop: { kind: 'catnap', colors: ['#f4a261', '#7a5aa6'] },
   },
   {
     id: 'terminal', name: 'Terminal', blurb: 'Green on black. Code rain, hidden messages', swatch: ['#020a04', '#1fcf5f', '#47ff86'], metaColor: '#020a04',

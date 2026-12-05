@@ -17,7 +17,7 @@ const LOADERS: Record<BackdropKind, () => Promise<{ default: (colors: string[]) 
   cyberpunk: () => import('../backdrops/cyberpunk'),
   anime: () => import('../backdrops/anime'),
   manga: () => import('../backdrops/manga'),
-  lofi: () => import('../backdrops/lofi'),
+  catnap: () => import('../backdrops/catnap'),
   ruins: () => import('../backdrops/ruins'),
 };
 
@@ -117,6 +117,9 @@ export function startBackdrop(canvas: HTMLCanvasElement, kind: BackdropKind, col
   addEventListener('resize', resize);
   addEventListener('pointermove', onMove, { passive: true });
   addEventListener('pointerdown', onDown, { passive: true });
+  // while dragging a toy with a finger, stop the page from scrolling under it
+  const onTouchMove = (e: TouchEvent) => effect?.capturing?.() && e.cancelable && e.preventDefault();
+  addEventListener('touchmove', onTouchMove, { passive: false });
   addEventListener('pointerup', onUp, { passive: true });
   document.addEventListener('pointerleave', onLeave);
 
@@ -126,6 +129,7 @@ export function startBackdrop(canvas: HTMLCanvasElement, kind: BackdropKind, col
     removeEventListener('resize', resize);
     removeEventListener('pointermove', onMove);
     removeEventListener('pointerdown', onDown);
+    removeEventListener('touchmove', onTouchMove);
     removeEventListener('pointerup', onUp);
     document.removeEventListener('pointerleave', onLeave);
     ctx.clearRect(0, 0, w, h);

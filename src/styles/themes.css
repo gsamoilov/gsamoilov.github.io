@@ -110,30 +110,17 @@
   --rad: 3px; --rad-sm: 2px; --bw: 1.5px;
 }
 
-/* Midnight: the /go page's own theme (teal night, gold lamp light) */
-[data-theme='lofi'] {
-  --bg: #071a1f; --bg-rgb: 7, 26, 31;
-  --bg-2: #0c242b; --bg2-rgb: 12, 36, 43;
-  --ink: #f6f1e1; --ink-soft: #d9e4dd; --muted: #8fb0ad; --faint: #4f706d;
-  --card: rgba(12, 46, 52, 0.42); --card-hi: rgba(233, 185, 73, 0.12); --bd: rgba(233, 185, 73, 0.3); --line-strong: #164048;
-  --acc: linear-gradient(100deg, #f6d27a, #e9b949 50%, #d99a33); --acc-solid: #e9b949; --acc-2: #2bb3a3;
-  --acc-rgb: 233, 185, 73; --acc2-rgb: 43, 179, 163; --accink: #1a1200;
-  --hero-a: #0c2a30; --pop-bg: #0b2227; --tint: #1d5a5c;
-  --good: #7fe0c4; --warn: #f2c75c; --bad: #ff7a7a;
-  --rad: 18px; --rad-sm: 12px;
-}
-
-/* Underground: purple ruins, a gold save star */
-[data-theme='underground'] {
-  --bg: #160a22; --bg-rgb: 22, 10, 34;
-  --bg-2: #1f1030; --bg2-rgb: 31, 16, 48;
-  --ink: #fbf5ff; --ink-soft: #e2d3ee; --muted: #a98fc0; --faint: #6a5282;
-  --card: rgba(0, 0, 0, 0.55); --card-hi: rgba(255, 216, 74, 0.1); --bd: rgba(255, 255, 255, 0.35); --line-strong: #4a2668;
-  --acc: linear-gradient(100deg, #fff3a6, #ffd84a 55%, #f0a92e); --acc-solid: #ffd84a; --acc-2: #a86fd6;
-  --acc-rgb: 255, 216, 74; --acc2-rgb: 168, 111, 214; --accink: #1a1000;
-  --hero-a: #2f1745; --pop-bg: #0e0616; --tint: #4a2668;
-  --good: #8fe388; --warn: #ffd84a; --bad: #ff5a5a;
-  --rad: 4px; --rad-sm: 2px; --bw: 2px;
+/* Catnap: the /go page's own theme (navy night, peach and cream) */
+[data-theme='catnap'] {
+  --bg: #141a35; --bg-rgb: 20, 26, 53;
+  --bg-2: #1c2045; --bg2-rgb: 28, 32, 69;
+  --ink: #fdf3e4; --ink-soft: #ead9c4; --muted: #a9a2c4; --faint: #6b6690;
+  --card: rgba(30, 32, 70, 0.5); --card-hi: rgba(244, 162, 97, 0.14); --bd: rgba(244, 162, 97, 0.35); --line-strong: #3b2f5c;
+  --acc: linear-gradient(100deg, #f8c08a, #f4a261 50%, #e07a5f); --acc-solid: #f4a261; --acc-2: #7a5aa6;
+  --acc-rgb: 244, 162, 97; --acc2-rgb: 122, 90, 166; --accink: #2a1400;
+  --hero-a: #2a2150; --pop-bg: #1a1d3f; --tint: #4a3a7a;
+  --good: #9fe0b0; --warn: #f8c08a; --bad: #ff8a8a;
+  --rad: 20px; --rad-sm: 14px;
 }
 
 [data-theme='cyberpunk'] {
