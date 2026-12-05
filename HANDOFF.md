@@ -161,7 +161,7 @@ change (applyTheme). Snack badge now comes from the Alien Sea leviathan. Neon Co
 ## Dec 5 round 3: one save point per theme
 Every theme's save point is a different shape (CrystalShape in theme.ts; 3D in src/three/saveCrystal.ts, 2D icon
 paths in src/lib/crystalIcon.ts): crimson octa, aliensea cluster, void geode, autumn leaf, cyberpunk cube, anime
-sakura, manga diamond (sketch look), underground star, ragnarok omega, hollow bench, neoncoast ring (spins like a
+sakura, manga diamond (sketch look), underground star, ragnarok omega, hollow swirl (spins slowly), neoncoast ring (spins like a
 loading spinner), lightbulb bulb, catnap paw, terminal dodeca. The 'axe' shape is gone.
 Ragnarök is a snowy frost forest again (norse.ts) with draugr, runestones and the axe throw.
 Alien Sea (subsea.ts) is now bright shallows: sand, brain/table/tube coral, glowing fans, gently swaying seagrass

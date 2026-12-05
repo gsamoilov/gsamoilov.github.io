@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'preact/hooks';
 
 export type BackdropKind = 'embers' | 'space' | 'rain' | 'autumn' | 'cyberpunk' | 'anime' | 'manga' | 'catnap' | 'ruins' | 'norse' | 'hollow' | 'coast' | 'subsea' | 'phosphor';
-export type CrystalShape = 'octa' | 'hex' | 'geode' | 'icicle' | 'cube' | 'star' | 'omega' | 'bench' | 'ring' | 'cluster' | 'bulb' | 'leaf' | 'sakura' | 'diamond' | 'dodeca' | 'paw';
+export type CrystalShape = 'octa' | 'hex' | 'geode' | 'icicle' | 'cube' | 'star' | 'omega' | 'swirl' | 'ring' | 'cluster' | 'bulb' | 'leaf' | 'sakura' | 'diamond' | 'dodeca' | 'paw';
 export type ShardShape = 'octa' | 'sphere' | 'tetra' | 'cube';
 
 export interface CrystalLook {
@@ -90,7 +90,7 @@ export const THEMES: Theme[] = [
   },
   {
     id: 'hollow', name: 'Hollow', blurb: 'A rainy underground city. Lanterns, glowing bugs, a bench', swatch: ['#060a16', '#9ad7ff', '#e6ecf5'], metaColor: '#060a16',
-    crystal: { shape: 'bench', shards: 'sphere', body: 0xe6ecf5, emissive: 0x1a2640, core: '#9ad7ff', edge: 0xffffff, light: 0x9ad7ff, opacity: 0.85 },
+    crystal: { shape: 'swirl', shards: 'sphere', body: 0xe6ecf5, emissive: 0x1a2640, core: '#9ad7ff', edge: 0xffffff, light: 0x9ad7ff, opacity: 0.85 },
     die: { body: 0x101c31, edge: 0xe6ecf5, num: '#e6ecf5' },
     backdrop: { kind: 'hollow', colors: ['#9ad7ff', '#eef4ff'] },
   },

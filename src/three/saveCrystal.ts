@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { createStage, type Stage } from './stage';
 import { debugState } from '../lib/debug';
 import type { CrystalLook, ShardShape } from '../lib/theme';
+import { swirlOutline } from '../lib/crystalIcon';
 
 export interface CrystalControls {
   stage: Stage;
@@ -73,26 +74,10 @@ export function crystalGeometry(shape: CrystalLook['shape']): THREE.BufferGeomet
     };
     return extrude([band, foot(-1.25, -0.42), foot(0.42, 1.25)], 0.26, 0.08);
   }
-  if (shape === 'bench') {
-    // a small park bench seen from the front: back rail, seat, legs, curled ironwork
-    const rect = (x0: number, y0: number, x1: number, y1: number) => {
-      const r = new THREE.Shape();
-      r.moveTo(x0, y0);
-      r.lineTo(x1, y0);
-      r.lineTo(x1, y1);
-      r.lineTo(x0, y1);
-      r.closePath();
-      return r;
-    };
-    const curls = [-0.55, 0, 0.55].map((x) => {
-      const c = new THREE.Shape();
-      c.absarc(x, 0.55, 0.2, 0, Math.PI * 2, false);
-      const hole = new THREE.Path();
-      hole.absarc(x, 0.55, 0.11, 0, Math.PI * 2, true);
-      c.holes.push(hole);
-      return c;
-    });
-    return extrude([rect(-1.3, 0.85, 1.3, 1.02), rect(-1.4, 0.0, 1.4, 0.2), rect(-1.2, -1.0, -1.04, 1.02), rect(1.04, -1.0, 1.2, 1.02), rect(-0.95, -1.0, -0.8, 0.0), rect(0.8, -1.0, 0.95, 0.0), ...curls], 0.42, 0.05);
+  if (shape === 'swirl') {
+    // a simple swirl, spun slowly like a saving icon
+    const sw = new THREE.Shape(swirlOutline().map(([x, y]) => new THREE.Vector2(x * 1.25, y * 1.25)));
+    return extrude(sw, 0.14, 0.04);
   }
   if (shape === 'ring') {
     // a loading spinner: an open ring (spins round its own centre)
@@ -265,6 +250,7 @@ export function mountSaveCrystal(el: HTMLElement, onTap: () => void, look: Cryst
     const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), coreMat);
     core.scale.y = look.shape === 'icicle' ? 2 : 1.5;
     s.root.add(core);
+    core.visible = look.shape !== 'swirl'; // the swirl's own centre is the focus
     const glow = new THREE.PointLight(look.light, 6, 5);
     s.root.add(glow);
 
@@ -313,6 +299,10 @@ export function mountSaveCrystal(el: HTMLElement, onTap: () => void, look: Cryst
         const speed = active ? 4.5 : 2.6;
         const pulse = Math.sin(t * speed) * (active ? 0.14 : 0.07);
         flash = Math.max(0, flash - dt * 2.5);
+        if (look.shape === 'swirl') {
+          gem.rotation.z = -t * 1.2;
+          edges.rotation.z = gem.rotation.z;
+        }
         if (look.shape === 'ring') {
           gem.rotation.z = -t * 2.4; // like a loading spinner
           edges.rotation.z = gem.rotation.z;

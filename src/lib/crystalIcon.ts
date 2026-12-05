@@ -23,10 +23,21 @@ const sakuraPath = () => {
   }
   return d + 'Z';
 };
+/** A swirl (spiral band, thin at the centre, thick at the tail) as an outline in unit coords; y up. */
+export function swirlOutline(steps = 60): [number, number][] {
+  const max = Math.PI * 2.6, out: [number, number][] = [], inn: [number, number][] = [];
+  for (let i = 0; i <= steps; i++) {
+    const th = (i / steps) * max, k = th / max;
+    const r = 0.1 + 0.78 * k, wd = 0.04 + 0.2 * k, a = th + Math.PI * 0.35;
+    out.push([Math.cos(a) * (r + wd / 2), Math.sin(a) * (r + wd / 2)]);
+    inn.push([Math.cos(a) * Math.max(0, r - wd / 2), Math.sin(a) * Math.max(0, r - wd / 2)]);
+  }
+  return [...out, ...inn.reverse()];
+}
+const swirlPath = () => swirlOutline().map(([x, y], i) => `${i ? 'L' : 'M'}${(32 + x * 28).toFixed(1)},${(32 - y * 28).toFixed(1)}`).join('') + 'Z';
 /** Shapes that need curves: SVG path data. */
 const PATHS: Partial<Record<CrystalShape, string>> = {
   omega: 'M19.1,45.5A21,21 0 1,1 44.9,45.5L40.6,40A14,14 0 1,0 23.4,40ZM8,52H25V45.5H8ZM39,52H56V45.5H39Z',
-  bench: 'M6,12H58V17H6ZM4,33H60V38H4ZM9,12H14V58H9ZM50,12H55V58H50ZM18,38H22V58H18ZM42,38H46V58H42Z' + ell(22, 25, 5, 5) + ell(32, 25, 5, 5) + ell(42, 25, 5, 5),
   ring: 'M48.4,13.6A24,24 0 1,0 55.6,36.2L46.8,34.5A15,15 0 1,1 42.3,20.7Z',
   cluster: 'M28,60L25,22L32,5L39,22L36,60ZM17,60L9,34L13,24L22,32L26,60ZM47,60L42,32L51,24L55,34L47,60Z',
   bulb: 'M26,59H38V50H26ZM26,48C26,40 14,37 14,25A18,18 0 1,1 50,25C50,37 38,40 38,48Z',
@@ -52,14 +63,14 @@ export function crystalSvg(t: Theme, opts: { glow?: boolean } = {}): string {
   const c = t.crystal;
   const glowDefs = opts.glow ? `<defs><radialGradient id="g"><stop offset="0" stop-color="${hex(c.light)}" stop-opacity=".5"/><stop offset="1" stop-color="${hex(c.light)}" stop-opacity="0"/></radialGradient></defs><circle cx="32" cy="32" r="31" fill="url(#g)"/>` : '';
   if (c.shape === 'cube') return cubeSvg(t, glowDefs);
-  if (c.shape === 'sakura' || PATHS[c.shape]) {
+  if (c.shape === 'sakura' || c.shape === 'swirl' || PATHS[c.shape]) {
     // curved shapes: path outline, a soft highlight clipped to the shape, the core in the middle
-    const d = c.shape === 'sakura' ? sakuraPath() : PATHS[c.shape]!;
+    const d = c.shape === 'sakura' ? sakuraPath() : c.shape === 'swirl' ? swirlPath() : PATHS[c.shape]!;
     const id = `s${c.shape}`;
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${glowDefs}<defs><clipPath id="${id}"><path d="${d}"/></clipPath></defs>`
       + `<path d="${d}" fill="${c.wire ? 'none' : hex(c.body)}" fill-rule="nonzero" stroke="${hex(c.edge)}" stroke-width="1.5" stroke-linejoin="round"/>`
       + `<ellipse cx="24" cy="18" rx="16" ry="10" fill="#fff" fill-opacity=".2" clip-path="url(#${id})"/>`
-      + (c.shape === 'bulb' ? `<circle cx="32" cy="27" r="5" fill="${c.core}"/>` : c.shape === 'ring' || c.shape === 'bench' ? '' : `<polygon points="32,24 35,32 32,40 29,32" fill="${c.core}"/>`)
+      + (c.shape === 'bulb' ? `<circle cx="32" cy="27" r="5" fill="${c.core}"/>` : c.shape === 'ring' || c.shape === 'swirl' ? '' : `<polygon points="32,24 35,32 32,40 29,32" fill="${c.core}"/>`)
       + '</svg>';
   }
   const pts = OUTLINES[c.shape] ?? OUTLINES.octa!;
