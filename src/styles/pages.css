@@ -695,11 +695,11 @@
 
 /* ---------- readability: text boxes get a frosted backing over the animated backgrounds ---------- */
 .card, .panel, .c-panel, .feature, .lucky, .notes-strip, .price-line, .pill, .btn-ghost, .platform-picker, .search, .search-hits, .theme-menu, .notes-card, .friends-pop, .picker {
-  -webkit-backdrop-filter: blur(16px) saturate(1.15); backdrop-filter: blur(16px) saturate(1.15);
+  -webkit-backdrop-filter: blur(7px) saturate(1.1); backdrop-filter: blur(7px) saturate(1.1);
 }
 @media (hover: none) {
   /* phones: lighter blur (cheaper to draw) */
-  .card, .panel, .c-panel, .feature, .lucky, .notes-strip, .price-line, .pill, .btn-ghost, .platform-picker, .search { -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+  .card, .panel, .c-panel, .feature, .lucky, .notes-strip, .price-line, .pill, .btn-ghost, .platform-picker, .search { -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }
 }
 
 /* home: the "Trending & more" hint sits under the hero content instead of on top of it */
@@ -800,9 +800,9 @@
 
 /* landing: About (with genres) in a frosted box; fact cards frosted too */
 .about-main { padding: 18px 20px; border-radius: var(--rad); background: var(--card); border: var(--bw, 1px) solid var(--bd);
-  -webkit-backdrop-filter: blur(16px) saturate(1.15); backdrop-filter: blur(16px) saturate(1.15); }
-.fact, .chip { -webkit-backdrop-filter: blur(16px) saturate(1.15); backdrop-filter: blur(16px) saturate(1.15); }
-@media (hover: none) { .about-main, .fact, .chip { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); } }
+  -webkit-backdrop-filter: blur(7px) saturate(1.1); backdrop-filter: blur(7px) saturate(1.1); }
+.fact, .chip { -webkit-backdrop-filter: blur(7px) saturate(1.1); backdrop-filter: blur(7px) saturate(1.1); }
+@media (hover: none) { .about-main, .fact, .chip { -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); } }
 .shelf-sub { margin: -6px 0 10px; }
 .shelf-filter { margin: 0 0 12px; flex-wrap: wrap; }
 
@@ -1103,5 +1103,7 @@ body.hub-mode .hub-editor, body.hub-mode .hub-editor * { -webkit-user-select: te
 
 /* plain text pages (About…) sit in a frosted box too, like everything else over the animated backgrounds */
 .prose { margin-top: 32px; padding: 26px clamp(18px, 4vw, 34px) 30px; border-radius: var(--rad); background: rgba(var(--bg2-rgb), .62);
-  border: 1px solid var(--bd); -webkit-backdrop-filter: blur(16px) saturate(1.15); backdrop-filter: blur(16px) saturate(1.15); }
+  border: 1px solid var(--bd); -webkit-backdrop-filter: blur(7px) saturate(1.1); backdrop-filter: blur(7px) saturate(1.1); }
 @media (max-width: 640px) { .prose { margin: 16px 12px 0; } }
+.staff-alias { font-style: italic; font-size: .85rem; white-space: nowrap; }
+a.staff-who .staff-alias::before { content: '· '; font-style: normal; }

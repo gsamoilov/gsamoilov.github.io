@@ -5,7 +5,7 @@
  * - the summit: a snow-capped peak over old brick ruins, a red flag snapping in the wind
  * - a cove cut into the mountain's side with a little campfire flickering inside
  * - a sea of pink clouds drifting round the mountain's foot; snow blowing sideways, gusts now and then
- * - now and then a shadow twin shows up: a dusky purple cursor with magenta hair streaming behind and orange
+ * - now and then a shadow twin shows up: a deep violet cursor with vivid magenta hair streaming behind and orange
  *   eyes, following the path your cursor took a second ago. It stays a few seconds, then vanishes in a puff
  * - click: a dash. Afterimages streak from where the cursor was to where you clicked, pink fading to blue
  * - five strawberries (some on ledges, some flying on little wings), placed where the page doesn't cover
@@ -94,9 +94,9 @@ export default function summit(_colors: string[]): Effect {
   const DELAY = 0.9;
   let placeTimer = 0;
 
-  // colours after the dark twin: magenta hair, dusky purple jacket, orange eyes (a little lighter)
-  const shadow = sprite(ARROW, { X: '#e27ab9', o: '#6a5888', e: '#ff8a3d' });
-  const HAIR = ['#e27ab9', '#cf5aa2', '#b8468f', '#a03a80'];
+  // colours after the dark twin: vivid magenta hair, deep violet jacket, hot orange eyes (saturated, not pastel)
+  const shadow = sprite(ARROW, { X: '#ff3db4', o: '#5b1fa8', e: '#ff6a00' });
+  const HAIR = ['#ff3db4', '#e81f9c', '#c81288', '#a00c72'];
   const dashPink = sprite(ARROW, { default: '#ff6aa8' });
   const dashBlue = sprite(ARROW, { default: '#6ad1ff' });
   const berry = sprite(BERRY, { g: '#4cc96a', r: '#e8344a', w: '#ffd0d6' }, '#4a0d2a');

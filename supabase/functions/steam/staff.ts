@@ -241,10 +241,35 @@ export async function staffUsers(db: Db, uid: string, body: any) {
 
 // ---------- feedback inbox ----------
 
+// ---------- sender nicknames ----------
+
+const ADJECTIVES = [
+  'blue', 'orange', 'green', 'purple', 'golden', 'silver', 'crimson', 'pink', 'teal', 'scarlet', 'amber', 'violet',
+  'excited', 'sleepy', 'grumpy', 'curious', 'brave', 'shy', 'sneaky', 'jolly', 'fuzzy', 'speedy', 'mighty', 'tiny',
+  'cosmic', 'dizzy', 'fancy', 'gentle', 'happy', 'lucky', 'noisy', 'polite', 'quiet', 'rowdy', 'sassy', 'silly',
+  'spicy', 'sunny', 'swift', 'wild', 'witty', 'zany', 'bouncy', 'cheerful', 'clever', 'cozy', 'daring', 'eager',
+];
+const ANIMALS = [
+  'pigeon', 'walrus', 'leopard', 'otter', 'badger', 'penguin', 'koala', 'llama', 'falcon', 'hedgehog', 'raccoon', 'panda',
+  'fox', 'owl', 'moose', 'beaver', 'squirrel', 'dolphin', 'octopus', 'axolotl', 'capybara', 'flamingo', 'gecko', 'hamster',
+  'jaguar', 'kangaroo', 'lemur', 'lynx', 'meerkat', 'narwhal', 'ostrich', 'pelican', 'quokka', 'rabbit', 'salamander', 'sloth',
+  'toucan', 'turtle', 'vulture', 'wombat', 'yak', 'zebra', 'alpaca', 'bison', 'crab', 'ferret', 'goose', 'heron',
+];
+
+/**
+ * A stable made-up name for whoever sent a message ("excited leopard"): the same account, or the same address
+ * when signed out, always gets the same name. Made from the sender hash, so it can't be turned back into an IP.
+ */
+export function senderAlias(hash: string): string {
+  const h = String(hash || '');
+  const a = parseInt(h.slice(0, 8), 16) || 0, b = parseInt(h.slice(8, 16), 16) || 0;
+  return `${ADJECTIVES[a % ADJECTIVES.length]} ${ANIMALS[b % ANIMALS.length]}`;
+}
+
 export async function staffFeedback(db: Db, uid: string, body: any) {
   const role = await requireStaff(db, uid);
   const status = ['new', 'seen', 'done'].includes(body?.status) ? body.status : null;
-  let q = db.from('feedback').select('id, user_id, kind, message, page, contact, device, ip, status, staff_note, created_at').order('created_at', { ascending: false }).limit(100);
+  let q = db.from('feedback').select('id, user_id, sender_hash, kind, message, page, contact, device, ip, status, staff_note, created_at').order('created_at', { ascending: false }).limit(100);
   if (status) q = q.eq('status', status);
   const { data, error } = await q;
   if (error) throw new HttpError(500, 'Couldn’t load feedback.');
@@ -254,7 +279,7 @@ export async function staffFeedback(db: Db, uid: string, body: any) {
     const { data: ps } = await db.from('profiles').select('id, steamid, persona_name, avatar_url, handle, role, last_seen_at').in('id', ids);
     for (const p of (ps ?? []) as any[]) people.set(p.id, person(p));
   }
-  return (data ?? []).map((f: any) => ({
+  return await Promise.all((data ?? []).map(async (f: any) => ({
     id: f.id,
     kind: f.kind,
     message: f.message,
@@ -265,9 +290,11 @@ export async function staffFeedback(db: Db, uid: string, body: any) {
     note: f.staff_note,
     at: f.created_at,
     from: f.user_id ? people.get(f.user_id) ?? null : null,
+    // same recipe as sendFeedback, for any row saved without a hash
+    alias: senderAlias(f.sender_hash || await sha256(f.user_id ? `user:${f.user_id}` : `ip:${f.ip || 'unknown'}`)),
     // the sender's IP address: owner only
     ...(role === 'owner' ? { ip: f.ip || null } : {}),
-  }));
+  })));
 }
 
 export async function staffFeedbackSet(db: Db, uid: string, body: any) {

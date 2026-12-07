@@ -287,6 +287,8 @@ export interface StaffUsers { total: number; page: number; pageSize: number; use
 export interface FeedbackItem {
   id: number; kind: FeedbackKind; message: string; page: string; contact: string; device: string;
   status: 'new' | 'seen' | 'done'; note: string; at: string; from: StaffPerson | null;
+  /** a stable made-up name for the sender, e.g. "excited leopard" (same account or address → same name) */
+  alias?: string;
   /** sender's IP address, only sent to the owner */
   ip?: string | null;
 }

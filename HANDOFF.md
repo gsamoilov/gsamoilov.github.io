@@ -333,3 +333,12 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
   The shadow twin is now a visitor: appears 6–12 s in, stays 8–14 s, then returns every 30–70 s; dusky purple with
   magenta hair trailing and orange eyes.
 - Profile header: 68px avatar; with 3+ buttons they get their own row under the name (:has), else on the right.
+
+## Dec 7 round 5
+- Frost toned down: 7px (saturate 1.1) on desktop, 5px on touch (4px for /about boxes). Still verified present.
+- Summit twin colours are saturated now: #ff3db4 outline/hair (hair shades down to #a00c72), #5b1fa8 body,
+  #ff6a00 eyes.
+- Feedback senders get a nickname ("excited leopard"): senderAlias(sender_hash) in steam/staff.ts, 48 adjectives
+  × 48 animals picked from the hash. Same account (or same IP when signed out) → same name. Shown to all staff
+  (it's a hash, not the IP); for signed-out senders it replaces "Anonymous". Older rows with no hash get one
+  made the same way as sendFeedback does.

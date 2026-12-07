@@ -1,6 +1,6 @@
 // Run: deno test tests/deno/ — feedback + staff panel
 import { assertEquals, assertRejects, assertThrows } from 'jsr:@std/assert@1';
-import { cleanFeedback, dayBuckets, sendFeedback, setAnnouncement, staffOverview, topGames, userSearchFilter } from '../../supabase/functions/steam/staff.ts';
+import { cleanFeedback, dayBuckets, sendFeedback, senderAlias, setAnnouncement, staffOverview, topGames, userSearchFilter } from '../../supabase/functions/steam/staff.ts';
 import { OWNER_STEAMID, roleOf } from '../../supabase/functions/steam/mod.ts';
 import { HttpError } from '../../supabase/functions/steam/logic.ts';
 
@@ -112,4 +112,13 @@ Deno.test('feedback bot checks', async () => {
   const dup = fakeDb([], (by) => ('message' in by ? 1 : 0));
   assertEquals(await sendFeedback(dup.db, req, null, { message: 'hello there', elapsed: 5000 }), { ok: true });
   assertEquals(dup.inserted.length, 0);
+});
+
+Deno.test('senderAlias: same sender, same nickname; different senders, different nicknames', () => {
+  const a = 'a3f19c07' + '5be2d4419f'.padEnd(56, '0'), b = '0c77e2d1' + '44aa98e1b0'.padEnd(56, '7');
+  assertEquals(senderAlias(a), senderAlias(a));
+  assertEquals(senderAlias(a).split(' ').length, 2);
+  assertEquals(senderAlias(a) === senderAlias(b), false);
+  // never throws on junk
+  assertEquals(typeof senderAlias(''), 'string');
 });

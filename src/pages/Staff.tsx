@@ -105,14 +105,22 @@ export function StaffPage() {
 
 const Loading = () => <div class="staff-loading"><div class="spinner" aria-hidden="true" /></div>;
 
-function Who({ p, sub }: { p: StaffPerson | null; sub?: string }) {
-  if (!p) return <span class="staff-who muted">Anonymous{sub ? ` · ${sub}` : ''}</span>;
+/** "excited leopard" → "Excited leopard" */
+const nick = (a: string) => a.charAt(0).toUpperCase() + a.slice(1);
+
+function Who({ p, sub, alias }: { p: StaffPerson | null; sub?: string; alias?: string }) {
+  if (!p) return (
+    <span class="staff-who muted" title={alias ? 'Signed-out sender. Same address → same nickname.' : undefined}>
+      {alias ? <span class="staff-alias">{nick(alias)}</span> : 'Anonymous'}{sub ? ` · ${sub}` : ''}
+    </span>
+  );
   return (
     <a class="staff-who" href={pageOf(p)}>
       {p.avatar ? <img class="avatar" src={p.avatar} alt="" width={28} height={28} loading="lazy" /> : <span class="avatar" />}
       <span class="staff-who-name">{p.name}</span>
       {p.role !== 'user' && <span class="staff-role">{ROLE_MARK[p.role]}</span>}
       {sub && <span class="muted"> · {sub}</span>}
+      {alias && <span class="staff-alias muted" title="This sender's nickname. Same account → same nickname.">{nick(alias)}</span>}
     </a>
   );
 }
@@ -413,7 +421,7 @@ function FeedbackCard({ f, myRole, apply }: { f: FeedbackItem; myRole: 'mod' | '
     <li ref={card} class={`card staff-fb staff-fb-${f.status}`}>
       <div class="staff-fb-head">
         <span class="pill">{KIND_MARK[f.kind]}</span>
-        <Who p={f.from} sub={!f.from && f.contact ? f.contact : undefined} />
+        <Who p={f.from} sub={!f.from && f.contact ? f.contact : undefined} alias={f.alias} />
         <span class="muted small staff-fb-when" title={new Date(f.at).toLocaleString()}>{ago(f.at)}</span>
         {f.ip !== undefined && <SenderInfo f={f} />}
       </div>
