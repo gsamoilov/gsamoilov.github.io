@@ -7,6 +7,10 @@
  *   screen and the gun, a curl of smoke, then a bullet hole with sparks (sky) or a spray of dirt (field). Hit a bottle and it shatters; hit a tumbleweed and it
  *   bursts. A six-shooter in the corner turns one chamber per shot; after six it swings out and reloads.
  *   Six bottles with one cylinder earns the Sharpshooter badge.
+ * - Dead Eye (a nod to the classic open-range westerns): every hit charges a meter by the six-shooter. Full, the
+ *   next click slows time right down and drains the colour to sepia; each click then paints a red X on a spot
+ *   (up to the rounds left in the cylinder), and when the time runs out or the marks are all placed, they all
+ *   fire in one quick volley.
  */
 import { badgeEvent, bit, clamp, drawGlow, pageCovers, pick, rand, stepBits, type Bit, type Effect } from './kit';
 
@@ -61,6 +65,15 @@ export default function western(colors: string[]): Effect {
   let shake = 0;
   // the six-shooter
   const gun = { loaded: 6, turn: 0, turnTo: 0, reload: -1, hitsThisCylinder: 0, clickT: 0 };
+  // Dead Eye: meter 0..1; while on, time runs slow and clicks place marks that all fire at the end
+  const dead = { meter: 0, on: false, left: 0, marks: [] as { x: number; y: number }[], volley: [] as { x: number; y: number; at: number }[], fade: 0 };
+  const DEAD_TIME = 4.5; // real seconds
+  let st = 0; // scene time (slows down in Dead Eye)
+  let stepAcc = 0;
+  let vignette: CanvasGradient | null = null;
+  const charge = (n: number) => {
+    if (!dead.on) dead.meter = Math.min(1, dead.meter + n);
+  };
 
   const field = () => horizon + (h - horizon) * 0.18;
 
@@ -407,11 +420,71 @@ export default function western(colors: string[]): Effect {
     }
   };
 
+  function shoot(x: number, y: number) {
+    if (gun.reload >= 0) return;
+    if (gun.loaded <= 0) {
+      gun.clickT = st + 0.4;
+      return;
+    }
+    gun.loaded--;
+    gun.turnTo += Math.PI / 3;
+    shake = 1;
+    kick = 1;
+    light = 1;
+    flashes.push({ x, y, life: 1, rays: Array.from({ length: 8 }, () => rand(0.55, 1)), rot: rand(0, Math.PI) });
+    // the bullet's path, from the six-shooter in the corner
+    const R = 30 * clamp(k, 0.8, 1.2);
+    tracers.push({ x0: w - R - 28, y0: h - R * 2 - 30, x1: x, y1: y, life: 1 });
+    // a curl of gun smoke where it lands
+    for (let i = 0; i < 6; i++) puffs.push({ x: x + rand(-5, 5), y: y + rand(-5, 5), vx: rand(-0.3, 0.3), vy: rand(-0.6, -0.2), r: rand(6, 11), life: 1 });
+    let hit = false;
+    // bottles
+    for (const p of posts) {
+      const s = k * 1.25;
+      if (p.bottle.up && Math.abs(x - p.x) < 10 * s && y > p.y - 34 * s && y < p.y + 2) {
+        p.bottle.up = false;
+        p.bottle.respawn = 4;
+        shatter(p.x, p.y - 12 * s, p.bottle.c);
+        hit = true;
+        gun.hitsThisCylinder++;
+        break;
+      }
+    }
+    // tumbleweed
+    if (!hit && weed && Math.hypot(x - weed.x, y - (weed.y - weed.r)) < weed.r * 1.3) {
+      for (let i = 0; i < 45; i++) bits.push(bit({ x: weed.x + rand(-weed.r, weed.r) * 0.6, y: weed.y - weed.r + rand(-weed.r, weed.r) * 0.6, vx: rand(-4, 4), vy: rand(-5, 1), decay: rand(0.01, 0.02), r: rand(3, 8) * k, c: pick(['#6e4420', '#93642f', '#b98a4a']), vr: rand(-0.3, 0.3), kind: 2 }));
+      weed = null;
+      nextWeed = rand(3, 7);
+      hit = true;
+      charge(0.5);
+    }
+    if (!hit) {
+      if (y > horizon) {
+        // dust puff in the field, and clods of dirt thrown up
+        for (let i = 0; i < 12; i++) bits.push(bit({ x, y, vx: rand(-1.5, 1.5), vy: rand(-2.5, -0.3), decay: rand(0.015, 0.03), r: rand(3, 8), c: 'rgba(190,140,80,.5)', kind: 3 }));
+        for (let i = 0; i < 8; i++) bits.push(bit({ x, y, vx: rand(-2.2, 2.2), vy: rand(-5.5, -2.5), decay: rand(0.02, 0.035), r: rand(1.2, 2.4), c: pick(['#5a3418', '#7a4a22', '#3e220e']), vr: rand(-0.3, 0.3), kind: 1 }));
+      } else {
+        holes.push({ x, y, life: 1, r: rand(2.6, 3.6), cracks: Array.from({ length: 6 }, (_, i) => (i / 6) * Math.PI * 2 + rand(-0.35, 0.35)) });
+        if (holes.length > 12) holes.shift();
+        // ricochet sparks
+        for (let i = 0; i < 7; i++) {
+          const a = rand(0, Math.PI * 2), v = rand(2, 5);
+          bits.push(bit({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 1, decay: rand(0.05, 0.09), r: 1, c: pick(['#fff2c0', '#ffc14a', '#ff9a3a']), kind: 5 }));
+        }
+      }
+    }
+    if (gun.loaded === 0) {
+      if (gun.hitsThisCylinder >= 6) badgeEvent('sharpshooter');
+      setTimeout(() => (gun.reload = 0), 260);
+    }
+  }
+
   return {
     resize(nw, nh) {
       w = nw;
       h = nh;
       k = clamp(h / 800, 0.7, 1.4);
+      vignette = null;
       horizon = h * 0.6;
       paintBack();
       const fy = field();
@@ -439,66 +512,35 @@ export default function western(colors: string[]): Effect {
       cacti = [{ x: w * 0.9, y: fy + 20 * k, s: 1.1 * k }, { x: w * 0.78, y: horizon + 14 * k, s: 0.55 * k }, { x: w * 0.34, y: horizon + 10 * k, s: 0.45 * k }];
       motes = Array.from({ length: 40 }, () => ({ x: rand(0, w), y: rand(horizon * 0.5, h), s: rand(0, 10) }));
     },
-    click(x, y, f) {
-      if (gun.reload >= 0) return;
-      if (gun.loaded <= 0) {
-        gun.clickT = f.t + 0.4;
+    click(x, y) {
+      // Dead Eye: the first click with a full meter starts it; then clicks mark targets
+      if (dead.on) {
+        if (dead.marks.length < gun.loaded) dead.marks.push({ x, y });
+        if (dead.marks.length >= gun.loaded) dead.left = Math.min(dead.left, 0.25);
         return;
       }
-      gun.loaded--;
-      gun.turnTo += Math.PI / 3;
-      shake = 1;
-      kick = 1;
-      light = 1;
-      flashes.push({ x, y, life: 1, rays: Array.from({ length: 8 }, () => rand(0.55, 1)), rot: rand(0, Math.PI) });
-      // the bullet's path, from the six-shooter in the corner
-      const R = 30 * clamp(k, 0.8, 1.2);
-      tracers.push({ x0: w - R - 28, y0: h - R * 2 - 30, x1: x, y1: y, life: 1 });
-      // a curl of gun smoke where it lands
-      for (let i = 0; i < 6; i++) puffs.push({ x: x + rand(-5, 5), y: y + rand(-5, 5), vx: rand(-0.3, 0.3), vy: rand(-0.6, -0.2), r: rand(6, 11), life: 1 });
-      let hit = false;
-      // bottles
-      for (const p of posts) {
-        const s = k * 1.25;
-        if (p.bottle.up && Math.abs(x - p.x) < 10 * s && y > p.y - 34 * s && y < p.y + 2) {
-          p.bottle.up = false;
-          p.bottle.respawn = 4;
-          shatter(p.x, p.y - 12 * s, p.bottle.c);
-          hit = true;
-          gun.hitsThisCylinder++;
-          break;
-        }
+      if (dead.meter >= 1 && gun.reload < 0 && gun.loaded > 0) {
+        dead.on = true;
+        dead.left = DEAD_TIME;
+        dead.meter = 1;
+        dead.marks = [];
+        return;
       }
-      // tumbleweed
-      if (!hit && weed && Math.hypot(x - weed.x, y - (weed.y - weed.r)) < weed.r * 1.3) {
-        for (let i = 0; i < 45; i++) bits.push(bit({ x: weed.x + rand(-weed.r, weed.r) * 0.6, y: weed.y - weed.r + rand(-weed.r, weed.r) * 0.6, vx: rand(-4, 4), vy: rand(-5, 1), decay: rand(0.01, 0.02), r: rand(3, 8) * k, c: pick(['#6e4420', '#93642f', '#b98a4a']), vr: rand(-0.3, 0.3), kind: 2 }));
-        weed = null;
-        nextWeed = rand(3, 7);
-        hit = true;
-      }
-      if (!hit) {
-        if (y > horizon) {
-          // dust puff in the field, and clods of dirt thrown up
-          for (let i = 0; i < 12; i++) bits.push(bit({ x, y, vx: rand(-1.5, 1.5), vy: rand(-2.5, -0.3), decay: rand(0.015, 0.03), r: rand(3, 8), c: 'rgba(190,140,80,.5)', kind: 3 }));
-          for (let i = 0; i < 8; i++) bits.push(bit({ x, y, vx: rand(-2.2, 2.2), vy: rand(-5.5, -2.5), decay: rand(0.02, 0.035), r: rand(1.2, 2.4), c: pick(['#5a3418', '#7a4a22', '#3e220e']), vr: rand(-0.3, 0.3), kind: 1 }));
-        } else {
-          holes.push({ x, y, life: 1, r: rand(2.6, 3.6), cracks: Array.from({ length: 6 }, (_, i) => (i / 6) * Math.PI * 2 + rand(-0.35, 0.35)) });
-          if (holes.length > 12) holes.shift();
-          // ricochet sparks
-          for (let i = 0; i < 7; i++) {
-            const a = rand(0, Math.PI * 2), v = rand(2, 5);
-            bits.push(bit({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 1, decay: rand(0.05, 0.09), r: 1, c: pick(['#fff2c0', '#ffc14a', '#ff9a3a']), kind: 5 }));
-          }
-        }
-      }
-      if (gun.loaded === 0) {
-        if (gun.hitsThisCylinder >= 6) badgeEvent('sharpshooter');
-        setTimeout(() => (gun.reload = 0), 260);
-      }
+      shoot(x, y);
     },
-    frame({ ctx, t, dt, mouse: m }) {
+    frame({ ctx, t: realT, dt: realDt, mouse: m }) {
+      // Dead Eye slows the world; the HUD and the volley run in real time
+      const slow = dead.on ? 0.25 : 1;
+      const dt = realDt * slow;
+      st += dt;
+      const t = st;
+      stepAcc += slow;
+      const stepNow = stepAcc >= 1;
+      if (stepNow) stepAcc -= 1;
+      void realT;
       ctx.save();
       if (shake > 0) {
+
         // one sharp jolt that settles (a recoil, not a rattle)
         const s = Math.sin((1 - shake) * Math.PI * 3) * shake * shake;
         ctx.translate(s * 1.5, -s * 3.5);
@@ -648,7 +690,7 @@ export default function western(colors: string[]): Effect {
         ctx.fill();
       }
       // shards, splinters, dust
-      bits = stepBits(bits, 0.18, 0.98);
+      if (stepNow) bits = stepBits(bits, 0.18, 0.98);
       for (const b of bits) {
         ctx.globalAlpha = clamp(b.life, 0, 1);
         ctx.fillStyle = b.c;
@@ -754,7 +796,82 @@ export default function western(colors: string[]): Effect {
           gun.turn = gun.turnTo = 0;
         }
       }
+      // Dead Eye: sepia, a dark vignette that beats like a pulse, red marks; then the volley
+      dead.fade += ((dead.on ? 1 : 0) - dead.fade) * Math.min(1, realDt * 8);
+      if (dead.fade > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = dead.fade;
+        ctx.globalCompositeOperation = 'saturation';
+        ctx.fillStyle = 'hsl(0,0%,50%)';
+        ctx.fillRect(0, 0, w, h);
+        ctx.globalCompositeOperation = 'color';
+        ctx.globalAlpha = dead.fade * 0.75;
+        ctx.fillStyle = '#c08a4a';
+        ctx.fillRect(0, 0, w, h);
+        ctx.globalCompositeOperation = 'source-over';
+        if (!vignette) {
+          vignette = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.3, w / 2, h / 2, Math.max(w, h) * 0.75);
+          vignette.addColorStop(0, 'rgba(40,14,4,0)');
+          vignette.addColorStop(1, 'rgba(40,14,4,.75)');
+        }
+        ctx.globalAlpha = dead.fade * (0.75 + Math.max(0, Math.sin(realT * 7)) * 0.25);
+        ctx.fillStyle = vignette;
+        ctx.fillRect(0, 0, w, h);
+        ctx.restore();
+      }
+      // the marks: a painted red X that pops in
+      ctx.lineCap = 'round';
+      for (const mk of [...dead.marks, ...dead.volley]) {
+        const r = 9;
+        ctx.strokeStyle = '#2a0606';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(mk.x - r, mk.y - r);
+        ctx.lineTo(mk.x + r, mk.y + r);
+        ctx.moveTo(mk.x + r, mk.y - r);
+        ctx.lineTo(mk.x - r, mk.y + r);
+        ctx.stroke();
+        ctx.strokeStyle = '#e0241c';
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+      }
+      ctx.lineCap = 'butt';
+      if (dead.on) {
+        dead.left -= realDt;
+        if (dead.left <= 0) {
+          dead.on = false;
+          dead.meter = 0;
+          dead.volley = dead.marks.map((mk, i) => ({ ...mk, at: realT + 0.15 + i * 0.13 }));
+          dead.marks = [];
+        }
+      }
+      if (dead.volley.length && realT >= dead.volley[0].at) {
+        const mk = dead.volley.shift()!;
+        shoot(mk.x, mk.y);
+      }
+      if (!dead.on && !dead.volley.length) dead.meter = Math.min(1, dead.meter + realDt / 90); // it creeps back up on its own too
+
       drawGun(ctx, t);
+      // the Dead Eye meter: a ring of segments round the cylinder, glowing when full
+      {
+        const R = 30 * clamp(k, 0.8, 1.2), cx = w - R - 28, cy = h - R - 28;
+        const full = dead.meter >= 1 && !dead.on;
+        const lit = dead.on ? Math.max(0, dead.left / DEAD_TIME) : dead.meter;
+        ctx.lineWidth = 4;
+        for (let i = 0; i < 12; i++) {
+          const a0 = -Math.PI / 2 + (i / 12) * Math.PI * 2 + 0.06, a1 = a0 + (Math.PI * 2) / 12 - 0.12;
+          ctx.strokeStyle = i / 12 < lit ? (dead.on || full ? `rgba(255,${full ? 70 + Math.sin(realT * 6) * 40 : 60},40,1)` : '#e8b04a') : 'rgba(255,230,190,.2)';
+          ctx.beginPath();
+          ctx.arc(cx, cy, R + 7, a0, a1);
+          ctx.stroke();
+        }
+        if (full || dead.on) {
+          ctx.font = `700 ${Math.round(11 * clamp(k, 0.9, 1.2))}px ui-monospace, Menlo, monospace`;
+          ctx.textAlign = 'right';
+          ctx.fillStyle = full ? `rgba(255,120,90,${0.7 + Math.sin(realT * 6) * 0.3})` : '#ff5a48';
+          ctx.fillText(dead.on ? `DEAD EYE · ${dead.marks.length}/${gun.loaded}` : 'DEAD EYE · click', w - 22, h - R * 2 - 54);
+        }
+      }
       void orange;
       void rust;
     },
