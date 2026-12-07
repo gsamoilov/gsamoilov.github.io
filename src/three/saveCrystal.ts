@@ -49,8 +49,8 @@ export function crystalGeometry(shape: CrystalLook['shape']): THREE.BufferGeomet
     g.translate(0, 0, -0.08);
     return g;
   }
-  const extrude = (shapes: THREE.Shape | THREE.Shape[], depth = 0.22, bevel = 0.08) => {
-    const g = new THREE.ExtrudeGeometry(shapes, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel * 0.7, bevelSegments: 2, curveSegments: 10 });
+  const extrude = (shapes: THREE.Shape | THREE.Shape[], depth = 0.22, bevel = 0.08, segments = 2, curves = 10) => {
+    const g = new THREE.ExtrudeGeometry(shapes, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel * 0.7, bevelSegments: segments, curveSegments: curves });
     g.computeBoundingBox();
     const bb = g.boundingBox!;
     g.translate(-(bb.min.x + bb.max.x) / 2, -(bb.min.y + bb.max.y) / 2, -(bb.min.z + bb.max.z) / 2);
@@ -72,7 +72,8 @@ export function crystalGeometry(shape: CrystalLook['shape']): THREE.BufferGeomet
       f.closePath();
       return f;
     };
-    return extrude([band, foot(-1.25, -0.42), foot(0.42, 1.25)], 0.26, 0.08);
+    // one wide flat bevel and few curve steps: cut like a gem, so every face catches the light differently
+    return extrude([band, foot(-1.25, -0.42), foot(0.42, 1.25)], 0.16, 0.17, 1, 7);
   }
   if (shape === 'emblem') {
     // the Undercity emblem, built from the same outline as its icon (64-grid → about ±1.45)
@@ -156,17 +157,34 @@ export function crystalGeometry(shape: CrystalLook['shape']): THREE.BufferGeomet
     return g;
   }
   if (shape === 'heart') {
-    // a crystal heart: few curve segments so the edges come out faceted
+    // a crystal heart cut like a gem: the outline is the girdle, and facets rise from it to a point on
+    // each face (so it's never a flat slab, and it reads as a heart from any angle it spins to)
     const h = new THREE.Shape();
-    h.moveTo(0, -1.25);
-    h.bezierCurveTo(-0.55, -0.7, -1.35, -0.25, -1.3, 0.38);
-    h.bezierCurveTo(-1.25, 1.0, -0.55, 1.22, 0, 0.7);
-    h.bezierCurveTo(0.55, 1.22, 1.25, 1.0, 1.3, 0.38);
-    h.bezierCurveTo(1.35, -0.25, 0.55, -0.7, 0, -1.25);
-    const g = new THREE.ExtrudeGeometry(h, { depth: 0.3, bevelEnabled: true, bevelThickness: 0.28, bevelSize: 0.2, bevelSegments: 1, curveSegments: 4 });
-    g.computeBoundingBox();
-    const bb = g.boundingBox!;
-    g.translate(-(bb.min.x + bb.max.x) / 2, -(bb.min.y + bb.max.y) / 2, -(bb.min.z + bb.max.z) / 2);
+    h.moveTo(0, -1.3);
+    h.bezierCurveTo(-0.55, -0.72, -1.38, -0.25, -1.32, 0.4);
+    h.bezierCurveTo(-1.26, 1.04, -0.55, 1.25, 0, 0.7);
+    h.bezierCurveTo(0.55, 1.25, 1.26, 1.04, 1.32, 0.4);
+    h.bezierCurveTo(1.38, -0.25, 0.55, -0.72, 0, -1.3);
+    const ring = h.getPoints(4).slice(0, -1).map((p) => new THREE.Vector3(p.x, p.y, 0));
+    // two lobes: a ridge point over each, plus the cleft
+    const tips = [new THREE.Vector3(-0.62, 0.32, 0.62), new THREE.Vector3(0.62, 0.32, 0.62), new THREE.Vector3(0, -0.35, 0.55)];
+    const nearest = (p: THREE.Vector3) => tips.reduce((a, b) => (a.distanceToSquared(new THREE.Vector3(p.x, p.y, a.z)) < b.distanceToSquared(new THREE.Vector3(p.x, p.y, b.z)) ? a : b));
+    const pos: number[] = [];
+    const tri = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3) => pos.push(...a.toArray(), ...b.toArray(), ...c.toArray());
+    for (const side of [1, -1]) {
+      const T = tips.map((t) => new THREE.Vector3(t.x, t.y, t.z * side));
+      const near = (p: THREE.Vector3) => T[tips.indexOf(nearest(p))];
+      for (let i = 0; i < ring.length; i++) {
+        const p = ring[i], q = ring[(i + 1) % ring.length], tp = near(p), tq = near(q);
+        if (side > 0) tri(tp, p, q);
+        else tri(tp, q, p);
+        if (tp !== tq) side > 0 ? tri(tp, q, tq) : tri(tp, tq, q);
+      }
+      // close the gaps between the three ridge points
+      side > 0 ? tri(T[0], T[2], T[1]) : tri(T[0], T[1], T[2]);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     return g;
   }
   if (shape === 'ring') {
@@ -355,7 +373,7 @@ export function mountSaveCrystal(el: HTMLElement, onTap: () => void, look: Cryst
     const core = new THREE.Mesh(look.shape === 'bulb' ? new THREE.TorusKnotGeometry(0.24, 0.035, 64, 6, 2, 5) : new THREE.OctahedronGeometry(0.32, 0), coreMat);
     core.scale.y = look.shape === 'icicle' ? 2 : look.shape === 'bulb' ? 1 : 1.5;
     s.root.add(core);
-    core.visible = look.shape !== 'emblem'; // the emblem's body is its own centre
+    core.visible = look.shape !== 'emblem' && look.shape !== 'omega'; // the emblem's body is its own centre; the Ω is open
     const glow = new THREE.PointLight(look.light, 6, 5);
     s.root.add(glow);
 

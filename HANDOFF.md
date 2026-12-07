@@ -365,3 +365,32 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
   that darkens with depth, trees, torches). Click blocks to dig (2–4 hits), drops fly to the cursor; holes grow
   back after 50 s. Click sky: a falling star. A slime hops by now and then (click: pop). Fireflies shy away from
   the cursor; grass bends. Save point: emerald hex. Migration 26 allows it as a page theme; hub.ts too.
+
+## Dec 7 round 7 (back in the original chat)
+- Badges: useBadgeSync re-uploads any browser-earned badge (CLIENT_SIDE list in badges.ts, same as CLIENT_BADGES
+  on the server) that the account doesn't have, and copies account badges into this device's list. Theme hopper
+  maps renamed theme ids (RENAMED) in the tried list. Badge tooltips: hover or keyboard focus only (:focus-visible),
+  so they no longer stick after a click.
+- Page transitions: no element has a view-transition-name any more; only the root is captured. The old page's
+  picture fades over the live new page (which rises in with transform only), so frosted panels keep their blur
+  during transitions. SmoothNav no longer toggles html.vt / html.navigated.
+- Home headline glow: filter: drop-shadow (hugs the letters) instead of a radial box behind the h1.
+- Announcement: outer .wrap + inner .announce, so it lines up with the page (it used to be wider than the content).
+- Steam art: newer games only have covers at hashed paths. New action `art { appid }` (steam/art.ts, store's
+  IStoreBrowseService/GetItems, cached 7 days) returns cover/hero/header/capsule. Poster falls back to it on error;
+  SteamImg (Poster.tsx) does the same for heroes (Game, Landing) and capsules (NowPlaying, search).
+- kit.ts pageCovers(x, y, w, h): "is the page drawn over this point" (was Summit's covered()); Western uses it to
+  move the bottle fence into the open 1.5 s after resize.
+- Western: tumbleweeds are ~200 forked twigs in a ball (makeTwigs), shaded by depth, squash on landing, ground
+  shadow, dust; shot = splinters. Mesas: talus slopes, cap rock, strata, sunward rim light, haze; a hoodoo; wagon
+  ruts; a little steam train crosses the horizon every 25–50 s. Bottles 1.25× bigger.
+- Summit: faceted mountain (main ridge, lit right faces, side spurs, snow in the gullies), pines, a big dithered
+  low sun behind the far ranges; strawberries stay off the flag and the campfire.
+- Overworld (sandbox.ts): now side-on 2D-sandbox style. P = 2 (3 on > 2200 px) so tiles are ~16 px; rolling
+  terrain, rounded tile corners, grass on step sides, winding caves, tall trees (bark, roots, branch tufts, lobed
+  crown), leafy parallax forests, puffy cloud sprites, bigger moon. Slime is 16×12, see-through, drops a Gel item.
+  Pickups read "Dirt Block (2)", "Stone Block", "Copper Ore", "Gold Ore", "Amethyst", "Gel", "Fallen Star".
+- Alien Sea: drawFish() reef fish (tapered body, forked wagging tail, fins, shading, eye glint), bigger schools;
+  the big fish has fins, spots, gills, lips (mouth position unchanged for the Snack badge).
+- 3D save points: stage.ts gives every scene a RoomEnvironment reflection (PMREM, intensity 0.45). Heart is a cut
+  gem (girdle outline + three ridge points per side). Ω has one wide flat bevel (gem cut) and no floating core.

@@ -3,6 +3,7 @@
  * Pauses when off-screen or when the tab is hidden; honours prefers-reduced-motion.
  */
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 export const RED = 0xe2323f;
 export const DEEP = 0x8e1124;
@@ -49,6 +50,12 @@ export function createStage(
   el.prepend(renderer.domElement);
 
   const scene = new THREE.Scene();
+  // something for glossy surfaces to reflect: a soft studio room, blurred (made once, a few ms)
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  pmrem.dispose();
+  scene.environment = env;
+  scene.environmentIntensity = 0.45;
   const camera = new THREE.PerspectiveCamera(opts.fov ?? 35, 1, 0.1, 50);
   camera.position.set(0, 0, opts.z ?? 6);
   scene.add(new THREE.HemisphereLight(0xffe0e0, 0x1a0508, 0.9));
@@ -222,6 +229,7 @@ export function createStage(
     window.removeEventListener('pointerup', onUp);
     window.removeEventListener('pointercancel', onUp);
     disposeTree(scene);
+    env.dispose();
     renderer.dispose();
     renderer.domElement.remove();
   };
