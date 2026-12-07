@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { buildD20, frontFace, snapTarget } from '../src/three/d20';
 
 // jsdom has no canvas 2D context; give the label code a harmless stub
-HTMLCanvasElement.prototype.getContext = (() => ({ fillText() {}, fillRect() {}, set fillStyle(_v: string) {}, set font(_v: string) {}, set textAlign(_v: string) {}, set textBaseline(_v: string) {} })) as any;
+HTMLCanvasElement.prototype.getContext = (() => new Proxy({}, { get: () => () => {}, set: () => true })) as any;
 
 describe('D20', () => {
   const root = new THREE.Group();

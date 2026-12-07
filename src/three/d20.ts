@@ -50,8 +50,20 @@ export function frontFace(current: THREE.Quaternion, faces: Face[]): Face {
 /** Twenty faces with numbers; opposite faces add up to 21 like a real die. */
 export function buildD20(root: THREE.Object3D, look: { body: number; edge: number; num: string } = { body: 0x5c0f22, edge: 0xd9445f, num: '#ffd6de' }): Face[] {
   const geo = new THREE.IcosahedronGeometry(1.25, 0).toNonIndexed();
-  root.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: look.body, emissive: look.body, emissiveIntensity: 0.25, roughness: 0.35, metalness: 0.25, flatShading: true })));
-  root.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: look.edge, transparent: true, opacity: 0.85 })));
+  // a glowing heart inside, seen through a glassy, lacquered shell
+  const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.62, 0), new THREE.MeshBasicMaterial({ color: look.edge, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
+  core.name = 'core';
+  core.renderOrder = 0;
+  root.add(core);
+  const shell = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({
+    color: look.body, emissive: look.body, emissiveIntensity: 0.3, roughness: 0.18, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.08,
+    transparent: true, opacity: 0.86, flatShading: true,
+  }));
+  shell.renderOrder = 1;
+  root.add(shell);
+  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: look.edge, transparent: true, opacity: 0.9 }));
+  edges.renderOrder = 2;
+  root.add(edges);
 
   const pos = geo.attributes.position;
   const raw: { centre: THREE.Vector3; normal: THREE.Vector3 }[] = [];
@@ -81,13 +93,29 @@ export function buildD20(root: THREE.Object3D, look: { body: number; edge: numbe
     const cv = document.createElement('canvas');
     cv.width = cv.height = 128;
     const ctx = cv.getContext('2d')!;
-    ctx.fillStyle = look.num;
-    ctx.font = '700 64px "Space Grotesk", system-ui, sans-serif';
+    // the 20 is gilded and the 1 is cursed; the rest glow softly in the theme's number colour
+    const ink = num === 20 ? '#ffd54a' : num === 1 ? '#ff4a3d' : look.num;
+    ctx.font = `700 ${num === 20 ? 70 : 64}px "Space Grotesk", system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
+    ctx.shadowColor = ink;
+    ctx.shadowBlur = num === 20 || num === 1 ? 18 : 10;
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+    ctx.strokeText(String(num), 64, 66);
+    ctx.fillStyle = ink;
     ctx.fillText(String(num), 64, 66);
+    ctx.shadowBlur = 0;
     if (num === 6 || num === 9) ctx.fillRect(42, 102, 44, 6); // tell 6 from 9
-    const label = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true }));
+    if (num === 20) {
+      // a little crown of rays over the 20
+      ctx.beginPath();
+      ctx.moveTo(40, 28); ctx.lineTo(48, 16); ctx.lineTo(56, 26); ctx.lineTo(64, 10); ctx.lineTo(72, 26); ctx.lineTo(80, 16); ctx.lineTo(88, 28);
+      ctx.closePath();
+      ctx.fill();
+    }
+    const label = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false }));
+    label.renderOrder = 3;
     label.position.copy(f.centre).addScaledVector(f.normal, 0.01);
     // orient the label so its "up" points towards the face's top vertex area (consistent per face)
     label.up.set(0, 1, 0);
@@ -96,6 +124,58 @@ export function buildD20(root: THREE.Object3D, look: { body: number; edge: numbe
     root.add(label);
     return { num, normal: f.normal, label };
   });
+}
+
+/** Sparks: a small pool of glowing points. Thrown off the die while it spins fast, and in a burst when it lands. */
+function makeSparks(scene: THREE.Scene, max = 140) {
+  const pos = new Float32Array(max * 3);
+  const col = new Float32Array(max * 3);
+  const vel = new Float32Array(max * 3);
+  const life = new Float32Array(max);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const dot = document.createElement('canvas');
+  dot.width = dot.height = 32;
+  const d = dot.getContext('2d')!;
+  const g = d.createRadialGradient?.(16, 16, 0, 16, 16, 16);
+  if (g) {
+    g.addColorStop(0, 'rgba(255,255,255,1)');
+    g.addColorStop(0.35, 'rgba(255,255,255,0.6)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    d.fillStyle = g;
+    d.fillRect(0, 0, 32, 32);
+  }
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.18, map: new THREE.CanvasTexture(dot), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  pts.frustumCulled = false;
+  scene.add(pts);
+  for (let i = 0; i < max; i++) pos[i * 3 + 2] = 99; // parked behind the camera
+  let next = 0;
+  const c = new THREE.Color();
+  return {
+    emit(p: THREE.Vector3, v: THREE.Vector3, color: number, l = 0.9) {
+      const i = next++ % max;
+      p.toArray(pos, i * 3);
+      v.toArray(vel, i * 3);
+      c.set(color).toArray(col, i * 3);
+      life[i] = l;
+    },
+    step(dt: number) {
+      for (let i = 0; i < max; i++) {
+        if (life[i] <= 0) continue;
+        life[i] -= dt;
+        const k = i * 3;
+        vel[k + 1] -= dt * 0.8; // a little gravity
+        vel[k] *= 0.985; vel[k + 1] *= 0.985; vel[k + 2] *= 0.985;
+        pos[k] += vel[k] * dt; pos[k + 1] += vel[k + 1] * dt; pos[k + 2] += vel[k + 2] * dt;
+        const fade = Math.max(0, Math.min(1, life[i] * 2.5));
+        col[k] *= fade > 0.99 ? 1 : 0.94; col[k + 1] *= fade > 0.99 ? 1 : 0.94; col[k + 2] *= fade > 0.99 ? 1 : 0.94;
+        if (life[i] <= 0) pos[k + 2] = 99;
+      }
+      geo.attributes.position.needsUpdate = true;
+      geo.attributes.color.needsUpdate = true;
+    },
+  };
 }
 
 export function mountD20(
@@ -112,9 +192,39 @@ export function mountD20(
   let from = new THREE.Quaternion();
   let target = new THREE.Quaternion();
   let face: Face | null = null;
+  let landed: (n: number) => void = () => {};
 
+  let crit = 0; // > 0 for a moment after a natural 20 or 1
+  let critKind: 'twenty' | 'one' | null = null;
   const build = (look?: { body: number; edge: number; num: string }) => (s: Stage): StageHooks => {
       faces = buildD20(s.root, look);
+      const edgeColor = look?.edge ?? 0xd9445f;
+      const core = s.root.getObjectByName('core') as THREE.Mesh;
+      const sparks = makeSparks(s.scene);
+      const flash = new THREE.PointLight(0xffd54a, 0, 8);
+      flash.position.set(1.8, 2.2, 1.2);
+      s.scene.add(flash);
+      const v = new THREE.Vector3(), p = new THREE.Vector3();
+      const burst = (n: number, color: number, speed: number) => {
+        for (let i = 0; i < n; i++) {
+          p.randomDirection();
+          v.copy(p).multiplyScalar(speed * (0.6 + Math.random() * 0.8));
+          sparks.emit(p.multiplyScalar(1.1), v, color, 0.7 + Math.random() * 0.6);
+        }
+      };
+      landed = (n) => {
+        if (n === 20) {
+          crit = 1;
+          critKind = 'twenty';
+          burst(90, 0xffd54a, 3.2);
+          burst(30, 0xffffff, 2.2);
+        } else if (n === 1) {
+          crit = 1;
+          critKind = 'one';
+          burst(40, 0xff3b2f, 1.4);
+        } else burst(26, edgeColor, 1.8);
+      };
+      let spinAcc = 0;
       return {
         onGrab() {
           phase = 'idle';
@@ -125,7 +235,44 @@ export function mountD20(
           phase = 'rolling';
           if (counted) onRolling();
         },
-        tick(_t, dt) {
+        tick(t, dt) {
+          // the heart inside turns the other way and breathes; it flares while the die is spinning hard
+          core.rotation.x -= dt * 0.7;
+          core.rotation.y -= dt * 1.1;
+          const hard = Math.min(1, s.spin / 8);
+          (core.material as THREE.MeshBasicMaterial).opacity = 0.4 + 0.15 * Math.sin(t * 2.4) + hard * 0.4;
+          // throw sparks off the corners while it tumbles
+          spinAcc += dt * Math.max(0, s.spin - 2.5) * 5;
+          while (spinAcc > 1) {
+            spinAcc -= 1;
+            p.randomDirection().multiplyScalar(1.3);
+            v.copy(p).multiplyScalar(0.6).add(new THREE.Vector3((Math.random() - 0.5) * 0.6, 0.3, 0));
+            sparks.emit(p, v, edgeColor, 0.5 + Math.random() * 0.4);
+          }
+          sparks.step(dt);
+          // crits: a natural 20 swells and blazes gold, a natural 1 shudders and dims
+          if (crit > 0) {
+            crit = Math.max(0, crit - dt / 1.4);
+            if (critKind === 'twenty') {
+              const k = Math.sin((1 - crit) * Math.PI);
+              s.root.scale.setScalar(1 + k * 0.14);
+              flash.intensity = k * 16;
+              if (Math.random() < dt * 30) {
+                p.randomDirection().multiplyScalar(1.4);
+                sparks.emit(p, v.set(0, 0.8, 0), 0xffd54a, 0.8);
+              }
+            } else {
+              s.root.position.x = Math.sin(crit * 70) * 0.07 * crit;
+              flash.color.set(0xff2a1f);
+              flash.intensity = crit * 10;
+            }
+            if (crit === 0) {
+              s.root.scale.setScalar(1);
+              s.root.position.x = 0;
+              flash.intensity = 0;
+              flash.color.set(0xffd54a);
+            }
+          }
           if (phase === 'rolling' && Math.hypot(s.vel.x, s.vel.y) < SETTLE_SPEED) {
             s.vel.x = s.vel.y = 0;
             face = frontFace(s.root.quaternion, faces);
@@ -140,7 +287,10 @@ export function mountD20(
             s.root.quaternion.slerpQuaternions(from, target, e);
             if (settleT >= 1) {
               phase = 'rested';
-              if (counted && face) onResult(face.num);
+              if (counted && face) {
+                landed(face.num);
+                onResult(face.num);
+              }
             }
           }
         },
