@@ -54,8 +54,8 @@
 }
 
 [data-theme='summit'] {
-  --bg: #150818; --bg-rgb: 21, 8, 24;
-  --bg-2: #210d26; --bg2-rgb: 33, 13, 38;
+  --bg: #1a1233; --bg-rgb: 26, 18, 51;
+  --bg-2: #241a45; --bg2-rgb: 36, 26, 69;
   --ink: #fff0f6; --ink-soft: #efd6e6; --muted: #b98aae; --faint: #6e4a68;
   --card: rgba(214, 51, 108, 0.07); --card-hi: rgba(230, 70, 130, 0.12); --bd: rgba(240, 110, 160, 0.2); --line-strong: #3d1440;
   --acc: linear-gradient(100deg, #ff8fb3, #d6336c 55%, #8a2fb0); --acc-solid: #ff5c96; --acc-2: #c23a6e;
@@ -182,3 +182,11 @@
 
 /* hovering a theme in the menu previews its colours only: no animated background */
 html.theme-peek .backdrop { opacity: 0 !important; transition: none !important; }
+
+/* Terminal's monospace letters are wider than the other fonts: shrink the big headings so they don't wrap
+   into a tall stack on desktop or run to the screen edge on phones. */
+[data-theme='terminal'] .hero h1 { font-size: clamp(2rem, 9.2vw, 4.4rem); letter-spacing: -.06em; }
+@media (min-width: 860px) { [data-theme='terminal'] .hero h1 { font-size: clamp(2.6rem, 5vw, 4.4rem); } }
+[data-theme='terminal'] .page-title { letter-spacing: -.04em; overflow-wrap: anywhere; }
+[data-theme='terminal'] .hero-chips li { font-size: .8rem; padding: 7px 10px; gap: 6px; letter-spacing: -.02em; }
+.backdrop-still { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: -1; pointer-events: none; background: var(--bg); }

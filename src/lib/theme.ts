@@ -115,7 +115,7 @@ export const THEMES: Theme[] = [
     backdrop: { kind: 'realm', colors: ['#ffd27a', '#7fc77a', '#e8b04a'] },
   },
   {
-    id: 'summit', name: 'Summit', blurb: 'A mountain at night. Wind, snow, hidden strawberries, a shadow that follows you', swatch: ['#150818', '#c23a6e', '#ff8fb3'], metaColor: '#150818',
+    id: 'summit', name: 'Summit', blurb: 'A pixel mountain at sunset. A cloud sea, a campfire cove, strawberries, and a shadow that follows you', swatch: ['#150818', '#c23a6e', '#ff8fb3'], metaColor: '#1a1233',
     crystal: { shape: 'heart', shards: 'octa', body: 0xd6336c, emissive: 0x3a0820, core: '#ffd1e3', edge: 0xffb3cf, light: 0xff5c96, opacity: 0.9 },
     die: { body: 0x2c1036, edge: 0xff5c96, num: '#ffd1e3' },
     backdrop: { kind: 'summit', colors: ['#ff5c96', '#a14fd0', '#ffd1e3'] },

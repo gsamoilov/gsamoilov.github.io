@@ -2,6 +2,24 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
 import { peekTheme, setTheme, themeById, useMenuThemes, useTheme } from '../lib/theme';
 import { crystalSvg } from '../lib/crystalIcon';
+import { showStillBackdrop } from '../lib/backdrop';
+
+/**
+ * Splits n tiles into rows of near-equal size (at most `max` per row), preferring a column count that divides
+ * n exactly. Every row then stretches to the full width, so the tiles always form a clean rectangle.
+ * Returns the grid's column count (a common multiple of the row sizes) and how many columns each tile spans.
+ */
+export function rectLayout(n: number, max: number): { cols: number; spans: number[] } {
+  if (n <= 0) return { cols: 1, spans: [] };
+  max = Math.max(1, Math.min(max, n));
+  let rows = Math.ceil(n / max);
+  for (let c = max; c >= Math.ceil(max * 0.6); c--) if (n % c === 0) { rows = n / c; break; }
+  const base = Math.floor(n / rows), extra = n % rows;
+  const sizes = Array.from({ length: rows }, (_, i) => base + (i < extra ? 1 : 0));
+  const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+  const cols = [...new Set(sizes)].reduce((l, k) => (l * k) / gcd(l, k), 1);
+  return { cols, spans: sizes.flatMap((k) => Array(k).fill(cols / k)) };
+}
 
 const PEEK_MS = 280;
 
@@ -18,20 +36,38 @@ export function ThemeSwitcher() {
   const timer = useRef(0);
   const peeked = useRef<string | null>(null);
 
-  const stopPeek = () => {
-    clearTimeout(timer.current);
-    if (peeked.current) peekTheme(null);
+  const restore = useRef(0);
+  const endPeek = () => {
+    clearTimeout(restore.current);
+    if (peeked.current) {
+      peekTheme(null);
+      showStillBackdrop(null);
+    }
     peeked.current = null;
+  };
+  /** Leaving a tile: go back to your theme, after a beat (so sliding to the next tile doesn't flash). */
+  const stopPeek = (now = false) => {
+    clearTimeout(timer.current);
+    if (!peeked.current) return;
+    clearTimeout(restore.current);
+    if (now) endPeek();
+    else restore.current = window.setTimeout(endPeek, 160);
+  };
+  const doPeek = (id: string) => {
+    clearTimeout(restore.current);
+    peeked.current = id;
+    peekTheme(id);
+    // a still picture of that theme's background (the live one is hidden while previewing)
+    showStillBackdrop(id === current.id ? null : themeById(id));
   };
   const startPeek = (id: string) => {
     clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => {
-      peeked.current = id;
-      peekTheme(id);
-    }, PEEK_MS);
+    // already previewing (moving across the grid): switch straight away; otherwise wait for a resting pointer
+    if (peeked.current) doPeek(id);
+    else timer.current = window.setTimeout(() => doPeek(id), PEEK_MS);
   };
   const close = () => {
-    stopPeek();
+    stopPeek(true);
     setHover(null);
     setOpen(false);
   };
@@ -44,9 +80,25 @@ export function ThemeSwitcher() {
     return () => {
       document.removeEventListener('keydown', esc);
       document.body.style.overflow = '';
-      stopPeek();
+      stopPeek(true);
     };
   }, [open]);
+
+  // how many tiles fit across, from the grid's width
+  const grid = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState(6);
+  useEffect(() => {
+    const el = grid.current;
+    if (!open || !el) return;
+    const ro = new ResizeObserver(() => {
+      const w = el.clientWidth;
+      const min = w < 600 ? 104 : 116;
+      setFit(Math.max(2, Math.floor((w + 10) / (min + 10))));
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [open]);
+  const layout = rectLayout(themes.length, fit);
 
   const shown = themeById(hover ?? current.id);
   return (
@@ -65,13 +117,13 @@ export function ThemeSwitcher() {
               <button class="picker-x" aria-label="Close" onClick={close}>✕</button>
             </div>
             <p class="theme-blurb">{shown.blurb}</p>
-            <div class="theme-grid" role="radiogroup" aria-label="Themes">
-              {themes.map((t) => (
+            <div ref={grid} class="theme-grid" role="radiogroup" aria-label="Themes" style={{ gridTemplateColumns: `repeat(${layout.cols}, minmax(0, 1fr))` }}>
+              {themes.map((t, i) => (
                 <button
                   role="radio"
                   aria-checked={t.id === current.id}
                   class="theme-tile"
-                  style={{ background: `radial-gradient(circle at 50% 30%, ${t.swatch[1]}40, ${t.swatch[0]} 72%)` }}
+                  style={{ gridColumn: `span ${layout.spans[i] ?? 1}`, background: `radial-gradient(circle at 50% 30%, ${t.swatch[1]}40, ${t.swatch[0]} 72%)` }}
                   onPointerEnter={(e) => {
                     setHover(t.id);
                     if (e.pointerType === 'mouse') startPeek(t.id);
@@ -89,13 +141,13 @@ export function ThemeSwitcher() {
                       (e.currentTarget as HTMLElement).dataset.skipClick = '1';
                     } else clearTimeout(timer.current);
                   }}
-                  onPointerCancel={stopPeek}
+                  onPointerCancel={() => stopPeek()}
                   onContextMenu={(e) => e.preventDefault()}
                   onFocus={() => setHover(t.id)}
                   onClick={(e) => {
                     const el = e.currentTarget as HTMLElement;
                     if (el.dataset.skipClick) return void delete el.dataset.skipClick;
-                    stopPeek();
+                    stopPeek(true);
                     setTheme(t.id);
                   }}
                 >
@@ -105,7 +157,7 @@ export function ThemeSwitcher() {
                 </button>
               ))}
             </div>
-            <p class="theme-hint muted">Rest on a theme to preview its colours. Click to pick.</p>
+            <p class="theme-hint muted">Rest on a theme to preview it. Click to pick.</p>
           </div>
         </div>,
         document.body,

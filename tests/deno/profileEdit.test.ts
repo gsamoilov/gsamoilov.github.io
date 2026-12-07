@@ -2,6 +2,7 @@
 import { assertEquals } from 'jsr:@std/assert@1';
 import { awardBadge, cleanBio, cleanFavorites, handleProblem, isOffensive } from '../../supabase/functions/steam/profileEdit.ts';
 import { HttpError } from '../../supabase/functions/steam/logic.ts';
+import { secretInfo } from '../../supabase/functions/steam/secretBadges.ts';
 
 Deno.test('handles: format rules', () => {
   assertEquals(handleProblem('greg'), null);
@@ -57,4 +58,12 @@ Deno.test('badges: only the client-earnable ones can be awarded', async () => {
     threw = e instanceof HttpError;
   }
   assertEquals(threw, true);
+});
+
+Deno.test('secret badges: details only come back once earned', async () => {
+  const db = { from: () => ({ upsert: async () => ({ error: null }) }) } as any;
+  const r = await awardBadge(db, 'u', 'konami');
+  assertEquals((r as any).secret?.name, 'Cheat code');
+  assertEquals('secret' in (await awardBadge(db, 'u', 'nat20')), false);
+  assertEquals(secretInfo(['nat20', 'golden-berry', 'nope']).map((b) => b.id), ['golden-berry']);
 });

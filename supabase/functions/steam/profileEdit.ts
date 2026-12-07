@@ -5,6 +5,7 @@
  */
 import type { adminClient } from '../_shared/clients.ts';
 import { game as steamGame, HttpError, me } from './logic.ts';
+import { secretInfo } from './secretBadges.ts';
 
 type Db = ReturnType<typeof adminClient>;
 
@@ -166,8 +167,13 @@ export const CLIENT_BADGES = new Set(['glitched', 'snack', 'nat20', 'theme-hoppe
 export async function awardBadge(db: Db, userId: string, badge: string) {
   if (!CLIENT_BADGES.has(badge)) throw new HttpError(400, 'unknown badge');
   await db.from('user_badges').upsert({ user_id: userId, badge }, { onConflict: 'user_id,badge', ignoreDuplicates: true });
-  return { ok: true };
+  // a secret badge's name and description are only revealed once it's earned
+  const [secret] = secretInfo([badge]);
+  return secret ? { ok: true, secret } : { ok: true };
 }
+
+/** Details of the secret badges this user has earned (for their own badge collection and toasts). */
+export const mySecretBadges = async (db: Db, userId: string) => secretInfo(await badgesFor(db, userId));
 
 /** Earned badges: stored ones plus ones we can check (linked both consoles, has a Playing game). */
 export async function badgesFor(db: Db, userId: string): Promise<string[]> {

@@ -3,6 +3,7 @@ import type { adminClient } from '../_shared/clients.ts';
 import { HttpError, recent } from './logic.ts';
 import { profileStats, type ProfileStats } from './profile.ts';
 import { badgesFor } from './profileEdit.ts';
+import { secretInfo, type SecretBadge } from './secretBadges.ts';
 import { psnLibrary } from './psn.ts';
 import { xboxLibrary } from './xbox.ts';
 import type { ConsoleLibrary } from './psn.ts';
@@ -21,6 +22,8 @@ export interface PublicProfile extends Person {
   showcaseMode: 'rarest' | 'showcase';
   showcase: { appid: number; game: string; apiname: string; name: string; icon: string; percent: number | null }[];
   badges: string[];
+  /** names + descriptions of the secret badges in `badges` (the site's code doesn't contain them) */
+  secretBadges: SecretBadge[];
   theme: string;
   profileUrl: string;
   stats: ProfileStats | null;
@@ -74,6 +77,7 @@ export async function publicProfile(db: Db, key: string, viewerRole: 'user' | 'm
     steamid, name: p.persona_name, avatar: p.avatar_url, profileUrl: p.profile_url, theme: p.page_theme,
     handle: p.handle ?? null, bio: p.bio ?? '', favorites: p.favorite_games ?? [], showcaseMode: p.showcase_mode ?? 'rarest', showcase: p.showcase ?? [],
     badges: [...(p.role === 'owner' ? ['owner'] : p.role === 'mod' ? ['mod'] : []), ...badges, ...statBadges(stats)],
+    secretBadges: secretInfo(badges),
     role: (p.role ?? 'user') as 'user' | 'mod' | 'owner',
     hidden: !visible,
     modHidden: !!p.mod_hidden,

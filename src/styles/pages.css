@@ -635,10 +635,14 @@
 .hero-pin.is-pinned { height: calc(100svh - var(--nav-h) + 55vh); }
 .hero-pin.is-pinned .hero { position: sticky; top: var(--nav-h); height: calc(100svh - var(--nav-h)); min-height: 0; }
 @media (max-width: 859px) { .hero-pin.is-pinned .hero { height: calc(100svh - var(--nav-h) - var(--tab-h)); } }
-.hero-pin.is-pinned .hero-inner { transform-origin: 50% 40%; will-change: transform, opacity; }
+/* The fade is only attached once the page has scrolled (.is-scrolled): an element with will-change/animated
+   opacity is a "backdrop root", which would stop the hero's frosted chips and search from blurring the
+   background while the hero sits still. Once scrolled, those drop their blur anyway (below). */
+.hero-pin.is-pinned .hero-inner { transform-origin: 50% 40%; }
+.hero-pin.is-pinned.is-scrolled .hero-inner { will-change: transform, opacity; }
 /* scroll-driven fade where the browser supports it (runs on the compositor); otherwise Home.tsx sets the styles */
 @supports (animation-timeline: scroll()) {
-  .hero-pin.is-pinned .hero-inner { animation: hero-out linear both; animation-timeline: scroll(root); animation-range: 0 55vh; }
+  .hero-pin.is-pinned.is-scrolled .hero-inner { animation: hero-out linear both; animation-timeline: scroll(root); animation-range: 0 55vh; }
   .hero-pin.is-pinned .hero-more { animation: hero-more-out linear both; animation-timeline: scroll(root); animation-range: 0 18vh; }
 }
 @keyframes hero-out { 80% { opacity: 0; } to { transform: translate3d(0, -28px, 0) scale(.95); opacity: 0; } }
@@ -911,15 +915,15 @@ input[type='color'] { width: 44px; height: 32px; padding: 0; border: 1px solid v
 
 /* ================= phones: designed for the small screen, not a squeezed desktop ================= */
 @media (max-width: 640px) {
-  /* profile headers (your profile + public pages): centred card, even button grid */
-  .profile-card { grid-template-columns: 1fr; justify-items: center; text-align: center; gap: 12px; padding: 22px 16px 16px; }
-  .profile-card .avatar-lg { width: 96px; height: 96px; border-radius: 28px; }
-  .profile-id { display: grid; justify-items: center; }
-  .profile-id h1 { margin: 2px 0 8px; justify-content: center; }
-  .profile-id .stat-row-inline { justify-content: center; }
-  .profile-card > .profile-actions { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .profile-card > .profile-actions > * { width: 100%; justify-content: center; min-height: 42px; }
-  .profile-card > .profile-actions > :only-child, .profile-card > .profile-actions > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+  /* profile headers (your profile + public pages): compact. Avatar beside the name, small buttons that wrap. */
+  .profile-card { grid-template-columns: auto 1fr; gap: 10px 14px; padding: 14px; align-items: center; }
+  .profile-card .avatar-lg { width: 64px; height: 64px; border-radius: 18px; }
+  .profile-id .eyebrow { font-size: .62rem; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .profile-id h1 { font-size: 1.45rem; margin: 1px 0 6px; }
+  .profile-id .stat-row-inline { gap: 6px; }
+  .profile-id .stat-row-inline .pill { font-size: .72rem; padding: 2px 8px; }
+  .profile-card > .profile-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
+  .profile-card > .profile-actions > * { flex: 1 1 auto; justify-content: center; min-height: 36px; padding-inline: 12px; font-size: .82rem; }
   /* sections breathe a little more, titles line up */
   .profile-section { margin-top: 26px; }
   .profile-section .section-title { margin-bottom: 10px; }
@@ -1053,7 +1057,7 @@ body.hub-mode .hub-editor, body.hub-mode .hub-editor * { -webkit-user-select: te
 .theme-overlay .theme-menu-head { align-items: flex-start; padding: 0; }
 .theme-menu-title { font-family: var(--font-head); font-size: clamp(1.6rem, 4vw, 2.2rem); letter-spacing: -.03em; line-height: 1.05; }
 .theme-overlay .theme-blurb { min-height: 2.6em; margin: 0; color: var(--ink-soft); font-size: .98rem; }
-.theme-overlay .theme-grid { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 12px; margin-top: 4px; }
+.theme-overlay .theme-grid { gap: 10px; margin-top: 4px; }
 .theme-overlay .theme-tile { position: relative; padding: 22px 8px 14px; gap: 10px; border-radius: 16px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .theme-overlay .theme-tile-ic { width: 52px; height: 52px; }
 .theme-overlay .theme-tile-name { font-size: .9rem; }
@@ -1064,8 +1068,14 @@ body.hub-mode .hub-editor, body.hub-mode .hub-editor * { -webkit-user-select: te
   .theme-overlay { padding: 0; place-items: stretch; }
   .theme-overlay .theme-menu { width: 100%; max-height: none; height: 100%; border-radius: 0; border: 0;
     padding: calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom)); align-content: start; }
-  .theme-overlay .theme-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .theme-overlay .theme-grid { gap: 8px; }
   .theme-overlay .theme-tile { padding: 16px 4px 10px; }
   .theme-overlay .theme-tile-ic { width: 40px; height: 40px; }
   .theme-overlay .theme-tile-name { font-size: .76rem; }
 }
+
+/* badge collection on your own page: not-yet badges greyed; secret ones a blurred blank (no text in the page) */
+.ach-locked { opacity: .5; filter: grayscale(1); }
+.ach-locked .badge-ic { background: var(--card-hi); color: var(--muted); }
+.ach-secret .badge-ic { font-weight: 800; }
+.ach-blur { display: inline-block; width: 74px; height: .9em; border-radius: 6px; background: linear-gradient(90deg, var(--ink-soft), var(--muted), var(--ink-soft)); filter: blur(4px); opacity: .7; }

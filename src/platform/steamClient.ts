@@ -115,6 +115,8 @@ export interface PublicProfile extends Person {
   showcaseMode: 'rarest' | 'showcase';
   showcase: ShowcaseAch[];
   badges: string[];
+  /** names + descriptions of the secret badges among `badges` (only sent for earned ones) */
+  secretBadges?: { id: string; name: string; how: string; icon: string }[];
   consoleRecent: { platform: 'psn' | 'xbox'; name: string; image: string; device: string; lastPlayed: string; minutes: number | null }[];
   theme: string;
   profileUrl: string;

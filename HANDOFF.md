@@ -286,9 +286,12 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
   a fence. Click = gunshot (shake, flash; shatters a bottle / bursts the tumbleweed / dust / bullet hole). Revolver
   cylinder HUD bottom-right: 6 shots, then a 1.6 s reload; clicks while empty go "*click*". Save point: sheriff star.
   Badge "sharpshooter": 6 bottles with one cylinder.
-- Summit (Celeste-inspired, original art): pixel mountain at night, flag, wind + snow. A shadow cursor (dark, pink
-  outline, red eyes) follows your path 0.9 s behind. Click = dash afterimages. 5 strawberries on the ledges, then a
-  golden one by the flag (badge "golden-berry"). Save point: faceted heart with a heartbeat.
+- Summit (Celeste-inspired, original art), redone Dec 7 round 3: pixel art drawn at low resolution (P = 3–6 screen
+  px per art px) and scaled up with smoothing off. Indigo→pink banded sky (dithered seams; pinks kept low so the
+  headline sits on violet), streak clouds, far ranges, the peak (snow cap over brick ruins, red flag) at 58% across
+  on wide screens, a cove with a campfire on its face, two dusky cloud strips drifting at the foot. Shadow cursor
+  and dash afterimages are pixel sprites. Strawberries go on ledges or fly (wings) only where `covered()` says the
+  page isn't on top (it checks .crystal, hero children, top/tab bar rects; re-placed 1.5 s after resize).
 - Terminal is secret (`secret: true`): hidden from the theme menu and profile theme list until the Konami code
   (↑↑↓↓←→←→BA; phones: swipe those directions then tap twice; src/lib/konami.ts). Unlock is kept in localStorage
   'samoilov:unlocked-themes' AND as the account badge "konami" (useBadgeSync re-unlocks on other devices). Anyone
@@ -296,3 +299,23 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
 - Theme menu (ThemeSwitcher.tsx): a centered full-screen overlay (portal). Resting the mouse on a tile for 280 ms
   previews it (peekTheme in theme.ts: swaps data-theme only and hides the animated backdrop via html.theme-peek, so
   just the colours change); a long press previews on touch. Click picks; the menu stays open; Esc/backdrop closes.
+
+## Dec 7 round 3: polish
+- Lesson: an element with a view-transition-name, will-change: opacity, an opacity animation, filter, mask…
+  is a "backdrop root": frosted (backdrop-filter) children inside it only blur what's inside it, not the animated
+  background. That silently killed every blur on the site. Now: view-transition-names are only set while a
+  transition runs (html.vt, SmoothNav.tsx), and the home hero's scroll fade/will-change only attach once
+  scrolled (.is-scrolled, when the chips drop their blur anyway). Don't put those properties on page wrappers.
+- Page transitions no longer play twice: the CSS rise-in on `main > *` is off after the first View Transition
+  (html.navigated); a route() change made in code (no transition) removes the class so that page still rises.
+- Secret badges (glitched, snack, night-owl, konami, sharpshooter, golden-berry): names/descriptions live only in
+  supabase/functions/steam/secretBadges.ts. The browser gets them for earned ones: award-badge returns `secret`,
+  `my-secret-badges`, and public-profile's `secretBadges`. Cached per device in 'samoilov:secret-badges'.
+  Signed out you get "Secret badge found! Sign in to keep it". Your own public page's "see all N badges" shows the
+  whole collection: locked ones greyed, locked secret ones a blurred blank with no text in the DOM.
+  (The repo itself is public on GitHub, so the source file can still be read there.)
+- Theme menu: tiles laid out in balanced rows that always fill the width (rectLayout in ThemeSwitcher.tsx, CSS
+  grid with a common-multiple column count). Preview shows a still frame of the theme's background
+  (showStillBackdrop in backdrop.ts, cached per theme + screen size); moving between tiles switches at once.
+- Terminal: smaller monospace hero headline and chips. Phone profile headers: avatar beside the name, small
+  wrapping buttons (about half the height).

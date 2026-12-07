@@ -158,3 +158,55 @@ export function preloadBackdrops() {
   const idle = (window as any).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 1500));
   idle(() => Object.values(LOADERS).forEach((load) => load().catch(() => {})), { timeout: 4000 });
 }
+
+// ---------- still previews (theme menu) ----------
+
+const stills = new Map<string, HTMLCanvasElement>();
+let stillToken = 0;
+
+/** One still frame of a theme's background (no animation), cached per kind and screen size. */
+async function stillFrame(kind: BackdropKind, colors: string[]): Promise<HTMLCanvasElement> {
+  const w = innerWidth, h = innerHeight;
+  const key = `${kind}:${colors.join()}:${w}x${h}`;
+  const hit = stills.get(key);
+  if (hit) return hit;
+  const effect = (await LOADERS[kind]()).default(colors);
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d')!;
+  effect.resize(w, h);
+  const mouse: Mouse = { x: -9999, y: -9999, vx: 0, vy: 0, down: false, active: false, nx: 0, ny: 0 };
+  // run it for a moment so it settles into a typical look (same as the reduced-motion still)
+  for (let i = 0; i < 60; i++) {
+    ctx.clearRect(0, 0, w, h);
+    effect.frame({ ctx, w, h, t: i / 60, dt: 1 / 60, mouse });
+  }
+  stills.set(key, c);
+  return c;
+}
+
+/**
+ * While the theme menu previews a theme: shows a still of that theme's background over the live one
+ * (pass null to take it away). Only colours and the picture change; nothing moves.
+ */
+export function showStillBackdrop(theme: { backdrop: { kind: BackdropKind; colors: string[] } } | null) {
+  const token = ++stillToken;
+  let el = document.querySelector<HTMLCanvasElement>('canvas.backdrop-still');
+  if (!theme) {
+    el?.remove();
+    return;
+  }
+  void stillFrame(theme.backdrop.kind, theme.backdrop.colors).then((src) => {
+    if (token !== stillToken) return; // already moved on to another tile
+    if (!el) {
+      el = document.createElement('canvas');
+      el.className = 'backdrop-still';
+      el.setAttribute('aria-hidden', 'true');
+      document.body.prepend(el);
+    }
+    el.width = src.width;
+    el.height = src.height;
+    el.getContext('2d')!.drawImage(src, 0, 0);
+  }, () => {});
+}

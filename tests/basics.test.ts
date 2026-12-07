@@ -99,3 +99,19 @@ describe('currency list', () => {
     expect(f(100, 'RUB', 82.36, 'en-US')).toBe('≈ RUB 8,236');
   });
 });
+
+import { rectLayout } from '../src/components/ThemeSwitcher';
+describe('theme menu layout', () => {
+  const rows = (n: number, max: number) => {
+    const { cols, spans } = rectLayout(n, max);
+    const out: number[] = [];
+    let used = 0, k = 0;
+    for (const s of spans) { k++; used += s; if (used === cols) { out.push(k); used = 0; k = 0; } }
+    expect(used).toBe(0); // every row fills the width exactly
+    return out;
+  };
+  it('splits evenly when it can', () => expect(rows(14, 7)).toEqual([7, 7]));
+  it('balances when it cannot', () => expect(rows(13, 7)).toEqual([7, 6]));
+  it('phones', () => expect(rows(13, 3)).toEqual([3, 3, 3, 2, 2]));
+  it('few themes', () => expect(rows(2, 6)).toEqual([2]));
+});

@@ -9,11 +9,10 @@ import { useEffect } from 'preact/hooks';
 import { syncUnlockFromBadges } from './konami';
 
 export interface BadgeInfo { id: string; name: string; how: string; icon: string }
+/** Badges anyone can read about. Secret ones are below: only their ids are in the site's code. */
 export const BADGES: BadgeInfo[] = [
   { id: 'owner', name: 'Owner', how: 'Runs samoilov.org', icon: '♛' },
   { id: 'mod', name: 'Moderator', how: 'Keeps samoilov.org tidy', icon: '⚑' },
-  { id: 'glitched', name: 'Glitched', how: 'Spun the Cyberpunk save point until it glitched', icon: '⌁' },
-  { id: 'snack', name: 'Snack', how: 'Got gulped by the big fish in the Alien Sea', icon: '🐟' },
   { id: 'nat20', name: 'Natural 20', how: 'Rolled a 20 on the D20', icon: '⬢' },
   { id: 'theme-hopper', name: 'Theme hopper', how: 'Tried every theme', icon: '◐' },
   { id: 'save-made', name: 'Saved', how: 'Marked a game as Playing', icon: '◆' },
@@ -28,10 +27,6 @@ export const BADGES: BadgeInfo[] = [
   { id: 'veteran', name: 'Veteran', how: 'Over 1,000 hours played on Steam', icon: '⌛' },
   { id: 'wiki-reader', name: 'Bookworm', how: 'Read 10 wiki articles in the companion', icon: '❡' },
   { id: 'explorer', name: 'Explorer', how: 'Looked at 25 different games', icon: '⌖' },
-  { id: 'night-owl', name: 'Night owl', how: 'Used the companion between midnight and 4 am', icon: '☾' },
-  { id: 'konami', name: 'Cheat code', how: 'Entered the Konami code and found the Terminal theme', icon: '↑' },
-  { id: 'sharpshooter', name: 'Sharpshooter', how: 'Hit six bottles with one cylinder in the Western', icon: '⌖' },
-  { id: 'golden-berry', name: 'Golden', how: 'Found every strawberry on the Summit, then the golden one', icon: '🍓' },
 ];
 
 /** Counts a thing in this browser and fires a badge once it reaches `goal` (e.g. 10 wiki articles). */
@@ -47,7 +42,46 @@ export function countTowards(badge: string, key: string, goal: number) {
     /* storage blocked */
   }
 }
-export const badgeInfo = (id: string) => BADGES.find((b) => b.id === id);
+/**
+ * Secret badges: their names and how to get them are kept on the server (supabase/functions/steam/secretBadges.ts)
+ * and only sent once you've earned one. Locked, they show as a blurred "?" with no text.
+ */
+export const SECRET_BADGE_IDS = ['glitched', 'snack', 'night-owl', 'konami', 'sharpshooter', 'golden-berry'];
+export const isSecretBadge = (id: string) => SECRET_BADGE_IDS.includes(id);
+
+const SECRET_KEY = 'samoilov:secret-badges';
+/** Secret badges this device has learned about (earned here or on your account). */
+let secretKnown: Record<string, BadgeInfo> = (() => {
+  try {
+    return JSON.parse(localStorage.getItem(SECRET_KEY) ?? '{}');
+  } catch {
+    return {};
+  }
+})();
+function learnSecrets(list: unknown) {
+  if (!Array.isArray(list)) return;
+  for (const b of list as BadgeInfo[]) if (b && isSecretBadge(b.id) && b.name) secretKnown[b.id] = { id: b.id, name: b.name, how: b.how, icon: b.icon };
+  try {
+    localStorage.setItem(SECRET_KEY, JSON.stringify(secretKnown));
+  } catch {
+    /* storage blocked */
+  }
+}
+
+export const badgeInfo = (id: string): BadgeInfo | undefined => BADGES.find((b) => b.id === id) ?? secretKnown[id];
+
+const toastBadge = (b: Pick<BadgeInfo, 'name' | 'how' | 'icon'>) =>
+  dispatchEvent(new CustomEvent('samoilov:toast', { detail: { title: `Badge unlocked: ${b.name}`, body: b.how, icon: b.icon } }));
+const SECRET_FOUND = { title: 'Secret badge found!', body: 'Sign in to keep it, and to see what it is.', icon: '?' };
+
+/** Saves a badge to the account; for a secret one, the answer says what it was, so show that. */
+async function upload(id: string, announce: boolean) {
+  const r = await callSteam<{ ok: boolean; secret?: BadgeInfo }>('award-badge', { badge: id });
+  if (r?.secret) {
+    learnSecrets([r.secret]);
+    if (announce) toastBadge(r.secret);
+  }
+}
 
 const KEY = 'samoilov:badges';
 const PENDING = 'samoilov:badges-pending';
@@ -65,8 +99,17 @@ export function earnBadge(id: string) {
   const have = read(KEY);
   if (have.includes(id)) return;
   localStorage.setItem(KEY, JSON.stringify([...have, id]));
+  if (isSecretBadge(id)) {
+    // the name comes back from the server; signed out, it stays a mystery until you sign in
+    if (signedIn) void upload(id, true).catch(() => (queue(id), dispatchEvent(new CustomEvent('samoilov:toast', { detail: SECRET_FOUND }))));
+    else {
+      queue(id);
+      dispatchEvent(new CustomEvent('samoilov:toast', { detail: SECRET_FOUND }));
+    }
+    return;
+  }
   const b = badgeInfo(id);
-  if (b) dispatchEvent(new CustomEvent('samoilov:toast', { detail: { title: `Badge unlocked: ${b.name}`, body: b.how, icon: b.icon } }));
+  if (b) toastBadge(b);
   if (signedIn) void callSteam('award-badge', { badge: id }).catch(() => queue(id));
   else queue(id);
 }
@@ -83,8 +126,10 @@ export function useBadgeSync() {
     syncUnlockFromBadges(read(KEY));
     if (!session) return;
     void callSteam<string[]>('my-badges').then((b) => Array.isArray(b) && syncUnlockFromBadges(b), () => {});
+    void callSteam<BadgeInfo[]>('my-secret-badges').then(learnSecrets, () => {});
     const pending = read(PENDING);
     localStorage.setItem(PENDING, '[]');
-    for (const id of pending) void callSteam('award-badge', { badge: id }).catch(() => queue(id));
+    // secret badges found while signed out get their real name now
+    for (const id of pending) void upload(id, isSecretBadge(id)).catch(() => queue(id));
   }, [session?.user.id]);
 }

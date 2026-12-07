@@ -1,199 +1,455 @@
 /**
- * Summit: a mountain at night, in deep reds and purples.
- * - stepped (pixel-edged) ridges, a tall peak with a flag snapping in the wind, stars
- * - snow blowing sideways; gusts sweep through now and then, and moving the cursor stirs it
- * - a shadow cursor follows the path your cursor took a second ago, with a faint afterimage trail
- * - click: a dash. Afterimages streak from where the cursor was to where you clicked, pink fading to blue,
- *   with a puff of snow where you land
- * - five strawberries are tucked on the ledges; dash onto all of them and a golden one appears by the flag.
- *   Catch it for the Golden badge.
+ * Summit: a pixel-art mountain at sunset, in pinks and violets (drawn at low resolution, then scaled up
+ * with hard edges, so it reads as pixel art at any screen size).
+ * - an indigo-to-pink sky with streaky clouds, pale ranges far away
+ * - the summit: a snow-capped peak over old brick ruins, a red flag snapping in the wind
+ * - a cove cut into the mountain's side with a little campfire flickering inside
+ * - a sea of pink clouds drifting round the mountain's foot; snow blowing sideways, gusts now and then
+ * - a shadow cursor (dark, pink outline, red eyes) follows the path your cursor took a second ago
+ * - click: a dash. Afterimages streak from where the cursor was to where you clicked, pink fading to blue
+ * - five strawberries (some on ledges, some flying on little wings), placed where the page doesn't cover
+ *   them. Click all five and a golden one appears by the flag: catch it for a secret badge.
  */
-import { badgeEvent, bit, clamp, drawGlow, rand, stepBits, type Bit, type Effect } from './kit';
+import { badgeEvent, bit, clamp, rand, stepBits, type Bit, type Effect } from './kit';
 
-/** the classic arrow pointer, tip at 0,0 */
-const ARROW: [number, number][] = [[0, 0], [0, 17], [4.2, 13.2], [7, 19.6], [9.8, 18.4], [7.1, 12.1], [12.4, 12.1]];
+/** pixel sprites: one character per pixel */
+const ARROW = [
+  'X.......',
+  'XX......',
+  'XoX.....',
+  'XooX....',
+  'XoooX...',
+  'XoeoeX..',
+  'XoooooX.',
+  'XoooXXXX',
+  'XoXooX..',
+  'XX.XoX..',
+  'X...XoX.',
+  '.....XX.',
+];
+const BERRY = [
+  '..g.g..',
+  '.ggggg.',
+  '.rrrrr.',
+  'rrwrrrr',
+  'rrrrrwr',
+  '.rwrrr.',
+  '..rrr..',
+  '...r...',
+];
+const WING_UP = ['w...', 'ww..', '.www'];
+const WING_DOWN = ['.www', 'ww..', 'w...'];
 
-export default function summit(colors: string[]): Effect {
-  const [pink, purple, pale] = colors;
-  let w = 0, h = 0, k = 1;
-  let back: HTMLCanvasElement | null = null;
-  let peak = { x: 0, y: 0 };
-  let snow: { x: number; y: number; s: number; v: number }[] = [];
-  let wind = 0, gust = 0, nextGust = rand(4, 8);
-  let berries: { x: number; y: number; got: boolean; seed: number }[] = [];
-  let golden: { x: number; y: number; on: boolean; got: boolean } = { x: 0, y: 0, on: false, got: false };
+function sprite(rows: string[], colors: Record<string, string>, outline?: string): HTMLCanvasElement {
+  const pad = outline ? 1 : 0;
+  const c = document.createElement('canvas');
+  c.width = rows[0].length + pad * 2;
+  c.height = rows.length + pad * 2;
+  const g = c.getContext('2d')!;
+  const solid = (x: number, y: number) => (rows[y]?.[x] ?? '.') !== '.';
+  if (outline) {
+    g.fillStyle = outline;
+    for (let y = -1; y <= rows.length; y++)
+      for (let x = -1; x <= rows[0].length; x++)
+        if (!solid(x, y) && (solid(x - 1, y) || solid(x + 1, y) || solid(x, y - 1) || solid(x, y + 1))) g.fillRect(x + pad, y + pad, 1, 1);
+  }
+  rows.forEach((row, y) => [...row].forEach((ch, x) => {
+    if (ch === '.') return;
+    g.fillStyle = colors[ch] ?? colors.default;
+    g.fillRect(x + pad, y + pad, 1, 1);
+  }));
+  return c;
+}
+
+/** a cheap repeatable noise in 0…1 */
+const hash = (n: number) => {
+  const s = Math.sin(n * 127.1) * 43758.5453;
+  return s - Math.floor(s);
+};
+
+export default function summit(_colors: string[]): Effect {
+  let w = 0, h = 0;
+  let P = 4; // screen pixels per art pixel
+  let lw = 0, lh = 0;
+  let lo: HTMLCanvasElement | null = null; // the low-res frame, scaled up at the end
+  let back: HTMLCanvasElement | null = null; // sky, ranges, mountain (still)
+  let cloudsBack: HTMLCanvasElement | null = null, cloudsFront: HTMLCanvasElement | null = null;
+  let cx = 0, ty = 0; // peak position (art pixels)
+  let cove = { x: 0, y: 0 };
+  let ledges: { x: number; y: number }[] = [];
+  let snow: { x: number; y: number; v: number; a: number }[] = [];
+  let wind = 0.5, gust = 0, nextGust = rand(4, 8);
+  type Berry = { x: number; y: number; got: boolean; wings: boolean; seed: number };
+  let berries: Berry[] = [];
+  let golden = { x: 0, y: 0, on: false, got: false };
   let bits: Bit[] = [];
   let dashes: { x0: number; y0: number; x1: number; y1: number; life: number }[] = [];
   let pops: { x: number; y: number; text: string; life: number }[] = [];
+  let sparks: { x: number; y: number; vy: number; life: number }[] = [];
   const trail: { x: number; y: number; t: number }[] = [];
   const DELAY = 0.9;
+  let placeTimer = 0;
 
-  const ridge = (c: CanvasRenderingContext2D, base: number, amp: number, step: number, col: string, seed: number, peakAt?: number) => {
-    // stepped ridge line: blocky like pixel art
-    c.fillStyle = col;
-    c.beginPath();
-    c.moveTo(0, h);
-    let y = base;
-    for (let x = 0; x <= w + step; x += step) {
-      const n = Math.sin(x * 0.006 + seed) * 0.6 + Math.sin(x * 0.017 + seed * 2) * 0.3 + Math.sin(x * 0.041 + seed * 3) * 0.1;
-      let target = base - n * amp;
-      if (peakAt !== undefined) target -= Math.max(0, 1 - Math.abs(x - peakAt) / (w * 0.22)) ** 1.6 * h * 0.42;
-      y = Math.round(target / step) * step;
-      c.lineTo(x, y);
-      c.lineTo(x + step, y);
-    }
-    c.lineTo(w, h);
-    c.closePath();
-    c.fill();
-  };
+  const shadow = sprite(ARROW, { X: '#e0457e', o: '#1d0820', e: '#ff2d55' });
+  const dashPink = sprite(ARROW, { default: '#ff6aa8' });
+  const dashBlue = sprite(ARROW, { default: '#6ad1ff' });
+  const berry = sprite(BERRY, { g: '#4cc96a', r: '#e8344a', w: '#ffd0d6' }, '#4a0d2a');
+  const berryGold = sprite(BERRY, { g: '#fff1a8', r: '#ffc93a', w: '#fffbe0' }, '#7a4a00');
+  const wingUp = sprite(WING_UP, { default: '#ffffff' });
+  const wingDown = sprite(WING_DOWN, { default: '#ffffff' });
 
-  function paintBack() {
-    back = document.createElement('canvas');
-    back.width = w;
-    back.height = h;
-    const c = back.getContext('2d')!;
-    const sky = c.createLinearGradient(0, 0, 0, h);
-    sky.addColorStop(0, '#0c0414');
-    sky.addColorStop(0.5, '#2a0d2e');
-    sky.addColorStop(0.85, '#5a1a40');
-    sky.addColorStop(1, '#7a2448');
-    c.fillStyle = sky;
-    c.fillRect(0, 0, w, h);
-    // stars (square, pixel-ish)
-    for (let i = 0; i < w * 0.12; i++) {
-      const s = Math.random() < 0.15 ? 2 : 1;
-      c.fillStyle = `rgba(255,220,240,${rand(0.3, 0.9)})`;
-      c.fillRect(Math.round(rand(0, w)), Math.round(rand(0, h * 0.55)), s, s);
-    }
-    // a pale moon with a soft halo
-    const mx = w * 0.18, my = h * 0.16, mr = Math.min(w, h) * 0.045;
-    const halo = c.createRadialGradient(mx, my, mr, mx, my, mr * 6);
-    halo.addColorStop(0, 'rgba(255,190,220,.25)');
-    halo.addColorStop(1, 'rgba(255,190,220,0)');
-    c.fillStyle = halo;
-    c.fillRect(0, 0, w, h * 0.5);
-    c.fillStyle = '#ffd9ea';
-    c.beginPath();
-    c.arc(mx, my, mr, 0, Math.PI * 2);
-    c.fill();
-    const step = Math.max(4, Math.round(6 * k));
-    peak = { x: w * 0.68, y: 0 };
-    ridge(c, h * 0.62, 70 * k, step, '#3a1240', 1.3, peak.x);
-    // snow caps on the big ridge: the top few rows a lighter tone
-    ridge(c, h * 0.72, 60 * k, step, '#2a0c30', 4.1);
-    ridge(c, h * 0.86, 40 * k, step, '#1a0720', 7.7);
-    // find the peak's top so the flag sits on it
-    const data = c.getImageData(Math.round(peak.x), 0, 1, h).data;
-    for (let y = 0; y < h; y++) {
-      if (data[y * 4] === 0x3a && data[y * 4 + 2] === 0x40) {
-        peak.y = y;
-        break;
+  // ---------- the still picture ----------
+
+  function paintSky(g: CanvasRenderingContext2D) {
+    // banded gradient with a dithered seam between bands, like a pixel-art sky
+    const bands = ['#1b1236', '#271a4a', '#36225e', '#4a2a70', '#62317f', '#7d3a8b', '#9a4596', '#b8549f', '#d468a8', '#e783b3', '#f2a2c0'];
+    const horizon = lh * 0.98; // pinks low down, so the headline sits on violet
+    for (let y = 0; y < lh; y++) {
+      const f = clamp(y / horizon, 0, 0.999) * (bands.length - 1);
+      const i = Math.floor(f), frac = f - i;
+      for (let x = 0; x < lw; x++) {
+        const d = ((x + y * 2) % 4) / 4; // ordered dither near the seam
+        g.fillStyle = bands[Math.min(bands.length - 1, frac > 0.75 + d * 0.25 ? i + 1 : i)];
+        g.fillRect(x, y, 1, 1);
       }
-    }
-    if (!peak.y) peak.y = h * 0.25;
-    // snow on the peak
-    c.fillStyle = 'rgba(255,220,240,.55)';
-    for (let i = 0; i < 40; i++) {
-      const dx = rand(-1, 1) * w * 0.05 * (i / 40 + 0.2), dy = Math.abs(dx) * 0.9 + rand(0, 10);
-      c.fillRect(Math.round(peak.x + dx), Math.round(peak.y + dy), step, step / 2);
     }
   }
 
-  const drawArrow = (c: CanvasRenderingContext2D, x: number, y: number, s: number, fill: string, stroke: string | null, a: number) => {
-    c.globalAlpha = a;
-    c.beginPath();
-    ARROW.forEach(([ax, ay], i) => (i ? c.lineTo(x + ax * s, y + ay * s) : c.moveTo(x + ax * s, y + ay * s)));
-    c.closePath();
-    c.fillStyle = fill;
-    c.fill();
-    if (stroke) {
-      c.strokeStyle = stroke;
-      c.lineWidth = 1.2;
-      c.stroke();
+  function streak(g: CanvasRenderingContext2D, x: number, y: number, len: number, hi: string, mid: string, lo: string) {
+    // a long thin cloud: light top, darker underside
+    for (let i = 0; i < len; i++) {
+      const e = Math.sin((i / len) * Math.PI);
+      const th = Math.max(1, Math.round(e * 4 + hash(x + i) * 1.5));
+      g.fillStyle = hi;
+      g.fillRect(x + i, y - Math.round(th / 2), 1, 1);
+      g.fillStyle = mid;
+      g.fillRect(x + i, y - Math.round(th / 2) + 1, 1, Math.max(1, th - 1));
+      g.fillStyle = lo;
+      g.fillRect(x + i, y + Math.round(th / 2), 1, 1);
     }
-    c.globalAlpha = 1;
+  }
+
+  function range(g: CanvasRenderingContext2D, base: number, amp: number, col: string, snowCol: string, seed: number) {
+    // far jagged ranges with snowy tips
+    for (let x = 0; x < lw; x++) {
+      const n = Math.abs(Math.sin(x * 0.05 + seed)) * 0.6 + Math.abs(Math.sin(x * 0.13 + seed * 3)) * 0.4;
+      const top = Math.round(base - n * amp);
+      g.fillStyle = col;
+      g.fillRect(x, top, 1, lh - top);
+      if (n > 0.72) {
+        g.fillStyle = snowCol;
+        g.fillRect(x, top, 1, Math.round((n - 0.72) * 10) + 1);
+      }
+    }
+  }
+
+  function paintMountain(g: CanvasRenderingContext2D) {
+    const ROCK = '#3d2a5c', DARK = '#2b1d45', LIGHT = '#5a4180', CRACK = '#24183b';
+    const SNOW = '#f6efff', SNOW_SH = '#cbb6ea';
+    // the mountain's left/right extent per row (from the centre), with shelves now and then
+    const L: number[] = [], R: number[] = [];
+    let l = 10, r = 10;
+    ledges = [];
+    for (let y = ty; y < lh; y++) {
+      const d = y - ty;
+      const target = 10 + d * 0.62;
+      const prevL = l, prevR = r;
+      if (d > 14 && hash(y * 3.1) < 0.07) l += 3 + Math.floor(hash(y) * 3); // a shelf
+      else l += clamp(Math.round(target - l + (hash(y * 1.7) - 0.5) * 3), 0, 2);
+      if (d > 14 && hash(y * 5.3) < 0.07) r += 3 + Math.floor(hash(y * 2) * 3);
+      else r += clamp(Math.round(target - r + (hash(y * 2.9) - 0.5) * 3), 0, 2);
+      L.push(l);
+      R.push(r);
+      if (l - prevL >= 3 && y < lh * 0.68) ledges.push({ x: cx - l + 2, y: y - 1 });
+      if (r - prevR >= 3 && y < lh * 0.68) ledges.push({ x: cx + r - 2, y: y - 1 });
+    }
+    for (let y = ty; y < lh; y++) {
+      const i = y - ty, x0 = cx - L[i], x1 = cx + R[i];
+      g.fillStyle = ROCK;
+      g.fillRect(x0, y, x1 - x0, 1);
+      // shadow on the left third, light along the right edge
+      g.fillStyle = DARK;
+      g.fillRect(x0, y, Math.round((x1 - x0) * 0.3), 1);
+      g.fillStyle = LIGHT;
+      g.fillRect(x1 - 2, y, 2, 1);
+      // fresh snow on every shelf
+      g.fillStyle = SNOW;
+      if (i > 0 && L[i] > L[i - 1]) g.fillRect(x0, y, L[i] - L[i - 1] + 1, 1);
+      if (i > 0 && R[i] > R[i - 1]) g.fillRect(cx + R[i - 1] - 1, y, R[i] - R[i - 1] + 1, 1);
+    }
+    // cracks
+    g.fillStyle = CRACK;
+    for (let k = 0; k < 22; k++) {
+      let x = cx + Math.round((hash(k * 9.1) - 0.5) * 60), y = ty + 22 + Math.round(hash(k * 4.7) * (lh * 0.5));
+      for (let s = 0; s < 6; s++) {
+        const i = y - ty;
+        if (i >= 0 && i < L.length && x > cx - L[i] + 1 && x < cx + R[i] - 2) g.fillRect(x, y, 1, 1);
+        y += 1;
+        x += hash(k * 31 + s) < 0.5 ? -1 : 1;
+      }
+    }
+    // ruins under the snow: an old brick wall with an arched doorway
+    const rw = 9, rt = ty + 4, rb = ty + 18;
+    for (let y = rt; y < rb; y++) {
+      for (let x = cx - rw; x <= cx + rw; x++) {
+        const row = Math.floor((y - rt) / 3), mortar = (y - rt) % 3 === 2 || (x + (row % 2) * 2) % 4 === 0;
+        g.fillStyle = mortar ? '#2a1d42' : (x < cx - 3 ? '#3a2a58' : '#46336a');
+        g.fillRect(x, y, 1, 1);
+      }
+    }
+    g.fillStyle = '#140b22';
+    g.fillRect(cx - 2, rb - 7, 5, 7);
+    g.fillRect(cx - 1, rb - 8, 3, 1);
+    // the snow cap: a heap on top, drips down the sides
+    for (let x = cx - 13; x <= cx + 13; x++) {
+      const e = 1 - Math.abs(x - cx) / 14;
+      const top = ty - Math.round(e * 5 + hash(x * 1.3) * 1.2);
+      const depth = 5 + Math.round(hash(x * 2.1) * 4) + (hash(x * 7.7) < 0.25 ? 3 : 0);
+      g.fillStyle = SNOW;
+      g.fillRect(x, top, 1, depth + (ty - top));
+      g.fillStyle = SNOW_SH;
+      g.fillRect(x, top + depth + (ty - top) - 1, 1, 1);
+      if (x < cx - 5) g.fillRect(x, top + 2, 1, depth + (ty - top) - 3);
+    }
+    // snow along the bottom of the ruin wall
+    g.fillStyle = SNOW;
+    for (let x = cx - rw - 1; x <= cx + rw + 1; x++) g.fillRect(x, rb, 1, hash(x * 3.3) < 0.6 ? 2 : 1);
+    // the cove: a dark hollow in the right side of the face, with a snowy lip
+    const ci = Math.round((lh * 0.66 - ty) * 0.48);
+    cove = { x: cx + Math.round(R[ci] * 0.38), y: ty + ci };
+    for (let y = -7; y <= 3; y++) {
+      for (let x = -11; x <= 11; x++) {
+        const e = (x * x) / 121 + (y * y) / (y < 0 ? 49 : 9);
+        if (e > 1) continue;
+        g.fillStyle = e > 0.7 ? '#221636' : '#150c25';
+        g.fillRect(cove.x + x, cove.y + y, 1, 1);
+      }
+    }
+    g.fillStyle = SNOW;
+    g.fillRect(cove.x - 13, cove.y + 3, 27, 1);
+    g.fillStyle = SNOW_SH;
+    g.fillRect(cove.x - 12, cove.y + 4, 25, 1);
+    // logs for the fire
+    g.fillStyle = '#5a2e2e';
+    g.fillRect(cove.x - 3, cove.y + 2, 7, 1);
+    g.fillStyle = '#7a3e34';
+    g.fillRect(cove.x - 2, cove.y + 1, 5, 1);
+  }
+
+  function paintClouds(width: number, height: number, cols: [string, string, string], seed: number, size: number): HTMLCanvasElement {
+    // a strip of puffy clouds that tiles left-to-right (twice the screen wide, wrapped)
+    const c = document.createElement('canvas');
+    c.width = width;
+    c.height = height;
+    const g = c.getContext('2d')!;
+    const puffs: { x: number; y: number; r: number }[] = [];
+    for (let x = 0; x < width; x += size * 0.7) {
+      puffs.push({ x, y: height * 0.55 + (hash(x * 0.37 + seed) - 0.5) * height * 0.35, r: size * (0.6 + hash(x * 0.71 + seed) * 0.7) });
+    }
+    const circle = (x: number, y: number, r: number) => {
+      // also drawn one strip-width over on each side, so the strip wraps seamlessly
+      for (const ox of [0, -width, width]) {
+        g.beginPath();
+        g.arc(Math.round(x + ox), Math.round(y), r, 0, Math.PI * 2);
+        g.fill();
+      }
+    };
+    g.fillStyle = cols[2];
+    for (const p of puffs) circle(p.x, p.y + 2, p.r);
+    g.fillRect(0, height * 0.62, width, height);
+    g.fillStyle = cols[1];
+    for (const p of puffs) circle(p.x, p.y, p.r * 0.94);
+    g.fillRect(0, height * 0.7, width, height);
+    g.fillStyle = cols[0];
+    for (const p of puffs) circle(p.x - p.r * 0.2, p.y - p.r * 0.25, p.r * 0.55);
+    // hard alpha: no soft edges, so it stays pixel art when scaled up
+    const img = g.getImageData(0, 0, width, height);
+    for (let i = 3; i < img.data.length; i += 4) img.data[i] = img.data[i] > 110 ? 255 : 0;
+    g.putImageData(img, 0, 0);
+    return c;
+  }
+
+  function paintBack() {
+    back = document.createElement('canvas');
+    back.width = lw;
+    back.height = lh;
+    const g = back.getContext('2d')!;
+    paintSky(g);
+    // stars in the indigo top
+    for (let i = 0; i < lw * 0.25; i++) {
+      g.fillStyle = `rgba(255,235,250,${rand(0.3, 0.9)})`;
+      g.fillRect(Math.floor(rand(0, lw)), Math.floor(rand(0, lh * 0.3)), 1, 1);
+    }
+    // streaky clouds across the sky
+    for (let i = 0; i < 9; i++) {
+      const y = Math.round(lh * (0.18 + i * 0.06) + rand(-3, 3));
+      const high = i < 6;
+      streak(g, Math.round(rand(-40, lw - 30)), y, Math.round(rand(50, 130)),
+        high ? '#7d4f9e' : '#d48ab8', high ? '#5c3784' : '#b0629c', high ? '#43276a' : '#87437f');
+    }
+    range(g, lh * 0.72, lh * 0.12, '#b27aae', '#f2d2ea', 1.7);
+    range(g, lh * 0.78, lh * 0.08, '#94629f', '#e7bfe0', 4.2);
+    paintMountain(g);
+    // clouds round the mountain's foot: a slower layer behind, a brighter one in front
+    // (dusky pinks, not white: buttons and fields sit on top of them)
+    cloudsBack = paintClouds(lw * 2, Math.round(lh * 0.3), ['#d9a3cc', '#b47ab0', '#84508f'], 3, lh * 0.07);
+    cloudsFront = paintClouds(lw * 2, Math.round(lh * 0.24), ['#efbcd9', '#d08fbd', '#9c5e9c'], 9, lh * 0.09);
+  }
+
+  // ---------- strawberries: only where the page doesn't cover them ----------
+
+  function covered(x: number, y: number) {
+    if (y < 80 || y > h - 40 || x < 20 || x > w - 20) return true;
+    const els = document.querySelectorAll('.crystal, .hero-inner > :not(.crystal), .topnav, .tabbar');
+    for (const el of els) {
+      const r = el.getBoundingClientRect();
+      if (r.width && x > r.left - 30 && x < r.right + 30 && y > r.top - 30 && y < r.bottom + 30) return true;
+    }
+    return false;
+  }
+
+  function placeBerries() {
+    const spots: { x: number; y: number; wings: boolean }[] = [
+      ...ledges.map((l) => ({ x: l.x * P, y: (l.y - 4) * P, wings: false })),
+      { x: (cove.x + 8) * P, y: (cove.y - 3) * P, wings: false },
+    ];
+    // flying ones, in open sky
+    for (let i = 0; i < 160; i++) spots.push({ x: rand(0.04, 0.96) * w, y: rand(0.1, 0.7) * h, wings: true });
+    const free = spots.filter((s) => !covered(s.x, s.y));
+    free.sort(() => Math.random() - 0.5);
+    free.sort((a, b) => Number(a.wings) - Number(b.wings)); // ledges first (they're the nicer ones)
+    const out: Berry[] = [];
+    for (const s of free) {
+      if (out.length >= 5) break;
+      if (out.every((o) => Math.hypot(o.x - s.x, o.y - s.y) > Math.min(w, h) * 0.16)) out.push({ ...s, got: false, seed: rand(0, 10) });
+    }
+    // a small or crowded screen: take whatever is left
+    for (const s of free) if (out.length < 5 && !out.some((o) => o.x === s.x && o.y === s.y)) out.push({ ...s, got: false, seed: rand(0, 10) });
+    berries = out;
+    golden = { x: (cx - 8) * P, y: (ty - 14) * P, on: false, got: false };
+    if (covered(golden.x, golden.y)) golden = { x: cove.x * P, y: (cove.y - 12) * P, on: false, got: false };
+  }
+
+  // ---------- drawing helpers (art pixels) ----------
+
+  const flag = (g: CanvasRenderingContext2D, t: number) => {
+    const fx = cx + 1, fy = ty - 6;
+    g.fillStyle = '#e8d8f0';
+    g.fillRect(fx, fy - 14, 1, 14);
+    const speed = 6 + gust * 8;
+    for (let i = 0; i < 10; i++) {
+      const wave = Math.round(Math.sin(t * speed - i * 0.8) * (i / 9) * (1.2 + gust * 1.5));
+      g.fillStyle = '#e0344c';
+      g.fillRect(fx + 1 + i, fy - 14 + wave, 1, 5);
+      g.fillStyle = '#a01f3c';
+      g.fillRect(fx + 1 + i, fy - 10 + wave, 1, 1);
+    }
   };
 
-  const drawBerry = (c: CanvasRenderingContext2D, x: number, y: number, s: number, gold: boolean, t: number) => {
-    const bob = Math.sin(t * 2 + x) * 2;
-    if (gold) drawGlow(c, x, y + bob, 4 * s, '#ffd76a', 0.8);
-    c.fillStyle = gold ? '#ffd24a' : '#e8344a';
-    c.beginPath();
-    c.moveTo(x, y + 8 * s + bob);
-    c.quadraticCurveTo(x - 8 * s, y + 2 * s + bob, x - 6 * s, y - 3 * s + bob);
-    c.quadraticCurveTo(x, y - 6 * s + bob, x + 6 * s, y - 3 * s + bob);
-    c.quadraticCurveTo(x + 8 * s, y + 2 * s + bob, x, y + 8 * s + bob);
-    c.fill();
-    c.fillStyle = gold ? '#fff2b0' : '#ffd0d6';
-    for (const [dx, dy] of [[-3, 0], [2, -1], [0, 3], [-1, -3], [3, 3]]) c.fillRect(x + dx * s, y + dy * s + bob, 1.2 * s, 1.2 * s);
-    c.fillStyle = gold ? '#f2b200' : '#3fbf5a';
-    c.beginPath();
-    c.moveTo(x - 5 * s, y - 4 * s + bob);
-    c.lineTo(x, y - 8 * s + bob);
-    c.lineTo(x + 5 * s, y - 4 * s + bob);
-    c.lineTo(x, y - 2 * s + bob);
-    c.fill();
+  const fire = (g: CanvasRenderingContext2D, t: number) => {
+    // warm light on the cove walls, then flames and a few sparks
+    const flick = 0.75 + Math.sin(t * 13) * 0.08 + Math.sin(t * 7.3) * 0.1;
+    const glow = g.createRadialGradient(cove.x, cove.y, 1, cove.x, cove.y, 12);
+    glow.addColorStop(0, `rgba(255,150,70,${0.55 * flick})`);
+    glow.addColorStop(1, 'rgba(255,120,60,0)');
+    g.fillStyle = glow;
+    g.fillRect(cove.x - 12, cove.y - 9, 24, 13);
+    for (let i = -1; i <= 1; i++) {
+      const hgt = 2 + Math.round((Math.sin(t * 11 + i * 2.1) + 1) * 1.2 + (i === 0 ? 1 : 0));
+      g.fillStyle = '#ff7a3a';
+      g.fillRect(cove.x + i, cove.y + 1 - hgt, 1, hgt);
+      g.fillStyle = '#ffd26a';
+      g.fillRect(cove.x + i, cove.y + 1 - Math.max(1, hgt - 2), 1, Math.max(1, hgt - 2));
+    }
+    if (Math.random() < 0.08) sparks.push({ x: cove.x + rand(-1, 1), y: cove.y - 3, vy: rand(4, 8), life: 1 });
+    sparks = sparks.filter((s) => (s.life -= 0.02) > 0 && s.y > cove.y - 9);
+    g.fillStyle = '#ffb35a';
+    for (const s of sparks) {
+      s.y -= s.vy * 0.016;
+      s.x += Math.sin(s.life * 9) * 0.1;
+      g.fillRect(Math.round(s.x), Math.round(s.y), 1, 1);
+    }
+  };
+
+  const drawBerry = (g: CanvasRenderingContext2D, b: { x: number; y: number }, wings: boolean, gold: boolean, t: number, seed: number) => {
+    const bob = Math.round(Math.sin(t * (wings ? 3 : 2) + seed) * (wings ? 2 : 1));
+    const x = Math.round(b.x / P) - 4, y = Math.round(b.y / P) - 5 + bob;
+    if (gold) {
+      g.fillStyle = 'rgba(255,215,106,.35)';
+      g.fillRect(x - 2, y - 2, 13, 14);
+      if (Math.sin(t * 5) > 0.6) {
+        g.fillStyle = '#fffbe0';
+        g.fillRect(x - 2 + Math.round(hash(Math.floor(t * 3)) * 12), y - 2 + Math.round(hash(Math.floor(t * 3) + 1) * 12), 1, 1);
+      }
+    }
+    if (wings) {
+      const wing = Math.sin(t * 14 + seed) > 0 ? wingUp : wingDown;
+      g.drawImage(wing, x - 4, y + 1);
+      g.save();
+      g.scale(-1, 1);
+      g.drawImage(wing, -(x + 13), y + 1);
+      g.restore();
+    }
+    g.drawImage(gold ? berryGold : berry, x, y);
+  };
+
+  const at = (tt: number) => {
+    let best = trail[0];
+    for (const p of trail) {
+      if (p.t > tt) break;
+      best = p;
+    }
+    return best;
   };
 
   return {
     resize(nw, nh) {
       w = nw;
       h = nh;
-      k = clamp(h / 800, 0.7, 1.4);
+      P = clamp(Math.round(Math.min(w, h * 1.3) / 230), 3, 6);
+      lw = Math.ceil(w / P);
+      lh = Math.ceil(h / P);
+      lo = document.createElement('canvas');
+      lo.width = lw;
+      lo.height = lh;
+      // the peak sits between the headline and the save point on wide screens, right of centre on phones
+      cx = Math.round(lw * (w > h ? 0.585 : 0.74));
+      ty = Math.round(lh * (w > h ? 0.25 : 0.38));
       paintBack();
-      snow = Array.from({ length: Math.round(w / 6) }, () => ({ x: rand(0, w), y: rand(0, h), s: Math.random() < 0.2 ? 3 : 2, v: rand(0.4, 1.2) }));
-      // strawberries on the ledges, spread across the lower half
-      berries = Array.from({ length: 5 }, (_, i) => ({ x: w * (0.08 + i * 0.2 + rand(-0.04, 0.04)), y: h * rand(0.58, 0.84), got: false, seed: rand(0, 10) }));
-      golden = { x: peak.x - 30 * k, y: peak.y - 10 * k, on: false, got: false };
+      snow = Array.from({ length: Math.round((lw * lh) / 160) }, () => ({ x: rand(0, lw), y: rand(0, lh), v: rand(0.5, 1.3), a: rand(0.5, 1) }));
+      placeBerries();
+      // the page may still be laying out (fonts, the save point): look again in a moment
+      clearTimeout(placeTimer);
+      placeTimer = window.setTimeout(placeBerries, 1500);
     },
     click(x, y) {
-      // dash from where the cursor was a moment ago
       const from = trail.length > 8 ? trail[trail.length - 8] : { x: x - 60, y: y + 20 };
       dashes.push({ x0: from.x, y0: from.y, x1: x, y1: y, life: 1 });
-      for (let i = 0; i < 16; i++) bits.push(bit({ x, y, vx: rand(-2.5, 2.5), vy: rand(-2.5, 0.5), decay: rand(0.02, 0.04), r: rand(1.5, 3), c: Math.random() < 0.5 ? pale : '#ffffff' }));
+      for (let i = 0; i < 14; i++) bits.push(bit({ x: x / P, y: y / P, vx: rand(-0.7, 0.7), vy: rand(-0.7, 0.1), decay: rand(0.02, 0.04), r: 1, c: Math.random() < 0.5 ? '#ffd1e3' : '#ffffff' }));
+      const reach = 9 * P;
       for (const b of berries) {
-        if (!b.got && Math.hypot(b.x - x, b.y - y) < 26 * k) {
+        if (!b.got && Math.hypot(b.x - x, b.y - y) < reach) {
           b.got = true;
           const n = berries.filter((q) => q.got).length;
-          pops.push({ x: b.x, y: b.y - 14, text: n === berries.length ? '5/5 ✦' : `${n}/5`, life: 1 });
-          for (let i = 0; i < 14; i++) bits.push(bit({ x: b.x, y: b.y, vx: rand(-3, 3), vy: rand(-3, 1), decay: rand(0.02, 0.035), r: rand(1.5, 2.5), c: '#ff6a7a' }));
+          pops.push({ x: b.x, y: b.y - 20, text: n === berries.length ? `${n}/${n} ✦` : `${n}/${berries.length}`, life: 1 });
+          for (let i = 0; i < 12; i++) bits.push(bit({ x: b.x / P, y: b.y / P, vx: rand(-0.8, 0.8), vy: rand(-0.9, 0.2), decay: rand(0.02, 0.035), r: 1, c: '#ff6a7a' }));
           if (n === berries.length) golden.on = true;
         }
       }
-      if (golden.on && !golden.got && Math.hypot(golden.x - x, golden.y - y) < 30 * k) {
+      if (golden.on && !golden.got && Math.hypot(golden.x - x, golden.y - y) < reach * 1.2) {
         golden.got = true;
-        pops.push({ x: golden.x, y: golden.y - 18, text: 'Golden!', life: 1.4 });
-        for (let i = 0; i < 40; i++) bits.push(bit({ x: golden.x, y: golden.y, vx: rand(-4, 4), vy: rand(-4, 2), decay: rand(0.01, 0.02), r: rand(1.5, 3), c: '#ffd76a' }));
+        pops.push({ x: golden.x, y: golden.y - 22, text: 'Golden!', life: 1.4 });
+        for (let i = 0; i < 30; i++) bits.push(bit({ x: golden.x / P, y: golden.y / P, vx: rand(-1, 1), vy: rand(-1, 0.4), decay: rand(0.01, 0.02), r: 1, c: '#ffd76a' }));
         badgeEvent('golden-berry');
-        // the mountain resets a little later
-        setTimeout(() => {
-          berries.forEach((b) => (b.got = false));
-          golden.on = golden.got = false;
-        }, 20000);
+        setTimeout(placeBerries, 20000); // a fresh set later
       }
     },
     frame({ ctx, t, dt, mouse: m }) {
-      if (back) ctx.drawImage(back, 0, 0);
-      // the flag on the peak, snapping in the wind
-      const fx = peak.x, fy = peak.y - 2;
-      ctx.strokeStyle = '#d8c0d0';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(fx, fy);
-      ctx.lineTo(fx, fy - 34 * k);
-      ctx.stroke();
-      ctx.fillStyle = pink;
-      ctx.beginPath();
-      ctx.moveTo(fx, fy - 34 * k);
-      for (let i = 0; i <= 6; i++) {
-        const px = fx + (i / 6) * 22 * k, wave = Math.sin(t * (6 + gust * 6) - i * 0.9) * (2 + gust * 3) * (i / 6);
-        ctx.lineTo(px, fy - 34 * k + wave);
-      }
-      for (let i = 6; i >= 0; i--) {
-        const px = fx + (i / 6) * 22 * k, wave = Math.sin(t * (6 + gust * 6) - i * 0.9) * (2 + gust * 3) * (i / 6);
-        ctx.lineTo(px, fy - 22 * k + wave);
-      }
-      ctx.fill();
+      if (!lo || !back || !cloudsBack || !cloudsFront) return;
+      const g = lo.getContext('2d')!;
+      g.drawImage(back, 0, 0);
+      flag(g, t);
+      fire(g, t);
 
       // wind: a steady breeze, gusts now and then, and the cursor stirs it
       nextGust -= dt;
@@ -202,89 +458,85 @@ export default function summit(colors: string[]): Effect {
         nextGust = rand(5, 10);
       }
       gust = Math.max(0, gust - dt * 0.4);
-      wind += ((0.6 + gust * 4 + (m.active ? m.vx * 0.05 : 0)) - wind) * 0.05;
-      ctx.fillStyle = 'rgba(255,225,240,.75)';
+      wind += ((0.5 + gust * 3 + (m.active ? m.vx * 0.04 : 0)) - wind) * 0.05;
+
+      for (const b of berries) if (!b.got) drawBerry(g, b, b.wings, false, t, b.seed);
+      if (golden.on && !golden.got) drawBerry(g, golden, true, true, t, 0);
+
+      // clouds drift round the foot of the mountain
+      const ob = -((t * 1.6) % (cloudsBack.width / 2)), of = -((t * 3.2) % (cloudsFront.width / 2));
+      g.drawImage(cloudsBack, Math.round(ob), lh - cloudsBack.height - Math.round(lh * 0.1));
+      g.drawImage(cloudsFront, Math.round(of), lh - cloudsFront.height + 2);
+
+      // snow, blowing sideways
       for (const f of snow) {
-        f.x += wind * f.v * 2;
-        f.y += f.v * 0.8 + Math.sin(t + f.x * 0.01) * 0.2;
-        if (f.x > w + 4) f.x -= w + 8;
-        if (f.x < -4) f.x += w + 8;
-        if (f.y > h + 4) f.y = -4;
-        ctx.fillRect(Math.round(f.x), Math.round(f.y), f.s, f.s);
+        f.x += wind * f.v * 0.45;
+        f.y += f.v * 0.18 + Math.sin(t + f.x * 0.05) * 0.04;
+        if (f.x > lw + 2) f.x -= lw + 4;
+        if (f.x < -2) f.x += lw + 4;
+        if (f.y > lh + 2) f.y = -2;
+        g.fillStyle = `rgba(255,245,252,${f.a})`;
+        g.fillRect(Math.round(f.x), Math.round(f.y), 1, 1);
       }
-      // gust streaks
-      if (gust > 0.2) {
-        ctx.strokeStyle = `rgba(255,220,240,${gust * 0.25})`;
-        ctx.lineWidth = 1;
-        for (let i = 0; i < 6; i++) {
-          const y = (h * (0.2 + i * 0.12) + t * 20) % h, x = ((t * 600 * (1 + i * 0.1)) % (w + 400)) - 200;
-          ctx.beginPath();
-          ctx.moveTo(x, y);
-          ctx.lineTo(x + 120, y);
-          ctx.stroke();
+      if (gust > 0.25) {
+        g.fillStyle = `rgba(255,235,248,${gust * 0.35})`;
+        for (let i = 0; i < 5; i++) {
+          const y = Math.round((lh * (0.15 + i * 0.15) + t * 6) % lh), x = Math.round(((t * 160 * (1 + i * 0.15)) % (lw + 100)) - 50);
+          g.fillRect(x, y, 26, 1);
         }
       }
+      bits = stepBits(bits, 0.02, 0.96);
+      for (const b of bits) {
+        g.globalAlpha = clamp(b.life, 0, 1);
+        g.fillStyle = b.c;
+        g.fillRect(Math.round(b.x), Math.round(b.y), 1, 1);
+      }
+      g.globalAlpha = 1;
 
-      // strawberries
-      for (const b of berries) if (!b.got) drawBerry(ctx, b.x, b.y, 1.2 * k, false, t + b.seed);
-      if (golden.on && !golden.got) drawBerry(ctx, golden.x, golden.y, 1.4 * k, true, t);
+      // scale the art up with hard edges
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(lo, 0, 0, lw * P, lh * P);
 
-      // remember where the cursor has been, and draw the shadow following a second behind
+      // the shadow cursor and dashes, as pixel sprites at full size
+      const s = Math.max(2, Math.round(P * 0.55));
+      const sw = ARROW[0].length * s, sh = ARROW.length * s;
       if (m.active) {
         const last = trail[trail.length - 1];
         if (!last || last.x !== m.x || last.y !== m.y || t - last.t > 0.05) trail.push({ x: m.x, y: m.y, t });
       }
       while (trail.length && trail[0].t < t - DELAY - 0.6) trail.shift();
-      const at = (tt: number) => {
-        let best = trail[0];
-        for (const p of trail) {
-          if (p.t > tt) break;
-          best = p;
-        }
-        return best;
-      };
       if (m.active && trail.length > 2 && trail[0].t < t - DELAY) {
-        const s = 1.25 * clamp(k, 0.9, 1.2);
         for (let i = 4; i >= 1; i--) {
           const p = at(t - DELAY - i * 0.06);
-          if (p) drawArrow(ctx, p.x, p.y, s, purple, null, 0.12 * (5 - i));
+          if (!p) continue;
+          ctx.globalAlpha = 0.1 * (5 - i);
+          ctx.drawImage(dashPink, Math.round(p.x), Math.round(p.y), sw, sh);
         }
         const p = at(t - DELAY);
         if (p) {
-          drawGlow(ctx, p.x + 5, p.y + 9, 3, '#ff2a5a', 0.35);
-          drawArrow(ctx, p.x, p.y, s, '#1a0620', pink, 0.92);
-          // two red eyes
-          ctx.fillStyle = '#ff3a5c';
-          ctx.fillRect(p.x + 2.2 * s, p.y + 8 * s, 1.6 * s, 1.6 * s);
-          ctx.fillRect(p.x + 5 * s, p.y + 9.6 * s, 1.6 * s, 1.6 * s);
+          ctx.globalAlpha = 0.95;
+          ctx.drawImage(shadow, Math.round(p.x), Math.round(p.y), sw, sh);
         }
+        ctx.globalAlpha = 1;
       }
-
-      // dashes: afterimages from pink to blue
       for (const d of dashes) {
         d.life -= dt * 2.2;
-        const n = 6;
-        for (let i = 0; i < n; i++) {
-          const f = i / (n - 1);
-          const x = d.x0 + (d.x1 - d.x0) * f, y = d.y0 + (d.y1 - d.y0) * f;
-          const col = f < 0.5 ? pink : '#6ad1ff';
-          drawArrow(ctx, x, y, 1.25, col, null, Math.max(0, d.life) * (0.25 + f * 0.55));
+        for (let i = 0; i < 6; i++) {
+          const f = i / 5;
+          ctx.globalAlpha = Math.max(0, d.life) * (0.25 + f * 0.55);
+          ctx.drawImage(f < 0.5 ? dashPink : dashBlue, Math.round(d.x0 + (d.x1 - d.x0) * f), Math.round(d.y0 + (d.y1 - d.y0) * f), sw, sh);
         }
       }
+      ctx.globalAlpha = 1;
       dashes = dashes.filter((d) => d.life > 0);
 
-      bits = stepBits(bits, 0.06, 0.96);
-      for (const b of bits) {
-        ctx.globalAlpha = clamp(b.life, 0, 1);
-        ctx.fillStyle = b.c;
-        ctx.fillRect(Math.round(b.x), Math.round(b.y), b.r, b.r);
-      }
-      ctx.globalAlpha = 1;
-      ctx.font = `700 ${Math.round(14 * clamp(k, 0.9, 1.2))}px ui-monospace, Menlo, monospace`;
+      ctx.font = `700 ${Math.round(clamp(P * 3.6, 13, 18))}px ui-monospace, Menlo, monospace`;
       ctx.textAlign = 'center';
       for (const p of pops) {
         p.life -= dt * 0.8;
         ctx.globalAlpha = clamp(p.life, 0, 1);
+        ctx.fillStyle = '#3a0d2a';
+        ctx.fillText(p.text, p.x + 2, p.y - (1 - p.life) * 24 + 2);
         ctx.fillStyle = '#fff';
         ctx.fillText(p.text, p.x, p.y - (1 - p.life) * 24);
       }

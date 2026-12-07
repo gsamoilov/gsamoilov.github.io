@@ -7,7 +7,7 @@ import { useAuth } from '../lib/auth';
 import { previewTheme } from '../lib/theme';
 import { formatPlaytime, useAsync, useTitle } from '../lib/useAsync';
 import { getPublicProfile } from '../platform/steamClient';
-import { badgeInfo } from '../lib/badges';
+import { badgeInfo, BADGES, SECRET_BADGE_IDS, type BadgeInfo } from '../lib/badges';
 import { Shelves } from '../components/Shelf';
 import { ModPanel } from '../components/ModPanel';
 
@@ -25,25 +25,50 @@ function StaffMark({ role }: { role: 'owner' | 'mod' }) {
   );
 }
 
-/** Earned badges in a small box: the first few, then "Show all". */
-function BadgeBox({ ids }: { ids: string[] }) {
+type Locked = { id: string; secret: true } | (BadgeInfo & { secret?: false });
+
+/**
+ * Earned badges in a small box: the first few, then "Show all". On your own page, "Show all" is the whole
+ * collection: badges you haven't got yet are greyed out, and secret ones are a blurred "?" with no text at all
+ * (their names aren't in the site's code either; the server only sends them once earned).
+ */
+function BadgeBox({ ids, secrets, mine }: { ids: string[]; secrets: BadgeInfo[]; mine: boolean }) {
   const [open, setOpen] = useState(false);
-  const list = ids.map(badgeInfo).filter((b): b is NonNullable<ReturnType<typeof badgeInfo>> => !!b);
-  if (!list.length) return null;
+  const info = (id: string) => secrets.find((s) => s.id === id) ?? badgeInfo(id);
+  const list = ids.map(info).filter((b): b is BadgeInfo => !!b);
+  const locked: Locked[] = mine
+    ? [
+        ...BADGES.filter((b) => b.id !== 'owner' && b.id !== 'mod' && !ids.includes(b.id)),
+        ...SECRET_BADGE_IDS.filter((id) => !ids.includes(id)).map((id) => ({ id, secret: true as const })),
+      ]
+    : [];
+  if (!list.length && !locked.length) return null;
   const SHOW = 4;
+  const total = list.length + locked.length;
   const shown = open ? list : list.slice(0, SHOW);
+  const more = mine ? total > shown.length : list.length > SHOW;
   return (
     <section class="card pad badge-box" aria-label="Achievements">
       <div class="badge-box-head">
         <b>Achievements</b>
-        <span class="muted small">{list.length}</span>
+        <span class="muted small">{mine ? `${list.length} of ${total}` : list.length}</span>
       </div>
       <ul class="badge-row">
         {shown.map((b) => <li class="ach-badge" title={b.how}><span class="badge-ic" aria-hidden="true">{b.icon}</span>{b.name}</li>)}
+        {open && locked.map((b) =>
+          b.secret ? (
+            <li class="ach-badge ach-locked ach-secret" title="Secret badge" aria-label="Secret badge, not found yet">
+              <span class="badge-ic" aria-hidden="true">?</span>
+              <span class="ach-blur" aria-hidden="true" />
+            </li>
+          ) : (
+            <li class="ach-badge ach-locked" title={`Not yet: ${b.how}`}><span class="badge-ic" aria-hidden="true">{b.icon}</span>{b.name}</li>
+          ),
+        )}
       </ul>
-      {list.length > SHOW && (
+      {(more || open) && (
         <button class="link-btn small" onClick={() => setOpen(!open)} aria-expanded={open}>
-          {open ? 'Show fewer' : `…show all ${list.length} achievements`}
+          {open ? 'Show fewer' : mine ? `…see all ${total} badges` : `…show all ${list.length} achievements`}
         </button>
       )}
     </section>
@@ -116,7 +141,7 @@ export function PublicProfilePage() {
 
       {p.bio && <div class="card pad bio">{p.bio}</div>}
 
-      <BadgeBox ids={p.badges.filter((b) => b !== 'owner' && b !== 'mod')} />
+      <BadgeBox ids={p.badges.filter((b) => b !== 'owner' && b !== 'mod')} secrets={p.secretBadges ?? []} mine={!!mine} />
 
       {p.favorites.length > 0 && (
         <section class="profile-section">

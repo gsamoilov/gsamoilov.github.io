@@ -12,6 +12,7 @@
  *   save-profile { handle?, bio?, favorites?, showcase_mode?, showcase? }   validated + moderated here
  *   award-badge { badge }        fun site badges (glitched, snack, nat20, theme-hopper)
  *   my-badges {}                 my badges
+ *   my-secret-badges {}          names/descriptions of the secret badges I've earned
  * Moderators (profiles.role mod/owner; checked here, logged to mod_log):
  *   mod-edit { id, op, bio?, badges? }   reset-handle, set-bio, clear-favorites, clear-showcase, clear-wishlist,
  *                                        remove-badges, hide, unhide
@@ -67,7 +68,7 @@ import { modEdit, roleOf, setRole } from './mod.ts';
 import { markSeen, sendFeedback, setAnnouncement, staffFeedback, staffFeedbackSet, staffHealth, staffLog, staffOverview, staffUsers } from './staff.ts';
 import { saveHub, uploadHubImage } from './hub.ts';
 import { rates } from './rates.ts';
-import { awardBadge, badgesFor, handleCheck, saveProfile } from './profileEdit.ts';
+import { awardBadge, badgesFor, handleCheck, mySecretBadges, saveProfile } from './profileEdit.ts';
 
 // ---------- router ----------
 
@@ -144,6 +145,8 @@ Deno.serve(async (req) => {
         return json(req, await awardBadge(db, await userIdFor(db, req), String(body.badge ?? '')));
       case 'my-badges':
         return json(req, await badgesFor(db, await userIdFor(db, req)));
+      case 'my-secret-badges':
+        return json(req, await mySecretBadges(db, await userIdFor(db, req)));
       case 'igdb': {
         const id = Number(body.id);
         if (!Number.isInteger(id) || id <= 0) throw new HttpError(400, 'bad id');
