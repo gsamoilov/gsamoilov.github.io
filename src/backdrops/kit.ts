@@ -32,6 +32,8 @@ export interface Effect {
   maxDpr?: number;
   /** also react to fingers (most effects are cursor-only on touch screens) */
   touch?: boolean;
+  /** the scene moves with the page scroll (so it keeps drawing while the page scrolls, even on phones) */
+  scrolls?: boolean;
   /** true while the effect is holding the pointer (dragging something): the page shouldn't scroll */
   capturing?(): boolean;
 }

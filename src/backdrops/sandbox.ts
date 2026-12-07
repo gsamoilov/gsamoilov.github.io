@@ -9,6 +9,8 @@
  * - click a block to dig it (a few hits for stone and ore); it drops a little block that floats to your cursor.
  *   Dug holes grow back after a while. Click the sky and a star falls to the ground for you to pick up.
  * - now and then a slime hops across; click it and it pops
+ * - the world goes deep: scroll the page and the view sinks with it, through dirt and caves (torch-lit, a chest
+ *   or two to open), stone caverns with richer ore, down to an underworld of ash, hellstone and lava
  * Calm on purpose: dim colours, slow movement, nothing flashes.
  */
 import { bit, clamp, drawGlow, rand, stepBits, type Bit, type Effect } from './kit';
@@ -21,14 +23,17 @@ const hash = (n: number) => {
 const B = 8; // art pixels per block
 
 // block kinds
-const AIR = 0, GRASS = 1, DIRT = 2, STONE = 3, COPPER = 4, GOLD = 5, GEM = 6;
-const HARD = [0, 2, 2, 3, 4, 4, 4];
-const NAME = ['', 'Dirt Block', 'Dirt Block', 'Stone Block', 'Copper Ore', 'Gold Ore', 'Amethyst'];
-const ITEM_KIND = [0, DIRT, DIRT, STONE, COPPER, GOLD, GEM];
+const AIR = 0, GRASS = 1, DIRT = 2, STONE = 3, COPPER = 4, GOLD = 5, GEM = 6, ASH = 7, HELL = 8;
+const HARD = [0, 2, 2, 3, 4, 4, 4, 2, 5];
+const NAME = ['', 'Dirt Block', 'Dirt Block', 'Stone Block', 'Copper Ore', 'Gold Ore', 'Amethyst', 'Ash Block', 'Hellstone'];
+const ITEM_KIND = [0, DIRT, DIRT, STONE, COPPER, GOLD, GEM, ASH, HELL];
+/** how far down the world goes, in screens below the first one */
+const DEPTH_SCREENS = 2.4;
 
 const DIRT_C = { base: '#8f6446', dark: '#6b4a33', light: '#a8795a' };
 const STONE_C = { base: '#7a7a80', dark: '#5c5c63', light: '#94949b' };
-const ORE: Record<number, [string, string]> = { [COPPER]: ['#c8763a', '#f0a565'], [GOLD]: ['#d9b23e', '#fff0a0'], [GEM]: ['#9a62d8', '#e2c0ff'] };
+const ASH_C = { base: '#5a4f55', dark: '#40373d', light: '#72656c' };
+const ORE: Record<number, [string, string]> = { [COPPER]: ['#c8763a', '#f0a565'], [GOLD]: ['#d9b23e', '#fff0a0'], [GEM]: ['#9a62d8', '#e2c0ff'], [HELL]: ['#c8361a', '#ffa040'] };
 
 const SLIME = [
   '.....XXXXXX.....',
@@ -49,7 +54,7 @@ function makeTile(kind: number, v: number): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = c.height = B;
   const g = c.getContext('2d')!;
-  const pal = kind === STONE || kind >= COPPER ? STONE_C : DIRT_C;
+  const pal = kind >= ASH ? ASH_C : kind === STONE || kind >= COPPER ? STONE_C : DIRT_C;
   for (let y = 0; y < B; y++)
     for (let x = 0; x < B; x++) {
       const n = hash(kind * 97 + v * 13.7 + x * 7.1 + y * 31.3);
@@ -82,14 +87,14 @@ function makeTile(kind: number, v: number): HTMLCanvasElement {
   return c;
 }
 
-function makeWall(stone: boolean, v: number): HTMLCanvasElement {
+function makeWall(kind: 'dirt' | 'stone' | 'ash', v: number): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = c.height = B;
   const g = c.getContext('2d')!;
   for (let y = 0; y < B; y++)
     for (let x = 0; x < B; x++) {
-      const n = hash(v * 17 + x * 5.3 + y * 11.9 + (stone ? 50 : 0));
-      g.fillStyle = stone ? (n < 0.3 ? '#1e2026' : '#26282f') : n < 0.3 ? '#2a1b11' : '#342216';
+      const n = hash(v * 17 + x * 5.3 + y * 11.9 + (kind === 'stone' ? 50 : kind === 'ash' ? 90 : 0));
+      g.fillStyle = kind === 'stone' ? (n < 0.3 ? '#1e2026' : '#26282f') : kind === 'ash' ? (n < 0.3 ? '#1c0b0a' : '#240f0d') : n < 0.3 ? '#2a1b11' : '#342216';
       g.fillRect(x, y, 1, 1);
     }
   return c;
@@ -110,11 +115,18 @@ function sprite(rows: string[], colors: Record<string, string>): HTMLCanvasEleme
 
 export default function sandbox(_colors: string[]): Effect {
   let w = 0, h = 0, P = 4, lw = 0, lh = 0;
+  let wh = 0; // the whole world's height in art px (lh plus the depths)
+  let camY = 0; // how far the view has sunk, in art px (follows the page scroll)
+  let scrollMax = 0, scrollCheck = 0;
+  let uw = 0; // first row of the underworld
+  let lava: boolean[][] = [];
+  let chests: { r: number; c: number; open: number }[] = [];
   let lo: HTMLCanvasElement | null = null;
   let sky: HTMLCanvasElement | null = null;
   let hills: HTMLCanvasElement[] = [];
   let ground: HTMLCanvasElement | null = null;
-  let dirty = true;
+  let dirtyFrom = 0, dirtyTo = -1; // rows of the ground canvas that need repainting
+  const markDirty = (r0: number, r1 = r0) => ((dirtyFrom = Math.min(dirtyFrom, r0)), (dirtyTo = Math.max(dirtyTo, r1)));
   let cols = 0, rows = 0;
   let grid: number[][] = [], orig: number[][] = [];
   let surf: number[] = [];
@@ -127,6 +139,7 @@ export default function sandbox(_colors: string[]): Effect {
   let flies: { x: number; y: number; vx: number; vy: number; ph: number }[] = [];
   let clouds: { x: number; y: number; img: HTMLCanvasElement; v: number }[] = [];
   let twinkles: { x: number; y: number; ph: number }[] = [];
+  // kind: a block kind, or -1 Gel, -2 Gold Coin
   let items: { x: number; y: number; vx: number; vy: number; kind: number; star: boolean; age: number; landed: boolean }[] = [];
   let falling: { x: number; y: number; vx: number; vy: number; trail: { x: number; y: number }[] }[] = [];
   let pops: { x: number; y: number; text: string; life: number }[] = [];
@@ -139,7 +152,9 @@ export default function sandbox(_colors: string[]): Effect {
 
   const tiles: Record<number, HTMLCanvasElement[]> = {};
   for (const k of [GRASS, DIRT, STONE, COPPER, GOLD, GEM]) tiles[k] = [0, 1, 2].map((v) => makeTile(k, v));
-  const walls = { dirt: [0, 1].map((v) => makeWall(false, v)), stone: [0, 1].map((v) => makeWall(true, v)) };
+  const walls = { dirt: [0, 1].map((v) => makeWall('dirt', v)), stone: [0, 1].map((v) => makeWall('stone', v)), ash: [0, 1].map((v) => makeWall('ash', v)) };
+  const wallFor = (r: number, c: number) => (orig[r][c] >= ASH ? walls.ash : orig[r][c] >= STONE ? walls.stone : walls.dirt)[(r + c) % 2];
+  for (const k of [ASH, HELL]) tiles[k] = [0, 1, 2].map((v) => makeTile(k, v));
   const slimeSprite = sprite(SLIME, { X: '#1d4f8f', o: '#3f8fe8', O: '#2f6fc0', h: '#cfe8ff', e: '#0a1a33' });
 
   const solid = (r: number, c: number) => (grid[r]?.[c] ?? AIR) !== AIR;
@@ -148,6 +163,22 @@ export default function sandbox(_colors: string[]): Effect {
     const c = clamp(Math.floor(x / B), 0, cols - 1);
     for (let r = 0; r < rows; r++) if (solid(r, c)) return r * B;
     return lh + 4;
+  };
+  /** the first floor (a block, or lava) at or below y, in art px */
+  const floorBelow = (x: number, y: number) => {
+    const c = clamp(Math.floor(x / B), 0, cols - 1);
+    for (let r = Math.max(0, Math.floor(y / B)); r < rows; r++) if (solid(r, c) || lava[r][c]) return r * B;
+    return wh + 4;
+  };
+  /** smooth 2D value noise, 0..1 */
+  let nseed = 0;
+  const noise2 = (x: number, y: number) => {
+    const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+    const sx = xf * xf * (3 - 2 * xf), sy = yf * yf * (3 - 2 * yf);
+    const v = (a: number, b: number) => hash(a * 57.31 + b * 131.7 + nseed);
+    const top = v(xi, yi) + (v(xi + 1, yi) - v(xi, yi)) * sx;
+    const bot = v(xi, yi + 1) + (v(xi + 1, yi + 1) - v(xi, yi + 1)) * sx;
+    return top + (bot - top) * sy;
   };
 
   // ---------- building the world ----------
@@ -255,7 +286,9 @@ export default function sandbox(_colors: string[]): Effect {
 
   function buildWorld() {
     cols = Math.ceil(lw / B) + 1;
-    rows = Math.ceil(lh / B) + 1;
+    rows = Math.ceil(wh / B) + 1;
+    uw = rows - 17;
+    nseed = rand(0, 100);
     const baseRow = Math.floor((lh * (w < 700 ? 0.8 : 0.78)) / B);
     const s1 = rand(0, 10), s2 = rand(0, 10);
     surf = Array.from({ length: cols }, (_, c) => baseRow + Math.round(Math.sin(c * 0.21 + s1) * 1.2 + Math.sin(c * 0.067 + s2) * 2.6 + Math.sin(c * 0.5 + s1 * 3) * 0.4));
@@ -264,6 +297,25 @@ export default function sandbox(_colors: string[]): Effect {
         const d = r - surf[c];
         if (d < 0) return AIR;
         if (d === 0) return GRASS;
+        const n0 = hash(r * 13.1 + c * 7.3 + s2);
+        // the underworld: ash, a band of hellstone, a big open cavern, and lava pooled at the bottom
+        const uwr = uw + Math.round(Math.sin(c * 0.13 + s1) * 1.6 + Math.sin(c * 0.37 + s2) * 0.8);
+        if (r >= uwr) {
+          if (r >= rows - 2) return ASH;
+          if (r >= uwr + 4 && (r >= rows - 8 || noise2(c * 0.09, r * 0.22) > 0.38)) return AIR;
+          return n0 > 0.86 ? HELL : ASH;
+        }
+        // big caverns in the stone layers, more of them the deeper it goes
+        const f = clamp((r - baseRow) / Math.max(1, uw - baseRow), 0, 1);
+        if (d > 16 && noise2(c * 0.11, r * 0.14) > 0.66 - f * 0.08) return AIR;
+        // a long winding tunnel halfway down
+        if (d > 16 && Math.abs(r - (baseRow + (uw - baseRow) * 0.5 + Math.sin(c * 0.08 + s2) * 5)) < 1.1 + noise2(c * 0.2, 3) * 1.4) return AIR;
+        // rarer, richer ore further down
+        if (d > 10) {
+          if (n0 > 0.955 - f * 0.02) return GEM;
+          if (n0 > 0.915 - f * 0.03) return GOLD;
+          if (n0 > 0.86 - f * 0.02) return COPPER;
+        }
         const dirtDepth = 4 + Math.round(hash(c * 1.9 + s1) * 3);
         const n = hash(r * 13.1 + c * 7.3 + s2);
         // winding caves a little way down (open, with the wall behind showing)
@@ -276,6 +328,8 @@ export default function sandbox(_colors: string[]): Effect {
         return n < 0.07 ? DIRT : STONE;
       }),
     );
+    // lava fills the bottom of the underworld cavern
+    lava = grid.map((row, r) => row.map((k) => k === AIR && r >= rows - 6 && r < rows - 2));
     orig = grid.map((row) => row.slice());
     dmg.clear();
     mined = [];
@@ -297,6 +351,24 @@ export default function sandbox(_colors: string[]): Effect {
       const c = 1 + Math.floor(rand(0, cols - 2));
       if (!treeCols.has(c) && trees.every((t) => Math.abs(t.c - c) > 2) && torches.every((o) => Math.abs(o.x / B - c) > 10)) torches.push({ x: c * B + 4, y: surf[c] * B });
     }
+    // down in the caves: torches on cavern floors, and a few chests
+    chests = [];
+    const floors: { r: number; c: number }[] = [];
+    for (let r = baseRow + 14; r < uw; r++)
+      for (let c = 2; c < cols - 2; c++) if (!solid(r, c) && !solid(r - 1, c) && solid(r + 1, c) && solid(r + 1, c - 1) && solid(r + 1, c + 1)) floors.push({ r, c });
+    const bands = Math.max(1, Math.round((uw - baseRow) / 18));
+    for (let b = 0; b < bands; b++) {
+      const lo = baseRow + 14 + ((uw - baseRow - 14) * b) / bands, hi = baseRow + 14 + ((uw - baseRow - 14) * (b + 1)) / bands;
+      const here = floors.filter((f) => f.r >= lo && f.r < hi);
+      if (!here.length) continue;
+      const t = here[Math.floor(rand(0, here.length))];
+      torches.push({ x: t.c * B + 4, y: (t.r + 1) * B });
+      const ch = here.filter((f) => Math.abs(f.c - t.c) > 4 && b % 2 === 0);
+      if (ch.length) {
+        const k = ch[Math.floor(rand(0, ch.length))];
+        chests.push({ r: k.r, c: k.c, open: -1 });
+      }
+    }
     // grass tufts and the odd flower
     tufts = [];
     for (let x = 0; x < lw; x += 2) {
@@ -304,22 +376,40 @@ export default function sandbox(_colors: string[]): Effect {
       const flower = hash(x * 2.3) > 0.94 ? (hash(x) > 0.5 ? '#e86a8a' : '#f2d36a') : null;
       tufts.push({ x, h: flower ? 5 : 2 + Math.floor(hash(x * 1.1) * 4), c: hash(x * 3.7) > 0.5 ? '#2fcc3e' : '#28b03a', flower, bend: 0 });
     }
-    dirty = true;
+    markDirty(0, rows - 1);
   }
 
-  function paintGround() {
-    if (!ground) {
-      ground = document.createElement('canvas');
+  /** repaint rows r0..r1 of the ground (all of it when the world is built; a few rows after a dig) */
+  function paintGround(r0: number, r1: number) {
+    if (!ground || ground.width !== lw || ground.height !== rows * B) {
+      ground = ground ?? document.createElement('canvas');
+      ground.width = lw;
+      ground.height = rows * B;
     }
-    ground.width = lw;
-    ground.height = lh;
+    r0 = clamp(r0, 0, rows - 1);
+    r1 = clamp(r1, 0, rows - 1);
     const g = ground.getContext('2d')!;
-    for (let r = 0; r < rows; r++)
+    g.save();
+    g.beginPath();
+    g.rect(0, r0 * B, lw, (r1 - r0 + 1) * B);
+    g.clip();
+    g.clearRect(0, r0 * B, lw, (r1 - r0 + 1) * B);
+    for (let r = r0; r <= r1; r++)
       for (let c = 0; c < cols; c++) {
         const k = grid[r][c], x = c * B, y = r * B;
         const depth = r - surf[c];
+        if (lava[r][c]) {
+          // lava: bright on top, deep orange below
+          const top = !lava[r - 1]?.[c];
+          g.fillStyle = '#f0561c';
+          g.fillRect(x, y, B, B);
+          g.fillStyle = '#c83a14';
+          for (let i = 0; i < 4; i++) g.fillRect(x + Math.floor(hash(r * 5 + c * 9 + i) * 7), y + 2 + Math.floor(hash(r * 3 + c * 11 + i) * 5), 2, 1);
+          if (top) (g.fillStyle = '#ffb347'), g.fillRect(x, y, B, 2), (g.fillStyle = '#ffe08a'), g.fillRect(x + ((c * 3) % 5), y, 2, 1);
+          continue;
+        }
         if (k === AIR) {
-          if (depth > 0) g.drawImage(orig[r][c] >= STONE ? walls.stone[(r + c) % 2] : walls.dirt[(r + c) % 2], x, y);
+          if (depth > 0) g.drawImage(wallFor(r, c), x, y);
         } else {
           g.drawImage(tiles[k][Math.floor(hash(r * 31 + c * 17) * 3)], x, y);
           const up = solid(r - 1, c), left = solid(r, c - 1), right = solid(r, c + 1), down = solid(r + 1, c) || r + 1 >= rows;
@@ -336,7 +426,7 @@ export default function sandbox(_colors: string[]): Effect {
           if (!up && k !== GRASS) g.fillRect(x, y, B, 1);
           // rounded corners where two sides are open (cut back to what's behind)
           const behind = (cx: number, cy: number) => {
-            if (depth > 0) g.drawImage(orig[r][c] >= STONE ? walls.stone[(r + c) % 2] : walls.dirt[(r + c) % 2], cx - x, cy - y, 2, 2, cx, cy, 2, 2);
+            if (depth > 0) g.drawImage(wallFor(r, c), cx - x, cy - y, 2, 2, cx, cy, 2, 2);
             else g.clearRect(cx, cy, 2, 2);
           };
           if (!up && !left) behind(x, y), g.clearRect(x + 2, y, 1, 1), g.clearRect(x, y + 2, 1, 1);
@@ -344,10 +434,13 @@ export default function sandbox(_colors: string[]): Effect {
           if (!down && !left && r + 1 < rows) behind(x, y + B - 2);
           if (!down && !right && r + 1 < rows) behind(x + B - 2, y + B - 2);
         }
-        // it gets darker the deeper you go
+        // it gets darker the deeper you go (torches and your cursor light the caves); the underworld glows red
         if (depth > 0) {
-          g.fillStyle = `rgba(6,8,16,${Math.min(0.85, 0.04 + depth * 0.075)})`;
+          const hot = clamp((r - (uw - 10)) / 12, 0, 1);
+          const dark = Math.min(0.36, 0.04 + depth * 0.045) * (1 - hot) + 0.12 * hot;
+          g.fillStyle = `rgba(6,8,16,${dark})`;
           g.fillRect(x, y, B, B);
+          if (hot > 0) (g.fillStyle = `rgba(150,40,10,${0.22 * hot})`), g.fillRect(x, y, B, B);
         }
       }
     // trees: a tall trunk with bark lines and flared roots, a few branches with leaf tufts, a big lobed crown
@@ -395,9 +488,15 @@ export default function sandbox(_colors: string[]): Effect {
       g.fillRect(o.x, o.y - 7, 1, 7);
     }
     // dusk over everything on the ground
-    g.fillStyle = 'rgba(14,22,48,.38)';
-    g.fillRect(0, 0, lw, lh);
-    dirty = false;
+    // (lighter underground, where the cave lighting does the work)
+    const deepRow = Math.max(...surf) + 6;
+    if (r0 < deepRow) (g.fillStyle = 'rgba(14,22,48,.38)'), g.fillRect(0, r0 * B, lw, (Math.min(r1, deepRow - 1) - r0 + 1) * B);
+    // (and none over the lava: it should glow)
+    const lavaRow = rows - 7, d0 = Math.max(r0, deepRow), d1 = Math.min(r1, lavaRow - 1);
+    if (d1 >= d0) (g.fillStyle = 'rgba(14,22,48,.2)'), g.fillRect(0, d0 * B, lw, (d1 - d0 + 1) * B);
+    g.restore();
+    dirtyFrom = rows;
+    dirtyTo = -1;
   }
 
   // ---------- digging ----------
@@ -423,21 +522,22 @@ export default function sandbox(_colors: string[]): Effect {
     if (d.hits < HARD[k]) return;
     dmg.delete(key);
     grid[r][c] = AIR;
-    dirty = true;
+    markDirty(r - 1, r + 1);
     mined.push({ r, c, at: t });
     chips(c * B + 4, r * B + 4, k, 10);
     items.push({ x: c * B + 2, y: r * B + 2, vx: rand(-0.4, 0.4), vy: -1.4, kind: ITEM_KIND[k], star: false, age: 0, landed: false });
   }
 
   function collect(it: (typeof items)[number]) {
-    const name = it.star ? 'Fallen Star' : it.kind < 0 ? 'Gel' : NAME[it.kind];
+    const name = it.star ? 'Fallen Star' : it.kind === -2 ? 'Gold Coin' : it.kind < 0 ? 'Gel' : NAME[it.kind];
     tally[name] = (tally[name] ?? 0) + 1;
-    pops.push({ x: it.x * P, y: it.y * P - 10, text: tally[name] > 1 ? `${name} (${tally[name]})` : name, life: 1 });
+    pops.push({ x: it.x * P, y: (it.y - 5) * P, text: tally[name] > 1 ? `${name} (${tally[name]})` : name, life: 1 });
     for (let i = 0; i < 5; i++) bits.push(bit({ x: it.x + 2, y: it.y + 2, vx: rand(-0.5, 0.5), vy: rand(-0.8, -0.1), decay: 0.05, r: 1, c: it.star ? '#fff0a0' : '#ffffff' }));
   }
 
   return {
     maxDpr: 1,
+    scrolls: true,
     resize(nw, nh) {
       w = nw;
       h = nh;
@@ -445,6 +545,7 @@ export default function sandbox(_colors: string[]): Effect {
       P = w > 2200 ? 3 : 2;
       lw = Math.ceil(w / P);
       lh = Math.ceil(h / P);
+      wh = lh + Math.round(lh * DEPTH_SCREENS);
       lo = document.createElement('canvas');
       lo.width = lw;
       lo.height = lh;
@@ -464,7 +565,16 @@ export default function sandbox(_colors: string[]): Effect {
     },
     click(x, y, f) {
       if (!lo) return;
-      const ax = x / P, ay = y / P;
+      const ax = x / P, ay = y / P + camY;
+      // a chest? it opens and spills coins
+      for (const ch of chests) {
+        if (ch.open >= 0 || ax < ch.c * B - 1 || ax > ch.c * B + 9 || ay < (ch.r + 1) * B - 9 || ay > (ch.r + 1) * B) continue;
+        ch.open = f.t;
+        const n = 3 + Math.floor(rand(0, 3));
+        for (let i = 0; i < n; i++) items.push({ x: ch.c * B + 2, y: ch.r * B, vx: rand(-0.9, 0.9), vy: rand(-2.6, -1.6), kind: -2, star: false, age: 0, landed: false });
+        for (let i = 0; i < 8; i++) bits.push(bit({ x: ch.c * B + 4, y: ch.r * B + 4, vx: rand(-0.8, 0.8), vy: rand(-1.6, -0.4), decay: 0.04, r: 1, c: '#fff0a0' }));
+        return;
+      }
       // the slime?
       if (slime && Math.abs(ax - slime.x) < 11 && ay > slime.y - 15 && ay < slime.y + 3) {
         for (let i = 0; i < 22; i++) bits.push(bit({ x: slime.x, y: slime.y - 6, vx: rand(-2, 2), vy: rand(-3, -0.6), decay: rand(0.02, 0.035), r: 1, c: Math.random() < 0.3 ? '#cfe8ff' : '#3f8fe8' }));
@@ -490,10 +600,20 @@ export default function sandbox(_colors: string[]): Effect {
     },
     frame({ ctx, t, dt, mouse: m }) {
       if (!lo || !sky) return;
-      if (dirty) paintGround();
+      if (dirtyTo >= dirtyFrom) paintGround(dirtyFrom, dirtyTo);
+      // the view sinks with the page: about one to one, a little faster or slower so the bottom of the page
+      // is the bottom of the world (within limits: a short page only goes a little way down)
+      if (--scrollCheck <= 0) {
+        scrollMax = Math.max(1, document.documentElement.scrollHeight - innerHeight);
+        scrollCheck = 30;
+      }
+      const deepest = (wh - lh) * P;
+      camY = Math.round((Math.max(0, scrollY) * clamp(deepest / scrollMax, 0.5, 1.6)) / P);
+      camY = clamp(camY, 0, wh - lh);
       const g = lo.getContext('2d')!;
       g.imageSmoothingEnabled = false;
-      const mx = m.active ? m.x / P : -999, my = m.active ? m.y / P : -999;
+      const mx = m.active ? m.x / P : -999, my = m.active ? m.y / P + camY : -999;
+      const top = camY, bottom = camY + lh; // what's on screen, in world art px
 
       g.drawImage(sky, 0, 0);
       for (const s of twinkles) {
@@ -512,9 +632,12 @@ export default function sandbox(_colors: string[]): Effect {
       }
       // hills, shifting a touch with the cursor
       par += ((m.active ? m.nx : 0) - par) * (1 - Math.exp(-dt * 2));
-      hills.forEach((layer, i) => g.drawImage(layer, Math.round(-24 - par * (6 + i * 8)), 0));
+      hills.forEach((layer, i) => g.drawImage(layer, Math.round(-24 - par * (6 + i * 8)), Math.round(-camY * (0.8 + i * 0.07))));
 
-      g.drawImage(ground!, 0, 0);
+      g.drawImage(ground!, 0, camY, lw, lh, 0, 0, lw, lh);
+      // everything below lives in the world, so it moves with the view
+      g.save();
+      g.translate(0, -camY);
       // a block that was just hit wobbles; cracks show how close it is to breaking
       for (const [key, d] of dmg) {
         if (t - d.at > 5) {
@@ -537,7 +660,7 @@ export default function sandbox(_colors: string[]): Effect {
       mined = mined.filter((o) => {
         if (t - o.at < 50 || items.some((i) => Math.floor(i.x / B) === o.c && Math.floor(i.y / B) === o.r)) return true;
         grid[o.r][o.c] = orig[o.r][o.c];
-        dirty = true;
+        markDirty(o.r - 1, o.r + 1);
         for (let i = 0; i < 4; i++) bits.push(bit({ x: o.c * B + rand(0, B), y: o.r * B + rand(0, B), vx: 0, vy: -0.2, decay: 0.03, r: 1, c: '#c8f0a0' }));
         return false;
       });
@@ -545,7 +668,7 @@ export default function sandbox(_colors: string[]): Effect {
       // grass tufts bend away from the cursor
       for (const tf of tufts) {
         const gy = groundY(tf.x);
-        if (gy >= lh || grid[Math.floor(gy / B)]?.[Math.floor(tf.x / B)] !== GRASS) continue;
+        if (gy < top || gy - 8 > bottom || gy >= wh || grid[Math.floor(gy / B)]?.[Math.floor(tf.x / B)] !== GRASS) continue;
         const dx = tf.x - mx, dy = gy - my;
         const near = Math.abs(dx) < 16 && dy > -8 && dy < 26 ? (dx >= 0 ? 1 : -1) * (1 - Math.abs(dx) / 16) * 2.2 : 0;
         tf.bend += (near + Math.sin(t * 0.9 + tf.x * 0.15) * 0.35 - tf.bend) * (1 - Math.exp(-dt * 8));
@@ -556,12 +679,43 @@ export default function sandbox(_colors: string[]): Effect {
       }
       // torch flames
       for (const o of torches) {
+        if (o.y < top || o.y - 12 > bottom) continue;
         const fl = Math.sin(t * 11 + o.x) + Math.sin(t * 7.3) > 0.4;
         g.fillStyle = '#ffb347';
         g.fillRect(o.x, o.y - 9, 1, 2);
         g.fillRect(o.x - (fl ? 1 : 0), o.y - 9, 1, 1);
         g.fillStyle = fl ? '#fff2b0' : '#ffd27a';
         g.fillRect(o.x, o.y - 11 + (fl ? 0 : 1), 1, 2);
+      }
+
+      // chests: wooden with a gold band; open ones show their lid up, and close again after a while
+      for (const ch of chests) {
+        const x = ch.c * B, y = (ch.r + 1) * B;
+        if (y < top || y - 10 > bottom) continue;
+        if (ch.open >= 0 && t - ch.open > 45) ch.open = -1;
+        const open = ch.open >= 0;
+        g.fillStyle = '#5a3416';
+        g.fillRect(x, y - 5, 8, 5);
+        g.fillStyle = '#7a4a22';
+        g.fillRect(x + 1, y - 4, 6, 3);
+        g.fillStyle = '#d9b23e';
+        g.fillRect(x, y - 5, 8, 1);
+        g.fillRect(x + 3, y - 4, 2, 2);
+        g.fillStyle = '#5a3416';
+        if (open) g.fillRect(x, y - 9, 8, 2), (g.fillStyle = '#d9b23e'), g.fillRect(x, y - 7, 8, 1), (g.fillStyle = '#1a0c04'), g.fillRect(x + 1, y - 6, 6, 1);
+        else g.fillRect(x, y - 7, 8, 2), (g.fillStyle = '#7a4a22'), g.fillRect(x + 1, y - 7, 6, 1);
+      }
+      // lava bubbles
+      if (bottom > (rows - 7) * B) {
+        for (let c = 0; c < cols; c++) {
+          const r = rows - 6;
+          if (!lava[r]?.[c] || lava[r - 1]?.[c]) continue;
+          const ph = (t * 0.6 + hash(c * 7.7) * 9) % 3;
+          if (ph < 0.5) {
+            g.fillStyle = ph < 0.35 ? '#ffd27a' : '#ff9a3a';
+            g.fillRect(c * B + 2 + Math.floor(hash(c) * 4), r * B - Math.floor(ph * 4), ph < 0.35 ? 2 : 1, ph < 0.35 ? 2 : 1);
+          }
+        }
       }
 
       // the slime: waits, squishes, hops across
@@ -637,13 +791,19 @@ export default function sandbox(_colors: string[]): Effect {
         }
         it.x += it.vx;
         it.y += it.vy;
-        const gy = groundY(it.x + 2) - 5;
+        const fc = clamp(Math.floor((it.x + 2) / B), 0, cols - 1), fr = Math.floor((it.y + 3) / B);
+        if (lava[fr]?.[fc]) {
+          // dropped in the lava: burns up
+          for (let i = 0; i < 6; i++) bits.push(bit({ x: it.x + 2, y: it.y + 2, vx: rand(-0.4, 0.4), vy: rand(-1, -0.3), decay: 0.04, r: 1, c: i % 2 ? '#ffb347' : '#5a5a5a' }));
+          return false;
+        }
+        const gy = floorBelow(it.x + 2, it.y + 3) - 5;
         if (!it.landed && it.y >= gy && it.vy >= 0) {
           it.y = gy;
           if (it.vy > 0.6) it.vy *= -0.35;
           else (it.vy = 0), (it.vx = 0), (it.landed = true);
         }
-        if (it.landed) it.y = groundY(it.x + 2) - 5;
+        if (it.landed) it.y = floorBelow(it.x + 2, it.y + 3) - 5;
         // no cursor (a tap, or it wandered off): picked up by itself after a while
         if (it.age > (m.active ? 25 : 2.5)) return collect(it), false;
         const bob = it.landed ? Math.round(Math.sin(t * 2.2 + it.x) * 0.6) : 0;
@@ -656,6 +816,13 @@ export default function sandbox(_colors: string[]): Effect {
           g.fillRect(sx + 1, sy + 3, 3, 1);
           g.fillRect(sx + 1, sy + 4, 1, 1);
           g.fillRect(sx + 3, sy + 4, 1, 1);
+        } else if (it.kind === -2) {
+          // a gold coin, catching the light as it spins
+          const cx = Math.round(it.x) + 1, cy = Math.round(it.y) + 1 + bob, wide = Math.sin(t * 6 + it.x) > -0.3;
+          g.fillStyle = '#b8861e';
+          g.fillRect(cx + (wide ? 0 : 1), cy, wide ? 3 : 1, 4);
+          g.fillStyle = '#ffe07a';
+          g.fillRect(cx + 1, cy + 1, 1, 1);
         } else if (it.kind < 0) {
           // a blob of blue gel
           const gx = Math.round(it.x), gy = Math.round(it.y) + bob;
@@ -696,11 +863,22 @@ export default function sandbox(_colors: string[]): Effect {
         fl.y = clamp(fl.y, lh * 0.3, groundY(fl.x) - 3);
       }
 
+      g.restore();
+
       // scale the art up with hard edges, then the soft lights on top at full resolution
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(lo, 0, 0, lw * P, lh * P);
-      drawGlow(ctx, lw * 0.8 * P, lh * 0.17 * P, 16 * P * 0.55, '#d8e4ff', 0.12);
-      for (const o of torches) drawGlow(ctx, (o.x + 0.5) * P, (o.y - 10) * P, 8 * P * (1 + Math.sin(t * 9 + o.x) * 0.05), '#ffb347', 0.22);
+      ctx.save();
+      ctx.translate(0, -camY * P);
+      drawGlow(ctx, lw * 0.8 * P, lh * 0.17 * P + camY * P, 16 * P * 0.55, '#d8e4ff', 0.12);
+      for (const o of torches) if (o.y > top - 20 && o.y - 30 < bottom) drawGlow(ctx, (o.x + 0.5) * P, (o.y - 10) * P, (o.y > (surf[0] + 6) * B ? 18 : 8) * P * (1 + Math.sin(t * 9 + o.x) * 0.05), '#ffb347', o.y > (surf[0] + 6) * B ? 0.3 : 0.22);
+      // underground, the cursor carries a little light of its own
+      if (m.active) {
+        const mc = clamp(Math.floor(mx / B), 0, cols - 1);
+        if (my > (surf[mc] + 3) * B) drawGlow(ctx, m.x, my * P, 30 * P, '#ffcf8a', 0.14);
+      }
+      // the lava lights up the underworld
+      if (bottom > (rows - 12) * B) for (let x = 0; x < lw; x += 60) drawGlow(ctx, (x + 30) * P, (rows - 6) * B * P, 50 * P, '#ff6a2a', 0.2);
       for (const fl of flies) {
         const blink = Math.max(0, Math.sin(t * 1.3 + fl.ph * 4));
         if (blink < 0.1) continue;
@@ -712,13 +890,14 @@ export default function sandbox(_colors: string[]): Effect {
       for (const it of items) if (it.star) drawGlow(ctx, (it.x + 1.5) * P, (it.y + 1.5) * P, 2 * P, '#fff0a0', 0.25 + Math.sin(t * 4) * 0.08);
       for (const s of falling) drawGlow(ctx, s.x * P, s.y * P, 2.2 * P, '#fff0a0', 0.35);
       ctx.globalAlpha = 1;
+      ctx.restore();
       // "+1 Dirt" pop-ups
       ctx.font = `700 ${Math.round(clamp(P * 3, 11, 14))}px ui-monospace, Menlo, monospace`;
       ctx.textAlign = 'center';
       pops = pops.filter((p) => (p.life -= dt / 1.4) > 0);
       for (const p of pops) {
         ctx.globalAlpha = clamp(p.life * 2, 0, 1);
-        const y = p.y - (1 - p.life) * 22;
+        const y = p.y - camY * P - (1 - p.life) * 22;
         ctx.fillStyle = 'rgba(8,10,20,.8)';
         ctx.fillText(p.text, p.x + 1, y + 1);
         ctx.fillStyle = '#f4f0d8';

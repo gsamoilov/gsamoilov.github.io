@@ -118,6 +118,7 @@ export function startBackdrop(canvas: HTMLCanvasElement, kind: BackdropKind, col
   let painted = 0;
   if (import.meta.env.DEV) (window as any).__backdrop = { get t() { return simT; }, get painted() { return painted; } };
 
+  let onStillScroll: (() => void) | null = null;
   let raf = 0;
   const loop = () => {
     raf = requestAnimationFrame(loop);
@@ -125,7 +126,7 @@ export function startBackdrop(canvas: HTMLCanvasElement, kind: BackdropKind, col
     const elapsed = Math.min(0.1, (now - last) / 1000);
     last = now;
     if (document.hidden || !effect) return;
-    if (touch && now < scrollingUntil) return; // paused while scrolling; the pause isn't counted
+    if (touch && now < scrollingUntil && !effect.scrolls) return; // paused while scrolling; the pause isn't counted
     // how many 1/60 s steps are due (a little slack, so a 60 Hz screen's jitter never drops or doubles a step)
     acc += elapsed;
     let n = Math.floor(acc / STEP + 0.3);
@@ -153,6 +154,19 @@ export function startBackdrop(canvas: HTMLCanvasElement, kind: BackdropKind, col
     if (reduced) {
       // a single, still frame
       for (let i = 0; i < 60; i++) effect.frame({ ...frameInfo(), t: i / 60 });
+      // still, but a scene that follows the scroll is redrawn when the page moves
+      if (effect.scrolls) {
+        let queued = 0;
+        onStillScroll = () => {
+          if (queued) return;
+          queued = requestAnimationFrame(() => {
+            queued = 0;
+            ctx.clearRect(0, 0, w, h);
+            effect?.frame({ ...frameInfo(), t: 1 });
+          });
+        };
+        addEventListener('scroll', onStillScroll, { passive: true });
+      }
     } else loop();
   });
 
@@ -171,6 +185,7 @@ export function startBackdrop(canvas: HTMLCanvasElement, kind: BackdropKind, col
     cancelAnimationFrame(raf);
     removeEventListener('resize', resize);
     removeEventListener('scroll', onScroll);
+    if (onStillScroll) removeEventListener('scroll', onStillScroll);
     removeEventListener('pointermove', onMove);
     removeEventListener('pointerdown', onDown);
     removeEventListener('touchmove', onTouchMove);
