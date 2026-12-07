@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Stack | Greg</title>
+<link rel="icon" type="image/png" href="/legacy/images/favicon.png?v=2">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="arcade.css">
+</head>
+<body>
+<div class="glow"><i></i><i></i></div>
+<canvas id="c"></canvas>
+<div class="bar">
+  <a class="back" href="/legacy/#arcade">← back</a>
+  <div class="stats"><span class="stat">height <b id="sc">0</b></span><span class="stat">best <b id="bs">–</b></span></div>
+</div>
+<div class="overlay" id="ov"><div class="panel">
+  <h1 id="ovT">Stack</h1>
+  <p id="ovP">Tap to drop the sliding block. Whatever hangs over the edge falls off. Land it perfectly to grow it back.</p>
+  <div class="big" id="ovS" hidden></div>
+  <button class="btn" id="go">Play</button>
+  <p class="keys">tap · click · space</p>
+</div></div>
+<script src="arcade.js"></script>
+<script>
+(function(){
+  var W=0,H=0,ctx=Arcade.canvas(document.getElementById('c'),function(w,h){W=w;H=h});
+  var BH=28, blocks=[], mover=null, falling=[], cam=0, camT=0, score=0, combo=0, playing=false, t0=0;
+  var sc=document.getElementById('sc'), bs=document.getElementById('bs'), ov=document.getElementById('ov');
+  function showBest(){var b=Arcade.best('stack').best; bs.textContent=b===null?'–':b}
+  showBest();
+  function baseW(){return Math.min(W*0.62,300)}
+  function color(i,a){return 'hsla('+((28+i*7)%360)+',95%,'+(50+Math.sin(i*.35)*8)+'%,'+(a||1)+')'}
+  function start(){
+    blocks=[{x:W/2-baseW()/2,w:baseW(),y:0}]; falling=[]; score=0; combo=0; cam=camT=0; sc.textContent=0;
+    next(); playing=true; ov.classList.add('hide'); if(document.activeElement&&document.activeElement.blur) document.activeElement.blur();
+  }
+  function next(){
+    var top=blocks[blocks.length-1], n=blocks.length, dir=n%2?1:-1;
+    var speed=Math.min(2.2+n*0.09,7.5)*(W/400+0.4);
+    mover={w:top.w,y:n,x:dir>0?Math.max(-top.w*0.3,top.x-top.w-50):Math.min(W-top.w*0.7,top.x+top.w+50),dir:dir,v:speed};
+  }
+  function drop(){
+    if(!playing) return;
+    var top=blocks[blocks.length-1], m=mover;
+    var l=Math.max(m.x,top.x), r=Math.min(m.x+m.w,top.x+top.w), w=r-l;
+    if(w<=0){ falling.push({x:m.x,w:m.w,y:m.y,vy:0,vx:m.dir*2,rot:0,i:m.y}); mover=null; return over() }
+    if(Math.abs(m.x-top.x)<5){ // perfect
+      combo++; l=top.x; w=top.w;
+      if(combo>=3){ var grow=Math.min(12,baseW()-w); if(grow>0){l-=grow/2;w+=grow} }
+      Arcade.beep(440+combo*60,120,'triangle',.06);
+      Arcade.pop(combo>1?'perfect ×'+combo:'perfect',W/2,screenY(m.y)-30);
+    } else {
+      combo=0; Arcade.beep(220+blocks.length*6,60,'square',.03);
+      if(m.x<top.x) falling.push({x:m.x,w:top.x-m.x,y:m.y,vy:0,vx:-1.5,rot:0,i:m.y});
+      if(m.x+m.w>top.x+top.w) falling.push({x:top.x+top.w,w:m.x+m.w-(top.x+top.w),y:m.y,vy:0,vx:1.5,rot:0,i:m.y});
+    }
+    blocks.push({x:l,w:w,y:m.y}); score++; sc.textContent=score;
+    camT=Math.max(0,(blocks.length-Math.floor(H*0.45/BH))*BH);
+    next();
+  }
+  function over(){
+    playing=false; Arcade.beep(110,400,'sawtooth',.05);
+    var r=Arcade.best('stack',score); showBest();
+    setTimeout(function(){
+      document.getElementById('ovT').textContent=r.isNew&&score>0?'New best!':'Toppled';
+      document.getElementById('ovP').textContent=score<5?'The tower was short-lived.':score<20?'Respectable tower.':score<40?'That is a real tower.':'Architects fear you.';
+      var s=document.getElementById('ovS'); s.hidden=false; s.textContent=score+(score===1?' block':' blocks');
+      document.getElementById('go').textContent='Again';
+      ov.classList.remove('hide');
+    },700);
+  }
+  function screenY(row){return H-80-(row+1)*BH+cam}
+  function rect(x,row,w,i,a){
+    var y=screenY(row);
+    ctx.fillStyle=color(i,a); ctx.fillRect(x,y,w,BH-2);
+    ctx.fillStyle='rgba(255,255,255,'+(0.18*(a||1))+')'; ctx.fillRect(x,y,w,3);
+  }
+  function frame(t){
+    var dt=Math.min(32,t-(t0||t))/16.67; t0=t;
+    cam+=(camT-cam)*0.12;
+    ctx.clearRect(0,0,W,H);
+    // ground glow
+    var g=ctx.createLinearGradient(0,H-90+cam,0,H); g.addColorStop(0,'rgba(255,90,0,.18)'); g.addColorStop(1,'rgba(255,90,0,0)');
+    ctx.fillStyle=g; ctx.fillRect(0,H-90+cam,W,H);
+    for(var i=0;i<blocks.length;i++){ var b=blocks[i]; if(screenY(b.y)<H+BH) rect(b.x,b.y,b.w,i) }
+    if(mover&&playing){
+      mover.x+=mover.v*mover.dir*dt;
+      if(mover.x+mover.w>W+mover.w*0.3&&mover.dir>0) mover.dir=-1;
+      if(mover.x<-mover.w*0.3&&mover.dir<0) mover.dir=1;
+      ctx.shadowColor=color(mover.y); ctx.shadowBlur=18; rect(mover.x,mover.y,mover.w,mover.y); ctx.shadowBlur=0;
+    }
+    for(i=falling.length-1;i>=0;i--){
+      var f=falling[i]; f.vy+=0.5*dt; f.x+=f.vx*dt; f.rot+=f.vx*0.01*dt;
+      var y=screenY(f.y)+(f.dy=(f.dy||0)+f.vy*dt);
+      ctx.save(); ctx.translate(f.x+f.w/2,y+BH/2); ctx.rotate(f.rot); ctx.fillStyle=color(f.i,.85); ctx.fillRect(-f.w/2,-BH/2,f.w,BH-2); ctx.restore();
+      if(y>H+100) falling.splice(i,1);
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  document.getElementById('go').addEventListener('click',function(e){e.stopPropagation();start()});
+  addEventListener('pointerdown',function(e){ if(e.target.closest('a,button,.overlay'))return; drop() });
+  addEventListener('keydown',function(e){ if(e.code==='Space'||e.code==='Enter'){ e.preventDefault(); playing?drop():start() } });
+})();
+</script>
+</body>
+</html>

@@ -231,6 +231,16 @@ Per-theme touch icons regenerated for all 14 themes (public/images/touch, public
   the old data stays on screen until the new data arrives, and stays if the refresh fails. Unexpired cache
   entries come straight back, so only live data actually refetches.
 
+## /legacy (secret page, Dec 7)
+samoilov.org/legacy: the old site ("Greg's Playground", Nov 17–26), recovered from git history (last commit before
+Phase 1: f9a0fb4, still on branch claude/dreamy-mayer-9erhqw). Plain static files in public/legacy/, outside the
+Preact app; not linked from the main site, noindex on every page. Paths were rewritten from /images, /pages to
+/legacy/...; unused old backgrounds were left out. Experiments: bouncing logo, cursor lab, themes (konami → neon on
+the home page), VS arena, lava lamp, zen sand, ball pit, bad design, Word Chase, Gradient Labs socials.
+New Arcade section (public/legacy/pages/arcade/, shared arcade.css/arcade.js, best scores in localStorage
+'legacy-arcade:*'): Stack, Ember storm (dodge; touch moves relative to your finger), Quickdraw (5-round reaction
+duel), Yam memory (8 pairs, the frutigeryam picture is one card).
+
 ## Local dev notes
 - Deno isn't preinstalled in fresh cloud sessions: `curl -fsSL https://deno.land/install.sh | sh -s -- -y`, then
   `~/.deno/bin/deno test --allow-env --allow-read --config tests/deno/deno.json tests/deno/`.

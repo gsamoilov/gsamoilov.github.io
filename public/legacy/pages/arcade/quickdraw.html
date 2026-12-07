@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Quickdraw | Greg</title>
+<link rel="icon" type="image/png" href="/legacy/images/favicon.png?v=2">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="arcade.css">
+<style>
+#arena{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:20px;text-align:center;transition:background .08s}
+#arena.draw{background:radial-gradient(circle at 50% 50%,rgba(255,183,3,.45),rgba(255,61,31,.25) 60%,transparent)}
+#arena.foul{background:rgba(120,0,0,.35)}
+.duel{display:flex;align-items:flex-end;justify-content:center;gap:clamp(40px,20vw,200px);font-size:clamp(3.5rem,16vw,7rem);line-height:1}
+.duel span{display:inline-block;transition:transform .25s}
+.duel .you{transform:scaleX(-1)}
+.duel .down{transform:rotate(90deg) translateY(20px);opacity:.5}
+.duel .you.down{transform:scaleX(-1) rotate(90deg) translateY(20px)}
+#msg{font-size:clamp(2rem,9vw,4.5rem);font-weight:700;letter-spacing:-.04em;min-height:1.2em}
+#sub{color:var(--muted);min-height:1.5em;font-size:1.1rem}
+.rounds{display:flex;gap:8px}
+.rounds i{width:14px;height:14px;border-radius:50%;border:1px solid var(--g-bd);background:var(--g-bg)}
+.rounds i.w{background:var(--yellow);box-shadow:0 0 10px var(--yellow)}
+.rounds i.l{background:#5a1a10}
+</style>
+</head>
+<body>
+<div class="glow"><i></i><i></i></div>
+<div id="arena">
+  <div class="duel"><span class="them" id="them">🤠</span><span class="you" id="you">🤠</span></div>
+  <div id="msg">&nbsp;</div>
+  <div id="sub">&nbsp;</div>
+  <div class="rounds" id="rounds"></div>
+</div>
+<div class="bar">
+  <a class="back" href="/legacy/#arcade">← back</a>
+  <div class="stats"><span class="stat">fastest <b id="bs">–</b></span></div>
+</div>
+<div class="overlay" id="ov"><div class="panel">
+  <h1 id="ovT">Quickdraw</h1>
+  <p id="ovP">High noon. Five rounds. Wait for <b>DRAW!</b>, then tap faster than the stranger. Tap too early and you lose the round.</p>
+  <div class="big" id="ovS" hidden></div>
+  <button class="btn" id="go">Duel</button>
+  <p class="keys">tap · click · space</p>
+</div></div>
+<script src="arcade.js"></script>
+<script>
+(function(){
+  var ROUNDS=5, round=0, wins=0, state='idle', timer=0, drawAt=0, foeMs=0, times=[], foeTimer=0;
+  var $=function(id){return document.getElementById(id)};
+  var arena=$('arena'), msg=$('msg'), sub=$('sub'), ov=$('ov');
+  function showBest(){var b=Arcade.best('quickdraw').best; $('bs').textContent=b===null?'–':b+' ms'}
+  showBest();
+  function dots(){ var h=''; for(var i=0;i<ROUNDS;i++) h+='<i class="'+(i<round?(times[i]&&times[i].won?'w':'l'):'')+'"></i>'; $('rounds').innerHTML=h }
+  function start(){ round=0; wins=0; times=[]; ov.classList.add('hide'); if(document.activeElement&&document.activeElement.blur) document.activeElement.blur(); dots(); setTimeout(ready,500) }
+  function ready(){
+    $('you').className='you'; $('them').className='them';
+    arena.className=''; state='wait'; msg.textContent='Steady…'; sub.textContent='round '+(round+1)+' of '+ROUNDS;
+    // the stranger gets quicker each round
+    foeMs=Math.round(380-round*30+Math.random()*90);
+    timer=setTimeout(function(){
+      state='draw'; drawAt=performance.now(); arena.className='draw'; msg.textContent='DRAW!'; sub.textContent='';
+      Arcade.beep(880,150,'square',.07);
+      foeTimer=setTimeout(function(){ if(state==='draw') end(false,null) },foeMs);
+    },1400+Math.random()*3200);
+  }
+  function tap(){
+    if(state==='wait'){ clearTimeout(timer); state='done'; arena.className='foul'; msg.textContent='Too soon!'; sub.textContent='the stranger tips his hat';
+      times[round]={ms:null,won:false}; Arcade.beep(140,300,'sawtooth',.05); $('you').className='you down'; afterRound(); }
+    else if(state==='draw'){ var ms=Math.round(performance.now()-drawAt); clearTimeout(foeTimer); end(true,ms) }
+  }
+  function end(won,ms){
+    state='done'; arena.className='';
+    times[round]={ms:ms,won:won};
+    if(won){ wins++; msg.textContent=ms+' ms'; sub.textContent='the stranger needed '+foeMs+' ms'; $('them').className='them down'; Arcade.beep(660,90,'triangle',.07); setTimeout(function(){Arcade.beep(990,140,'triangle',.07)},90) }
+    else { msg.textContent='Too slow'; sub.textContent='the stranger drew in '+foeMs+' ms'; $('you').className='you down'; Arcade.beep(120,350,'sawtooth',.05) }
+    afterRound();
+  }
+  function afterRound(){
+    round++; dots();
+    if(round<ROUNDS) setTimeout(ready,1700);
+    else setTimeout(finish,1700);
+  }
+  function finish(){
+    state='idle';
+    var hits=times.filter(function(t){return t.ms!==null&&t.won}).map(function(t){return t.ms});
+    var fastest=hits.length?Math.min.apply(null,hits):null;
+    var r=fastest!==null?Arcade.best('quickdraw',fastest,true):{isNew:false}; showBest();
+    $('ovT').textContent=wins>=4?'Legend of the West':wins>=3?'You live':wins>=1?'Wounded':'Six feet under';
+    $('ovP').textContent='You won '+wins+' of '+ROUNDS+' rounds.'+(fastest!==null?' Fastest draw:':'');
+    $('ovS').hidden=fastest===null; $('ovS').textContent=fastest!==null?fastest+' ms'+(r.isNew?' · new best!':''):'';
+    $('go').textContent='Duel again'; ov.classList.remove('hide');
+  }
+  $('go').addEventListener('click',function(e){e.stopPropagation();start()});
+  addEventListener('pointerdown',function(e){ if(e.target.closest('a,button,.overlay'))return; tap() });
+  addEventListener('keydown',function(e){ if(e.code==='Space'||e.code==='Enter'){ e.preventDefault(); if(state==='idle'&&!ov.classList.contains('hide'))start(); else tap() } });
+})();
+</script>
+</body>
+</html>

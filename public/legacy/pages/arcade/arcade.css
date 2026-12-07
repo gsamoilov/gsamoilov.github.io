@@ -1,0 +1,46 @@
+/* shared look for the legacy arcade games (same ember palette as the old site) */
+:root{
+  --bg:#0c0705;--ink:#fff4e8;--muted:#b9a08c;
+  --red:#ff3d1f;--orange:#ff6b00;--yellow:#ffb703;
+  --g-bg:rgba(255,100,20,.07);--g-bd:rgba(255,150,60,.35);
+  --font:"Space Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);overflow:hidden;
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:none}
+canvas{position:fixed;inset:0;width:100vw;height:100vh;display:block}
+.glow{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
+.glow i{position:absolute;border-radius:50%;filter:blur(110px);opacity:.3}
+.glow i:nth-child(1){width:50vw;height:50vw;background:var(--red);top:-15vw;left:-12vw}
+.glow i:nth-child(2){width:40vw;height:40vw;background:var(--yellow);bottom:-14vw;right:-8vw;opacity:.18}
+
+.bar{position:fixed;top:0;left:0;right:0;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:calc(12px + env(safe-area-inset-top)) clamp(14px,4vw,32px) 12px;pointer-events:none}
+.bar>*{pointer-events:auto}
+.back{color:var(--muted);text-decoration:none;font-size:.95rem;padding:6px 12px;border-radius:99px;
+  background:var(--g-bg);border:1px solid var(--g-bd);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.back:hover{color:var(--ink)}
+.stats{display:flex;gap:10px;font-variant-numeric:tabular-nums}
+.stat{padding:6px 14px;border-radius:99px;background:var(--g-bg);border:1px solid var(--g-bd);font-size:.95rem;
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.stat b{color:var(--yellow);font-weight:700}
+
+.overlay{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:20px;
+  background:rgba(12,7,5,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);transition:opacity .25s}
+.overlay.hide{opacity:0;pointer-events:none}
+.panel{max-width:420px;width:100%;text-align:center;padding:30px 26px;border-radius:24px;
+  background:rgba(255,100,20,.08);border:1px solid var(--g-bd);box-shadow:0 0 60px rgba(255,80,0,.2),inset 0 1px 0 rgba(255,220,180,.16)}
+.panel h1{font-size:clamp(2rem,8vw,2.8rem);letter-spacing:-.04em;line-height:1;margin-bottom:10px;
+  background:linear-gradient(100deg,var(--yellow),var(--orange) 55%,var(--red));-webkit-background-clip:text;background-clip:text;color:transparent}
+.panel p{color:var(--muted);line-height:1.5;margin-bottom:8px}
+.panel .big{font-size:2.6rem;font-weight:700;color:var(--ink);letter-spacing:-.03em;margin:6px 0}
+.btn{display:inline-block;margin-top:16px;padding:13px 34px;border:0;border-radius:99px;cursor:pointer;
+  font:700 1.05rem var(--font);color:#1a0a04;background:linear-gradient(100deg,var(--yellow),var(--orange) 55%,var(--red));
+  box-shadow:0 0 30px rgba(255,100,0,.4);transition:transform .15s}
+.btn:hover{transform:scale(1.05)}
+.btn:active{transform:scale(.97)}
+.keys{font-size:.85rem;opacity:.75;margin-top:12px}
+.pop{position:fixed;z-index:15;pointer-events:none;font-weight:700;color:var(--yellow);text-shadow:0 0 14px var(--orange);
+  animation:pop .9s ease-out forwards;transform:translate(-50%,-50%)}
+@keyframes pop{0%{opacity:0;scale:.6}15%{opacity:1;scale:1.15}100%{opacity:0;translate:0 -50px;scale:1}}

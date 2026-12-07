@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ember storm | Greg</title>
+<link rel="icon" type="image/png" href="/legacy/images/favicon.png?v=2">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="arcade.css">
+</head>
+<body>
+<div class="glow"><i></i><i></i></div>
+<canvas id="c"></canvas>
+<div class="bar">
+  <a class="back" href="/legacy/#arcade">← back</a>
+  <div class="stats"><span class="stat">score <b id="sc">0</b></span><span class="stat">best <b id="bs">–</b></span></div>
+</div>
+<div class="overlay" id="ov"><div class="panel">
+  <h1 id="ovT">Ember storm</h1>
+  <p id="ovP">You're a little spark. Dodge the falling meteors and scoop up the golden embers. Grab a blue orb for a shield.</p>
+  <div class="big" id="ovS" hidden></div>
+  <button class="btn" id="go">Play</button>
+  <p class="keys">drag anywhere · mouse · arrow keys / WASD</p>
+</div></div>
+<script src="arcade.js"></script>
+<script>
+(function(){
+  var W=0,H=0,ctx=Arcade.canvas(document.getElementById('c'),function(w,h){W=w;H=h});
+  var P={x:0,y:0,r:9,tx:0,ty:0}, rocks=[], gems=[], parts=[], shield=0, score=0, time=0, playing=false, last=0, spawn=0, gspawn=0, keys={}, drag=null;
+  var $=function(id){return document.getElementById(id)}, ov=$('ov');
+  function showBest(){var b=Arcade.best('storm').best; $('bs').textContent=b===null?'–':b}
+  showBest();
+  function start(){
+    P.x=P.tx=W/2; P.y=P.ty=H*0.75; rocks=[]; gems=[]; parts=[]; shield=0; score=0; time=0; spawn=0; gspawn=0;
+    playing=true; ov.classList.add('hide'); if(document.activeElement&&document.activeElement.blur) document.activeElement.blur();
+  }
+  function burst(x,y,n,col,sp){ for(var i=0;i<n;i++){var a=Math.random()*6.28,s=Math.random()*(sp||4);parts.push({x:x,y:y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:1,col:col})} }
+  function over(){
+    playing=false; burst(P.x,P.y,60,'#ffb703',7); Arcade.beep(90,500,'sawtooth',.06);
+    var r=Arcade.best('storm',score); showBest();
+    setTimeout(function(){
+      $('ovT').textContent=r.isNew&&score>0?'New best!':'Snuffed out';
+      $('ovP').textContent='You lasted '+time.toFixed(1)+' seconds.';
+      $('ovS').hidden=false; $('ovS').textContent=score+' pts';
+      $('go').textContent='Again'; ov.classList.remove('hide');
+    },900);
+  }
+  function frame(t){
+    var dt=Math.min(40,t-(last||t))/1000; last=t;
+    ctx.clearRect(0,0,W,H);
+    if(playing){
+      time+=dt; var diff=1+time/18;
+      // input
+      var k=520*dt;
+      if(keys.ArrowLeft||keys.KeyA)P.tx-=k; if(keys.ArrowRight||keys.KeyD)P.tx+=k;
+      if(keys.ArrowUp||keys.KeyW)P.ty-=k; if(keys.ArrowDown||keys.KeyS)P.ty+=k;
+      P.tx=Math.max(P.r,Math.min(W-P.r,P.tx)); P.ty=Math.max(60,Math.min(H-P.r,P.ty));
+      P.x+=(P.tx-P.x)*Math.min(1,dt*18); P.y+=(P.ty-P.y)*Math.min(1,dt*18);
+      // spawn
+      spawn-=dt; if(spawn<=0){ spawn=Math.max(0.12,0.7/diff)*(0.6+Math.random()*0.8);
+        var r=8+Math.random()*22; rocks.push({x:Math.random()*W,y:-r,r:r,vx:(Math.random()-.5)*60*diff,vy:(110+Math.random()*120)*diff,rot:0,vr:(Math.random()-.5)*4,pts:shape()}) }
+      gspawn-=dt; if(gspawn<=0){ gspawn=0.9+Math.random()*1.2; gems.push({x:20+Math.random()*(W-40),y:-10,vy:70+Math.random()*50,shield:Math.random()<0.08,ph:Math.random()*6}) }
+      if(shield>0) shield-=dt;
+      parts.push({x:P.x+(Math.random()-.5)*6,y:P.y+4,vx:(Math.random()-.5)*.6,vy:1+Math.random(),life:.6,col:'#ff6b00'});
+    }
+    // rocks
+    for(var i=rocks.length-1;i>=0;i--){ var o=rocks[i]; o.x+=o.vx*dt; o.y+=o.vy*dt; o.rot+=o.vr*dt;
+      drawRock(o);
+      if(playing){ var dx=o.x-P.x, dy=o.y-P.y, rr=o.r*0.8+P.r;
+        if(dx*dx+dy*dy<rr*rr){ if(shield>0){ burst(o.x,o.y,25,'#6ee7ff',5); rocks.splice(i,1); score+=5; Arcade.beep(300,80,'triangle',.05); continue } over() } }
+      if(o.y>H+40) { rocks.splice(i,1); if(playing) score+=1 }
+    }
+    // embers
+    for(i=gems.length-1;i>=0;i--){ var g=gems[i]; g.y+=g.vy*dt; g.ph+=dt*5;
+      var s=7+Math.sin(g.ph)*1.5, col=g.shield?'#6ee7ff':'#ffb703';
+      ctx.shadowColor=col; ctx.shadowBlur=18; ctx.fillStyle=col; ctx.beginPath();
+      if(g.shield) ctx.arc(g.x,g.y,s+2,0,6.28); else { ctx.moveTo(g.x,g.y-s*1.4); ctx.lineTo(g.x+s,g.y); ctx.lineTo(g.x,g.y+s*1.4); ctx.lineTo(g.x-s,g.y) }
+      ctx.fill(); ctx.shadowBlur=0;
+      if(playing){ var ex=g.x-P.x, ey=g.y-P.y; if(ex*ex+ey*ey<(P.r+14)*(P.r+14)){ gems.splice(i,1);
+        if(g.shield){ shield=6; Arcade.pop('shield!',g.x,g.y); Arcade.beep(520,200,'sine',.07) }
+        else { score+=10; Arcade.pop('+10',g.x,g.y); Arcade.beep(1040,60,'triangle',.05) }
+        burst(g.x,g.y,14,col,3); continue } }
+      if(g.y>H+20) gems.splice(i,1);
+    }
+    // particles
+    for(i=parts.length-1;i>=0;i--){ var p=parts[i]; p.x+=p.vx; p.y+=p.vy; p.vx*=.96; p.vy*=.96; p.life-=dt*1.6;
+      if(p.life<=0){parts.splice(i,1);continue} ctx.globalAlpha=p.life; ctx.fillStyle=p.col; ctx.fillRect(p.x-1.5,p.y-1.5,3,3) }
+    ctx.globalAlpha=1;
+    // player
+    if(playing){
+      if(shield>0){ ctx.strokeStyle='rgba(110,231,255,'+(shield<1.5?(Math.sin(t/60)>0?.9:.2):.8)+')'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(P.x,P.y,P.r+9,0,6.28); ctx.stroke() }
+      var gr=ctx.createRadialGradient(P.x,P.y,0,P.x,P.y,P.r*2.6); gr.addColorStop(0,'#fff4e8'); gr.addColorStop(.35,'#ffb703'); gr.addColorStop(1,'rgba(255,61,31,0)');
+      ctx.fillStyle=gr; ctx.beginPath(); ctx.arc(P.x,P.y,P.r*2.6,0,6.28); ctx.fill();
+      $('sc').textContent=score;
+    }
+    requestAnimationFrame(frame);
+  }
+  function shape(){ var a=[],n=7+Math.floor(Math.random()*4); for(var i=0;i<n;i++) a.push(0.75+Math.random()*0.35); return a }
+  function drawRock(o){
+    ctx.save(); ctx.translate(o.x,o.y); ctx.rotate(o.rot);
+    // flaming tail
+    var tl=ctx.createLinearGradient(0,0,-o.vx*0.25,-o.vy*0.25); tl.addColorStop(0,'rgba(255,107,0,.5)'); tl.addColorStop(1,'rgba(255,61,31,0)');
+    ctx.restore(); ctx.save(); ctx.translate(o.x,o.y);
+    ctx.strokeStyle=tl; ctx.lineWidth=o.r*1.3; ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(-o.vx*0.25,-o.vy*0.25); ctx.stroke();
+    ctx.rotate(o.rot); ctx.fillStyle='#3a1c12'; ctx.strokeStyle='#ff6b00'; ctx.lineWidth=1.5; ctx.beginPath();
+    for(var i=0;i<o.pts.length;i++){ var a=i/o.pts.length*6.28, r=o.r*o.pts[i]; i?ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r):ctx.moveTo(Math.cos(a)*r,Math.sin(a)*r) }
+    ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+  }
+  requestAnimationFrame(frame);
+  $('go').addEventListener('click',function(e){e.stopPropagation();start()});
+  // touch/drag: the spark moves by your finger's motion (relative), so your thumb never hides it
+  addEventListener('pointerdown',function(e){ if(e.target.closest('a,button,.overlay'))return; if(e.pointerType!=='mouse') drag={x:e.clientX,y:e.clientY,px:P.tx,py:P.ty} });
+  addEventListener('pointermove',function(e){
+    if(!playing) return;
+    if(e.pointerType==='mouse'&&!drag){ P.tx=e.clientX; P.ty=e.clientY; return }
+    if(drag){ P.tx=drag.px+(e.clientX-drag.x)*1.4; P.ty=drag.py+(e.clientY-drag.y)*1.4 }
+  });
+  addEventListener('pointerup',function(){drag=null}); addEventListener('pointercancel',function(){drag=null});
+  addEventListener('keydown',function(e){ keys[e.code]=true; if((e.code==='Space'||e.code==='Enter')&&!playing&&!ov.classList.contains('hide')){e.preventDefault();start()} if(e.code.indexOf('Arrow')===0)e.preventDefault() });
+  addEventListener('keyup',function(e){ keys[e.code]=false });
+})();
+</script>
+</body>
+</html>
