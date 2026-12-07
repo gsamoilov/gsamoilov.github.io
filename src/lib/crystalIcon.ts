@@ -106,6 +106,16 @@ export function crystalSvg(t: Theme, opts: { glow?: boolean } = {}): string {
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${glowDefs}<path d="${emblemPath()}" fill="${hex(c.body)}" stroke="${e}" stroke-width="1" stroke-linejoin="round"/>`
       + EMBLEM.stripes.map((y) => `<path d="M25.5,${y}H38.5" stroke="${bg}" stroke-width="1.8" stroke-linecap="round"/>`).join('') + '</svg>';
   }
+  if (c.shape === 'omega') {
+    // a closed Ω (ring and bar in one piece) with dark runes cut into it
+    const d = 'M4,53.5H60V46.5H44.4A22,22 0 1,0 19.6,46.5H4ZM32,15.5A13.5,13.5 0 1,0 32.01,15.5Z';
+    const ink = '#1a0302';
+    const runes = 'M26,12L28,16M28,12L26,16M36,12V16M38,12V16M36,12L38,16M13,26L16,28M13,28L16,26M48,25L50,27L48,29L46,27ZM15,38V34M15,36L17,34M30,48V52M34,48V52M30,48L34,52M10,48L13,52M13,48L10,52M53,48L55,50L53,52L51,50Z';
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${glowDefs}<defs><clipPath id="som"><path d="${d}" clip-rule="evenodd"/></clipPath></defs>`
+      + `<path d="${d}" fill="${hex(c.body)}" fill-rule="evenodd" stroke="${hex(c.edge)}" stroke-width="1.5" stroke-linejoin="round"/>`
+      + `<ellipse cx="24" cy="14" rx="18" ry="9" fill="#fff" fill-opacity=".2" clip-path="url(#som)"/>`
+      + `<path d="${runes}" fill="none" stroke="${ink}" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  }
   if (c.shape === 'sakura' || PATHS[c.shape]) {
     // curved shapes: path outline, a soft highlight clipped to the shape, the core in the middle
     const d = c.shape === 'sakura' ? sakuraPath() : PATHS[c.shape]!;

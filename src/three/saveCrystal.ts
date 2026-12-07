@@ -23,6 +23,41 @@ const PROFILES: Record<'hex' | 'icicle', [number, number][]> = {
   icicle: [[0, -2.0], [0.42, -1.15], [0.55, 0.55], [0, 2.0]], // slim ice spike
 };
 
+/**
+ * A flat outline turned into a cut gem: a thin band round the edge (the girdle), and facets rising from it to a
+ * point on the front and on the back, so the shape has real depth from every angle instead of being a slab.
+ */
+function gemFromOutline(outline: THREE.Vector2[], rise = 0.45, girdle = 0.07, apex = new THREE.Vector2(0, 0)): THREE.BufferGeometry {
+  // make the outline anticlockwise, so the facets face outwards
+  let area = 0;
+  for (let i = 0; i < outline.length; i++) {
+    const p = outline[i], q = outline[(i + 1) % outline.length];
+    area += p.x * q.y - q.x * p.y;
+  }
+  const ring = area < 0 ? [...outline].reverse() : outline;
+  const pos: number[] = [];
+  const F = [apex.x, apex.y, girdle + rise], B = [apex.x, apex.y, -girdle - rise];
+  for (let i = 0; i < ring.length; i++) {
+    const p = ring[i], q = ring[(i + 1) % ring.length];
+    pos.push(...F, p.x, p.y, girdle, q.x, q.y, girdle); // front facet
+    pos.push(...B, q.x, q.y, -girdle, p.x, p.y, -girdle); // back facet
+    pos.push(p.x, p.y, -girdle, q.x, q.y, -girdle, q.x, q.y, girdle); // girdle band
+    pos.push(p.x, p.y, -girdle, q.x, q.y, girdle, p.x, p.y, girdle);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  return g;
+}
+
+/** Runes cut into the Ragnarök Ω: little glyphs made of strokes, in (along the ring, across the ring) units. */
+const RUNES: [number, number, number, number][][] = [
+  [[-0.08, -0.15, -0.08, 0.15], [0.08, -0.15, 0.08, 0.15], [-0.08, -0.15, 0.08, 0.15], [-0.08, 0.15, 0.08, -0.15]], // two staves, crossed
+  [[-0.1, -0.13, 0.1, 0.13], [-0.1, 0.13, 0.1, -0.13]], // X
+  [[0, -0.13, 0.1, 0], [0.1, 0, 0, 0.13], [0, 0.13, -0.1, 0], [-0.1, 0, 0, -0.13]], // diamond
+  [[0, -0.17, 0, 0.17], [0, 0.04, 0.09, 0.13]], // a stave with a twig
+  [[-0.05, -0.16, -0.05, 0.16], [-0.05, 0.16, 0.08, 0.06], [-0.05, 0.03, 0.08, -0.07]], // F-like
+];
+
 export function crystalGeometry(shape: CrystalLook['shape']): THREE.BufferGeometry {
   if (shape === 'hex' || shape === 'icicle') {
     return new THREE.LatheGeometry(PROFILES[shape].map(([r, h]) => new THREE.Vector2(r, h)), 6);
@@ -36,18 +71,14 @@ export function crystalGeometry(shape: CrystalLook['shape']): THREE.BufferGeomet
     return g;
   }
   if (shape === 'star') {
-    // a chunky four-point star (save star), bevelled so its edges catch the light
-    const st = new THREE.Shape();
+    // a four-point save star cut like a gem: a ridge along every arm, meeting at a raised centre
+    const pts: THREE.Vector2[] = [];
     for (let i = 0; i < 8; i++) {
       const a = Math.PI / 2 + (i * Math.PI) / 4;
-      const r = i % 2 ? 0.36 : 1.15;
-      if (i === 0) st.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-      else st.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      const r = i % 2 ? 0.4 : 1.2;
+      pts.push(new THREE.Vector2(Math.cos(a) * r, Math.sin(a) * r));
     }
-    st.closePath();
-    const g = new THREE.ExtrudeGeometry(st, { depth: 0.16, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.08, bevelSegments: 3 });
-    g.translate(0, 0, -0.08);
-    return g;
+    return gemFromOutline(pts, 0.42, 0.06);
   }
   const extrude = (shapes: THREE.Shape | THREE.Shape[], depth = 0.22, bevel = 0.08, segments = 2, curves = 10) => {
     const g = new THREE.ExtrudeGeometry(shapes, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel * 0.7, bevelSegments: segments, curveSegments: curves });
@@ -56,24 +87,66 @@ export function crystalGeometry(shape: CrystalLook['shape']): THREE.BufferGeomet
     g.translate(-(bb.min.x + bb.max.x) / 2, -(bb.min.y + bb.max.y) / 2, -(bb.min.z + bb.max.z) / 2);
     return g;
   };
-  const deg = (d: number) => (d * Math.PI) / 180;
   if (shape === 'omega') {
-    // Ω: an open-bottomed ring with two feet
-    const band = new THREE.Shape();
-    band.absarc(0, 0.15, 1.05, deg(-52), deg(232), false);
-    band.absarc(0, 0.15, 0.68, deg(232), deg(-52), true);
-    band.closePath();
-    const foot = (x0: number, x1: number) => {
-      const f = new THREE.Shape();
-      f.moveTo(x0, -0.95);
-      f.lineTo(x1, -0.95);
-      f.lineTo(x1, -0.62);
-      f.lineTo(x0, -0.62);
-      f.closePath();
-      return f;
+    // Ω, closed: a ring that runs down into one bar across the bottom (the bar joins both feet through the
+    // ring, so there's no gap in the middle). Gem-cut edges; dark runes cut into the ring on both faces.
+    const cyR = 0.15, RO = 1.05, RI = 0.64, barTop = -0.72, barBot = -1.02, barX = 1.38;
+    const xo = Math.sqrt(RO * RO - (barTop - cyR) ** 2);
+    const om = new THREE.Shape();
+    om.moveTo(-barX, barBot);
+    om.lineTo(barX, barBot);
+    om.lineTo(barX, barTop);
+    om.lineTo(xo, barTop);
+    om.absarc(0, cyR, RO, Math.atan2(barTop - cyR, xo), Math.atan2(barTop - cyR, -xo) + Math.PI * 2, false);
+    om.lineTo(-barX, barTop);
+    om.closePath();
+    const hole = new THREE.Path();
+    hole.absarc(0, cyR, RI, 0, Math.PI * 2, true);
+    om.holes.push(hole);
+    const depth = 0.16, bevel = 0.16;
+    const body = new THREE.ExtrudeGeometry(om, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel * 0.7, bevelSegments: 1, curveSegments: 9 }).toNonIndexed();
+    body.deleteAttribute('uv');
+    body.deleteAttribute('normal');
+    body.translate(0, 0, -depth / 2);
+    const front = depth / 2 + bevel + 0.004;
+    // runes: thin dark slabs lying on each face, around the ring and on the bar
+    const strokes: THREE.BufferGeometry[] = [];
+    const place = (cx: number, cy: number, ang: number, glyph: [number, number, number, number][]) => {
+      for (const [u0, v0, u1, v1] of glyph) {
+        const len = Math.hypot(u1 - u0, v1 - v0);
+        for (const side of [1, -1]) {
+          const b = new THREE.BoxGeometry(len + 0.03, 0.035, 0.008).toNonIndexed();
+          b.deleteAttribute('uv');
+          b.deleteAttribute('normal');
+          b.rotateZ(Math.atan2(v1 - v0, u1 - u0));
+          b.translate((u0 + u1) / 2, (v0 + v1) / 2, 0);
+          // glyph space: u along the ring, v outwards; then onto the face
+          b.rotateZ(ang - Math.PI / 2);
+          b.translate(cx, cy, side * front);
+          strokes.push(b);
+        }
+      }
     };
-    // one wide flat bevel and few curve steps: cut like a gem, so every face catches the light differently
-    return extrude([band, foot(-1.25, -0.42), foot(0.42, 1.25)], 0.16, 0.17, 1, 7);
+    const mid = (RO + RI) / 2;
+    [[90, 0], [150, 1], [210, 3], [20, 4], [-25, 2], [180, 1], [45, 3]].forEach(([deg, gi]) => {
+      const a = (deg * Math.PI) / 180;
+      place(Math.cos(a) * mid, cyR + Math.sin(a) * mid, a, RUNES[gi]);
+    });
+    place(0, (barTop + barBot) / 2 - 0.02, Math.PI / 2, RUNES[0]);
+    place(-0.95, (barTop + barBot) / 2, Math.PI / 2, RUNES[1]);
+    place(0.95, (barTop + barBot) / 2, Math.PI / 2, RUNES[2]);
+    const paint = (geo: THREE.BufferGeometry, c: THREE.Color) => {
+      const col = new Float32Array(geo.attributes.position.count * 3);
+      for (let i = 0; i < geo.attributes.position.count; i++) c.toArray(col, i * 3);
+      geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      return geo;
+    };
+    const red = new THREE.Color(0x9c1a16), ink = new THREE.Color(0x1a0302);
+    const g = mergeGeometries([paint(body, red), ...strokes.map((st) => paint(st, ink))])!;
+    g.computeBoundingBox();
+    const bb = g.boundingBox!;
+    g.translate(-(bb.min.x + bb.max.x) / 2, -(bb.min.y + bb.max.y) / 2, 0);
+    return g;
   }
   if (shape === 'emblem') {
     // the Undercity emblem, built from the same outline as its icon (64-grid → about ±1.45)
@@ -99,8 +172,9 @@ export function crystalGeometry(shape: CrystalLook['shape']): THREE.BufferGeomet
     const head = new THREE.Shape();
     head.absarc(X(hd.cx), Y(hd.cy), hd.r / 21, 0, Math.PI * 2, false);
     // the body sits a touch in front so it reads as the centre piece
-    const parts = new THREE.ExtrudeGeometry(shapes, { depth: 0.12, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.03, bevelSegments: 2, curveSegments: 10 });
-    const front = new THREE.ExtrudeGeometry([body, head], { depth: 0.2, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.04, bevelSegments: 2, curveSegments: 16 });
+    // thick, rounded bevels: the wings and body swell out like carved shell, not flat cut-outs
+    const parts = new THREE.ExtrudeGeometry(shapes, { depth: 0.1, bevelEnabled: true, bevelThickness: 0.13, bevelSize: 0.05, bevelSegments: 4, curveSegments: 10 });
+    const front = new THREE.ExtrudeGeometry([body, head], { depth: 0.16, bevelEnabled: true, bevelThickness: 0.22, bevelSize: 0.07, bevelSegments: 5, curveSegments: 16 });
     front.translate(0, 0, -0.04); // the body stands a touch proud of the wings
     const g = mergeGeometries([parts.toNonIndexed(), front.toNonIndexed()])!;
     g.computeBoundingBox();
@@ -233,20 +307,18 @@ export function crystalGeometry(shape: CrystalLook['shape']): THREE.BufferGeomet
     return extrude(l, 0.12, 0.08);
   }
   if (shape === 'sakura') {
-    // five notched petals, drawn from a polar curve
-    const f = new THREE.Shape();
-    const N = 240;
-    for (let i = 0; i <= N; i++) {
+    // five notched petals, drawn from a polar curve, then cut like a gem so the flower domes up to its centre
+    const pts: THREE.Vector2[] = [];
+    const N = 90;
+    for (let i = 0; i < N; i++) {
       const a = (i / N) * Math.PI * 2 + Math.PI / 2;
       const k = ((a - Math.PI / 2) * 5) / (Math.PI * 2);
       const p = k - Math.floor(k); // 0..1 across each petal
       let r = 0.55 + 0.75 * Math.sin(Math.PI * p) ** 0.7;
       r -= 0.28 * Math.exp(-(((p - 0.5) / 0.06) ** 2)); // the notch at the tip
-      const x = Math.cos(a) * r, y = Math.sin(a) * r;
-      if (i === 0) f.moveTo(x, y);
-      else f.lineTo(x, y);
+      pts.push(new THREE.Vector2(Math.cos(a) * r, Math.sin(a) * r));
     }
-    return extrude(f, 0.16, 0.08);
+    return gemFromOutline(pts, 0.38, 0.08);
   }
   if (shape === 'diamond') {
     // a brilliant-cut diamond: flat table, crown, girdle, pointed pavilion

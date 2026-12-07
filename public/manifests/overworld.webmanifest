@@ -1,0 +1,27 @@
+{
+  "name": "samoilov.org",
+  "short_name": "samoilov",
+  "description": "Your save point for every game: wiki, missed achievements, notes and patch notes for PC, PlayStation and Xbox.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0d1822",
+  "theme_color": "#0d1822",
+  "icons": [
+    {
+      "src": "/images/touch/overworld-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/images/touch/overworld-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/images/touch/overworld-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
