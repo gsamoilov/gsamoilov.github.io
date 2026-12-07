@@ -17,7 +17,6 @@ export const BADGES: BadgeInfo[] = [
   { id: 'theme-hopper', name: 'Theme hopper', how: 'Tried every theme', icon: '◐' },
   { id: 'save-made', name: 'Saved', how: 'Marked a game as Playing', icon: '◆' },
   { id: 'all-platforms', name: 'Everywhere', how: 'Linked both PlayStation and Xbox', icon: '✦' },
-  { id: 'linked', name: 'Crossplay', how: 'Linked a PlayStation or Xbox account', icon: '⇄' },
   { id: 'note-taker', name: 'Note taker', how: 'Wrote down where you left off in a game', icon: '✎' },
   { id: 'deal-hunter', name: 'Deal hunter', how: 'Watching the price of a game', icon: '%' },
   { id: 'quester', name: 'Big plans', how: 'Put 5 games on your wishlist', icon: '!' },

@@ -11,7 +11,7 @@
  * - five strawberries (some on ledges, some flying on little wings), placed where the page doesn't cover
  *   them. Click all five and a golden one appears by the flag: catch it for a secret badge.
  */
-import { badgeEvent, bit, clamp, rand, stepBits, type Bit, type Effect, pageCovers } from './kit';
+import { badgeEvent, bit, clamp, drawGlow, rand, stepBits, type Bit, type Effect, pageCovers } from './kit';
 
 /** pixel sprites: one character per pixel */
 // a small arrow (7×10 cells; each cell is still one big art pixel)
@@ -77,12 +77,17 @@ export default function summit(_colors: string[]): Effect {
   let cx = 0, ty = 0; // peak position (art pixels)
   let cove = { x: 0, y: 0 };
   let ledges: { x: number; y: number }[] = [];
+  let edgeL: number[] = [], edgeR: number[] = []; // the mountain's half-widths per row (from ty down)
+  let mountain: HTMLCanvasElement | null = null; // drawn over the berries hiding behind it
+  // a big gust now and then: everything that can blow, blows (flag, snow, clouds, berries, streaks of wind)
+  let storm = 0, stormT = 0, nextStorm = rand(12, 22), cloudB = 0, cloudF = 0;
+  let windLines: { x: number; y: number; len: number; v: number; ph: number }[] = [];
   let snow: { x: number; y: number; v: number; a: number }[] = [];
   // gusts build up and die down smoothly: target → g1 → gust (two easing stages make an S-curve)
   let wind = 0.5, gust = 0, g1 = 0, gustTarget = 0, gustEnds = 0, nextGust = rand(4, 8), flagPhase = 0;
   // the shadow twin is a visitor: it shows up now and then, stays a while, and leaves
   const twin = { on: false, alpha: 0, until: 0, next: rand(6, 12), x: 0, y: 0 };
-  type Berry = { x: number; y: number; got: boolean; wings: boolean; seed: number };
+  type Berry = { x: number; y: number; got: boolean; wings: boolean; seed: number; hide: 'mountain' | 'clouds' | 'none' };
   let berries: Berry[] = [];
   let golden = { x: 0, y: 0, on: false, got: false };
   let bits: Bit[] = [];
@@ -153,6 +158,8 @@ export default function summit(_colors: string[]): Effect {
     const SNOW = '#f6efff', SNOW_SH = '#cbb6ea';
     // the mountain's left/right extent per row (from the centre), with shelves now and then
     const L: number[] = [], R: number[] = [];
+    edgeL = L;
+    edgeR = R;
     let l = 10, r = 10;
     ledges = [];
     for (let y = ty; y < lh; y++) {
@@ -366,7 +373,10 @@ export default function summit(_colors: string[]): Effect {
     g.fillRect(sunX - sunR + 3, sunY + Math.round(sunR * 0.25), sunR * 2 - 6, 2);
     range(g, lh * 0.72, lh * 0.12, '#b27aae', '#f2d2ea', 1.7);
     range(g, lh * 0.78, lh * 0.08, '#94629f', '#e7bfe0', 4.2);
-    paintMountain(g);
+    mountain = document.createElement('canvas');
+    mountain.width = lw;
+    mountain.height = lh;
+    paintMountain(mountain.getContext('2d')!);
     // clouds round the mountain's foot: a slower layer behind, a brighter one in front
     // (dusky pinks, not white: buttons and fields sit on top of them)
     cloudsBack = paintClouds(lw * 2, Math.round(lh * 0.3), ['#d9a3cc', '#b47ab0', '#84508f'], 3, lh * 0.07);
@@ -378,23 +388,34 @@ export default function summit(_colors: string[]): Effect {
   const covered = (x: number, y: number) => pageCovers(x, y, w, h);
 
   function placeBerries() {
-    const spots: { x: number; y: number; wings: boolean }[] = [
-      ...ledges.map((l) => ({ x: l.x * P, y: (l.y - 4) * P, wings: false })),
-      { x: (cove.x + 8) * P, y: (cove.y - 3) * P, wings: false },
-    ];
-    // flying ones, in open sky
-    for (let i = 0; i < 160; i++) spots.push({ x: rand(0.04, 0.96) * w, y: rand(0.1, 0.7) * h, wings: true });
-    // not over the flag or the campfire either
-    const free = spots.filter((s) => !covered(s.x, s.y) && Math.hypot(s.x - (cx + 6) * P, s.y - (ty - 10) * P) > 16 * P && Math.hypot(s.x - cove.x * P, s.y - cove.y * P) > 12 * P);
-    free.sort(() => Math.random() - 0.5);
-    free.sort((a, b) => Number(a.wings) - Number(b.wings)); // ledges first (they're the nicer ones)
-    const out: Berry[] = [];
-    for (const s of free) {
-      if (out.length >= 5) break;
-      if (out.every((o) => Math.hypot(o.x - s.x, o.y - s.y) > Math.min(w, h) * 0.16)) out.push({ ...s, got: false, seed: rand(0, 10) });
+    // Hidden ones: peeking out from behind the mountain's sides (drawn before the mountain, so only the edge
+    // and a flapping wing show), or bobbing in the cloud sea (between the two cloud layers, so the front
+    // clouds drift over them). A ledge or the open sky only if there's no room for hidden ones.
+    type Spot = { x: number; y: number; wings: boolean; hide: Berry['hide'] };
+    const hidden: Spot[] = [];
+    for (let i = 4; i < edgeL.length; i += 3) {
+      const y = ty + i;
+      if (y > lh * 0.7) break;
+      hidden.push({ x: (cx - edgeL[i] + 1) * P, y: y * P, wings: true, hide: 'mountain' });
+      hidden.push({ x: (cx + edgeR[i] - 1) * P, y: y * P, wings: true, hide: 'mountain' });
     }
-    // a small or crowded screen: take whatever is left
-    for (const s of free) if (out.length < 5 && !out.some((o) => o.x === s.x && o.y === s.y)) out.push({ ...s, got: false, seed: rand(0, 10) });
+    const cloudTop = cloudsFront ? lh - cloudsFront.height + 2 : lh * 0.8;
+    for (let i = 0; i < 40; i++) hidden.push({ x: rand(0.05, 0.95) * w, y: (cloudTop + rand(4, 13)) * P, wings: false, hide: 'clouds' });
+    const open: Spot[] = [
+      ...ledges.map((l) => ({ x: l.x * P, y: (l.y - 4) * P, wings: false, hide: 'none' as const })),
+      ...Array.from({ length: 80 }, () => ({ x: rand(0.04, 0.96) * w, y: rand(0.1, 0.7) * h, wings: true, hide: 'none' as const })),
+    ];
+    // not under the page, the flag or the campfire
+    const ok = (s: Spot) => !covered(s.x, s.y) && Math.hypot(s.x - (cx + 6) * P, s.y - (ty - 10) * P) > 16 * P && Math.hypot(s.x - cove.x * P, s.y - cove.y * P) > 12 * P;
+    const shuffle = <T,>(a: T[]) => a.map((v) => [Math.random(), v] as const).sort((p, q) => p[0] - q[0]).map((p) => p[1]);
+    const pool = [...shuffle(hidden.filter(ok)), ...shuffle(open.filter(ok))];
+    const out: Berry[] = [];
+    for (const gap of [0.16, 0.08, 0]) {
+      for (const s of pool) {
+        if (out.length >= 5) break;
+        if (out.every((o) => Math.hypot(o.x - s.x, o.y - s.y) > Math.min(w, h) * gap && (o.x !== s.x || o.y !== s.y))) out.push({ ...s, got: false, seed: rand(0, 10) });
+      }
+    }
     berries = out;
     golden = { x: (cx - 8) * P, y: (ty - 14) * P, on: false, got: false };
     if (covered(golden.x, golden.y)) golden = { x: cove.x * P, y: (cove.y - 12) * P, on: false, got: false };
@@ -407,7 +428,7 @@ export default function summit(_colors: string[]): Effect {
     g.fillStyle = '#e8d8f0';
     g.fillRect(fx, fy - 14, 1, 14);
     // the phase advances by the current speed each frame (never t × speed, which jumps when the speed changes)
-    const amp = 1.1 + gust * 0.9;
+    const amp = 1.1 + gust * 0.9 - storm * 0.6; // a hard wind pulls it out straight, rippling fast
     for (let i = 0; i < 10; i++) {
       const wave = Math.round(Math.sin(flagPhase - i * 0.8) * (i / 9) * amp);
       g.fillStyle = '#e0344c';
@@ -444,10 +465,8 @@ export default function summit(_colors: string[]): Effect {
 
   const drawBerry = (g: CanvasRenderingContext2D, b: { x: number; y: number }, wings: boolean, gold: boolean, t: number, seed: number) => {
     const bob = Math.round(Math.sin(t * (wings ? 1.5 : 1.1) + seed) * (wings ? 2 : 1)); // a slow, lazy bob
-    const x = Math.round(b.x / P) - 4, y = Math.round(b.y / P) - 5 + bob;
+    const x = Math.round(b.x / P) - 4 + Math.round(storm * 3 * Math.sin(t * 9 + seed)), y = Math.round(b.y / P) - 5 + bob;
     if (gold) {
-      g.fillStyle = 'rgba(255,215,106,.35)';
-      g.fillRect(x - 2, y - 2, 13, 14);
       if (Math.sin(t * 5) > 0.6) {
         g.fillStyle = '#fffbe0';
         g.fillRect(x - 2 + Math.round(hash(Math.floor(t * 3)) * 12), y - 2 + Math.round(hash(Math.floor(t * 3) + 1) * 12), 1, 1);
@@ -519,8 +538,21 @@ export default function summit(_colors: string[]): Effect {
       if (!lo || !back || !cloudsBack || !cloudsFront) return;
       const g = lo.getContext('2d')!;
       g.drawImage(back, 0, 0);
+      for (const b of berries) if (!b.got && b.hide === 'mountain') drawBerry(g, b, b.wings, false, t, b.seed);
+      g.drawImage(mountain!, 0, 0);
       flag(g, t);
       fire(g, t);
+
+      // the big gust: comes in hard, holds a moment, dies away
+      nextStorm -= dt;
+      if (nextStorm <= 0 && !stormT) {
+        stormT = 3.2;
+        nextStorm = rand(25, 45);
+        windLines = Array.from({ length: Math.round(lh / 9) }, () => ({ x: rand(-lw, 0), y: rand(0, lh), len: rand(14, 40), v: rand(220, 380), ph: rand(0, 9) }));
+      }
+      if (stormT > 0) stormT = Math.max(0, stormT - dt);
+      const want = stormT > 0 ? Math.min(1, (3.2 - stormT) * 4, stormT * 1.5) : 0;
+      storm += (want - storm) * (1 - Math.exp(-dt * 6));
 
       // wind: a steady breeze, gusts now and then, and the cursor stirs it
       nextGust -= dt;
@@ -532,15 +564,18 @@ export default function summit(_colors: string[]): Effect {
       if (gustTarget && t > gustEnds) gustTarget = 0;
       g1 += (gustTarget - g1) * (1 - Math.exp(-dt * 1.1));
       gust += (g1 - gust) * (1 - Math.exp(-dt * 1.4));
-      wind += ((0.5 + gust * 2.4 + (m.active ? m.vx * 0.04 : 0)) - wind) * (1 - Math.exp(-dt * 2));
-      flagPhase += dt * (5 + gust * 4);
+      wind += ((0.5 + gust * 2.4 + storm * 9 + (m.active ? m.vx * 0.04 : 0)) - wind) * (1 - Math.exp(-dt * 2));
+      flagPhase += dt * (5 + gust * 4 + storm * 14);
 
-      for (const b of berries) if (!b.got) drawBerry(g, b, b.wings, false, t, b.seed);
+      for (const b of berries) if (!b.got && b.hide === 'none') drawBerry(g, b, b.wings, false, t, b.seed);
       if (golden.on && !golden.got) drawBerry(g, golden, true, true, t, 0);
 
-      // clouds drift round the foot of the mountain
-      const ob = -((t * 1.6) % (cloudsBack.width / 2)), of = -((t * 3.2) % (cloudsFront.width / 2));
+      // clouds drift round the foot of the mountain (and race along in the gust)
+      cloudB += dt * (1.6 + storm * 30);
+      cloudF += dt * (3.2 + storm * 55);
+      const ob = -(cloudB % (cloudsBack.width / 2)), of = -(cloudF % (cloudsFront.width / 2));
       g.drawImage(cloudsBack, Math.round(ob), lh - cloudsBack.height - Math.round(lh * 0.1));
+      for (const b of berries) if (!b.got && b.hide === 'clouds') drawBerry(g, b, b.wings, false, t, b.seed);
       g.drawImage(cloudsFront, Math.round(of), lh - cloudsFront.height + 2);
 
       // snow, blowing sideways
@@ -571,6 +606,24 @@ export default function summit(_colors: string[]): Effect {
       // scale the art up with hard edges
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(lo, 0, 0, lw * P, lh * P);
+      // the golden berry shines (a soft glow at full resolution, not a box)
+      if (golden.on && !golden.got) {
+        const bob = Math.round(Math.sin(t * 1.5) * 2) * P;
+        drawGlow(ctx, golden.x, golden.y + bob, 5 * P, '#ffd76a', 0.35 + Math.sin(t * 3) * 0.12);
+        drawGlow(ctx, golden.x, golden.y + bob, 2 * P, '#fff6c8', 0.3);
+      }
+      // the gust: long pale streaks of wind racing across
+      if (storm > 0.02) {
+        ctx.fillStyle = '#ffeefa';
+        for (const l of windLines) {
+          l.x += l.v * dt * (0.4 + storm);
+          if (l.x > lw + 10) l.x = -l.len - rand(0, lw * 0.5);
+          const y = l.y + Math.sin(l.x * 0.05 + l.ph) * 2;
+          ctx.globalAlpha = storm * 0.6;
+          ctx.fillRect(Math.round(l.x) * P, Math.round(y) * P, Math.round(l.len) * P, Math.max(2, Math.round(P * 0.7)));
+        }
+        ctx.globalAlpha = 1;
+      }
 
       // the shadow cursor and dashes, as pixel sprites at full size
       const s = Math.max(3, Math.round(P * 0.75));

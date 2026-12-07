@@ -194,7 +194,6 @@ export async function badgesFor(db: Db, userId: string): Promise<string[]> {
   const out = new Set(((stored.data ?? []) as any[]).map((b) => String(b.badge)));
   const plats = new Set(((links.data ?? []) as any[]).map((l) => l.platform));
   if (plats.has('psn') && plats.has('xbox')) out.add('all-platforms');
-  else if (plats.size) out.add('linked');
   if (playing) out.add('save-made');
   if (notes) out.add('note-taker');
   if (watched) out.add('deal-hunter');

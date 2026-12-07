@@ -13,6 +13,14 @@
 /* a soft halo in the page colour that hugs the letters (not a box), so the headline reads over busy backgrounds.
    drop-shadow, not text-shadow: text-shadow would paint over the gradient-clipped second line. */
 .hero h1 { filter: drop-shadow(0 0 10px rgba(var(--bg-rgb), .55)) drop-shadow(0 2px 28px rgba(var(--bg-rgb), .45)); }
+/* "For PC, PlayStation & Xbox": a lit pill in the theme colour, readable over any background */
+.hero .eyebrow { display: inline-flex; align-items: center; gap: 8px; width: fit-content; padding: 6px 12px 6px 10px; border-radius: 999px;
+  color: var(--acc-solid); background: rgba(var(--bg-rgb), .55); border: 1px solid rgba(var(--acc-rgb), .4);
+  text-shadow: 0 0 10px rgba(var(--acc-rgb), .55); box-shadow: 0 0 18px rgba(var(--acc-rgb), .18), inset 0 0 12px rgba(var(--acc-rgb), .08);
+  backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); }
+.hero .eyebrow::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--acc-solid); box-shadow: 0 0 8px var(--acc-solid); }
+@media (prefers-reduced-motion: no-preference) { .hero .eyebrow::before { animation: eyebrow-pulse 2.4s ease-in-out infinite; } }
+@keyframes eyebrow-pulse { 50% { opacity: .35; transform: scale(.7); } }
 .grad { background: var(--acc); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .lede { max-width: 40ch; color: var(--ink-soft); font-size: clamp(1rem, 2.2vw, 1.15rem); }
 .hero-cta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }

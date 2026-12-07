@@ -165,7 +165,8 @@ export function crystalGeometry(shape: CrystalLook['shape']): THREE.BufferGeomet
     h.bezierCurveTo(-1.26, 1.04, -0.55, 1.25, 0, 0.7);
     h.bezierCurveTo(0.55, 1.25, 1.26, 1.04, 1.32, 0.4);
     h.bezierCurveTo(1.38, -0.25, 0.55, -0.72, 0, -1.3);
-    const ring = h.getPoints(4).slice(0, -1).map((p) => new THREE.Vector3(p.x, p.y, 0));
+    // reversed: the outline runs clockwise, and the facets need it anticlockwise to face outwards
+    const ring = h.getPoints(4).slice(0, -1).map((p) => new THREE.Vector3(p.x, p.y, 0)).reverse();
     // two lobes: a ridge point over each, plus the cleft
     const tips = [new THREE.Vector3(-0.62, 0.32, 0.62), new THREE.Vector3(0.62, 0.32, 0.62), new THREE.Vector3(0, -0.35, 0.55)];
     const nearest = (p: THREE.Vector3) => tips.reduce((a, b) => (a.distanceToSquared(new THREE.Vector3(p.x, p.y, a.z)) < b.distanceToSquared(new THREE.Vector3(p.x, p.y, b.z)) ? a : b));
