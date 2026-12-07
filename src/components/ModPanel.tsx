@@ -3,7 +3,7 @@ import { modEdit, modRole, type PublicProfile } from '../platform/steamClient';
 import { badgeInfo } from '../lib/badges';
 
 const RANK = { user: 0, mod: 1, owner: 2 } as const;
-const REMOVABLE = ['glitched', 'snack', 'nat20', 'theme-hopper', 'wiki-reader', 'explorer', 'night-owl'];
+const REMOVABLE = ['glitched', 'snack', 'nat20', 'theme-hopper', 'wiki-reader', 'explorer', 'night-owl', 'konami', 'sharpshooter', 'golden-berry'];
 
 /**
  * Moderation tools on a public page, for mods and the owner (the server checks again and logs every action).

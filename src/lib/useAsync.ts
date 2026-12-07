@@ -36,24 +36,44 @@ function useWakes(): number {
  * expired come straight back, so only live data actually refetches.
  */
 export function useAsync<T>(f: (() => Promise<T>) | null, deps: unknown[]): Async<T> {
-  const [s, set] = useState<Async<T>>(f ? { status: 'loading' } : { status: 'idle' });
+  return useAsyncCore(f, deps, false)[0];
+}
+
+/**
+ * Like useAsync, but never blanks the screen once there is data: when deps change it keeps showing the old
+ * data (with `refreshing` set) until the new data lands, and a failed refresh keeps the old data too.
+ * Also returns `patch`, which edits the data in place, for changes made on this page that should show at once.
+ */
+export function useLiveAsync<T>(f: (() => Promise<T>) | null, deps: unknown[]): [Async<T> & { refreshing?: boolean }, (edit: (d: T) => T) => void] {
+  const [s, set] = useAsyncCore(f, deps, true);
+  const patch = (edit: (d: T) => T) => set((prev) => (prev.status === 'ok' ? { status: 'ok', data: edit(prev.data) } : prev));
+  return [s, patch];
+}
+
+type Live<T> = Async<T> & { refreshing?: boolean };
+
+function useAsyncCore<T>(f: (() => Promise<T>) | null, deps: unknown[], keep: boolean): [Live<T>, (u: (prev: Live<T>) => Live<T>) => void] {
+  const [s, set] = useState<Live<T>>(f ? { status: 'loading' } : { status: 'idle' });
   const wake = useWakes();
   const seen = useRef({ wake, deps: [] as unknown[] });
   useEffect(() => {
-    const quiet = seen.current.wake !== wake && sameDeps(seen.current.deps, deps);
+    const woke = seen.current.wake !== wake && sameDeps(seen.current.deps, deps);
     seen.current = { wake, deps };
     if (!f) return set({ status: 'idle' });
     let live = true;
-    if (!quiet) set({ status: 'loading' });
+    if (keep && !woke) set((prev) => (prev.status === 'ok' ? { ...prev, refreshing: true } : { status: 'loading' }));
+    else if (!woke) set({ status: 'loading' });
     f().then(
       (data) => live && set({ status: 'ok', data }),
-      (e: unknown) => live && set((prev) => (quiet && prev.status === 'ok' ? prev : { status: 'error', error: e instanceof Error ? e.message : String(e) })),
+      (e: unknown) =>
+        live &&
+        set((prev) => ((woke || keep) && prev.status === 'ok' ? { status: 'ok', data: prev.data } : { status: 'error', error: e instanceof Error ? e.message : String(e) })),
     );
     return () => {
       live = false;
     };
   }, [...deps, wake]);
-  return s;
+  return [s, set];
 }
 
 const sameDeps = (a: unknown[], b: unknown[]) => a.length === b.length && a.every((x, i) => Object.is(x, b[i]));

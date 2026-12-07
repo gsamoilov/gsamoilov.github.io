@@ -38,7 +38,7 @@ Deno.test('user search never passes filter syntax through', () => {
 });
 
 /** profiles + feedback + settings, enough for the permission checks */
-function fakeDb(profiles: any[], feedbackCount = 0) {
+function fakeDb(profiles: any[], feedbackCount: number | ((filters: Record<string, unknown>) => number) = 0) {
   const inserted: any[] = [];
   const from = (t: string) => {
     const f: [string, unknown][] = [];
@@ -52,7 +52,11 @@ function fakeDb(profiles: any[], feedbackCount = 0) {
       maybeSingle: async () => ({ data: t === 'profiles' ? profiles.find((r) => f.every(([c, v]) => r[c] === v)) ?? null : null }),
       insert: async (row: any) => (inserted.push([t, row]), { error: null }),
       upsert: async (row: any) => (inserted.push([t, row]), { error: null }),
-      then: (res: any) => res({ data: [], count: t === 'feedback' ? feedbackCount : 0, error: null }),
+      then: (res: any) => {
+        const by = Object.fromEntries(f);
+        const n = typeof feedbackCount === 'function' ? feedbackCount(by) : 'message' in by ? 0 : feedbackCount;
+        return res({ data: [], count: t === 'feedback' ? n : 0, error: null });
+      },
     };
     return q;
   };
@@ -80,14 +84,32 @@ Deno.test('only staff see the panel; only the owner announces', async () => {
   assertEquals(inserted[0][1].announcement_level, 'warn');
 });
 
-Deno.test('feedback keeps the IP and only stops floods', async () => {
+Deno.test('feedback keeps the IP and stops floods per account and per IP', async () => {
   const req = new Request('https://x', { headers: { 'x-forwarded-for': '1.2.3.4' } });
+  const human = { elapsed: 8000 };
   const ok = fakeDb([], 0);
-  assertEquals(await sendFeedback(ok.db, req, null, { message: 'love it' }), { ok: true });
+  assertEquals(await sendFeedback(ok.db, req, null, { message: 'love it', ...human }), { ok: true });
   assertEquals(ok.inserted[0][1].user_id, null);
   assertEquals(ok.inserted[0][1].sender_hash.length, 64);
   assertEquals(ok.inserted[0][1].ip, '1.2.3.4');
-  assertEquals(await sendFeedback(fakeDb([], 9).db, req, 'u', { message: 'still fine' }), { ok: true });
-  const busy = fakeDb([], 10);
-  await assertRejects(() => sendFeedback(busy.db, req, 'u', { message: 'again' }), HttpError, 'a lot of feedback');
+  assertEquals(await sendFeedback(fakeDb([], 14).db, req, 'u', { message: 'still fine', ...human }), { ok: true });
+  await assertRejects(() => sendFeedback(fakeDb([], 15).db, req, 'u', { message: 'again', ...human }), HttpError, 'every 30 minutes');
+  // a fresh account (or a private window) on the same IP is still counted by IP
+  const sameIp = fakeDb([], (by) => ('ip' in by ? 15 : 0));
+  await assertRejects(() => sendFeedback(sameIp.db, req, 'new-account', { message: 'again', ...human }), HttpError, 'every 30 minutes');
+});
+
+Deno.test('feedback bot checks', async () => {
+  const req = new Request('https://x', { headers: { 'x-forwarded-for': '1.2.3.4' } });
+  // the hidden field is filled: looks like it worked, nothing saved
+  const trap = fakeDb([], 0);
+  assertEquals(await sendFeedback(trap.db, req, null, { message: 'buy pills', website: 'spam.example', elapsed: 9000 }), { ok: true });
+  assertEquals(trap.inserted.length, 0);
+  // too fast, or no timing at all (a script calling the API)
+  await assertRejects(() => sendFeedback(fakeDb([], 0).db, req, null, { message: 'hello there', elapsed: 400 }), HttpError, 'quick');
+  await assertRejects(() => sendFeedback(fakeDb([], 0).db, req, null, { message: 'hello there' }), HttpError, 'Refresh');
+  // the same message twice is kept once
+  const dup = fakeDb([], (by) => ('message' in by ? 1 : 0));
+  assertEquals(await sendFeedback(dup.db, req, null, { message: 'hello there', elapsed: 5000 }), { ok: true });
+  assertEquals(dup.inserted.length, 0);
 });

@@ -258,7 +258,7 @@ export const getSiteFriends = (userId: string) =>
 
 // ---------- feedback + staff panel ----------
 export type FeedbackKind = 'bug' | 'idea' | 'other';
-export const sendFeedback = (f: { kind: FeedbackKind; message: string; page: string; contact?: string; device?: string }) =>
+export const sendFeedback = (f: { kind: FeedbackKind; message: string; page: string; contact?: string; device?: string; website?: string; elapsed?: number }) =>
   callSteam<{ ok: boolean }>('feedback', f);
 export const markSeen = () => callSteam<{ ok: boolean }>('seen');
 

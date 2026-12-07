@@ -970,6 +970,7 @@ body.hub-mode .hub-editor, body.hub-mode .hub-editor * { -webkit-user-select: te
 .feedback-sheet .seg button { flex: 1; }
 .feedback-input { min-height: 140px; }
 .feedback-meta { margin-top: 0; }
+.fb-trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
 .feedback-done { font-size: 1.05rem; line-height: 1.5; }
 
 .announce { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 10px 12px 10px 14px; border-radius: var(--rad-sm);
@@ -991,6 +992,7 @@ body.hub-mode .hub-editor, body.hub-mode .hub-editor * { -webkit-user-select: te
 .staff-tile { text-align: left; cursor: pointer; transition: border-color .2s, background .2s; }
 .staff-tile:hover { border-color: var(--acc-solid); background: var(--card-hi); }
 .staff-loading { display: grid; place-items: center; padding: 30px; }
+.staff-refreshing .staff-list { opacity: .6; transition: opacity .2s .15s; }
 .staff-dim { text-transform: none; letter-spacing: 0; font-weight: 400; }
 .staff-bars { display: flex; align-items: flex-end; gap: 3px; height: 110px; margin-top: 14px; }
 .staff-bar { flex: 1; min-width: 0; border-radius: 3px 3px 1px 1px; background: var(--acc); }
@@ -1041,3 +1043,29 @@ body.hub-mode .hub-editor, body.hub-mode .hub-editor * { -webkit-user-select: te
   padding: 12px; border-radius: var(--rad-sm); background: var(--pop-bg, var(--bg-2)); border: 1px solid rgba(255,255,255,.14); box-shadow: var(--sh); font-size: .85rem; animation: fadein .15s; }
 .staff-info-ip { display: flex; align-items: center; gap: 8px; }
 .staff-info-ip code { font: 600 .95rem var(--mono, ui-monospace, monospace); user-select: all; }
+
+/* ---------- theme picker: full-screen, centred ---------- */
+.theme-overlay { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 20px;
+  background: rgba(var(--bg-rgb), .5); backdrop-filter: blur(12px) saturate(.9); -webkit-backdrop-filter: blur(12px) saturate(.9); animation: fadein .2s; }
+.theme-overlay .theme-menu { position: static; inset: auto; width: min(960px, 100%); max-height: min(88svh, 820px); overflow-y: auto; overscroll-behavior: contain;
+  padding: 22px; gap: 10px; border-radius: 24px; background: rgba(var(--bg2-rgb), .92); border: 1px solid var(--bd); box-shadow: 0 30px 80px rgba(0,0,0,.5);
+  transition: background .25s, border-color .25s; }
+.theme-overlay .theme-menu-head { align-items: flex-start; padding: 0; }
+.theme-menu-title { font-family: var(--font-head); font-size: clamp(1.6rem, 4vw, 2.2rem); letter-spacing: -.03em; line-height: 1.05; }
+.theme-overlay .theme-blurb { min-height: 2.6em; margin: 0; color: var(--ink-soft); font-size: .98rem; }
+.theme-overlay .theme-grid { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 12px; margin-top: 4px; }
+.theme-overlay .theme-tile { position: relative; padding: 22px 8px 14px; gap: 10px; border-radius: 16px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.theme-overlay .theme-tile-ic { width: 52px; height: 52px; }
+.theme-overlay .theme-tile-name { font-size: .9rem; }
+.theme-tile-secret { position: absolute; top: 7px; right: 8px; font: 700 .6rem/1 var(--mono, ui-monospace, monospace); letter-spacing: .08em; text-transform: uppercase; color: #47ff86; opacity: .85; }
+.theme-hint { font-size: .8rem; text-align: center; margin-top: 4px; }
+@media (hover: none) { .theme-hint::after { content: ' On a phone, hold a theme to preview it.'; } }
+@media (max-width: 640px) {
+  .theme-overlay { padding: 0; place-items: stretch; }
+  .theme-overlay .theme-menu { width: 100%; max-height: none; height: 100%; border-radius: 0; border: 0;
+    padding: calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom)); align-content: start; }
+  .theme-overlay .theme-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .theme-overlay .theme-tile { padding: 16px 4px 10px; }
+  .theme-overlay .theme-tile-ic { width: 40px; height: 40px; }
+  .theme-overlay .theme-tile-name { font-size: .76rem; }
+}

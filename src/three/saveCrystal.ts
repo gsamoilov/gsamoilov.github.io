@@ -126,6 +126,49 @@ export function crystalGeometry(shape: CrystalLook['shape']): THREE.BufferGeomet
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     return g;
   }
+  if (shape === 'sheriff') {
+    // a sheriff's badge: six-point star cut like a gem, with a little ball on every tip
+    const ring: THREE.Vector3[] = [];
+    for (let i = 0; i < 12; i++) {
+      const a = Math.PI / 2 + (i * Math.PI) / 6;
+      const r = i % 2 ? 0.72 : 1.3;
+      ring.push(new THREE.Vector3(Math.cos(a) * r, Math.sin(a) * r, 0));
+    }
+    const front = new THREE.Vector3(0, 0, 0.42), back = new THREE.Vector3(0, 0, -0.42);
+    const pos: number[] = [];
+    for (let i = 0; i < 12; i++) {
+      const p = ring[i], q = ring[(i + 1) % 12];
+      pos.push(...front.toArray(), ...p.toArray(), ...q.toArray());
+      pos.push(...back.toArray(), ...q.toArray(), ...p.toArray());
+    }
+    const star = new THREE.BufferGeometry();
+    star.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    const parts: THREE.BufferGeometry[] = [star];
+    for (let i = 0; i < 12; i += 2) {
+      const ball = new THREE.IcosahedronGeometry(0.17, 1).toNonIndexed();
+      ball.deleteAttribute('normal');
+      ball.deleteAttribute('uv');
+      ball.translate(ring[i].x * 1.08, ring[i].y * 1.08, 0);
+      parts.push(ball);
+    }
+    const g = mergeGeometries(parts)!;
+    g.computeVertexNormals();
+    return g;
+  }
+  if (shape === 'heart') {
+    // a crystal heart: few curve segments so the edges come out faceted
+    const h = new THREE.Shape();
+    h.moveTo(0, -1.25);
+    h.bezierCurveTo(-0.55, -0.7, -1.35, -0.25, -1.3, 0.38);
+    h.bezierCurveTo(-1.25, 1.0, -0.55, 1.22, 0, 0.7);
+    h.bezierCurveTo(0.55, 1.22, 1.25, 1.0, 1.3, 0.38);
+    h.bezierCurveTo(1.35, -0.25, 0.55, -0.7, 0, -1.25);
+    const g = new THREE.ExtrudeGeometry(h, { depth: 0.3, bevelEnabled: true, bevelThickness: 0.28, bevelSize: 0.2, bevelSegments: 1, curveSegments: 4 });
+    g.computeBoundingBox();
+    const bb = g.boundingBox!;
+    g.translate(-(bb.min.x + bb.max.x) / 2, -(bb.min.y + bb.max.y) / 2, -(bb.min.z + bb.max.z) / 2);
+    return g;
+  }
   if (shape === 'ring') {
     // a loading spinner: an open ring (spins round its own centre)
     return new THREE.TorusGeometry(1.0, 0.24, 6, 28, Math.PI * 1.55);
@@ -364,6 +407,13 @@ export function mountSaveCrystal(el: HTMLElement, onTap: () => void, look: Cryst
         if (look.shape === 'ring') {
           gem.rotation.z = -t * 2.4; // like a loading spinner
           edges.rotation.z = gem.rotation.z;
+        }
+        if (look.shape === 'heart') {
+          // heartbeat: two quick beats, then a rest
+          const ph = (t * 1.1) % 1;
+          const beat = Math.exp(-(((ph - 0.08) / 0.05) ** 2)) * 0.1 + Math.exp(-(((ph - 0.26) / 0.05) ** 2)) * 0.07;
+          gem.scale.setScalar(1 + beat * motion);
+          edges.scale.setScalar(1 + beat * motion);
         }
         if (look.shape === 'star') {
           // twinkle: a little pulse in size and brightness

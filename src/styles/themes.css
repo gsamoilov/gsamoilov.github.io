@@ -42,15 +42,26 @@
   --rad: 6px; --rad-sm: 4px; --pill: 6px;
 }
 
-[data-theme='autumn'] {
-  --bg: #120a05; --bg-rgb: 18, 10, 5;
-  --bg-2: #1d1108; --bg2-rgb: 29, 17, 8;
-  --ink: #fbeee0; --ink-soft: #ead3bb; --muted: #b9987a; --faint: #6f5844;
-  --card: rgba(230, 120, 40, 0.06); --card-hi: rgba(240, 130, 50, 0.1); --bd: rgba(240, 140, 60, 0.18); --line-strong: #3a2412;
-  --acc: linear-gradient(100deg, #ffb347, #e8672a 55%, #b0391c); --acc-solid: #f28a3c; --acc-2: #e8672a;
-  --acc-rgb: 242, 138, 60; --acc2-rgb: 232, 103, 42; --accink: #1d0d03;
-  --hero-a: #2e1709; --pop-bg: #24140a; --tint: #6a2f12;
-  --good: #b6e07a; --warn: #ffd166; --bad: #ff6b5a;
+[data-theme='western'] {
+  --bg: #160b04; --bg-rgb: 22, 11, 4;
+  --bg-2: #22130a; --bg2-rgb: 34, 19, 10;
+  --ink: #fff1dc; --ink-soft: #f0d9b8; --muted: #c39a6e; --faint: #765534;
+  --card: rgba(240, 140, 50, 0.07); --card-hi: rgba(250, 155, 60, 0.12); --bd: rgba(245, 160, 70, 0.2); --line-strong: #43260f;
+  --acc: linear-gradient(100deg, #ffc14a, #e8782a 55%, #b5441b); --acc-solid: #f0913a; --acc-2: #e8782a;
+  --acc-rgb: 240, 145, 58; --acc2-rgb: 232, 120, 42; --accink: #1f0d02;
+  --hero-a: #36190a; --pop-bg: #28160a; --tint: #7a3412;
+  --good: #c8e07a; --warn: #ffd166; --bad: #ff6b5a;
+}
+
+[data-theme='summit'] {
+  --bg: #150818; --bg-rgb: 21, 8, 24;
+  --bg-2: #210d26; --bg2-rgb: 33, 13, 38;
+  --ink: #fff0f6; --ink-soft: #efd6e6; --muted: #b98aae; --faint: #6e4a68;
+  --card: rgba(214, 51, 108, 0.07); --card-hi: rgba(230, 70, 130, 0.12); --bd: rgba(240, 110, 160, 0.2); --line-strong: #3d1440;
+  --acc: linear-gradient(100deg, #ff8fb3, #d6336c 55%, #8a2fb0); --acc-solid: #ff5c96; --acc-2: #c23a6e;
+  --acc-rgb: 255, 92, 150; --acc2-rgb: 194, 58, 110; --accink: #22051a;
+  --hero-a: #3a0f3a; --pop-bg: #260d2a; --tint: #5a1a4a;
+  --good: #9ff0c0; --warn: #ffd166; --bad: #ff6b7a;
 }
 
 
@@ -168,3 +179,6 @@
   --good: #00f0a0; --warn: #f5e400; --bad: #ff2a6d;
   --rad: 4px; --rad-sm: 3px;
 }
+
+/* hovering a theme in the menu previews its colours only: no animated background */
+html.theme-peek .backdrop { opacity: 0 !important; transition: none !important; }

@@ -161,7 +161,7 @@ export async function saveProfile(db: Db, userId: string, steamid: string, body:
 // ---------- badges ----------
 
 /** Badges the browser may award (fun, unverifiable events); the rest are worked out on the server. */
-export const CLIENT_BADGES = new Set(['glitched', 'snack', 'nat20', 'theme-hopper', 'wiki-reader', 'explorer', 'night-owl']);
+export const CLIENT_BADGES = new Set(['glitched', 'snack', 'nat20', 'theme-hopper', 'wiki-reader', 'explorer', 'night-owl', 'konami', 'sharpshooter', 'golden-berry']);
 
 export async function awardBadge(db: Db, userId: string, badge: string) {
   if (!CLIENT_BADGES.has(badge)) throw new HttpError(400, 'unknown badge');

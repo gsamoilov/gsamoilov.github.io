@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { useAuth } from '../lib/auth';
-import { useAsync, timeAgo, useTitle } from '../lib/useAsync';
+import { useAsync, useLiveAsync, timeAgo, useTitle } from '../lib/useAsync';
 import { SteamButton } from '../components/SteamButton';
 import {
   announce, modEdit, modRole, staffFeedback, staffFeedbackSet, staffHealth, staffLog, staffOverview, staffUsers,
@@ -35,7 +35,11 @@ export function StaffPage() {
   const [tick, setTick] = useState(0);
   const reload = () => setTick((n) => n + 1);
   const isStaff = profile?.role === 'mod' || profile?.role === 'owner';
-  const ov = useAsync(isStaff ? () => staffOverview() : null, [isStaff, tick]);
+  // changes made here show at once; the overview then refreshes quietly in the background
+  const [ov, patchOv] = useLiveAsync(isStaff ? () => staffOverview() : null, [isStaff, tick]);
+  const patchStaff = (p: StaffPerson, role: 'mod' | 'user') =>
+    patchOv((d) => ({ ...d, staff: role === 'user' ? d.staff.filter((x) => x.steamid !== p.steamid) : [...d.staff.filter((x) => x.steamid !== p.steamid), { ...p, role }] }));
+  const newDelta = (n: number) => patchOv((d) => ({ ...d, counts: { ...d.counts, feedbackNew: Math.max(0, d.counts.feedbackNew + n) } }));
 
   useEffect(() => {
     const m = document.createElement('meta');
@@ -89,9 +93,9 @@ export function StaffPage() {
       </div>
       {ov.status === 'error' && <p class="form-err">{ov.error}</p>}
       {tab === 'overview' && (data ? <Overview d={data} myRole={myRole} onChanged={reload} goTab={setTab} /> : ov.status === 'loading' && <Loading />)}
-      {tab === 'users' && <Users myRole={myRole} />}
-      {tab === 'feedback' && <Feedback myRole={myRole} onChanged={reload} />}
-      {tab === 'staff' && (data ? <Staff d={data} myRole={myRole} onChanged={reload} /> : <Loading />)}
+      {tab === 'users' && <Users myRole={myRole} onChanged={reload} />}
+      {tab === 'feedback' && <Feedback myRole={myRole} onNewDelta={newDelta} />}
+      {tab === 'staff' && (data ? <Staff d={data} myRole={myRole} onChanged={reload} patchStaff={patchStaff} /> : <Loading />)}
       {tab === 'log' && <Log />}
     </div>
   );
@@ -245,7 +249,7 @@ function Health() {
 
 // ---------- users ----------
 
-function Users({ myRole }: { myRole: 'mod' | 'owner' }) {
+function Users({ myRole, onChanged }: { myRole: 'mod' | 'owner'; onChanged: () => void }) {
   const [q, setQ] = useState('');
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<'new' | 'active' | 'name'>('new');
@@ -256,9 +260,22 @@ function Users({ myRole }: { myRole: 'mod' | 'owner' }) {
     const t = setTimeout(() => (setQuery(q), setPage(0)), 300);
     return () => clearTimeout(t);
   }, [q]);
-  const r = useAsync(() => staffUsers({ q: query, sort, filter, page }), [query, sort, filter, page, tick]);
+  const [r, patch] = useLiveAsync(() => staffUsers({ q: query, sort, filter, page }), [query, sort, filter, page, tick]);
+  /** Shows a change on the row at once (or drops the row if it no longer fits the filter), then saves it. */
+  const change = async (u: StaffUser, edit: Partial<StaffUser>, save: () => Promise<unknown>) => {
+    const next = { ...u, ...edit };
+    const gone = (filter === 'hidden' && !next.modHidden) || (filter === 'staff' && next.role === 'user');
+    patch((d) => ({ ...d, total: d.total - (gone ? 1 : 0), users: gone ? d.users.filter((x) => x.steamid !== u.steamid) : d.users.map((x) => (x.steamid === u.steamid ? next : x)) }));
+    try {
+      await save();
+      if (edit.role) onChanged();
+    } catch (e) {
+      setTick((n) => n + 1); // put the real state back
+      throw e;
+    }
+  };
   return (
-    <section class="staff-users">
+    <section class={`staff-users${r.status === 'ok' && r.refreshing ? ' staff-refreshing' : ''}`}>
       <div class="staff-row staff-filters">
         <input class="text-input" type="search" placeholder="Search name, custom link or SteamID" value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
         <div class="seg" role="radiogroup" aria-label="Sort">
@@ -278,7 +295,7 @@ function Users({ myRole }: { myRole: 'mod' | 'owner' }) {
         <>
           <p class="muted small">{r.data.total.toLocaleString()} {r.data.total === 1 ? 'user' : 'users'}{query ? ` matching “${query}”` : ''}</p>
           <ul class="staff-list">
-            {r.data.users.map((u) => <UserRow u={u} myRole={myRole} onChanged={() => setTick((n) => n + 1)} />)}
+            {r.data.users.map((u) => <UserRow key={u.steamid} u={u} myRole={myRole} change={change} />)}
             {!r.data.users.length && <li class="muted">Nobody here.</li>}
           </ul>
           {r.data.total > r.data.pageSize && (
@@ -294,22 +311,16 @@ function Users({ myRole }: { myRole: 'mod' | 'owner' }) {
   );
 }
 
-function UserRow({ u, myRole, onChanged }: { u: StaffUser; myRole: 'mod' | 'owner'; onChanged: () => void }) {
-  const [busy, setBusy] = useState(false);
+type Change = (u: StaffUser, edit: Partial<StaffUser>, save: () => Promise<unknown>) => Promise<void>;
+
+function UserRow({ u, myRole, change }: { u: StaffUser; myRole: 'mod' | 'owner'; change: Change }) {
   const [err, setErr] = useState('');
   const canMod = RANK[myRole] > RANK[u.role];
   const id = u.handle || u.steamid;
-  const run = async (f: () => Promise<unknown>, confirmText: string) => {
+  const run = (edit: Partial<StaffUser>, f: () => Promise<unknown>, confirmText: string) => {
     if (!confirm(confirmText)) return;
-    setBusy(true);
     setErr('');
-    try {
-      await f();
-      onChanged();
-    } catch (e) {
-      setErr((e as Error).message);
-    }
-    setBusy(false);
+    change(u, edit, f).catch((e) => setErr((e as Error).message));
   };
   return (
     <li class="staff-user card">
@@ -332,11 +343,11 @@ function UserRow({ u, myRole, onChanged }: { u: StaffUser; myRole: 'mod' | 'owne
       {canMod && (
         <div class="staff-user-actions">
           {u.modHidden
-            ? <button class="btn btn-ghost btn-sm" disabled={busy} onClick={() => run(() => modEdit(id, 'unhide'), `Make ${u.name}'s page visible again?`)}>Unhide</button>
-            : <button class="btn btn-ghost btn-sm mod-danger" disabled={busy} onClick={() => run(() => modEdit(id, 'hide'), `Hide ${u.name}'s page from everyone?`)}>Hide page</button>}
+            ? <button class="btn btn-ghost btn-sm" onClick={() => run({ modHidden: false }, () => modEdit(id, 'unhide'), `Make ${u.name}'s page visible again?`)}>Unhide</button>
+            : <button class="btn btn-ghost btn-sm mod-danger" onClick={() => run({ modHidden: true }, () => modEdit(id, 'hide'), `Hide ${u.name}'s page from everyone?`)}>Hide page</button>}
           {myRole === 'owner' && (u.role === 'mod'
-            ? <button class="btn btn-ghost btn-sm" disabled={busy} onClick={() => run(() => modRole(id, 'user'), `Remove ${u.name} from staff?`)}>Remove from staff</button>
-            : <button class="btn btn-ghost btn-sm" disabled={busy} onClick={() => run(() => modRole(id, 'mod'), `Make ${u.name} a moderator? They get this panel and can moderate users' pages.`)}>Make moderator</button>)}
+            ? <button class="btn btn-ghost btn-sm" onClick={() => run({ role: 'user' }, () => modRole(id, 'user'), `Remove ${u.name} from staff?`)}>Remove from staff</button>
+            : <button class="btn btn-ghost btn-sm" onClick={() => run({ role: 'mod' }, () => modRole(id, 'mod'), `Make ${u.name} a moderator? They get this panel and can moderate users' pages.`)}>Make moderator</button>)}
           <a class="btn btn-ghost btn-sm" href={pageOf(u)}>More tools…</a>
         </div>
       )}
@@ -349,13 +360,29 @@ function UserRow({ u, myRole, onChanged }: { u: StaffUser; myRole: 'mod' | 'owne
 
 const KIND_MARK = { bug: '🐞 Bug', idea: '💡 Idea', other: '💬 Other' } as const;
 
-function Feedback({ myRole, onChanged }: { myRole: 'mod' | 'owner'; onChanged: () => void }) {
+type FeedbackPatch = Parameters<typeof staffFeedbackSet>[1];
+
+function Feedback({ myRole, onNewDelta }: { myRole: 'mod' | 'owner'; onNewDelta: (n: number) => void }) {
   const [status, setStatus] = useState<'new' | 'seen' | 'done' | 'all'>('new');
   const [tick, setTick] = useState(0);
-  const r = useAsync(() => staffFeedback(status === 'all' ? undefined : status), [status, tick]);
-  const changed = () => (setTick((n) => n + 1), onChanged());
+  const [r, patch] = useLiveAsync(() => staffFeedback(status === 'all' ? undefined : status), [status, tick]);
+  /** Updates the list right away (no reload), then saves; if saving fails, the real list comes back. */
+  const apply = async (f: FeedbackItem, p: FeedbackPatch) => {
+    const after = p.delete ? null : (p.status ?? f.status);
+    const gone = p.delete || (status !== 'all' && after !== status);
+    patch((list) => (gone ? list.filter((x) => x.id !== f.id) : list.map((x) => (x.id === f.id ? { ...x, status: after ?? x.status, note: p.note ?? x.note } : x))));
+    const delta = (after === 'new' ? 1 : 0) - (f.status === 'new' ? 1 : 0);
+    if (delta) onNewDelta(delta);
+    try {
+      await staffFeedbackSet(f.id, p);
+    } catch (e) {
+      alert((e as Error).message);
+      if (delta) onNewDelta(-delta);
+      setTick((n) => n + 1);
+    }
+  };
   return (
-    <section>
+    <section class={r.status === 'ok' && r.refreshing ? 'staff-refreshing' : ''}>
       <div class="seg" role="radiogroup" aria-label="Show">
         {([['new', 'New'], ['seen', 'Seen'], ['done', 'Done'], ['all', 'All']] as const).map(([k, l]) => (
           <button role="radio" aria-checked={status === k} onClick={() => setStatus(k)}>{l}</button>
@@ -365,7 +392,7 @@ function Feedback({ myRole, onChanged }: { myRole: 'mod' | 'owner'; onChanged: (
       {r.status === 'error' && <p class="form-err">{r.error}</p>}
       {r.status === 'ok' && (
         <ul class="staff-list">
-          {r.data.map((f) => <FeedbackCard f={f} myRole={myRole} onChanged={changed} />)}
+          {r.data.map((f) => <FeedbackCard key={f.id} f={f} myRole={myRole} apply={apply} />)}
           {!r.data.length && <li class="muted staff-empty">{status === 'new' ? 'Inbox zero. 🎉' : 'Nothing here.'}</li>}
         </ul>
       )}
@@ -373,19 +400,9 @@ function Feedback({ myRole, onChanged }: { myRole: 'mod' | 'owner'; onChanged: (
   );
 }
 
-function FeedbackCard({ f, myRole, onChanged }: { f: FeedbackItem; myRole: 'mod' | 'owner'; onChanged: () => void }) {
+function FeedbackCard({ f, myRole, apply }: { f: FeedbackItem; myRole: 'mod' | 'owner'; apply: (f: FeedbackItem, p: FeedbackPatch) => Promise<void> }) {
   const [note, setNote] = useState(f.note);
-  const [busy, setBusy] = useState(false);
-  const set = async (patch: Parameters<typeof staffFeedbackSet>[1]) => {
-    setBusy(true);
-    try {
-      await staffFeedbackSet(f.id, patch);
-      onChanged();
-    } catch (e) {
-      alert((e as Error).message);
-    }
-    setBusy(false);
-  };
+  const set = (p: FeedbackPatch) => apply(f, p);
   return (
     <li class={`card staff-fb staff-fb-${f.status}`}>
       <div class="staff-fb-head">
@@ -403,7 +420,7 @@ function FeedbackCard({ f, myRole, onChanged }: { f: FeedbackItem; myRole: 'mod'
       <div class="staff-row">
         <div class="seg" role="radiogroup" aria-label="Status">
           {(['new', 'seen', 'done'] as const).map((s) => (
-            <button role="radio" aria-checked={f.status === s} disabled={busy} onClick={() => f.status !== s && set({ status: s })}>{{ new: 'New', seen: 'Seen', done: 'Done' }[s]}</button>
+            <button role="radio" aria-checked={f.status === s} onClick={() => f.status !== s && set({ status: s })}>{{ new: 'New', seen: 'Seen', done: 'Done' }[s]}</button>
           ))}
         </div>
         <input
@@ -414,7 +431,7 @@ function FeedbackCard({ f, myRole, onChanged }: { f: FeedbackItem; myRole: 'mod'
           onInput={(e) => setNote((e.target as HTMLInputElement).value)}
           onBlur={() => note !== f.note && set({ note })}
         />
-        {myRole === 'owner' && <button class="btn btn-ghost btn-sm mod-danger" disabled={busy} onClick={() => confirm('Delete this feedback for good?') && set({ delete: true })}>Delete</button>}
+        {myRole === 'owner' && <button class="btn btn-ghost btn-sm mod-danger" onClick={() => confirm('Delete this feedback for good?') && set({ delete: true })}>Delete</button>}
       </div>
     </li>
   );
@@ -455,7 +472,7 @@ function SenderInfo({ f }: { f: FeedbackItem }) {
 
 // ---------- staff ----------
 
-function Staff({ d, myRole, onChanged }: { d: StaffOverview; myRole: 'mod' | 'owner'; onChanged: () => void }) {
+function Staff({ d, myRole, onChanged, patchStaff }: { d: StaffOverview; myRole: 'mod' | 'owner'; onChanged: () => void; patchStaff: (p: StaffPerson, role: 'mod' | 'user') => void }) {
   const [q, setQ] = useState('');
   const [query, setQuery] = useState('');
   const [msg, setMsg] = useState('');
@@ -463,19 +480,19 @@ function Staff({ d, myRole, onChanged }: { d: StaffOverview; myRole: 'mod' | 'ow
     const t = setTimeout(() => setQuery(q.trim()), 300);
     return () => clearTimeout(t);
   }, [q]);
-  const hits = useAsync(myRole === 'owner' && query.length >= 2 ? () => staffUsers({ q: query }) : null, [query, d]);
+  const [hits] = useLiveAsync(myRole === 'owner' && query.length >= 2 ? () => staffUsers({ q: query }) : null, [query]);
   const change = async (p: StaffPerson, role: 'mod' | 'user') => {
     const ok = confirm(role === 'mod' ? `Give ${p.name} access to this panel as a moderator?` : `Remove ${p.name} from staff?`);
     if (!ok) return;
-    setMsg('');
+    setMsg(role === 'mod' ? `${p.name} is now a moderator.` : `${p.name} is no longer staff.`);
+    setQ('');
+    patchStaff(p, role);
     try {
       await modRole(p.handle || p.steamid, role);
-      setMsg(role === 'mod' ? `${p.name} is now a moderator.` : `${p.name} is no longer staff.`);
-      setQ('');
-      onChanged();
     } catch (e) {
       setMsg((e as Error).message);
     }
+    onChanged(); // quietly checks the real list
   };
   return (
     <div class="staff-grid">

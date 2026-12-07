@@ -6,6 +6,7 @@
 import { callSteam } from '../platform/steamClient';
 import { useAuth } from './auth';
 import { useEffect } from 'preact/hooks';
+import { syncUnlockFromBadges } from './konami';
 
 export interface BadgeInfo { id: string; name: string; how: string; icon: string }
 export const BADGES: BadgeInfo[] = [
@@ -28,6 +29,9 @@ export const BADGES: BadgeInfo[] = [
   { id: 'wiki-reader', name: 'Bookworm', how: 'Read 10 wiki articles in the companion', icon: '❡' },
   { id: 'explorer', name: 'Explorer', how: 'Looked at 25 different games', icon: '⌖' },
   { id: 'night-owl', name: 'Night owl', how: 'Used the companion between midnight and 4 am', icon: '☾' },
+  { id: 'konami', name: 'Cheat code', how: 'Entered the Konami code and found the Terminal theme', icon: '↑' },
+  { id: 'sharpshooter', name: 'Sharpshooter', how: 'Hit six bottles with one cylinder in the Western', icon: '⌖' },
+  { id: 'golden-berry', name: 'Golden', how: 'Found every strawberry on the Summit, then the golden one', icon: '🍓' },
 ];
 
 /** Counts a thing in this browser and fires a badge once it reaches `goal` (e.g. 10 wiki articles). */
@@ -76,7 +80,9 @@ export function useBadgeSync() {
   const { session } = useAuth();
   useEffect(() => {
     signedIn = !!session;
+    syncUnlockFromBadges(read(KEY));
     if (!session) return;
+    void callSteam<string[]>('my-badges').then((b) => Array.isArray(b) && syncUnlockFromBadges(b), () => {});
     const pending = read(PENDING);
     localStorage.setItem(PENDING, '[]');
     for (const id of pending) void callSteam('award-badge', { badge: id }).catch(() => queue(id));

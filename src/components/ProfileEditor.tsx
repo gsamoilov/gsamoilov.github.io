@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { reloadProfile, updateMySettings, type Profile } from '../lib/auth';
-import { THEMES } from '../lib/theme';
+import { menuThemes } from '../lib/theme';
 import { crystalSvg } from '../lib/crystalIcon';
 import { checkHandle, getMyStats, saveProfile, searchGames, type FavoriteGame, type MyAchievement, type SearchHit } from '../platform/steamClient';
 
@@ -146,7 +146,7 @@ export function ProfileEditor({ me, userId, onClose }: { me: Profile; userId: st
         <section class="ed-sec">
           <h3 class="sub-head">Page theme</h3>
           <div class="theme-chooser" role="radiogroup" aria-label="Theme for your public page">
-            {THEMES.filter((t) => !t.hubOnly).map((t) => (
+            {menuThemes().map((t) => (
               <button role="radio" aria-checked={t.id === theme} class="theme-chip" onClick={() => updateMySettings({ page_theme: t.id })} title={t.blurb}>
                 <span class="theme-chip-ic" style={{ background: t.swatch[0] }} dangerouslySetInnerHTML={{ __html: crystalSvg(t) }} />
                 {t.name}

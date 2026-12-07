@@ -41,6 +41,8 @@ function FeedbackSheet({ initial, onClose }: { initial: FeedbackKind; onClose: (
   const [state, setState] = useState<'edit' | 'sending' | 'sent'>('edit');
   const [err, setErr] = useState('');
   const box = useRef<HTMLTextAreaElement>(null);
+  const openedAt = useRef(Date.now());
+  const trap = useRef<HTMLInputElement>(null);
   const page = location.pathname + location.search;
 
   useEffect(() => {
@@ -60,7 +62,7 @@ function FeedbackSheet({ initial, onClose }: { initial: FeedbackKind; onClose: (
     setState('sending');
     setErr('');
     try {
-      await sendFeedback({ kind, message: msg, page, contact: session ? '' : contact, device: device() });
+      await sendFeedback({ kind, message: msg, page, contact: session ? '' : contact, device: device(), website: trap.current?.value ?? '', elapsed: Date.now() - openedAt.current });
       setState('sent');
     } catch (x) {
       setErr((x as Error).message);
@@ -103,6 +105,10 @@ function FeedbackSheet({ initial, onClose }: { initial: FeedbackKind; onClose: (
                 onInput={(e) => setContact((e.target as HTMLInputElement).value)}
               />
             )}
+            {/* bot trap: people never see or fill this; form-filling scripts do */}
+            <div class="fb-trap" aria-hidden="true">
+              <label>Website <input ref={trap} name="website" tabIndex={-1} autoComplete="off" /></label>
+            </div>
             <p class="muted small feedback-meta">
               Also sends the page you're on ({page.length > 40 ? page.slice(0, 40) + '…' : page}) your browser and screen size, and your IP address{session ? ', and who you are' : ''}.
             </p>

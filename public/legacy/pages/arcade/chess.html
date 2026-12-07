@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Chess | Greg</title>
+<link rel="icon" type="image/png" href="/legacy/images/favicon.png?v=2">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="arcade.css">
+<style>
+/* this page scrolls, unlike the canvas games */
+html,body{height:auto;min-height:100%}
+body{overflow:auto;touch-action:auto;-webkit-user-select:auto;user-select:auto}
+main{max-width:1100px;margin:0 auto;padding:calc(84px + env(safe-area-inset-top)) clamp(14px,4vw,32px) 48px}
+h1{font-size:clamp(2.2rem,7vw,3.4rem);letter-spacing:-.04em;line-height:1;margin-bottom:10px;
+  background:linear-gradient(100deg,var(--yellow),var(--orange) 55%,var(--red));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{color:var(--muted);line-height:1.5;max-width:60ch}
+.play{display:flex;flex-wrap:wrap;gap:12px;margin:18px 0 30px}
+.play .btn{margin:0;text-decoration:none}
+.btn.ghost{background:var(--g-bg);color:var(--ink);border:1px solid var(--g-bd);box-shadow:none}
+.boards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:22px}
+.board{border-radius:22px;padding:14px;background:var(--g-bg);border:1px solid var(--g-bd);box-shadow:inset 0 1px 0 rgba(255,220,180,.14)}
+.board h2{font-size:1.15rem;margin:2px 4px 4px}
+.board p{color:var(--muted);font-size:.9rem;margin:0 4px 12px}
+.frame{position:relative;aspect-ratio:1/1.13;border-radius:14px;overflow:hidden;background:#1a110c}
+.frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.frame .fallback{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+  padding:20px;text-align:center;color:var(--muted);font-size:.95rem}
+.frame .fallback a{color:var(--yellow)}
+.note{color:var(--muted);font-size:.85rem;margin-top:26px;line-height:1.5}
+</style>
+</head>
+<body>
+<div class="glow"><i></i><i></i></div>
+<div class="bar">
+  <a class="back" href="/legacy/#arcade">← back</a>
+</div>
+<main>
+  <h1>Chess</h1>
+  <p class="lead">Watch the best live game going right now, crack today's puzzle, or jump into a real game. The games open in a new tab so you keep your account and rating.</p>
+  <div class="play">
+    <a class="btn" href="https://www.chess.com/play/online" target="_blank" rel="noopener">Play on chess.com</a>
+    <a class="btn ghost" href="https://www.chess.com/play/computer" target="_blank" rel="noopener">vs computer (chess.com)</a>
+    <a class="btn ghost" href="https://lichess.org/" target="_blank" rel="noopener">Play on lichess</a>
+  </div>
+  <div class="boards">
+    <section class="board">
+      <h2>Live: top game</h2>
+      <p>The highest-rated game being played on lichess this second.</p>
+      <div class="frame">
+        <div class="fallback">Loading the board…<br><a href="https://lichess.org/tv" target="_blank" rel="noopener">Watch on lichess →</a></div>
+        <iframe src="https://lichess.org/tv/frame?theme=brown&amp;bg=dark" title="Live chess game" loading="lazy" allowtransparency="true"></iframe>
+      </div>
+    </section>
+    <section class="board">
+      <h2>Puzzle of the day</h2>
+      <p>Click the board to solve it. Changes every day.</p>
+      <div class="frame">
+        <div class="fallback">Loading the puzzle…<br><a href="https://lichess.org/training/daily" target="_blank" rel="noopener">Open on lichess →</a></div>
+        <iframe src="https://lichess.org/training/frame?theme=brown&amp;bg=dark" title="Daily chess puzzle" loading="lazy" allowtransparency="true"></iframe>
+      </div>
+    </section>
+  </div>
+  <p class="note">Why not chess.com right here? chess.com doesn't let other sites show its play board inside them (it's blocked on their end, mostly so nobody can sneak a fake login box around it). lichess is free and open and allows it, so the boards above come from there.</p>
+</main>
+</body>
+</html>

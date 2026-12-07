@@ -24,11 +24,13 @@ import { Announcement } from './components/Announcement';
 import { Toasts } from './components/Toasts';
 import { SmoothNav } from './components/SmoothNav';
 import { earnBadge, useBadgeSync } from './lib/badges';
+import { listenForKonami } from './lib/konami';
 
 import { debugAwards, initDebug, isDebug } from './lib/debug';
 import { DebugPanel } from './components/DebugPanel';
 
 initDebug();
+listenForKonami();
 // effects and the 3D pieces announce badge-worthy moments; earnBadge ignores repeats.
 // In ?debug mode every trigger is shown (once per 2 s per badge), and only awarded if the box is ticked.
 const lastTrigger = new Map<string, number>();

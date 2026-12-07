@@ -48,6 +48,7 @@ const PATHS: Partial<Record<CrystalShape, string>> = {
   cluster: 'M28,60L25,22L32,5L39,22L36,60ZM17,60L9,34L13,24L22,32L26,60ZM47,60L42,32L51,24L55,34L47,60Z',
   leaf: 'M32,62L32,55C14,50 10,34 16,22C20,12 28,6 32,2C36,6 44,12 48,22C54,34 50,50 32,55Z',
   pillar: 'M14,60H50V53H43V15L38,8L34,14L29,9L21,16V53H14Z',
+  heart: 'M32,58L13,38Q4,29 7,19Q11,9 21,9Q28,9 32,17Q36,9 43,9Q53,9 57,19Q60,29 51,38Z',
 };
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 
@@ -79,6 +80,25 @@ export function crystalSvg(t: Theme, opts: { glow?: boolean } = {}): string {
     }
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${glowDefs}<polygon points="${OUTLINES.wanted}" fill="${hex(c.body)}"/>${facets}`
       + `<polygon points="${OUTLINES.wanted}" fill="none" stroke="${hex(c.edge)}" stroke-width="1.5" stroke-linejoin="round"/><polygon points="32,25 35,31 32,37 29,31" fill="${c.core}"/></svg>`;
+  }
+  if (c.shape === 'sheriff') {
+    // six-point gem-cut star with a ball on each tip
+    const pts: string[] = [];
+    for (let i = 0; i < 12; i++) {
+      const a = -Math.PI / 2 + (i * Math.PI) / 6, r = i % 2 ? 14.5 : 25;
+      pts.push(`${(32 + Math.cos(a) * r).toFixed(1)},${(32 + Math.sin(a) * r).toFixed(1)}`);
+    }
+    let facets = '';
+    for (let i = 0; i < 12; i++) {
+      const lit = i % 2 === 0;
+      facets += `<polygon points="32,32 ${pts[i]} ${pts[(i + 1) % 12]}" fill="${lit ? '#fff' : '#000'}" fill-opacity="${lit ? 0.2 : 0.16}"/>`;
+    }
+    const balls = [0, 2, 4, 6, 8, 10].map((i) => {
+      const a = -Math.PI / 2 + (i * Math.PI) / 6;
+      return `<circle cx="${(32 + Math.cos(a) * 27).toFixed(1)}" cy="${(32 + Math.sin(a) * 27).toFixed(1)}" r="3.6" fill="${hex(c.body)}" stroke="${hex(c.edge)}" stroke-width="1"/>`;
+    }).join('');
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${glowDefs}<polygon points="${pts.join(' ')}" fill="${hex(c.body)}"/>${facets}`
+      + `<polygon points="${pts.join(' ')}" fill="none" stroke="${hex(c.edge)}" stroke-width="1.5" stroke-linejoin="round"/>${balls}<polygon points="32,26 35,32 32,38 29,32" fill="${c.core}"/></svg>`;
   }
   if (c.shape === 'emblem') {
     // white line-glow emblem with dark stripes across the body

@@ -23,10 +23,14 @@ async function requireStaff(db: Db, uid: string): Promise<Role> {
 
 export const FEEDBACK_KINDS = ['bug', 'idea', 'other'] as const;
 /**
- * No hourly limit. Only a flood guard against scripts: the free Supabase plan caps the database (500 MB) and
- * Edge Function calls, so one sender can't post more than this many messages per minute.
+ * Flood guard (the free Supabase plan caps the database and Edge Function calls): at most FEEDBACK_LIMIT messages
+ * per FEEDBACK_WINDOW_MIN minutes, counted per account AND per IP address, so signing out, opening a private window
+ * or a new browser doesn't reset it.
  */
-export const FEEDBACK_PER_MINUTE = 10;
+export const FEEDBACK_LIMIT = 15;
+export const FEEDBACK_WINDOW_MIN = 30;
+/** A person needs a moment to type; forms sent faster than this were filled by a script. */
+export const MIN_FILL_MS = 2500;
 const clip = (v: unknown, n: number) => String(v ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim().slice(0, n);
 
 /** Validates a feedback form. Exported for tests. */
@@ -49,12 +53,27 @@ const clientIp = (req: Request) =>
 
 export async function sendFeedback(db: Db, req: Request, uid: string | null, body: any) {
   const fb = cleanFeedback(body);
-  // signed-in users are limited per account; everyone else per (hashed) address
-  const sender_hash = await sha256(uid ? `user:${uid}` : `ip:${clientIp(req) || 'unknown'}`);
-  const since = new Date(Date.now() - 60e3).toISOString();
-  const { count } = await db.from('feedback').select('id', { count: 'exact', head: true }).eq('sender_hash', sender_hash).gte('created_at', since);
-  if ((count ?? 0) >= FEEDBACK_PER_MINUTE) throw new HttpError(429, 'Whoa, that’s a lot of feedback at once. Wait a minute and try again.');
+  // Bot checks. The form has a hidden "website" field that people never see: if it's filled, a script sent this.
+  // Say "thanks" anyway so the script doesn't learn it was caught, and drop it.
+  if (clip(body?.website, 200)) return { ok: true };
+  const elapsed = Number(body?.elapsed);
+  if (!Number.isFinite(elapsed)) throw new HttpError(400, 'Refresh the page and try again.');
+  if (elapsed < MIN_FILL_MS) throw new HttpError(400, 'That was quick! Give it a second and send again.');
+
   const ip = clientIp(req).slice(0, 64);
+  // signed-in users are tracked per account; everyone else per (hashed) address
+  const sender_hash = await sha256(uid ? `user:${uid}` : `ip:${ip || 'unknown'}`);
+  const since = new Date(Date.now() - FEEDBACK_WINDOW_MIN * 60e3).toISOString();
+  const recent = () => db.from('feedback').select('id', { count: 'exact', head: true }).gte('created_at', since);
+  const [mine, fromIp, same] = await Promise.all([
+    count(recent().eq('sender_hash', sender_hash)),
+    ip ? count(recent().eq('ip', ip)) : 0,
+    count(recent().eq('sender_hash', sender_hash).eq('message', fb.message)),
+  ]);
+  if (same > 0) return { ok: true }; // the same message again (double tap, retry): keep just one
+  if (Math.max(mine, fromIp) >= FEEDBACK_LIMIT) {
+    throw new HttpError(429, `That’s a lot of feedback! You can send ${FEEDBACK_LIMIT} messages every ${FEEDBACK_WINDOW_MIN} minutes, so try again a bit later.`);
+  }
   const { error } = await db.from('feedback').insert({ ...fb, user_id: uid, sender_hash, ip });
   if (error) throw new HttpError(500, 'Couldn’t save your feedback. Try again.');
   return { ok: true };

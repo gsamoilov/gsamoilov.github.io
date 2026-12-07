@@ -4,21 +4,21 @@
   "description": "Your save point for every game: wiki, missed achievements, notes and patch notes for PC, PlayStation and Xbox.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#120a05",
-  "theme_color": "#120a05",
+  "background_color": "#160b04",
+  "theme_color": "#160b04",
   "icons": [
     {
-      "src": "/images/touch/autumn-192.png",
+      "src": "/images/touch/western-192.png",
       "sizes": "192x192",
       "type": "image/png"
     },
     {
-      "src": "/images/touch/autumn-512.png",
+      "src": "/images/touch/western-512.png",
       "sizes": "512x512",
       "type": "image/png"
     },
     {
-      "src": "/images/touch/autumn-maskable.png",
+      "src": "/images/touch/western-maskable.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

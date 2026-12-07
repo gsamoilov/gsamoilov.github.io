@@ -1,8 +1,8 @@
 /** Themes: colours (themes.css), the save point's look, the D20, and the animated background. */
 import { useEffect, useState } from 'preact/hooks';
 
-export type BackdropKind = 'embers' | 'space' | 'rain' | 'autumn' | 'cyberpunk' | 'anime' | 'manga' | 'realm' | 'ruins' | 'norse' | 'hollow' | 'coast' | 'subsea' | 'phosphor';
-export type CrystalShape = 'octa' | 'hex' | 'geode' | 'icicle' | 'cube' | 'star' | 'omega' | 'emblem' | 'ring' | 'wanted' | 'cluster' | 'bulb' | 'leaf' | 'sakura' | 'diamond' | 'dodeca' | 'paw' | 'pillar';
+export type BackdropKind = 'embers' | 'space' | 'rain' | 'western' | 'summit' | 'cyberpunk' | 'anime' | 'manga' | 'realm' | 'ruins' | 'norse' | 'hollow' | 'coast' | 'subsea' | 'phosphor';
+export type CrystalShape = 'octa' | 'hex' | 'geode' | 'icicle' | 'cube' | 'star' | 'omega' | 'emblem' | 'ring' | 'wanted' | 'cluster' | 'bulb' | 'leaf' | 'sheriff' | 'heart' | 'sakura' | 'diamond' | 'dodeca' | 'paw' | 'pillar';
 export type ShardShape = 'octa' | 'sphere' | 'tetra' | 'cube';
 
 export interface CrystalLook {
@@ -24,6 +24,8 @@ export interface Theme {
   id: string;
   /** only for the /go link page: not in the theme menu or profile themes */
   hubOnly?: boolean;
+  /** hidden from the theme menu until unlocked (Terminal: the Konami code) */
+  secret?: boolean;
   name: string;
   blurb: string;
   swatch: [string, string, string];
@@ -53,10 +55,10 @@ export const THEMES: Theme[] = [
     backdrop: { kind: 'space', colors: ['#ffffff', '#d9c2ff', '#8a5cf6'] },
   },
   {
-    id: 'autumn', name: 'Autumn', blurb: 'Fall forest. Shake the trees, leaves, birds', swatch: ['#120a05', '#e8672a', '#ffb347'], metaColor: '#120a05',
-    crystal: { shape: 'leaf', shards: 'tetra', body: 0xd2691e, emissive: 0x3a1200, core: '#ffe1a8', edge: 0xffc27a, light: 0xffa040, opacity: 0.9 },
-    die: { body: 0x6a2f12, edge: 0xffa040, num: '#ffe9cf' },
-    backdrop: { kind: 'autumn', colors: ['#e8672a', '#f2a03c', '#c0392b', '#d4a017'] },
+    id: 'western', name: 'Western', blurb: 'Golden fields at sundown. Tumbleweeds, bottles on a fence, a six-shooter', swatch: ['#160b04', '#e8782a', '#ffc14a'], metaColor: '#160b04',
+    crystal: { shape: 'sheriff', shards: 'tetra', body: 0xe3a23a, emissive: 0x3a1a00, core: '#fff0c2', edge: 0xffe2a0, light: 0xff9a3c, opacity: 0.95 },
+    die: { body: 0x5a2a10, edge: 0xffa040, num: '#ffe9c4' },
+    backdrop: { kind: 'western', colors: ['#ffc14a', '#e8782a', '#b5441b'] },
   },
   {
     id: 'cyberpunk', name: 'Cyberpunk', blurb: 'Neon city. Rain, flying cars, glitches', swatch: ['#07060d', '#00f0ff', '#f5e400'], metaColor: '#07060d',
@@ -113,7 +115,13 @@ export const THEMES: Theme[] = [
     backdrop: { kind: 'realm', colors: ['#ffd27a', '#7fc77a', '#e8b04a'] },
   },
   {
-    id: 'terminal', name: 'Terminal', blurb: 'Green on black. Code rain, hidden messages', swatch: ['#020a04', '#1fcf5f', '#47ff86'], metaColor: '#020a04',
+    id: 'summit', name: 'Summit', blurb: 'A mountain at night. Wind, snow, hidden strawberries, a shadow that follows you', swatch: ['#150818', '#c23a6e', '#ff8fb3'], metaColor: '#150818',
+    crystal: { shape: 'heart', shards: 'octa', body: 0xd6336c, emissive: 0x3a0820, core: '#ffd1e3', edge: 0xffb3cf, light: 0xff5c96, opacity: 0.9 },
+    die: { body: 0x2c1036, edge: 0xff5c96, num: '#ffd1e3' },
+    backdrop: { kind: 'summit', colors: ['#ff5c96', '#a14fd0', '#ffd1e3'] },
+  },
+  {
+    id: 'terminal', name: 'Terminal', secret: true, blurb: 'Green on black. Code rain, hidden messages', swatch: ['#020a04', '#1fcf5f', '#47ff86'], metaColor: '#020a04',
     crystal: { shape: 'dodeca', shards: 'cube', body: 0x02140a, emissive: 0x001a08, core: '#47ff86', edge: 0x47ff86, light: 0x47ff86, opacity: 0.35, wire: true },
     die: { body: 0x021a0a, edge: 0x47ff86, num: '#47ff86' },
     backdrop: { kind: 'rain', colors: ['#47ff86', '#1fcf5f'] },
@@ -122,10 +130,47 @@ export const THEMES: Theme[] = [
 
 const KEY = 'samoilov:theme';
 /** Retired themes and the ones that replaced them (saved choices keep working). */
-export const RENAMED: Record<string, string> = { abyss: 'aliensea', frost: 'ragnarok', synthwave: 'neoncoast', lofi: 'realm', catnap: 'realm' };
+export const RENAMED: Record<string, string> = { abyss: 'aliensea', frost: 'ragnarok', synthwave: 'neoncoast', lofi: 'realm', catnap: 'realm', autumn: 'western' };
 export const themeById = (id: string | null) => THEMES.find((t) => t.id === (id && RENAMED[id] ? RENAMED[id] : id)) ?? THEMES[0];
 
 let current = themeById(typeof localStorage !== 'undefined' ? localStorage.getItem(KEY) : null);
+
+// ---- secret themes (Terminal: unlocked with the Konami code, remembered on this device and on your account) ----
+const UNLOCKED = 'samoilov:unlocked-themes';
+const readUnlocked = (): Set<string> => {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(UNLOCKED) ?? '[]'));
+  } catch {
+    return new Set();
+  }
+};
+let unlocked = typeof localStorage !== 'undefined' ? readUnlocked() : new Set<string>();
+// anyone already using a secret theme keeps it
+if (current.secret && !unlocked.has(current.id)) {
+  unlocked.add(current.id);
+  try { localStorage.setItem(UNLOCKED, JSON.stringify([...unlocked])); } catch { /* blocked */ }
+}
+const menuListeners = new Set<() => void>();
+export const isUnlocked = (id: string) => unlocked.has(id);
+/** Returns true the first time (newly unlocked). */
+export function unlockTheme(id: string): boolean {
+  if (unlocked.has(id)) return false;
+  unlocked.add(id);
+  try { localStorage.setItem(UNLOCKED, JSON.stringify([...unlocked])); } catch { /* blocked */ }
+  menuListeners.forEach((l) => l());
+  return true;
+}
+/** Themes you can pick: not the /go-only ones, and secret ones only once unlocked. */
+export const menuThemes = () => THEMES.filter((t) => !t.hubOnly && (!t.secret || unlocked.has(t.id)));
+export function useMenuThemes(): Theme[] {
+  const [, bump] = useState(0);
+  useEffect(() => {
+    const l = () => bump((n) => n + 1);
+    menuListeners.add(l);
+    return () => void menuListeners.delete(l);
+  }, []);
+  return menuThemes();
+}
 const listeners = new Set<(t: Theme) => void>();
 
 export function applyTheme(t: Theme) {
@@ -159,7 +204,7 @@ export function setTheme(id: string) {
     const tried = new Set<string>(JSON.parse(localStorage.getItem('samoilov:themes-tried') ?? '[]'));
     tried.add(current.id);
     localStorage.setItem('samoilov:themes-tried', JSON.stringify([...tried]));
-    if (THEMES.filter((t) => !t.hubOnly).every((t) => tried.has(t.id))) dispatchEvent(new CustomEvent('samoilov:badge', { detail: 'theme-hopper' }));
+    if (THEMES.filter((t) => !t.hubOnly && !t.secret).every((t) => tried.has(t.id))) dispatchEvent(new CustomEvent('samoilov:badge', { detail: 'theme-hopper' }));
   } catch {
     /* storage full or blocked: no badge */
   }
@@ -179,6 +224,21 @@ export function previewTheme(id: string | null, accent?: string) {
 }
 
 export const getTheme = () => shown();
+
+/**
+ * Colour-only preview while you hover a theme in the menu: swaps the CSS colours, hides the animated
+ * background (html.theme-peek), and changes nothing else. null puts the real theme back.
+ */
+export function peekTheme(id: string | null) {
+  const root = document.documentElement;
+  if (!id) {
+    root.dataset.theme = shown().id;
+    root.classList.remove('theme-peek');
+    return;
+  }
+  root.dataset.theme = themeById(id).id;
+  root.classList.toggle('theme-peek', id !== shown().id);
+}
 
 export function useTheme(): Theme {
   const [t, set] = useState(shown());

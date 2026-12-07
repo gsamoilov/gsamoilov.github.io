@@ -236,8 +236,12 @@ Per-theme touch icons regenerated for all 14 themes (public/images/touch, public
 - "💬 Send feedback" in the footer (every page) and on /profile opens a sheet (Bug / Idea / Other, message, optional
   reply contact when signed out). It sends the page path and a short browser + screen size, and the server keeps the
   sender's IP (feedback.ip, migration 23; the form says so). The owner sees it in an "i" popup on each message
-  (mods never get it). No hourly limit; only a flood guard of 10 per minute per account/address (FEEDBACK_PER_MINUTE),
-  because the free Supabase plan caps database size and function calls. Stored in `feedback` (server-only table).
+  (mods never get it). Limit: 15 messages per 30 minutes (FEEDBACK_LIMIT / FEEDBACK_WINDOW_MIN), counted per account
+  AND per IP (migration 25 indexes feedback.ip), so a new account / private window doesn't reset it. Bot checks: a
+  hidden "website" honeypot field (filled → answer ok, save nothing), the form must have been open ≥ 2.5 s (client
+  sends `elapsed`; missing → "refresh the page"), and the same message twice from one sender is kept once. A real
+  captcha (Cloudflare Turnstile) was offered but not added: it needs the owner's site key + secret.
+  Stored in `feedback` (server-only table).
 - samoilov.org/staff (noindex, not in the nav; "🛡 Staff panel" button on /profile for staff). Staff = role mod or
   owner. The owner is always SteamID 76561199467818742 (/u/yum): OWNER_STEAMID in mod.ts, re-asserted in migration 22.
   Tabs: Overview (users, new this week, active today/week, public pages, consoles linked, feedback, hidden pages;
@@ -245,6 +249,9 @@ Per-theme touch icons regenerated for all 14 themes (public/images/touch, public
   integrations are configured, PSN token days left, cache size), Users (search/sort/filter, hide/unhide, make/remove
   moderator, link to their page for the full mod tools), Feedback (New/Seen/Done, staff notes, owner deletes),
   Staff (team list; owner adds moderators by search), Log (mod_log, with names).
+  Actions (Seen/Done/New, notes, delete, hide/unhide, roles, announcement) update the screen at once and save in
+  the background, no reload/spinner (useLiveAsync in useAsync.ts: keeps old data while refetching, plus `patch`);
+  if a save fails the real data is fetched back.
 - Owner-only: roles, announcements, deleting feedback. Server code: supabase/functions/steam/staff.ts.
 - Activity: profiles.last_seen_at, written by the `seen` action when a signed-in user opens the site (≤ every 10 min).
 - Site announcement: `site_settings` (one row, public read); banner at the top of every page (Announcement.tsx);
@@ -258,7 +265,8 @@ Preact app; not linked from the main site, noindex on every page. Paths were rew
 the home page), VS arena, lava lamp, zen sand, ball pit, bad design, Word Chase, Gradient Labs socials.
 New Arcade section (public/legacy/pages/arcade/, shared arcade.css/arcade.js, best scores in localStorage
 'legacy-arcade:*'): Stack, Ember storm (dodge; touch moves relative to your finger), Quickdraw (5-round reaction
-duel), Yam memory (8 pairs, the frutigeryam picture is one card).
+duel), Yam memory (8 pairs, the frutigeryam picture is one card), Chess (lichess TV + daily puzzle iframes, plus
+"Play on chess.com / lichess" buttons in a new tab: chess.com doesn't allow its board to be framed by other sites).
 
 ## Local dev notes
 - Deno isn't preinstalled in fresh cloud sessions: `curl -fsSL https://deno.land/install.sh | sh -s -- -y`, then
@@ -267,7 +275,24 @@ duel), Yam memory (8 pairs, the frutigeryam picture is one card).
   intercept `**/functions/v1/steam` in Playwright with canned JSON.
 
 ## Themes (current)
-Crimson (default), Alien Sea, Void, Autumn, Cyberpunk, Anime, Manga, Underground, Ragnarök, Undercity (id hollow),
-Afterglow (id neoncoast), Phosphor (id lightbulb), Terminal (+ Sunlit Realm, id realm, for /go only).
+Crimson (default), Alien Sea, Void, Western, Cyberpunk, Anime, Manga, Underground, Ragnarök, Undercity (id hollow),
+Afterglow (id neoncoast), Phosphor (id lightbulb), Summit, Terminal (secret) (+ Sunlit Realm, id realm, for /go only).
 Each: CSS tokens in `src/styles/themes.css`, save-point look + D20 + backdrop in `src/lib/theme.ts`,
 animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/backdrop.ts`).
+
+## Dec 7 round 2: Western, Summit, secret Terminal, theme menu
+- Western replaced Autumn (RENAMED autumn → western in theme.ts + index.html; migration 24 moves saved profiles and
+  /go pages). Orange sundown, golden wheat that parts around the cursor, mesas, windmill, hawk, tumbleweed, bottles on
+  a fence. Click = gunshot (shake, flash; shatters a bottle / bursts the tumbleweed / dust / bullet hole). Revolver
+  cylinder HUD bottom-right: 6 shots, then a 1.6 s reload; clicks while empty go "*click*". Save point: sheriff star.
+  Badge "sharpshooter": 6 bottles with one cylinder.
+- Summit (Celeste-inspired, original art): pixel mountain at night, flag, wind + snow. A shadow cursor (dark, pink
+  outline, red eyes) follows your path 0.9 s behind. Click = dash afterimages. 5 strawberries on the ledges, then a
+  golden one by the flag (badge "golden-berry"). Save point: faceted heart with a heartbeat.
+- Terminal is secret (`secret: true`): hidden from the theme menu and profile theme list until the Konami code
+  (↑↑↓↓←→←→BA; phones: swipe those directions then tap twice; src/lib/konami.ts). Unlock is kept in localStorage
+  'samoilov:unlocked-themes' AND as the account badge "konami" (useBadgeSync re-unlocks on other devices). Anyone
+  already using Terminal counts as unlocked. Secret themes don't count toward theme-hopper.
+- Theme menu (ThemeSwitcher.tsx): a centered full-screen overlay (portal). Resting the mouse on a tile for 280 ms
+  previews it (peekTheme in theme.ts: swaps data-theme only and hides the animated backdrop via html.theme-peek, so
+  just the colours change); a long press previews on touch. Click picks; the menu stays open; Esc/backdrop closes.
