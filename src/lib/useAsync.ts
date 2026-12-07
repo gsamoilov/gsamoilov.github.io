@@ -1,24 +1,62 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 
 export type Async<T> = { status: 'idle' } | { status: 'loading' } | { status: 'ok'; data: T } | { status: 'error'; error: string };
 
-/** Runs `f` whenever deps change; ignores results from stale runs. Pass `null` to stay idle. */
+/** After the tab has been in the background this long, pages quietly re-ask for their data on return. */
+export const STALE_AFTER_MS = 2 * 60_000;
+
+let wakes = 0;
+const listeners = new Set<() => void>();
+if (typeof document !== 'undefined') {
+  let hiddenAt = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) hiddenAt = Date.now();
+    else if (hiddenAt && Date.now() - hiddenAt >= STALE_AFTER_MS) {
+      wakes++;
+      listeners.forEach((l) => l());
+    }
+  });
+}
+
+/** Bumps when the user comes back to the tab after a while (phone next to the PC: you played, then looked again). */
+function useWakes(): number {
+  const [n, set] = useState(wakes);
+  useEffect(() => {
+    const l = () => set(wakes);
+    listeners.add(l);
+    return () => void listeners.delete(l);
+  }, []);
+  return n;
+}
+
+/**
+ * Runs `f` whenever deps change; ignores results from stale runs. Pass `null` to stay idle.
+ * Also re-runs when the user returns to the tab after a while; that refresh keeps showing the old data
+ * until the new data arrives (and keeps it if the refresh fails). Requests cached in memo.ts and not yet
+ * expired come straight back, so only live data actually refetches.
+ */
 export function useAsync<T>(f: (() => Promise<T>) | null, deps: unknown[]): Async<T> {
   const [s, set] = useState<Async<T>>(f ? { status: 'loading' } : { status: 'idle' });
+  const wake = useWakes();
+  const seen = useRef({ wake, deps: [] as unknown[] });
   useEffect(() => {
+    const quiet = seen.current.wake !== wake && sameDeps(seen.current.deps, deps);
+    seen.current = { wake, deps };
     if (!f) return set({ status: 'idle' });
     let live = true;
-    set({ status: 'loading' });
+    if (!quiet) set({ status: 'loading' });
     f().then(
       (data) => live && set({ status: 'ok', data }),
-      (e: unknown) => live && set({ status: 'error', error: e instanceof Error ? e.message : String(e) }),
+      (e: unknown) => live && set((prev) => (quiet && prev.status === 'ok' ? prev : { status: 'error', error: e instanceof Error ? e.message : String(e) })),
     );
     return () => {
       live = false;
     };
-  }, deps);
+  }, [...deps, wake]);
   return s;
 }
+
+const sameDeps = (a: unknown[], b: unknown[]) => a.length === b.length && a.every((x, i) => Object.is(x, b[i]));
 
 export const formatPlaytime = (min: number) => {
   if (min < 60) return `${min}m`;

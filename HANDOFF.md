@@ -76,7 +76,6 @@ currency picker, unverified Xbox linking.
 - Owner to test the Nov 30 round (list below) on the live site and phone.
 - Bio images: owner chose "no images for now" (text-only bio). Revisit only with moderation (size limits, report
   button, folded by default).
-- Data never refreshes within a session (memo cache in steamClient).
 
 ## Done Nov 30
 Cyberpunk favicon option C; calmer/later glitch (GLITCH_SPIN 13); platform logos above game logos
@@ -223,6 +222,15 @@ Per-theme touch icons regenerated for all 14 themes (public/images/touch, public
 - Rule: entrance animations use fill-mode backwards (never both/forwards) on containers, so no transform is
   left behind to break position: fixed children (sheets, notes button).
 
+## Dec 7 round: data refreshes within a session
+- Request cache is src/lib/memo.ts (createMemo: per-entry expiry; failures dropped so the next call retries).
+  steamClient.ts picks an expiry per kind: LIVE 2 min (your stats/achievements, recent games, friends,
+  console libraries), DAILY 15 min (news, prices, charts, upcoming, profile stats), STATIC 6 h (game facts,
+  landing pages, IGDB, logos, search).
+- useAsync re-runs when you come back to the tab after ≥ 2 min away (STALE_AFTER_MS). That refresh is quiet:
+  the old data stays on screen until the new data arrives, and stays if the refresh fails. Unexpired cache
+  entries come straight back, so only live data actually refetches.
+
 ## Local dev notes
 - Deno isn't preinstalled in fresh cloud sessions: `curl -fsSL https://deno.land/install.sh | sh -s -- -y`, then
   `~/.deno/bin/deno test --allow-env --allow-read --config tests/deno/deno.json tests/deno/`.
@@ -230,7 +238,7 @@ Per-theme touch icons regenerated for all 14 themes (public/images/touch, public
   intercept `**/functions/v1/steam` in Playwright with canned JSON.
 
 ## Themes (current)
-Crimson (default), Alien Sea, Void, Autumn, Cyberpunk, Anime, Manga, Underground, Ragnarök, Hollow, Neon Coast,
-Lightbulb, Terminal (+ Catnap).
+Crimson (default), Alien Sea, Void, Autumn, Cyberpunk, Anime, Manga, Underground, Ragnarök, Undercity (id hollow),
+Afterglow (id neoncoast), Phosphor (id lightbulb), Terminal (+ Sunlit Realm, id realm, for /go only).
 Each: CSS tokens in `src/styles/themes.css`, save-point look + D20 + backdrop in `src/lib/theme.ts`,
 animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/backdrop.ts`).

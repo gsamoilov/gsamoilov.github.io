@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import { createMemo, MIN } from '../lib/memo';
 
 /** Calls the `steam` Edge Function. All Steam traffic goes through it (key + caching live there). */
 export async function callSteam<T>(action: string, args: Record<string, unknown> = {}): Promise<T> {
@@ -93,17 +94,13 @@ export interface ChartEntry {
   change: number | null;
 }
 
-// small in-memory cache so switching tabs/pages doesn't refetch
-const memo = new Map<string, Promise<unknown>>();
-function once<T>(key: string, f: () => Promise<T>): Promise<T> {
-  let p = memo.get(key) as Promise<T> | undefined;
-  if (!p) {
-    p = f();
-    memo.set(key, p);
-    p.catch(() => memo.delete(key));
-  }
-  return p;
-}
+// in-memory cache so switching pages doesn't refetch; entries expire so a long session sees fresh data
+const memo = createMemo();
+/** how long each kind of data is reused: your own progress changes while you play, game facts barely do */
+const LIVE = 2 * MIN;
+const DAILY = 15 * MIN;
+const STATIC = 6 * 60 * MIN;
+const once = <T>(key: string, ttl: number, f: () => Promise<T>) => memo.once(key, ttl, f);
 
 export interface FavoriteGame { platform: 'steam' | 'igdb'; id: string; name: string; cover: string }
 export interface ShowcaseAch { appid: number; game: string; apiname: string; name: string; icon: string; percent: number | null }
@@ -127,7 +124,7 @@ export interface PublicProfile extends Person {
 }
 export const getPublicProfile = (id: string) => callSteam<PublicProfile>('public-profile', { id });
 export interface UpcomingGame { igdbId: number; appid: number | null; name: string; cover: string; releaseAt: number; platforms: string[]; hypes: number }
-export const getUpcoming = () => once('upcoming', () => callSteam<UpcomingGame[]>('upcoming'));
+export const getUpcoming = () => once('upcoming', DAILY, () => callSteam<UpcomingGame[]>('upcoming'));
 export interface ShelfGame { platform: 'steam' | 'igdb' | 'psn' | 'xbox'; id: string; name: string; cover: string; minutes: number | null; source: 'auto' | 'manual' }
 export interface Shelf { played: ShelfGame[]; quest: ShelfGame[]; hiddenCount: number }
 export const getShelf = (id?: string) => callSteam<Shelf>('shelf', id ? { id } : {});
@@ -139,11 +136,11 @@ export const saveProfile = (patch: ProfilePatch) => callSteam<{ saved: boolean }
 
 /** A transparent game logo from SteamGridDB (by Steam appid, or by name for non-Steam games). */
 export const getLogo = (q: { appid?: number; name?: string }) =>
-  once(`logo:${q.appid ?? q.name}`, () => callSteam<{ url: string | null }>('logo', q.appid ? { appid: q.appid } : { name: q.name }).then((r) => r?.url ?? null));
-export const getGame = (appid: number) => once(`game:${appid}`, () => callSteam<SteamGame>('game', { appid }));
-export const getNews = (appid: number) => once(`news:${appid}`, () => callSteam<SteamNewsItem[]>('news', { appid }));
+  once(`logo:${q.appid ?? q.name}`, STATIC, () => callSteam<{ url: string | null }>('logo', q.appid ? { appid: q.appid } : { name: q.name }).then((r) => r?.url ?? null));
+export const getGame = (appid: number) => once(`game:${appid}`, STATIC, () => callSteam<SteamGame>('game', { appid }));
+export const getNews = (appid: number) => once(`news:${appid}`, DAILY, () => callSteam<SteamNewsItem[]>('news', { appid }));
 export const getMyStats = (appid: number, userId: string) =>
-  once(`me:${userId}:${appid}`, () => callSteam<MyGameStats>('me', { appid }));
+  once(`me:${userId}:${appid}`, LIVE, () => callSteam<MyGameStats>('me', { appid }));
 export interface Person { steamid: string; name: string; avatar: string }
 export interface SearchResponse {
   results: SearchHit[];
@@ -152,7 +149,7 @@ export interface SearchResponse {
   /** set when the server fixed a typo, e.g. "witchr" -> "witcher" */
   correctedTo?: string;
 }
-export const searchGames = (term: string) => once(`search:${term.toLowerCase()}`, () => callSteam<SearchResponse>('search', { term }));
+export const searchGames = (term: string) => once(`search:${term.toLowerCase()}`, STATIC, () => callSteam<SearchResponse>('search', { term }));
 
 export interface RecentGame {
   appid: number;
@@ -160,7 +157,7 @@ export interface RecentGame {
   minutes: number;
   minutes2Weeks: number;
 }
-export const getRecent = (userId: string) => once(`recent:${userId}`, () => callSteam<RecentGame[]>('recent'));
+export const getRecent = (userId: string) => once(`recent:${userId}`, LIVE, () => callSteam<RecentGame[]>('recent'));
 
 export interface RareAchievement {
   appid: number;
@@ -204,16 +201,16 @@ export interface PriceInfo {
 }
 
 export const getProfileStats = (userId: string, refresh = false) => {
-  if (refresh) memo.delete(`profile:${userId}`);
-  return once(`profile:${userId}`, () => callSteam<ProfileStats>('profile', refresh ? { refresh: true } : {}));
+  if (refresh) memo.drop(`profile:${userId}`);
+  return once(`profile:${userId}`, DAILY, () => callSteam<ProfileStats>('profile', refresh ? { refresh: true } : {}));
 };
 export const getFriendsNow = (userId: string, appid?: number) =>
-  once(`friends:${userId}:${appid ?? 'all'}`, () => callSteam<FriendsNow>('friends', appid ? { appid } : {}));
+  once(`friends:${userId}:${appid ?? 'all'}`, LIVE, () => callSteam<FriendsNow>('friends', appid ? { appid } : {}));
 export const getPrices = (appids: number[]) =>
-  once(`prices:${[...appids].sort().join(',')}`, () => callSteam<PriceInfo[]>('prices', { appids }));
+  once(`prices:${[...appids].sort().join(',')}`, DAILY, () => callSteam<PriceInfo[]>('prices', { appids }));
 
-export const getIgdbGame = (id: number) => once(`igdb:${id}`, () => callSteam<IgdbGame>('igdb', { id }));
-export const getCharts = (kind: 'popular' | 'trending') => once(`charts:${kind}`, () => callSteam<ChartEntry[]>('charts', { kind }));
+export const getIgdbGame = (id: number) => once(`igdb:${id}`, STATIC, () => callSteam<IgdbGame>('igdb', { id }));
+export const getCharts = (kind: 'popular' | 'trending') => once(`charts:${kind}`, DAILY, () => callSteam<ChartEntry[]>('charts', { kind }));
 /** Where a search hit's page lives: the full Steam page when it's on Steam, else the all-platforms page. */
 export const hitHref = (h: { appid: number | null; igdbId: number | null }) => (h.appid ? `/game/${h.appid}` : `/g/${h.igdbId}`);
 
@@ -246,7 +243,7 @@ export interface Landing {
   similar: { igdbId: number; appid: number | null; name: string; cover: string }[];
 }
 export const getLanding = (by: { appid: number } | { igdbId: number }) =>
-  once(`landing:${'appid' in by ? by.appid : 'g' + by.igdbId}`, () => callSteam<Landing>('landing', by));
+  once(`landing:${'appid' in by ? by.appid : 'g' + by.igdbId}`, STATIC, () => callSteam<Landing>('landing', by));
 
 export interface SiteFriend {
   steamid: string;
@@ -257,4 +254,4 @@ export interface SiteFriend {
   inGame: { appid: number; game: string } | null;
 }
 export const getSiteFriends = (userId: string) =>
-  once(`sitefriends:${userId}`, () => callSteam<{ state: 'private' } | { state: 'ok'; friends: SiteFriend[] }>('site-friends'));
+  once(`sitefriends:${userId}`, LIVE, () => callSteam<{ state: 'private' } | { state: 'ok'; friends: SiteFriend[] }>('site-friends'));

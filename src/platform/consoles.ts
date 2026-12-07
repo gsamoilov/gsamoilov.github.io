@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { callSteam } from './steamClient';
 import { supabase } from '../lib/supabase';
+import { createMemo, MIN } from '../lib/memo';
 import { useAuth } from '../lib/auth';
 import { normName } from '../../supabase/functions/_shared/names';
 
@@ -44,17 +45,11 @@ export const linkStart = (platform: ConsolePlatform, handle: string) =>
   callSteam<{ code?: string; linked?: boolean; handle: string; avatar: string }>('link-start', { platform, handle });
 export const linkVerify = (platform: ConsolePlatform) => callSteam<{ linked: boolean; handle: string }>('link-verify', { platform });
 
-const libMemo = new Map<string, Promise<ConsoleLibrary>>();
+const libMemo = createMemo();
 export function getConsoleLibrary(platform: ConsolePlatform, userId: string, fresh = false): Promise<ConsoleLibrary> {
   const k = `${platform}:${userId}`;
-  if (fresh) libMemo.delete(k);
-  let p = libMemo.get(k);
-  if (!p) {
-    p = callSteam<ConsoleLibrary>('console-library', { platform });
-    libMemo.set(k, p);
-    p.catch(() => libMemo.delete(k));
-  }
-  return p;
+  if (fresh) libMemo.drop(k);
+  return libMemo.once(k, 2 * MIN, () => callSteam<ConsoleLibrary>('console-library', { platform }));
 }
 export const getConsoleAchievements = (platform: ConsolePlatform, ref: { id: string; service: string }) =>
   callSteam<ConsoleAchievement[]>('console-achievements', { platform, ref: ref.id, service: ref.service });
@@ -84,7 +79,7 @@ export async function reloadLinked(userId: string) {
 export async function unlink(userId: string, platform: ConsolePlatform) {
   if (!supabase) return;
   await supabase.from('linked_accounts').delete().eq('platform', platform);
-  libMemo.delete(`${platform}:${userId}`);
+  libMemo.drop(`${platform}:${userId}`);
   await reloadLinked(userId);
 }
 export function useLinked() {
