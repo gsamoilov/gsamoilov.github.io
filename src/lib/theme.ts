@@ -207,7 +207,7 @@ export function setTheme(id: string) {
   localStorage.setItem(KEY, current.id);
   // "Theme hopper" badge: tried every theme
   try {
-    const tried = new Set<string>(JSON.parse(localStorage.getItem('samoilov:themes-tried') ?? '[]'));
+    const tried = new Set<string>((JSON.parse(localStorage.getItem('samoilov:themes-tried') ?? '[]') as string[]).map((id) => RENAMED[id] ?? id));
     tried.add(current.id);
     localStorage.setItem('samoilov:themes-tried', JSON.stringify([...tried]));
     if (THEMES.filter((t) => !t.hubOnly && !t.secret).every((t) => tried.has(t.id))) dispatchEvent(new CustomEvent('samoilov:badge', { detail: 'theme-hopper' }));

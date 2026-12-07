@@ -9,7 +9,7 @@ import { steamArt, steamStoreUrl } from '../platform/steam';
 import { formatCount, formatPlaytime, timeAgo, useAsync } from '../lib/useAsync';
 import { useAuth } from '../lib/auth';
 import { setPlayingGame, usePlaying } from '../lib/playing';
-import { Poster } from '../components/Poster';
+import { Poster, SteamImg } from '../components/Poster';
 import { PosterRow } from '../components/PosterRow';
 import { PriceLine } from '../components/Price';
 import { FriendsHere } from '../components/Friends';
@@ -198,7 +198,9 @@ function LandingView({ d, appid, igdbId }: { d: Landing; appid: number | null; i
     <>
       <section class="game-hero land-hero">
         <div class="game-hero-art" aria-hidden="true">
-          {heroOk && heroSrc ? <img src={heroSrc} alt="" class="loaded" onError={() => setHeroOk(false)} /> : d.background && <img src={d.background} alt="" class="loaded" />}
+          {appid ? (
+            <SteamImg key={appid} appid={appid} kind="hero" alt="" class="loaded" fallback={d.background && <img src={d.background} alt="" class="loaded" />} />
+          ) : heroOk && heroSrc ? <img src={heroSrc} alt="" class="loaded" onError={() => setHeroOk(false)} /> : d.background && <img src={d.background} alt="" class="loaded" />}
         </div>
         <div class="wrap game-head">
           <div class="game-cover">

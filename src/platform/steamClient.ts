@@ -136,6 +136,10 @@ export const checkHandle = (handle: string) => callSteam<{ ok: boolean; reason?:
 export interface ProfilePatch { handle?: string | null; bio?: string; favorites?: FavoriteGame[]; showcase_mode?: 'rarest' | 'showcase'; showcase?: { appid: number; apiname: string }[] }
 export const saveProfile = (patch: ProfilePatch) => callSteam<{ saved: boolean }>('save-profile', { ...patch });
 
+/** Steam pictures at the newer hashed paths, for games whose plain cover/hero URL 404s. */
+export interface SteamArtUrls { cover: string | null; hero: string | null; header: string | null; capsule: string | null }
+export const getSteamArt = (appid: number) => once(`art:${appid}`, STATIC, () => callSteam<SteamArtUrls>('art', { appid }));
+
 /** A transparent game logo from SteamGridDB (by Steam appid, or by name for non-Steam games). */
 export const getLogo = (q: { appid?: number; name?: string }) =>
   once(`logo:${q.appid ?? q.name}`, STATIC, () => callSteam<{ url: string | null }>('logo', q.appid ? { appid: q.appid } : { name: q.name }).then((r) => r?.url ?? null));

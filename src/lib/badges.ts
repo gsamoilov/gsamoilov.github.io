@@ -84,6 +84,8 @@ async function upload(id: string, announce: boolean) {
 }
 
 const KEY = 'samoilov:badges';
+/** Badges the browser hands out (the server works the others out itself). Same list as CLIENT_BADGES on the server. */
+const CLIENT_SIDE = ['glitched', 'snack', 'nat20', 'theme-hopper', 'wiki-reader', 'explorer', 'night-owl', 'konami', 'sharpshooter', 'golden-berry'];
 const PENDING = 'samoilov:badges-pending';
 const read = (k: string): string[] => {
   try {
@@ -125,11 +127,20 @@ export function useBadgeSync() {
     signedIn = !!session;
     syncUnlockFromBadges(read(KEY));
     if (!session) return;
-    void callSteam<string[]>('my-badges').then((b) => Array.isArray(b) && syncUnlockFromBadges(b), () => {});
-    void callSteam<BadgeInfo[]>('my-secret-badges').then(learnSecrets, () => {});
     const pending = read(PENDING);
     localStorage.setItem(PENDING, '[]');
     // secret badges found while signed out get their real name now
     for (const id of pending) void upload(id, isSecretBadge(id)).catch(() => queue(id));
+    void callSteam<string[]>('my-badges').then((b) => {
+      if (!Array.isArray(b)) return;
+      syncUnlockFromBadges(b);
+      // badges this device earned whose upload never landed (offline, an older server…): send them again
+      for (const id of read(KEY)) if (!b.includes(id) && !pending.includes(id) && CLIENT_SIDE.includes(id)) void upload(id, false).catch(() => queue(id));
+      // and the other way round: badges earned on another device count here too
+      const local = read(KEY);
+      const merged = [...new Set([...local, ...b.filter((id) => CLIENT_SIDE.includes(id))])];
+      if (merged.length !== local.length) localStorage.setItem(KEY, JSON.stringify(merged));
+    }, () => {});
+    void callSteam<BadgeInfo[]>('my-secret-badges').then(learnSecrets, () => {});
   }, [session?.user.id]);
 }

@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'preact/hooks';
 import { useRoute } from 'preact-iso';
 import { findFeatured } from '../data/featured';
-import { steamArt } from '../platform/steam';
 import { getGame, getMyStats, getNews } from '../platform/steamClient';
 import { useAuth } from '../lib/auth';
 import { setPlaying, usePlaying } from '../lib/playing';
 import { formatPlaytime, useAsync } from '../lib/useAsync';
-import { Poster } from '../components/Poster';
+import { Poster, SteamImg } from '../components/Poster';
 import { IconPlay } from '../components/Icons';
 import { Wiki, useWikiMatch } from '../components/game/Wiki';
 import { Achievements, Diagnostics } from '../components/game/Achievements';
@@ -52,10 +51,8 @@ export function Game() {
   const { session } = useAuth();
   const userId = session?.user.id ?? null;
 
-  const [heroFailed, setHeroFailed] = useState(false);
   const [platform, setPlatform] = useState<CompanionPlatform>('pc');
   useEffect(() => {
-    setHeroFailed(false);
     setPlatform('pc');
   }, [appid]);
 
@@ -76,7 +73,6 @@ export function Game() {
   if (!valid) return <NotFound />;
   if (game.status === 'error' && /not a steam game/i.test(game.error)) return <NotFound />;
 
-  const art = steamArt(appid);
   const stats = me.status === 'ok' ? me.data : null;
   const pct = stats && stats.achievementsTotal ? Math.round((stats.achievementsEarned / stats.achievementsTotal) * 100) : null;
   const dash = <span class="muted">—</span>;
@@ -150,11 +146,7 @@ export function Game() {
         </>
       }
       heroArt={
-        !heroFailed ? (
-          <img src={art.hero} alt="" class="loaded" onError={() => setHeroFailed(true)} />
-        ) : (
-          game.status === 'ok' && game.data.background && <img src={game.data.background} alt="" class="loaded" />
-        )
+        <SteamImg key={appid} appid={appid} kind="hero" alt="" class="loaded" fallback={game.status === 'ok' && game.data.background && <img src={game.data.background} alt="" class="loaded" />} />
       }
       achievements={
         platform === 'pc' ? (

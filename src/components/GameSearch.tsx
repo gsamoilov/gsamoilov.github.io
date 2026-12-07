@@ -4,10 +4,11 @@ import { hitHref, searchGames, type Person, type SearchHit } from '../platform/s
 import { authEnabled } from '../config';
 import { IconSearch } from './Icons';
 
-const steamCapsule = (appid: number) => `https://cdn.akamai.steamstatic.com/steam/apps/${appid}/capsule_184x69.jpg`;
+import { SteamImg } from './Poster';
 
 export function HitThumb({ h }: { h: SearchHit }) {
-  const src = h.cover || (h.appid ? steamCapsule(h.appid) : '');
+  if (!h.cover && h.appid) return <SteamImg key={h.appid} appid={h.appid} kind="capsule" class="thumb-capsule" alt="" loading="lazy" fallback={<span class="thumb-cover thumb-empty" />} />;
+  const src = h.cover;
   return src ? <img class={h.cover ? 'thumb-cover' : 'thumb-capsule'} src={src} alt="" loading="lazy" /> : <span class="thumb-cover thumb-empty" />;
 }
 

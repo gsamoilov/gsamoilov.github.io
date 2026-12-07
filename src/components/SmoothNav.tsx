@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect } from 'preact/hooks';
 import { useLocation } from 'preact-iso';
 
 /**
@@ -7,31 +7,18 @@ import { useLocation } from 'preact-iso';
  * Browsers without View Transitions just change pages as before (main still eases in, see mobile.css).
  */
 export function SmoothNav() {
-  const { route, url } = useLocation();
-  const viaTransition = useRef(false);
-  // a page change made in code (route() without a transition) still gets the CSS rise-in
-  useEffect(() => {
-    if (!viaTransition.current) document.documentElement.classList.remove('navigated');
-    viaTransition.current = false;
-  }, [url]);
+  const { route } = useLocation();
   useEffect(() => {
     const vt = (document as any).startViewTransition?.bind(document) as ((cb: () => Promise<void>) => unknown) | undefined;
     if (!vt || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     // let Preact render the new route before the browser takes the "after" picture
     const settle = () => new Promise<void>((r) => setTimeout(r, 0));
     const go = (url: string, replace = false) => {
-      document.documentElement.classList.add('navigated'); // see motion.css: the transition is the only animation
-      viaTransition.current = true;
-      const root = document.documentElement;
-      root.classList.add('vt');
-      const t = vt(async () => {
+      // motion.css: the old page's picture fades over the live new page, which rises in
+      return vt(async () => {
         route(url, replace);
         await settle();
-      }) as { finished?: Promise<void> } | undefined;
-      const done = () => root.classList.remove('vt');
-      if (t?.finished) t.finished.then(done, done);
-      else done();
-      return t;
+      });
     };
 
     // runs after element handlers (so their onClick still works) and before preact-iso's own window listener

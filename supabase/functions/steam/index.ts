@@ -36,6 +36,7 @@
  *   landing { appid | igdbId }   game landing page: description, reviews, scores, media, DLC, similar
  *   upcoming {}                 most anticipated games of the next 6 months (IGDB), soonest first
  *   charts { kind }             Steam most played: kind 'popular' (by rank) or 'trending' (climbers + new)
+ *   art    { appid }            Steam cover/hero/header at Steam's hashed paths (when the plain URL 404s)
  *   logo   { appid | name }      transparent game logo from SteamGridDB (null if none)
  *   wiki   { api, params }      MediaWiki proxy, only for wikis on the Indie Wiki Buddy list (used when a wiki blocks direct browser requests)
  * Signed-in actions (Authorization: Bearer <user session>):
@@ -55,6 +56,7 @@
  * Every Steam response is cached in public.steam_cache. The Steam Web API key never leaves this function.
  */
 import { adminClient } from '../_shared/clients.ts';
+import { steamArt } from './art.ts';
 import { corsHeaders, json } from '../_shared/http.ts';
 import { appidOf, game, HttpError, me, news, recent, steamidFor, userIdFor, wiki } from './logic.ts';
 import { psnLibrary, psnLinkStart, psnLinkVerify, psnTrophies } from './psn.ts';
@@ -165,6 +167,8 @@ Deno.serve(async (req) => {
         return json(req, await upcoming(db));
       case 'charts':
         return json(req, body.kind === 'trending' ? await trending(db) : await popular(db));
+      case 'art':
+        return json(req, await steamArt(db, appidOf(body.appid)));
       case 'logo':
         return json(req, await logo(db, body.appid ? { appid: appidOf(body.appid) } : { name: String(body.name ?? '') }));
       case 'wiki':

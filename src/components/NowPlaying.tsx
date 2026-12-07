@@ -3,12 +3,11 @@ import { useAuth } from '../lib/auth';
 import { companionHref, reorderPlaying, setPlaying, setPlayingGame, usePlaying, type PlayingGame } from '../lib/playing';
 import { formatPlaytime, useAsync } from '../lib/useAsync';
 import { getMyStats, getRecent } from '../platform/steamClient';
-import { Poster } from './Poster';
+import { Poster, SteamImg } from './Poster';
 import { IconArrow, IconClock, IconPencil, IconPlay, IconTrophy } from './Icons';
 import { GamePicker } from './ProfileEditor';
 
 const TAB_KEY = 'samoilov:playing-tab';
-const capsule = (appid: number | string) => `https://cdn.akamai.steamstatic.com/steam/apps/${appid}/capsule_184x69.jpg`;
 
 function PlayingCard({ g, userId }: { g: PlayingGame; userId: string }) {
   const isSteam = g.platform === 'steam';
@@ -226,7 +225,7 @@ export function JumpBackIn({ limit = 6 }: { limit?: number }) {
         {list.map((g) => (
           <li>
             <a class="jb-game" href={`/game/${g.appid}/play`}>
-              <img src={capsule(g.appid)} alt="" width={92} height={35} loading="lazy" />
+              <SteamImg appid={g.appid} kind="capsule" alt="" width={92} height={35} loading="lazy" />
               <span class="jb-text">
                 <span class="jb-name">{g.name || `Steam app ${g.appid}`}</span>
                 <span class="jb-time">{formatPlaytime(g.minutes2Weeks)} in the last 2 weeks</span>

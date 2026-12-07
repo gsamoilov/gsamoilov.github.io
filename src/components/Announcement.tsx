@@ -20,20 +20,23 @@ export function Announcement() {
   if (!a?.announcement || closed === a.updated_at) return null;
   const link = a.announcement_link;
   return (
-    <div class={`announce wrap ${a.announcement_level === 'warn' ? 'announce-warn' : ''}`} role="status">
-      <span class="announce-ic" aria-hidden="true">{a.announcement_level === 'warn' ? '⚠' : '📣'}</span>
-      <p>
-        {a.announcement}
-        {link && <> <a href={link} {...(link.startsWith('http') ? { target: '_blank', rel: 'noopener' } : {})}>More</a></>}
-      </p>
-      <button
-        class="announce-x"
-        aria-label="Hide this message"
-        onClick={() => {
-          localStorage.setItem(KEY, a.updated_at);
-          setClosed(a.updated_at);
-        }}
-      >✕</button>
+    // the outer .wrap lines it up with the page; padding on the same element would widen it past the content
+    <div class="wrap">
+      <div class={`announce ${a.announcement_level === 'warn' ? 'announce-warn' : ''}`} role="status">
+        <span class="announce-ic" aria-hidden="true">{a.announcement_level === 'warn' ? '⚠' : '📣'}</span>
+        <p>
+          {a.announcement}
+          {link && <> <a href={link} {...(link.startsWith('http') ? { target: '_blank', rel: 'noopener' } : {})}>More</a></>}
+        </p>
+        <button
+          class="announce-x"
+          aria-label="Hide this message"
+          onClick={() => {
+            localStorage.setItem(KEY, a.updated_at);
+            setClosed(a.updated_at);
+          }}
+        >✕</button>
+      </div>
     </div>
   );
 }

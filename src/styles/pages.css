@@ -10,10 +10,9 @@
               linear-gradient(90deg, rgba(var(--bg-rgb),.85), transparent 70%); }
 .hero-inner { padding-top: 96px; padding-bottom: 40px; }
 .hero h1 { font-size: clamp(2.6rem, 9vw, 5.4rem); line-height: .98; letter-spacing: -.045em; margin: 12px 0 18px; }
-/* a faint soft halo (the page colour) behind the headline, so it reads over busy backgrounds */
-.hero h1 { position: relative; isolation: isolate; width: fit-content; }
-.hero h1::before { content: ''; position: absolute; z-index: -1; inset: -22% -10% -18% -8%; pointer-events: none;
-  background: radial-gradient(closest-side, rgba(var(--bg-rgb), .6), rgba(var(--bg-rgb), .34) 55%, transparent); }
+/* a soft halo in the page colour that hugs the letters (not a box), so the headline reads over busy backgrounds.
+   drop-shadow, not text-shadow: text-shadow would paint over the gradient-clipped second line. */
+.hero h1 { filter: drop-shadow(0 0 10px rgba(var(--bg-rgb), .55)) drop-shadow(0 2px 28px rgba(var(--bg-rgb), .45)); }
 .grad { background: var(--acc); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .lede { max-width: 40ch; color: var(--ink-soft); font-size: clamp(1rem, 2.2vw, 1.15rem); }
 .hero-cta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
@@ -1145,7 +1144,7 @@ a.staff-who .staff-alias::before { content: '· '; font-style: normal; }
   opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .14s, transform .14s, visibility .14s; }
 .badge-tip b { font-family: var(--font-head); font-size: .84rem; }
 .badge-tip-tag { margin-left: 6px; font: 600 .64rem/1 var(--font-body, inherit); letter-spacing: .05em; text-transform: uppercase; color: var(--acc); }
-.ach-badge:hover .badge-tip, .ach-badge:focus .badge-tip { opacity: 1; visibility: visible; transform: translate(calc(-50% + var(--dx, 0px)), 0); }
+.ach-badge:hover .badge-tip, .ach-badge:focus-visible .badge-tip { opacity: 1; visibility: visible; transform: translate(calc(-50% + var(--dx, 0px)), 0); }
 /* the locked look greys the chip, not its tooltip */
 .ach-locked { opacity: 1; filter: none; }
 .ach-locked { color: var(--muted); border-color: var(--bd); background: rgba(var(--bg-rgb), .35); }
