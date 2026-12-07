@@ -11,7 +11,7 @@
  * - five strawberries (some on ledges, some flying on little wings), placed where the page doesn't cover
  *   them. Click all five and a golden one appears by the flag: catch it for a secret badge.
  */
-import { badgeEvent, bit, clamp, rand, stepBits, type Bit, type Effect } from './kit';
+import { badgeEvent, bit, clamp, rand, stepBits, type Bit, type Effect, pageCovers } from './kit';
 
 /** pixel sprites: one character per pixel */
 // a small arrow (7×10 cells; each cell is still one big art pixel)
@@ -168,19 +168,73 @@ export default function summit(_colors: string[]): Effect {
       if (l - prevL >= 3 && y < lh * 0.68) ledges.push({ x: cx - l + 2, y: y - 1 });
       if (r - prevR >= 3 && y < lh * 0.68) ledges.push({ x: cx + r - 2, y: y - 1 });
     }
+    // faceted rock: a main ridge runs from the summit down and to the right; the faces left of it are in shade,
+    // the right of it catches the sunset. Side ridges split off it, each with a lit edge and a shaded flank.
+    const ridge = (y: number) => cx + Math.round((y - ty) * 0.22 + Math.sin((y - ty) * 0.09) * 3);
+    const spurs = [0.25, 0.42, 0.6, 0.78].map((f, i) => ({ y0: ty + Math.round((lh - ty) * f * 0.8), dir: i % 2 ? 1 : -1 }));
     for (let y = ty; y < lh; y++) {
-      const i = y - ty, x0 = cx - L[i], x1 = cx + R[i];
-      g.fillStyle = ROCK;
-      g.fillRect(x0, y, x1 - x0, 1);
-      // shadow on the left third, light along the right edge
-      g.fillStyle = DARK;
-      g.fillRect(x0, y, Math.round((x1 - x0) * 0.3), 1);
+      const i = y - ty, x0 = cx - L[i], x1 = cx + R[i], rx = ridge(y);
+      for (let x = x0; x < x1; x++) {
+        let tone: string;
+        if (x < rx) {
+          const d = rx - x;
+          tone = d < 2 ? ROCK : d > (x1 - x0) * 0.42 ? CRACK : DARK;
+        } else {
+          const d = x - rx;
+          tone = d < 2 ? '#7d62b4' : d < 5 ? LIGHT : ROCK;
+        }
+        // side spurs: a diagonal edge with light above and shade below
+        for (const sp of spurs) {
+          const along = sp.dir > 0 ? x - rx : rx - x;
+          if (along < 0) continue;
+          const ey = sp.y0 + along * 0.55;
+          if (y >= ey && y < ey + 1) tone = sp.dir > 0 ? LIGHT : ROCK;
+          else if (y > ey && y < ey + 3 && x > rx) tone = DARK;
+        }
+        // a few pale rocks and dither speckle so it isn't flat
+        if (hash(x * 13.1 + y * 7.7) < 0.025) tone = x < rx ? ROCK : '#6b4f96';
+        g.fillStyle = tone;
+        g.fillRect(x, y, 1, 1);
+      }
       g.fillStyle = LIGHT;
       g.fillRect(x1 - 2, y, 2, 1);
       // fresh snow on every shelf
       g.fillStyle = SNOW;
       if (i > 0 && L[i] > L[i - 1]) g.fillRect(x0, y, L[i] - L[i - 1] + 1, 1);
       if (i > 0 && R[i] > R[i - 1]) g.fillRect(cx + R[i - 1] - 1, y, R[i] - R[i - 1] + 1, 1);
+    }
+    // snow lying in the gullies under each spur, thinning out downhill
+    for (const sp of spurs) {
+      for (let a = 2; a < 30; a++) {
+        const x = sp.dir > 0 ? ridge(sp.y0) + a : ridge(sp.y0) - a, y = Math.round(sp.y0 + a * 0.55) + 1;
+        const ii = y - ty;
+        if (ii < 0 || ii >= L.length || x <= cx - L[ii] + 1 || x >= cx + R[ii] - 2) break;
+        if (hash(a * 3.3 + sp.y0) < 0.75 - a * 0.02) {
+          g.fillStyle = a < 12 ? SNOW : SNOW_SH;
+          g.fillRect(x, y, 1, hash(a + sp.y0) < 0.3 ? 2 : 1);
+        }
+      }
+    }
+    // dark pines on the lower slopes
+    const pine = (px: number, py: number, hgt: number) => {
+      for (let j = 0; j < hgt; j++) {
+        const half = Math.floor((j / hgt) * (hgt * 0.36)) - (j % 3 === 0 ? 1 : 0);
+        g.fillStyle = '#1a1030';
+        g.fillRect(px - Math.max(0, half), py - hgt + j, Math.max(1, half * 2 + 1), 1);
+        if (j % 3 === 1 && half > 0) {
+          g.fillStyle = SNOW_SH;
+          g.fillRect(px - half, py - hgt + j, 1, 1);
+        }
+      }
+      g.fillStyle = '#1a1030';
+      g.fillRect(px, py, 1, 2);
+    };
+    for (let n = 0; n < 14; n++) {
+      const y = Math.round(lh * 0.6 + hash(n * 4.1) * lh * 0.22), ii = y - ty;
+      if (ii < 0 || ii >= L.length) continue;
+      const side = hash(n * 9.7) < 0.5 ? -1 : 1;
+      const x = side < 0 ? cx - L[ii] + 2 + Math.floor(hash(n * 2.2) * 8) : cx + R[ii] - 3 - Math.floor(hash(n * 2.2) * 8);
+      pine(x, y, 6 + Math.floor(hash(n * 5.5) * 5));
     }
     // cracks
     g.fillStyle = CRACK;
@@ -292,6 +346,24 @@ export default function summit(_colors: string[]): Effect {
       streak(g, Math.round(rand(-40, lw - 30)), y, Math.round(rand(50, 130)),
         high ? '#7d4f9e' : '#d48ab8', high ? '#5c3784' : '#b0629c', high ? '#43276a' : '#87437f');
     }
+    // a big low sun behind the far ranges, in dithered rings
+    const sunX = Math.round(lw * 0.86), sunY = Math.round(lh * 0.66), sunR = Math.round(lh * 0.1);
+    const rings = ['#ffe6d6', '#ffcdc4', '#ffb1b8'];
+    for (let y = -sunR - 4; y <= sunR + 4; y++)
+      for (let x = -sunR - 4; x <= sunR + 4; x++) {
+        const d = Math.hypot(x, y);
+        if (d <= sunR) {
+          g.fillStyle = rings[Math.min(2, Math.floor((y + sunR) / (sunR * 0.8)))];
+          g.fillRect(sunX + x, sunY + y, 1, 1);
+        } else if (d <= sunR + 4 && (x + y) % 2 === 0) {
+          g.fillStyle = '#f2a2c0';
+          g.fillRect(sunX + x, sunY + y, 1, 1);
+        }
+      }
+    // a stripe or two of cloud across it
+    g.fillStyle = '#e783b3';
+    g.fillRect(sunX - sunR, sunY - Math.round(sunR * 0.2), sunR * 2, 1);
+    g.fillRect(sunX - sunR + 3, sunY + Math.round(sunR * 0.25), sunR * 2 - 6, 2);
     range(g, lh * 0.72, lh * 0.12, '#b27aae', '#f2d2ea', 1.7);
     range(g, lh * 0.78, lh * 0.08, '#94629f', '#e7bfe0', 4.2);
     paintMountain(g);
@@ -303,15 +375,7 @@ export default function summit(_colors: string[]): Effect {
 
   // ---------- strawberries: only where the page doesn't cover them ----------
 
-  function covered(x: number, y: number) {
-    if (y < 80 || y > h - 40 || x < 20 || x > w - 20) return true;
-    const els = document.querySelectorAll('.crystal, .hero-inner > :not(.crystal), .topnav, .tabbar');
-    for (const el of els) {
-      const r = el.getBoundingClientRect();
-      if (r.width && x > r.left - 30 && x < r.right + 30 && y > r.top - 30 && y < r.bottom + 30) return true;
-    }
-    return false;
-  }
+  const covered = (x: number, y: number) => pageCovers(x, y, w, h);
 
   function placeBerries() {
     const spots: { x: number; y: number; wings: boolean }[] = [
@@ -320,7 +384,8 @@ export default function summit(_colors: string[]): Effect {
     ];
     // flying ones, in open sky
     for (let i = 0; i < 160; i++) spots.push({ x: rand(0.04, 0.96) * w, y: rand(0.1, 0.7) * h, wings: true });
-    const free = spots.filter((s) => !covered(s.x, s.y));
+    // not over the flag or the campfire either
+    const free = spots.filter((s) => !covered(s.x, s.y) && Math.hypot(s.x - (cx + 6) * P, s.y - (ty - 10) * P) > 16 * P && Math.hypot(s.x - cove.x * P, s.y - cove.y * P) > 12 * P);
     free.sort(() => Math.random() - 0.5);
     free.sort((a, b) => Number(a.wings) - Number(b.wings)); // ledges first (they're the nicer ones)
     const out: Berry[] = [];

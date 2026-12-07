@@ -8,7 +8,33 @@
  *   bursts. A six-shooter in the corner turns one chamber per shot; after six it swings out and reloads.
  *   Six bottles with one cylinder earns the Sharpshooter badge.
  */
-import { badgeEvent, bit, clamp, drawGlow, pick, rand, stepBits, type Bit, type Effect } from './kit';
+import { badgeEvent, bit, clamp, drawGlow, pageCovers, pick, rand, stepBits, type Bit, type Effect } from './kit';
+
+/** One twig of a tumbleweed: a bent stick in a unit ball (start, bend, end), with a depth for shading. */
+type Twig = { ax: number; ay: number; bx: number; by: number; cx: number; cy: number; z: number };
+
+/** A tumbleweed: a loose ball of a few hundred crooked, branching twigs (denser near the middle). */
+function makeTwigs(): Twig[] {
+  const out: Twig[] = [];
+  const pt = () => {
+    // a random point in the ball, a little biased outward so the outline reads as round but scraggly
+    const u = Math.pow(Math.random(), 0.45), a = rand(0, Math.PI * 2), z = rand(-1, 1), q = Math.sqrt(1 - z * z);
+    return [Math.cos(a) * q * u, Math.sin(a) * q * u, z * u];
+  };
+  for (let i = 0; i < 90; i++) {
+    let [x, y, z] = pt();
+    // each stem forks a couple of times
+    for (let j = 0, n = 1 + Math.floor(rand(1, 3.5)); j < n; j++) {
+      const a = rand(0, Math.PI * 2), len = rand(0.22, 0.5) * (j ? 0.7 : 1);
+      const ex = clamp(x + Math.cos(a) * len, -1.05, 1.05), ey = clamp(y + Math.sin(a) * len, -1.05, 1.05);
+      const bend = rand(-0.12, 0.12);
+      out.push({ ax: x, ay: y, bx: (x + ex) / 2 - Math.sin(a) * bend, by: (y + ey) / 2 + Math.cos(a) * bend, cx: ex, cy: ey, z });
+      x = (x + ex) / 2;
+      y = (y + ey) / 2;
+    }
+  }
+  return out.sort((p, q) => p.z - q.z);
+}
 
 export default function western(colors: string[]): Effect {
   const [gold, orange, rust] = colors;
@@ -26,13 +52,24 @@ export default function western(colors: string[]): Effect {
   let puffs: { x: number; y: number; vx: number; vy: number; r: number; life: number }[] = [];
   let light = 0; // the shot lighting up the scene for an instant
   let kick = 0; // the gun jumping back
-  let weed: { x: number; y: number; vx: number; vy: number; r: number; rot: number } | null = null;
+  let weed: { x: number; y: number; vx: number; vy: number; r: number; rot: number; twigs: Twig[]; squash: number } | null = null;
+  // a little steam train crossing the far plain now and then
+  let train: { x: number; dir: number; smoke: { x: number; y: number; r: number; life: number }[]; puff: number } | null = null;
+  let nextTrain = rand(8, 18);
+  let fenceAt = { x: 0, y: 0 };
   let nextWeed = rand(4, 9);
   let shake = 0;
   // the six-shooter
   const gun = { loaded: 6, turn: 0, turnTo: 0, reload: -1, hitsThisCylinder: 0, clickT: 0 };
 
   const field = () => horizon + (h - horizon) * 0.18;
+
+  function placeFence() {
+    const n = w < 600 ? 4 : 6;
+    const gap = Math.min(70, (w * 0.42) / n) * clamp(k, 0.8, 1.2);
+    const old = posts;
+    posts = Array.from({ length: n }, (_, i) => ({ x: fenceAt.x + i * gap, y: fenceAt.y + i * 2 * k, bottle: old[i]?.bottle ?? { c: pick(['#3f8f5a', '#8a5a24', '#9cc6c0', '#5a7a3a']), up: true, respawn: 0 } }));
+  }
 
   function paintBack() {
     back = document.createElement('canvas');
@@ -65,24 +102,82 @@ export default function western(colors: string[]): Effect {
       c.ellipse(x0 + len / 2, y, len / 2, 3 * k, 0, 0, Math.PI * 2);
       c.fill();
     }
-    // mesas: a far, hazy layer and a nearer, darker one
-    const mesa = (y0: number, col: string, blocks: [number, number, number][]) => {
-      c.fillStyle = col;
-      c.beginPath();
-      c.moveTo(0, horizon + 1);
-      for (const [x, wd, ht] of blocks) {
-        const top = y0 - ht;
-        c.lineTo(x * w, horizon + 1);
-        c.lineTo(x * w + wd * w * 0.12, top);
-        c.lineTo(x * w + wd * w * 0.88, top);
-        c.lineTo(x * w + wd * w, horizon + 1);
+    // mesas: flat-topped buttes with a cap rock, sheer cliffs and talus slopes flaring out at the foot.
+    // The side facing the sun is lit, the far side in shade; faint rock strata run across.
+    const sunX = sx;
+    const mesa = (x0: number, wd: number, ht: number, lit: string, mid: string, shade: string, cap: string) => {
+      const L = x0 * w, R = (x0 + wd) * w, W = R - L, top = horizon - ht;
+      const path = new Path2D();
+      path.moveTo(L - W * 0.08, horizon + 1);
+      path.quadraticCurveTo(L + W * 0.06, horizon - ht * 0.18, L + W * 0.1, horizon - ht * 0.42); // talus
+      path.lineTo(L + W * 0.13, top + ht * 0.08); // cliff
+      path.lineTo(L + W * 0.15, top);
+      // the top: mostly flat, with a step or two worn into it
+      path.lineTo(L + W * 0.42, top);
+      path.lineTo(L + W * 0.44, top + ht * 0.04);
+      path.lineTo(L + W * 0.6, top + ht * 0.04);
+      path.lineTo(L + W * 0.62, top);
+      path.lineTo(L + W * 0.85, top);
+      path.lineTo(L + W * 0.87, top + ht * 0.08);
+      path.lineTo(L + W * 0.9, horizon - ht * 0.42);
+      path.quadraticCurveTo(L + W * 0.94, horizon - ht * 0.18, R + W * 0.08, horizon + 1);
+      path.closePath();
+      const sunLeft = sunX < (L + R) / 2;
+      const gr = c.createLinearGradient(L, 0, R, 0);
+      gr.addColorStop(0, sunLeft ? lit : shade);
+      gr.addColorStop(0.5, mid);
+      gr.addColorStop(1, sunLeft ? shade : lit);
+      c.fillStyle = gr;
+      c.fill(path);
+      c.save();
+      c.clip(path);
+      // strata
+      c.strokeStyle = 'rgba(40,12,6,.16)';
+      c.lineWidth = Math.max(1, ht * 0.025);
+      for (let i = 1; i < 6; i++) {
+        const y = top + ht * (0.1 + i * 0.12) + Math.sin(i * 3.7) * 2;
+        c.beginPath();
+        c.moveTo(L - W * 0.1, y);
+        c.lineTo(R + W * 0.1, y + Math.sin(i) * 2);
+        c.stroke();
       }
-      c.lineTo(w, horizon + 1);
-      c.closePath();
-      c.fill();
+      // the cap rock: a darker band along the top
+      c.fillStyle = cap;
+      c.fillRect(L, top, W, Math.max(2, ht * 0.07));
+      // a bright rim down the sunward cliff
+      c.fillStyle = 'rgba(255,190,110,.28)';
+      if (sunLeft) c.fillRect(L + W * 0.1, top, Math.max(1.5, W * 0.025), ht * 0.6);
+      else c.fillRect(L + W * 0.875, top, -Math.max(1.5, W * 0.025), ht * 0.6);
+      // talus is lighter, rubbly
+      c.fillStyle = 'rgba(255,170,110,.08)';
+      c.fillRect(L - W * 0.1, horizon - ht * 0.3, W * 1.2, ht * 0.3);
+      c.restore();
     };
-    mesa(horizon, '#9a4a2a', [[0.02, 0.16, 70 * k], [0.24, 0.08, 110 * k], [0.78, 0.2, 60 * k]]);
-    mesa(horizon, '#5e2716', [[0.08, 0.1, 40 * k], [0.4, 0.05, 150 * k], [0.47, 0.03, 95 * k], [0.86, 0.12, 85 * k]]);
+    // the far layer, hazy in the sunset
+    mesa(0.0, 0.17, 70 * k, '#b85e36', '#a5532f', '#94492b', '#8a4228');
+    mesa(0.22, 0.09, 112 * k, '#b85e36', '#a5532f', '#94492b', '#8a4228');
+    mesa(0.76, 0.21, 62 * k, '#b85e36', '#a5532f', '#94492b', '#8a4228');
+    // a haze line over the far layer
+    const haze = c.createLinearGradient(0, horizon - 60 * k, 0, horizon);
+    haze.addColorStop(0, 'rgba(242,160,60,0)');
+    haze.addColorStop(1, 'rgba(242,160,60,.35)');
+    c.fillStyle = haze;
+    c.fillRect(0, horizon - 60 * k, w, 60 * k);
+    // the near layer, darker
+    mesa(0.07, 0.11, 42 * k, '#7a3a20', '#5e2716', '#4a1e10', '#3e180c');
+    mesa(0.39, 0.065, 150 * k, '#7a3a20', '#5e2716', '#4a1e10', '#3e180c');
+    mesa(0.465, 0.035, 96 * k, '#7a3a20', '#5e2716', '#4a1e10', '#3e180c');
+    mesa(0.85, 0.13, 86 * k, '#7a3a20', '#5e2716', '#4a1e10', '#3e180c');
+    // a lone hoodoo spire
+    c.fillStyle = '#4a1e10';
+    c.beginPath();
+    c.moveTo(w * 0.7 - 6 * k, horizon + 1);
+    c.lineTo(w * 0.7 - 3 * k, horizon - 46 * k);
+    c.lineTo(w * 0.7 - 6 * k, horizon - 50 * k);
+    c.lineTo(w * 0.7 + 6 * k, horizon - 52 * k);
+    c.lineTo(w * 0.7 + 3 * k, horizon - 46 * k);
+    c.lineTo(w * 0.7 + 7 * k, horizon + 1);
+    c.fill();
     // the field: golden, darker toward the viewer
     const f = c.createLinearGradient(0, horizon, 0, h);
     f.addColorStop(0, '#d99a3a');
@@ -98,6 +193,15 @@ export default function western(colors: string[]): Effect {
     c.lineTo(w * 0.52, h);
     c.quadraticCurveTo(w * 0.6, horizon + (h - horizon) * 0.4, w * 0.635, horizon);
     c.fill();
+    // wagon ruts along it
+    c.strokeStyle = 'rgba(60,28,12,.45)';
+    c.lineWidth = 1.5;
+    for (const f of [0.3, 0.7]) {
+      c.beginPath();
+      c.moveTo(w * (0.62 + 0.015 * f), horizon);
+      c.quadraticCurveTo(w * (0.55 + 0.05 * f), horizon + (h - horizon) * 0.4, w * (0.3 + 0.22 * f), h);
+      c.stroke();
+    }
     // far wheat texture
     c.strokeStyle = 'rgba(255,210,120,.18)';
     c.lineWidth = 1;
@@ -183,19 +287,55 @@ export default function western(colors: string[]): Effect {
     c.restore();
   };
 
-  const drawWeed = (c: CanvasRenderingContext2D, x: number, y: number, r: number, rot: number) => {
+  const drawWeed = (c: CanvasRenderingContext2D, x: number, y: number, r: number, rot: number, twigs: Twig[], squash: number) => {
+    // its shadow on the ground (further away while it's up in a bounce)
+    const ground = field() + 40 * k;
+    const lift = clamp((ground - (y + r)) / (r * 3), 0, 1);
+    c.fillStyle = `rgba(40,18,6,${0.28 * (1 - lift * 0.7)})`;
+    c.beginPath();
+    c.ellipse(x, ground, r * (1 - lift * 0.3), r * 0.18, 0, 0, Math.PI * 2);
+    c.fill();
     c.save();
-    c.translate(x, y);
-    c.rotate(rot);
-    c.strokeStyle = '#8a5a2e';
-    c.lineWidth = 1.2;
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * Math.PI * 2;
+    c.translate(x, y + r * squash * 0.5);
+    c.scale(1 + squash * 0.5, 1 - squash);
+    const cos = Math.cos(rot), sin = Math.sin(rot);
+    c.lineCap = 'round';
+    // back twigs first, dark and thin; the front ones sunlit
+    const shades = ['#2e1606', '#4e2a10', '#74461c', '#c08f52'];
+    for (let band = 0; band < shades.length; band++) {
+      c.strokeStyle = shades[band];
+      c.lineWidth = Math.max(0.9, r * (0.04 + band * 0.012));
       c.beginPath();
-      c.ellipse(0, 0, r, r * 0.45, a, 0, Math.PI * 2);
+      for (const t of twigs) {
+        if (Math.min(3, Math.floor(((t.z + 1) / 2) * 4)) !== band) continue;
+        c.moveTo((t.ax * cos - t.ay * sin) * r, (t.ax * sin + t.ay * cos) * r);
+        c.quadraticCurveTo((t.bx * cos - t.by * sin) * r, (t.bx * sin + t.by * cos) * r, (t.cx * cos - t.cy * sin) * r, (t.cx * sin + t.cy * cos) * r);
+      }
       c.stroke();
     }
+    c.lineCap = 'butt';
     c.restore();
+  };
+
+  const drawTrain = (c: CanvasRenderingContext2D) => {
+    if (!train) return;
+    const s = 0.55 * k, y = horizon + 3 * k, d = train.dir;
+    c.fillStyle = '#2a120a';
+    const box = (dx: number, wd: number, ht: number) => c.fillRect(train!.x + dx * s * d - (d < 0 ? wd * s : 0), y - ht * s, wd * s, ht * s);
+    // locomotive: boiler, cab, stack, cowcatcher; then a tender and three cars
+    box(0, 22, 9);
+    box(d > 0 ? -2 : 2, 9, 15);
+    box(16, 3, 15);
+    box(22, 4, 4);
+    for (let i = 0; i < 4; i++) box(-14 - i * 20, 18, i ? 11 : 8);
+    for (const p of train.smoke) {
+      c.globalAlpha = Math.max(0, p.life) * 0.5;
+      c.fillStyle = '#d9b48c';
+      c.beginPath();
+      c.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      c.fill();
+    }
+    c.globalAlpha = 1;
   };
 
   const drawGun = (c: CanvasRenderingContext2D, t: number) => {
@@ -280,9 +420,22 @@ export default function western(colors: string[]): Effect {
         return { x: rand(-10, w + 10), y, hgt: rand(28, 70) * k, seed: rand(0, 10), bend: 0, c: pick(['#e8b04a', '#d99a3a', '#f2c66a', '#c8862e']) };
       }).sort((a, b) => a.y - b.y);
       // fence posts with bottles, along the field on the left
-      const n = w < 600 ? 4 : 6;
-      const x0 = w < 600 ? w * 0.06 : w * 0.05, gap = Math.min(70, (w * 0.42) / n) * clamp(k, 0.8, 1.2);
-      posts = Array.from({ length: n }, (_, i) => ({ x: x0 + i * gap, y: fy + 30 * k + i * 2 * k, bottle: { c: pick(['#3f8f5a', '#8a5a24', '#9cc6c0', '#5a7a3a']), up: true, respawn: 0 } }));
+      fenceAt = { x: w < 600 ? w * 0.06 : w * 0.05, y: fy + 30 * k };
+      placeFence();
+      // once the page has laid out, move the fence to where the page doesn't cover the bottles
+      setTimeout(() => {
+        const n = posts.length, gap = n > 1 ? posts[1].x - posts[0].x : 0;
+        const spots: { x: number; y: number }[] = [];
+        for (let y = fy + 20 * k; y < h - 70 * k; y += 16 * k)
+          for (let x = 30; x + (n - 1) * gap < w - 30; x += 20) spots.push({ x, y });
+        const free = spots.filter((p) => Array.from({ length: n }, (_, i) => i).every((i) => !pageCovers(p.x + i * gap, p.y - 20 * k, w, h, 14) && !pageCovers(p.x + i * gap, p.y + 10 * k, w, h, 4)));
+        // the nearest open spot to the usual one (left of the field)
+        free.sort((a, b) => Math.hypot(a.x - fenceAt.x, (a.y - fenceAt.y) * 2) - Math.hypot(b.x - fenceAt.x, (b.y - fenceAt.y) * 2));
+        if (free[0]) {
+          fenceAt = free[0];
+          placeFence();
+        }
+      }, 1500);
       cacti = [{ x: w * 0.9, y: fy + 20 * k, s: 1.1 * k }, { x: w * 0.78, y: horizon + 14 * k, s: 0.55 * k }, { x: w * 0.34, y: horizon + 10 * k, s: 0.45 * k }];
       motes = Array.from({ length: 40 }, () => ({ x: rand(0, w), y: rand(horizon * 0.5, h), s: rand(0, 10) }));
     },
@@ -306,7 +459,7 @@ export default function western(colors: string[]): Effect {
       let hit = false;
       // bottles
       for (const p of posts) {
-        const s = k;
+        const s = k * 1.25;
         if (p.bottle.up && Math.abs(x - p.x) < 10 * s && y > p.y - 34 * s && y < p.y + 2) {
           p.bottle.up = false;
           p.bottle.respawn = 4;
@@ -317,8 +470,8 @@ export default function western(colors: string[]): Effect {
         }
       }
       // tumbleweed
-      if (!hit && weed && Math.hypot(x - weed.x, y - weed.y) < weed.r * 1.3) {
-        for (let i = 0; i < 30; i++) bits.push(bit({ x: weed.x, y: weed.y, vx: rand(-4, 4), vy: rand(-4, 1), decay: rand(0.01, 0.02), r: rand(4, 10), c: '#8a5a2e', vr: rand(-0.2, 0.2), kind: 2 }));
+      if (!hit && weed && Math.hypot(x - weed.x, y - (weed.y - weed.r)) < weed.r * 1.3) {
+        for (let i = 0; i < 45; i++) bits.push(bit({ x: weed.x + rand(-weed.r, weed.r) * 0.6, y: weed.y - weed.r + rand(-weed.r, weed.r) * 0.6, vx: rand(-4, 4), vy: rand(-5, 1), decay: rand(0.01, 0.02), r: rand(3, 8) * k, c: pick(['#6e4420', '#93642f', '#b98a4a']), vr: rand(-0.3, 0.3), kind: 2 }));
         weed = null;
         nextWeed = rand(3, 7);
         hit = true;
@@ -393,6 +546,30 @@ export default function western(colors: string[]): Effect {
       ctx.globalAlpha = 1;
       holes = holes.filter((o) => o.life > 0);
       // scenery on the field
+      nextTrain -= dt;
+      if (!train && nextTrain <= 0) {
+        const dir = Math.random() < 0.5 ? 1 : -1;
+        train = { x: dir > 0 ? -60 * k : w + 60 * k, dir, smoke: [], puff: 0 };
+      }
+      if (train) {
+        train.x += train.dir * 26 * k * dt;
+        if ((train.puff -= dt) <= 0) {
+          train.puff = 0.35;
+          train.smoke.push({ x: train.x + 17.5 * 0.55 * k * train.dir, y: horizon - 6 * k, r: 2 * k, life: 1 });
+        }
+        for (const p of train.smoke) {
+          p.life -= dt / 3;
+          p.r += dt * 5 * k;
+          p.y -= dt * 9 * k;
+          p.x -= train.dir * dt * 6 * k;
+        }
+        train.smoke = train.smoke.filter((p) => p.life > 0);
+        drawTrain(ctx);
+        if (train.x < -200 * k || train.x > w + 200 * k) {
+          train = null;
+          nextTrain = rand(25, 50);
+        }
+      }
       for (const c of cacti) drawCactus(ctx, c.x, c.y, c.s);
       drawWindmill(ctx, w * 0.2, horizon + 26 * k, 0.75 * k, t);
       // fence + bottles
@@ -411,14 +588,14 @@ export default function western(colors: string[]): Effect {
         ctx.fillRect(p.x - 5 * k, p.y, 10 * k, 46 * k);
         ctx.fillStyle = '#6a3818';
         ctx.fillRect(p.x - 5 * k, p.y, 10 * k, 3 * k);
-        if (p.bottle.up) drawBottle(ctx, p.x, p.y, p.bottle.c, k);
+        if (p.bottle.up) drawBottle(ctx, p.x, p.y, p.bottle.c, k * 1.25);
         else if ((p.bottle.respawn -= dt) <= 0) p.bottle.up = true;
       }
       // tumbleweed
       nextWeed -= dt;
       if (!weed && nextWeed <= 0) {
-        const r = rand(14, 22) * k;
-        weed = { x: -r * 2, y: field() + rand(10, 40) * k, vx: rand(70, 120) * k, vy: 0, r, rot: 0 };
+        const r = rand(20, 28) * k;
+        weed = { x: -r * 2, y: field() + rand(10, 40) * k, vx: rand(70, 120) * k, vy: 0, r, rot: 0, twigs: makeTwigs(), squash: 0 };
       }
       if (weed) {
         const g = field() + 40 * k;
@@ -428,9 +605,12 @@ export default function western(colors: string[]): Effect {
         if (weed.y > g) {
           weed.y = g;
           weed.vy = -rand(120, 220) * k;
+          weed.squash = 0.14; // it flattens a little as it lands, and kicks up dust
+          for (let i = 0; i < 4; i++) bits.push(bit({ x: weed.x + rand(-weed.r, weed.r) * 0.6, y: g, vx: rand(-0.6, 0.3), vy: rand(-0.8, -0.2), decay: rand(0.02, 0.035), r: rand(3, 6) * k, c: 'rgba(200,150,90,.35)', kind: 3 }));
         }
+        weed.squash = Math.max(0, weed.squash - dt * 1.2);
         weed.rot += (weed.vx / weed.r) * dt;
-        drawWeed(ctx, weed.x, weed.y - weed.r, weed.r, weed.rot);
+        drawWeed(ctx, weed.x, weed.y - weed.r, weed.r, weed.rot, weed.twigs, weed.squash);
         if (weed.x > w + weed.r * 2) {
           weed = null;
           nextWeed = rand(6, 12);

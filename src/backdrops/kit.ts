@@ -139,3 +139,17 @@ export function drawGlow(ctx: CanvasRenderingContext2D, x: number, y: number, r:
   ctx.globalAlpha = a;
   ctx.drawImage(glowSprite(c), x - R, y - R, R * 2, R * 2);
 }
+
+/**
+ * Is the page drawn on top of this point (the save point, the home hero's text/buttons, the bars)?
+ * Backgrounds use it to put things people should see or click (bottles, strawberries) in the open.
+ */
+export function pageCovers(x: number, y: number, w: number, h: number, pad = 30) {
+  if (y < 80 || y > h - 40 || x < 20 || x > w - 20) return true;
+  const els = document.querySelectorAll('.crystal, .hero-inner > :not(.crystal), .topnav, .tabbar');
+  for (const el of els) {
+    const r = el.getBoundingClientRect();
+    if (r.width && x > r.left - pad && x < r.right + pad && y > r.top - pad && y < r.bottom + pad) return true;
+  }
+  return false;
+}
