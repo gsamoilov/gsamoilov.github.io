@@ -5,7 +5,8 @@
  * - the summit: a snow-capped peak over old brick ruins, a red flag snapping in the wind
  * - a cove cut into the mountain's side with a little campfire flickering inside
  * - a sea of pink clouds drifting round the mountain's foot; snow blowing sideways, gusts now and then
- * - a shadow cursor (dark, pink outline, red eyes) follows the path your cursor took a second ago
+ * - now and then a shadow twin shows up: a dusky purple cursor with magenta hair streaming behind and orange
+ *   eyes, following the path your cursor took a second ago. It stays a few seconds, then vanishes in a puff
  * - click: a dash. Afterimages streak from where the cursor was to where you clicked, pink fading to blue
  * - five strawberries (some on ledges, some flying on little wings), placed where the page doesn't cover
  *   them. Click all five and a golden one appears by the flag: catch it for a secret badge.
@@ -78,7 +79,10 @@ export default function summit(_colors: string[]): Effect {
   let cove = { x: 0, y: 0 };
   let ledges: { x: number; y: number }[] = [];
   let snow: { x: number; y: number; v: number; a: number }[] = [];
-  let wind = 0.5, gust = 0, nextGust = rand(4, 8);
+  // gusts build up and die down smoothly: target → g1 → gust (two easing stages make an S-curve)
+  let wind = 0.5, gust = 0, g1 = 0, gustTarget = 0, gustEnds = 0, nextGust = rand(4, 8), flagPhase = 0;
+  // the shadow twin is a visitor: it shows up now and then, stays a while, and leaves
+  const twin = { on: false, alpha: 0, until: 0, next: rand(6, 12), x: 0, y: 0 };
   type Berry = { x: number; y: number; got: boolean; wings: boolean; seed: number };
   let berries: Berry[] = [];
   let golden = { x: 0, y: 0, on: false, got: false };
@@ -90,7 +94,9 @@ export default function summit(_colors: string[]): Effect {
   const DELAY = 0.9;
   let placeTimer = 0;
 
-  const shadow = sprite(ARROW, { X: '#e0457e', o: '#1d0820', e: '#ff2d55' });
+  // colours after the dark twin: magenta hair, dusky purple jacket, orange eyes (a little lighter)
+  const shadow = sprite(ARROW, { X: '#e27ab9', o: '#6a5888', e: '#ff8a3d' });
+  const HAIR = ['#e27ab9', '#cf5aa2', '#b8468f', '#a03a80'];
   const dashPink = sprite(ARROW, { default: '#ff6aa8' });
   const dashBlue = sprite(ARROW, { default: '#6ad1ff' });
   const berry = sprite(BERRY, { g: '#4cc96a', r: '#e8344a', w: '#ffd0d6' }, '#4a0d2a');
@@ -336,9 +342,10 @@ export default function summit(_colors: string[]): Effect {
     const fx = cx + 1, fy = ty - 6;
     g.fillStyle = '#e8d8f0';
     g.fillRect(fx, fy - 14, 1, 14);
-    const speed = 6 + gust * 8;
+    // the phase advances by the current speed each frame (never t × speed, which jumps when the speed changes)
+    const amp = 1.1 + gust * 0.9;
     for (let i = 0; i < 10; i++) {
-      const wave = Math.round(Math.sin(t * speed - i * 0.8) * (i / 9) * (1.2 + gust * 1.5));
+      const wave = Math.round(Math.sin(flagPhase - i * 0.8) * (i / 9) * amp);
       g.fillStyle = '#e0344c';
       g.fillRect(fx + 1 + i, fy - 14 + wave, 1, 5);
       g.fillStyle = '#a01f3c';
@@ -454,11 +461,15 @@ export default function summit(_colors: string[]): Effect {
       // wind: a steady breeze, gusts now and then, and the cursor stirs it
       nextGust -= dt;
       if (nextGust <= 0) {
-        gust = 1;
-        nextGust = rand(5, 10);
+        gustTarget = 1;
+        gustEnds = t + rand(2.5, 4.5);
+        nextGust = rand(8, 14);
       }
-      gust = Math.max(0, gust - dt * 0.4);
-      wind += ((0.5 + gust * 3 + (m.active ? m.vx * 0.04 : 0)) - wind) * 0.05;
+      if (gustTarget && t > gustEnds) gustTarget = 0;
+      g1 += (gustTarget - g1) * (1 - Math.exp(-dt * 1.1));
+      gust += (g1 - gust) * (1 - Math.exp(-dt * 1.4));
+      wind += ((0.5 + gust * 2.4 + (m.active ? m.vx * 0.04 : 0)) - wind) * (1 - Math.exp(-dt * 2));
+      flagPhase += dt * (5 + gust * 4);
 
       for (const b of berries) if (!b.got) drawBerry(g, b, b.wings, false, t, b.seed);
       if (golden.on && !golden.got) drawBerry(g, golden, true, true, t, 0);
@@ -498,25 +509,44 @@ export default function summit(_colors: string[]): Effect {
       ctx.drawImage(lo, 0, 0, lw * P, lh * P);
 
       // the shadow cursor and dashes, as pixel sprites at full size
-      const s = Math.max(2, Math.round(P * 0.55));
+      const s = Math.max(3, Math.round(P * 0.75));
       const sw = ARROW[0].length * s, sh = ARROW.length * s;
       if (m.active) {
         const last = trail[trail.length - 1];
         if (!last || last.x !== m.x || last.y !== m.y || t - last.t > 0.05) trail.push({ x: m.x, y: m.y, t });
       }
       while (trail.length && trail[0].t < t - DELAY - 0.6) trail.shift();
-      if (m.active && trail.length > 2 && trail[0].t < t - DELAY) {
-        for (let i = 4; i >= 1; i--) {
-          const p = at(t - DELAY - i * 0.06);
-          if (!p) continue;
-          ctx.globalAlpha = 0.1 * (5 - i);
-          ctx.drawImage(dashPink, Math.round(p.x), Math.round(p.y), sw, sh);
-        }
+      // the twin's visits: arrives with a puff, stays 8–14 s, leaves with a puff, comes back much later
+      const ready = m.active && trail.length > 2 && trail[0].t < t - DELAY;
+      const puff = () => {
+        for (let i = 0; i < 18; i++) bits.push(bit({ x: twin.x / P + 2, y: twin.y / P + 3, vx: rand(-0.6, 0.6), vy: rand(-0.6, 0.3), decay: rand(0.02, 0.04), r: 1, c: HAIR[i % HAIR.length] }));
+      };
+      if (!twin.on && ready && t > twin.next) {
+        twin.on = true;
+        twin.until = t + rand(8, 14);
         const p = at(t - DELAY);
-        if (p) {
-          ctx.globalAlpha = 0.95;
-          ctx.drawImage(shadow, Math.round(p.x), Math.round(p.y), sw, sh);
+        if (p) (twin.x = p.x), (twin.y = p.y), puff();
+      }
+      if (twin.on && (t > twin.until || !m.active)) {
+        twin.on = false;
+        twin.next = t + rand(30, 70);
+        puff();
+      }
+      twin.alpha += ((twin.on ? 1 : 0) - twin.alpha) * (1 - Math.exp(-dt * (twin.on ? 4 : 9)));
+      if (twin.alpha > 0.02 && trail.length > 2) {
+        const p = at(t - DELAY);
+        if (p) (twin.x = p.x), (twin.y = p.y);
+        // hair streaming behind: pixel blocks along the path it just took, getting smaller
+        for (let i = 7; i >= 1; i--) {
+          const q = at(t - DELAY - i * 0.035);
+          if (!q) continue;
+          const size = Math.max(s, Math.round(s * (4 - i * 0.42)));
+          ctx.globalAlpha = twin.alpha * (0.95 - i * 0.08);
+          ctx.fillStyle = HAIR[Math.min(HAIR.length - 1, Math.floor(i / 2))];
+          ctx.fillRect(Math.round(q.x + 2 * s - size / 2), Math.round(q.y + 4 * s - size / 2), size, size);
         }
+        ctx.globalAlpha = twin.alpha;
+        ctx.drawImage(shadow, Math.round(twin.x), Math.round(twin.y), sw, sh);
         ctx.globalAlpha = 1;
       }
       for (const d of dashes) {

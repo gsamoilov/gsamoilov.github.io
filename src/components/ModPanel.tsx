@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import { modEdit, modRole, type PublicProfile } from '../platform/steamClient';
 import { badgeInfo } from '../lib/badges';
+import { askConfirm } from './Dialog';
 
 const RANK = { user: 0, mod: 1, owner: 2 } as const;
 const REMOVABLE = ['glitched', 'snack', 'nat20', 'theme-hopper', 'wiki-reader', 'explorer', 'night-owl', 'konami', 'sharpshooter', 'golden-berry'];
@@ -18,7 +19,7 @@ export function ModPanel({ p, myRole, onChanged }: { p: PublicProfile; myRole: '
   if (RANK[myRole] <= RANK[p.role]) return null;
 
   const run = async (label: string, f: () => Promise<unknown>, confirmText?: string) => {
-    if (confirmText && !confirm(confirmText)) return;
+    if (confirmText && !(await askConfirm(confirmText))) return;
     setBusy(true);
     setMsg(null);
     try {

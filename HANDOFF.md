@@ -319,3 +319,17 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
   (showStillBackdrop in backdrop.ts, cached per theme + screen size); moving between tiles switches at once.
 - Terminal: smaller monospace hero headline and chips. Phone profile headers: avatar beside the name, small
   wrapping buttons (about half the height).
+
+## Dec 7 round 4
+- No browser confirm()/alert() anywhere: use askConfirm()/showAlert() from components/Dialog.tsx (DialogHost in
+  main.tsx). The browser's can be switched off for good ("don't show again"), after which confirm() is always false.
+- Removing a row in the staff panel (feedback leaving the filter or deleted, users leaving a filter, team members)
+  slides it out and collapses its space first (lib/animateOut.ts, Web Animations).
+- Blur audit (headless Chrome, blur on vs. off screenshot diff for every backdrop-filter element): scroll-in
+  animations on containers (.profile-section, .shelf, home sections, tab panels) now only move (flow-move), no
+  opacity, and use fill backwards: a fading parent is a backdrop root. Frost is stronger (16px; 10px on touch).
+  /about (.prose) sits in a frosted box.
+- Summit: flag phase accumulates (no more jumps when the wind changes); gusts ease in/out (two-stage smoothing).
+  The shadow twin is now a visitor: appears 6–12 s in, stays 8–14 s, then returns every 30–70 s; dusky purple with
+  magenta hair trailing and orange eyes.
+- Profile header: 68px avatar; with 3+ buttons they get their own row under the name (:has), else on the right.

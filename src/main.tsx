@@ -20,6 +20,7 @@ import { PublicProfilePage } from './pages/PublicProfile';
 import { LinkHubPage } from './pages/LinkHub';
 import { StaffPage } from './pages/Staff';
 import { FeedbackHost } from './components/Feedback';
+import { DialogHost } from './components/Dialog';
 import { Announcement } from './components/Announcement';
 import { Toasts } from './components/Toasts';
 import { SmoothNav } from './components/SmoothNav';
@@ -78,6 +79,7 @@ function App() {
       </main>
       <Footer />
       <FeedbackHost />
+      <DialogHost />
       <TabBar />
     </LocationProvider>
   );

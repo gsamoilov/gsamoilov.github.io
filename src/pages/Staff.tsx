@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { animateOut } from '../lib/animateOut';
 import { useAuth } from '../lib/auth';
 import { useAsync, useLiveAsync, timeAgo, useTitle } from '../lib/useAsync';
 import { SteamButton } from '../components/SteamButton';
@@ -6,6 +7,7 @@ import {
   announce, modEdit, modRole, staffFeedback, staffFeedbackSet, staffHealth, staffLog, staffOverview, staffUsers,
   type FeedbackItem, type Role, type StaffOverview, type StaffPerson, type StaffUser,
 } from '../platform/steamClient';
+import { askConfirm, showAlert } from '../components/Dialog';
 
 type Tab = 'overview' | 'users' | 'feedback' | 'staff' | 'log';
 const TABS: { id: Tab; label: string }[] = [
@@ -262,9 +264,10 @@ function Users({ myRole, onChanged }: { myRole: 'mod' | 'owner'; onChanged: () =
   }, [q]);
   const [r, patch] = useLiveAsync(() => staffUsers({ q: query, sort, filter, page }), [query, sort, filter, page, tick]);
   /** Shows a change on the row at once (or drops the row if it no longer fits the filter), then saves it. */
-  const change = async (u: StaffUser, edit: Partial<StaffUser>, save: () => Promise<unknown>) => {
+  const change = async (u: StaffUser, edit: Partial<StaffUser>, save: () => Promise<unknown>, el?: Element | null) => {
     const next = { ...u, ...edit };
     const gone = (filter === 'hidden' && !next.modHidden) || (filter === 'staff' && next.role === 'user');
+    if (gone) await animateOut(el);
     patch((d) => ({ ...d, total: d.total - (gone ? 1 : 0), users: gone ? d.users.filter((x) => x.steamid !== u.steamid) : d.users.map((x) => (x.steamid === u.steamid ? next : x)) }));
     try {
       await save();
@@ -311,19 +314,20 @@ function Users({ myRole, onChanged }: { myRole: 'mod' | 'owner'; onChanged: () =
   );
 }
 
-type Change = (u: StaffUser, edit: Partial<StaffUser>, save: () => Promise<unknown>) => Promise<void>;
+type Change = (u: StaffUser, edit: Partial<StaffUser>, save: () => Promise<unknown>, el?: Element | null) => Promise<void>;
 
 function UserRow({ u, myRole, change }: { u: StaffUser; myRole: 'mod' | 'owner'; change: Change }) {
   const [err, setErr] = useState('');
+  const row = useRef<HTMLLIElement>(null);
   const canMod = RANK[myRole] > RANK[u.role];
   const id = u.handle || u.steamid;
-  const run = (edit: Partial<StaffUser>, f: () => Promise<unknown>, confirmText: string) => {
-    if (!confirm(confirmText)) return;
+  const run = async (edit: Partial<StaffUser>, f: () => Promise<unknown>, confirmText: string) => {
+    if (!(await askConfirm(confirmText))) return;
     setErr('');
-    change(u, edit, f).catch((e) => setErr((e as Error).message));
+    change(u, edit, f, row.current).catch((e) => setErr((e as Error).message));
   };
   return (
-    <li class="staff-user card">
+    <li ref={row} class="staff-user card">
       <a class="staff-user-main" href={pageOf(u)}>
         {u.avatar ? <img class="avatar" src={u.avatar} alt="" width={40} height={40} loading="lazy" /> : <span class="avatar" />}
         <span class="staff-user-id">
@@ -367,16 +371,17 @@ function Feedback({ myRole, onNewDelta }: { myRole: 'mod' | 'owner'; onNewDelta:
   const [tick, setTick] = useState(0);
   const [r, patch] = useLiveAsync(() => staffFeedback(status === 'all' ? undefined : status), [status, tick]);
   /** Updates the list right away (no reload), then saves; if saving fails, the real list comes back. */
-  const apply = async (f: FeedbackItem, p: FeedbackPatch) => {
+  const apply = async (f: FeedbackItem, p: FeedbackPatch, el?: Element | null) => {
     const after = p.delete ? null : (p.status ?? f.status);
     const gone = p.delete || (status !== 'all' && after !== status);
+    if (gone) await animateOut(el); // slide out, then leave the list
     patch((list) => (gone ? list.filter((x) => x.id !== f.id) : list.map((x) => (x.id === f.id ? { ...x, status: after ?? x.status, note: p.note ?? x.note } : x))));
     const delta = (after === 'new' ? 1 : 0) - (f.status === 'new' ? 1 : 0);
     if (delta) onNewDelta(delta);
     try {
       await staffFeedbackSet(f.id, p);
     } catch (e) {
-      alert((e as Error).message);
+      void showAlert((e as Error).message);
       if (delta) onNewDelta(-delta);
       setTick((n) => n + 1);
     }
@@ -400,11 +405,12 @@ function Feedback({ myRole, onNewDelta }: { myRole: 'mod' | 'owner'; onNewDelta:
   );
 }
 
-function FeedbackCard({ f, myRole, apply }: { f: FeedbackItem; myRole: 'mod' | 'owner'; apply: (f: FeedbackItem, p: FeedbackPatch) => Promise<void> }) {
+function FeedbackCard({ f, myRole, apply }: { f: FeedbackItem; myRole: 'mod' | 'owner'; apply: (f: FeedbackItem, p: FeedbackPatch, el?: Element | null) => Promise<void> }) {
   const [note, setNote] = useState(f.note);
-  const set = (p: FeedbackPatch) => apply(f, p);
+  const card = useRef<HTMLLIElement>(null);
+  const set = (p: FeedbackPatch) => apply(f, p, card.current);
   return (
-    <li class={`card staff-fb staff-fb-${f.status}`}>
+    <li ref={card} class={`card staff-fb staff-fb-${f.status}`}>
       <div class="staff-fb-head">
         <span class="pill">{KIND_MARK[f.kind]}</span>
         <Who p={f.from} sub={!f.from && f.contact ? f.contact : undefined} />
@@ -431,7 +437,7 @@ function FeedbackCard({ f, myRole, apply }: { f: FeedbackItem; myRole: 'mod' | '
           onInput={(e) => setNote((e.target as HTMLInputElement).value)}
           onBlur={() => note !== f.note && set({ note })}
         />
-        {myRole === 'owner' && <button class="btn btn-ghost btn-sm mod-danger" onClick={() => confirm('Delete this feedback for good?') && set({ delete: true })}>Delete</button>}
+        {myRole === 'owner' && <button class="btn btn-ghost btn-sm mod-danger" onClick={async () => (await askConfirm('Delete this feedback for good?', { ok: 'Delete', danger: true })) && set({ delete: true })}>Delete</button>}
       </div>
     </li>
   );
@@ -481,11 +487,12 @@ function Staff({ d, myRole, onChanged, patchStaff }: { d: StaffOverview; myRole:
     return () => clearTimeout(t);
   }, [q]);
   const [hits] = useLiveAsync(myRole === 'owner' && query.length >= 2 ? () => staffUsers({ q: query }) : null, [query]);
-  const change = async (p: StaffPerson, role: 'mod' | 'user') => {
-    const ok = confirm(role === 'mod' ? `Give ${p.name} access to this panel as a moderator?` : `Remove ${p.name} from staff?`);
+  const change = async (p: StaffPerson, role: 'mod' | 'user', el?: Element | null) => {
+    const ok = await askConfirm(role === 'mod' ? `Give ${p.name} access to this panel as a moderator?` : `Remove ${p.name} from staff?`, { ok: role === 'mod' ? 'Make moderator' : 'Remove', danger: role !== 'mod' });
     if (!ok) return;
     setMsg(role === 'mod' ? `${p.name} is now a moderator.` : `${p.name} is no longer staff.`);
     setQ('');
+    if (role === 'user') await animateOut(el);
     patchStaff(p, role);
     try {
       await modRole(p.handle || p.steamid, role);
@@ -502,7 +509,7 @@ function Staff({ d, myRole, onChanged, patchStaff }: { d: StaffOverview; myRole:
           {d.staff.map((p) => (
             <li>
               <Who p={p} sub={`seen ${ago(p.lastSeen)}`} />
-              {myRole === 'owner' && p.role === 'mod' && <button class="btn btn-ghost btn-sm" onClick={() => change(p, 'user')}>Remove</button>}
+              {myRole === 'owner' && p.role === 'mod' && <button class="btn btn-ghost btn-sm" onClick={(e) => change(p, 'user', (e.currentTarget as HTMLElement).closest('li'))}>Remove</button>}
             </li>
           ))}
         </ul>

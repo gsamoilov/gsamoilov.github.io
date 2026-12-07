@@ -118,11 +118,21 @@
 @keyframes spin { to { transform: rotate(360deg); } }
 
 .profile-page { padding-top: 32px; display: grid; gap: 16px; }
-.profile-card { display: grid; grid-template-columns: auto 1fr; gap: 18px; padding: 20px; align-items: center; }
+/* profile header: compact. Avatar + name/details; the buttons sit on the right when there are one or two,
+   otherwise in their own row underneath, so they always fit */
+.profile-card { display: grid; grid-template-columns: auto 1fr; gap: 12px 16px; padding: 16px 20px; align-items: center; }
+.profile-card .avatar-lg { width: 68px; height: 68px; border-radius: 18px; }
 .profile-id { min-width: 0; }
-.profile-id h1 { font-size: clamp(1.5rem, 5vw, 2.2rem); letter-spacing: -.03em; line-height: 1.1; margin: 2px 0 10px; overflow-wrap: anywhere; }
+.profile-id .eyebrow { margin: 0; }
+.profile-id h1 { font-size: clamp(1.4rem, 3.4vw, 1.9rem); letter-spacing: -.03em; line-height: 1.1; margin: 2px 0 6px; overflow-wrap: anywhere; }
+.profile-id .pill { white-space: nowrap; }
 .profile-actions { grid-column: 1 / -1; display: flex; gap: 8px; flex-wrap: wrap; }
-@media (min-width: 700px) { .profile-card { grid-template-columns: auto 1fr auto; } .profile-actions { grid-column: auto; } }
+.profile-actions .btn { min-height: 34px; }
+.profile-card:has(.profile-actions > :nth-child(3)) .profile-actions { padding-top: 12px; border-top: 1px solid var(--bd); }
+@media (min-width: 700px) {
+  .profile-card:not(:has(.profile-actions > :nth-child(3))) { grid-template-columns: auto 1fr auto; }
+  .profile-card:not(:has(.profile-actions > :nth-child(3))) .profile-actions { grid-column: auto; }
+}
 .stat-row-inline { display: flex; flex-wrap: wrap; gap: 6px; }
 .pill-good { color: var(--good); border-color: rgba(143,220,157,.35); }
 .pill-warn { color: var(--warn); border-color: rgba(255,200,87,.35); }
@@ -685,11 +695,11 @@
 
 /* ---------- readability: text boxes get a frosted backing over the animated backgrounds ---------- */
 .card, .panel, .c-panel, .feature, .lucky, .notes-strip, .price-line, .pill, .btn-ghost, .platform-picker, .search, .search-hits, .theme-menu, .notes-card, .friends-pop, .picker {
-  -webkit-backdrop-filter: blur(10px) saturate(1.1); backdrop-filter: blur(10px) saturate(1.1);
+  -webkit-backdrop-filter: blur(16px) saturate(1.15); backdrop-filter: blur(16px) saturate(1.15);
 }
 @media (hover: none) {
   /* phones: lighter blur (cheaper to draw) */
-  .card, .panel, .c-panel, .feature, .lucky, .notes-strip, .price-line, .pill, .btn-ghost, .platform-picker, .search { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+  .card, .panel, .c-panel, .feature, .lucky, .notes-strip, .price-line, .pill, .btn-ghost, .platform-picker, .search { -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 }
 
 /* home: the "Trending & more" hint sits under the hero content instead of on top of it */
@@ -790,8 +800,8 @@
 
 /* landing: About (with genres) in a frosted box; fact cards frosted too */
 .about-main { padding: 18px 20px; border-radius: var(--rad); background: var(--card); border: var(--bw, 1px) solid var(--bd);
-  -webkit-backdrop-filter: blur(10px) saturate(1.1); backdrop-filter: blur(10px) saturate(1.1); }
-.fact, .chip { -webkit-backdrop-filter: blur(10px) saturate(1.1); backdrop-filter: blur(10px) saturate(1.1); }
+  -webkit-backdrop-filter: blur(16px) saturate(1.15); backdrop-filter: blur(16px) saturate(1.15); }
+.fact, .chip { -webkit-backdrop-filter: blur(16px) saturate(1.15); backdrop-filter: blur(16px) saturate(1.15); }
 @media (hover: none) { .about-main, .fact, .chip { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); } }
 .shelf-sub { margin: -6px 0 10px; }
 .shelf-filter { margin: 0 0 12px; flex-wrap: wrap; }
@@ -1079,3 +1089,19 @@ body.hub-mode .hub-editor, body.hub-mode .hub-editor * { -webkit-user-select: te
 .ach-locked .badge-ic { background: var(--card-hi); color: var(--muted); }
 .ach-secret .badge-ic { font-weight: 800; }
 .ach-blur { display: inline-block; width: 74px; height: .9em; border-radius: 6px; background: linear-gradient(90deg, var(--ink-soft), var(--muted), var(--ink-soft)); filter: blur(4px); opacity: .7; }
+
+/* in-site confirm/alert (Dialog.tsx) */
+.dialog-backdrop { z-index: 120; place-items: center; padding: 20px; }
+.picker.dialog { width: min(420px, 100%); border-radius: 20px; padding: 22px; gap: 18px; }
+.dialog-text { font-size: 1.02rem; line-height: 1.45; white-space: pre-line; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+.btn-danger { background: #d4384f; color: #fff; border: 1px solid #e0566b; }
+.btn-danger:hover { background: #e0465d; }
+/* staff panel: changes ease instead of snapping */
+.staff-fb, .staff-user { transition: border-color .3s, background-color .3s, opacity .3s; }
+.staff-team li { animation: pop-in .35s cubic-bezier(.22, 1, .36, 1) backwards; }
+
+/* plain text pages (About…) sit in a frosted box too, like everything else over the animated backgrounds */
+.prose { margin-top: 32px; padding: 26px clamp(18px, 4vw, 34px) 30px; border-radius: var(--rad); background: rgba(var(--bg2-rgb), .62);
+  border: 1px solid var(--bd); -webkit-backdrop-filter: blur(16px) saturate(1.15); backdrop-filter: blur(16px) saturate(1.15); }
+@media (max-width: 640px) { .prose { margin: 16px 12px 0; } }

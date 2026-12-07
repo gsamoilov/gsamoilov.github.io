@@ -32,13 +32,20 @@
 
   /* ---------- content flows in as it scrolls into view (scroll-driven: no JS, off the main thread) ---------- */
   @supports (animation-timeline: view()) {
-    .home-rest .section, .home-rest .lucky, .features .feature, .browse-page .hit-card, .shelf, .stats-grid > *, .profile-section,
-    .panel.is-active > *, .badge-box, .np-ed-list li, .review-list > *, .news-item {
-      animation: flow-in linear both;
+    /* Containers that hold frosted cards only slide (no fade): a parent with a fading opacity is a "backdrop root",
+       and the cards inside would stop blurring the background until the fade ended. Single cards also fade. */
+    .home-rest .section, .shelf, .profile-section, .panel.is-active > * {
+      animation: flow-move linear backwards;
+      animation-timeline: view();
+      animation-range: entry 0% entry 55%;
+    }
+    .home-rest .lucky, .features .feature, .browse-page .hit-card, .stats-grid > *, .badge-box, .np-ed-list li, .review-list > *, .news-item {
+      animation: flow-in linear backwards; /* not "both": a lingering animation keeps the element a backdrop root */
       animation-timeline: view();
       animation-range: entry 0% entry 55%;
     }
     @keyframes flow-in { from { opacity: 0; transform: translateY(26px) scale(.985); } }
+    @keyframes flow-move { from { transform: translateY(34px) scale(.985); } }
   }
 
   /* ---------- sheets and popovers ---------- */
