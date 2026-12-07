@@ -12,6 +12,76 @@ import { badgeEvent, rand, type Effect } from './kit';
 
 interface Fish { x: number; y: number; vx: number; vy: number; s: number; school: number }
 
+/**
+ * A little reef fish: a tapered body with a darker back and pale belly, a forked tail that wags (the body
+ * bends with it), a dorsal and a pectoral fin, and a bright eye near the front. Tilts with its swim direction.
+ */
+function drawFish(ctx: CanvasRenderingContext2D, f: Fish, t: number) {
+  const dir = f.vx >= 0 ? 1 : -1, s = f.s;
+  const wag = Math.sin(t * 12 + s * 3) * s * 0.18;
+  ctx.save();
+  ctx.translate(f.x, f.y);
+  ctx.scale(dir, 1);
+  ctx.rotate(Math.atan2(f.vy, Math.abs(f.vx) + 0.001) * 0.6);
+  // tail fin
+  ctx.fillStyle = '#e0a51c';
+  ctx.beginPath();
+  ctx.moveTo(-s * 0.95, wag * 0.6);
+  ctx.lineTo(-s * 1.75, -s * 0.6 + wag);
+  ctx.lineTo(-s * 1.5, wag);
+  ctx.lineTo(-s * 1.75, s * 0.6 + wag);
+  ctx.closePath();
+  ctx.fill();
+  // dorsal fin
+  ctx.beginPath();
+  ctx.moveTo(-s * 0.4, -s * 0.5);
+  ctx.quadraticCurveTo(-s * 0.1, -s * 0.95, s * 0.3, -s * 0.55);
+  ctx.fill();
+  // body: rounded at the head, narrowing to the tail
+  ctx.fillStyle = '#ffd23a';
+  ctx.beginPath();
+  ctx.moveTo(s * 1.05, 0);
+  ctx.bezierCurveTo(s * 0.95, -s * 0.72, -s * 0.3, -s * 0.7, -s * 1.0, wag * 0.6 - s * 0.12);
+  ctx.lineTo(-s * 1.0, wag * 0.6 + s * 0.12);
+  ctx.bezierCurveTo(-s * 0.3, s * 0.7, s * 0.95, s * 0.66, s * 1.05, 0);
+  ctx.fill();
+  // darker back, lighter belly
+  ctx.fillStyle = 'rgba(200,120,10,.35)';
+  ctx.beginPath();
+  ctx.moveTo(s * 0.9, -s * 0.3);
+  ctx.bezierCurveTo(s * 0.6, -s * 0.66, -s * 0.3, -s * 0.62, -s * 0.95, wag * 0.6 - s * 0.1);
+  ctx.quadraticCurveTo(-s * 0.1, -s * 0.2, s * 0.9, -s * 0.3);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255,250,210,.55)';
+  ctx.beginPath();
+  ctx.ellipse(s * 0.1, s * 0.34, s * 0.6, s * 0.18, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // a stripe behind the gills
+  ctx.strokeStyle = 'rgba(190,90,10,.5)';
+  ctx.lineWidth = Math.max(1, s * 0.12);
+  ctx.beginPath();
+  ctx.moveTo(s * 0.25, -s * 0.58);
+  ctx.quadraticCurveTo(s * 0.05, 0, s * 0.25, s * 0.56);
+  ctx.stroke();
+  // pectoral fin
+  ctx.fillStyle = 'rgba(255,240,170,.85)';
+  ctx.beginPath();
+  ctx.ellipse(s * 0.05, s * 0.18, s * 0.3, s * 0.12, 0.6 + Math.sin(t * 9 + s) * 0.4, 0, Math.PI * 2);
+  ctx.fill();
+  // eye: big, near the front, with a glint
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.arc(s * 0.58, -s * 0.12, s * 0.27, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#0b1820';
+  ctx.beginPath();
+  ctx.arc(s * 0.64, -s * 0.12, s * 0.15, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(s * 0.66, -s * 0.2, Math.max(1, s * 0.07), Math.max(1, s * 0.07));
+  ctx.restore();
+}
+
 export default function subsea(colors: string[]): Effect {
   const [teal, glow, coralPink] = colors;
   let w = 0, h = 0;
@@ -115,7 +185,7 @@ export default function subsea(colors: string[]): Effect {
       fish = [];
       for (let sc = 0; sc < 3; sc++) {
         const cx = rand(w * 0.1, w * 0.9), cy = rand(h * 0.25, h * 0.7);
-        for (let i = 0; i < 6; i++) fish.push({ x: cx + rand(-40, 40), y: cy + rand(-25, 25), vx: rand(0.5, 1) * (sc % 2 ? -1 : 1), vy: 0, s: rand(5, 8), school: sc });
+        for (let i = 0; i < 6; i++) fish.push({ x: cx + rand(-40, 40), y: cy + rand(-25, 25), vx: rand(0.5, 1) * (sc % 2 ? -1 : 1), vy: 0, s: rand(7, 11), school: sc });
       }
       bubbles = Array.from({ length: 25 }, () => ({ x: rand(0, w), y: rand(0, h), r: rand(1, 4), vy: rand(0.4, 1.2) }));
     },
@@ -173,31 +243,71 @@ export default function subsea(colors: string[]): Effect {
         ctx.save();
         ctx.translate(B.x, B.y);
         ctx.scale(B.dir * s, s);
-        ctx.fillStyle = '#ff9a3c';
+        const wag = Math.sin(B.t * 5);
+        // tail: a broad forked fin that sways
+        ctx.fillStyle = '#e8742a';
         ctx.beginPath();
-        ctx.ellipse(0, 0, 50, 36, 0, 0, Math.PI * 2);
+        ctx.moveTo(-42, 0);
+        ctx.quadraticCurveTo(-62, -6 + wag * 3, -84, -30 + wag * 6);
+        ctx.quadraticCurveTo(-72, 0 + wag * 4, -84, 30 + wag * 6);
+        ctx.quadraticCurveTo(-62, 6 + wag * 3, -42, 0);
         ctx.fill();
-        ctx.beginPath(); // tail
-        ctx.moveTo(-44, 0);
-        ctx.lineTo(-78, -24 + Math.sin(B.t * 6) * 4);
-        ctx.lineTo(-78, 24 + Math.sin(B.t * 6) * 4);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = '#ffd27a'; // belly
+        // dorsal fin
         ctx.beginPath();
-        ctx.ellipse(6, 14, 34, 16, 0, 0, Math.PI * 2);
+        ctx.moveTo(-20, -30);
+        ctx.quadraticCurveTo(-4, -56 + wag * 2, 14, -33);
         ctx.fill();
-        ctx.fillStyle = '#5a2a10'; // mouth
+        // body: round, shaded from a darker back to a pale belly
+        const body = ctx.createLinearGradient(0, -36, 0, 36);
+        body.addColorStop(0, '#e8742a');
+        body.addColorStop(0.45, '#ff9a3c');
+        body.addColorStop(1, '#ffd27a');
+        ctx.fillStyle = body;
         ctx.beginPath();
-        ctx.ellipse(44, 6, 10, 2 + gulp * 12, 0, 0, Math.PI * 2);
+        ctx.moveTo(-46, 0);
+        ctx.bezierCurveTo(-40, -40, 34, -44, 50, -2);
+        ctx.bezierCurveTo(52, 26, 20, 40, -6, 36);
+        ctx.bezierCurveTo(-30, 32, -46, 18, -46, 0);
         ctx.fill();
-        ctx.fillStyle = '#fff'; // eye
+        // spots along the back
+        ctx.fillStyle = 'rgba(200,80,20,.35)';
+        for (const [x, y, r] of [[-22, -18, 4], [-8, -24, 3], [6, -20, 3.5], [-30, -4, 3]]) {
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // gill curve
+        ctx.strokeStyle = 'rgba(150,60,10,.45)';
+        ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.arc(24, -12, 9, 0, Math.PI * 2);
+        ctx.arc(30, 2, 20, Math.PI * 0.6, Math.PI * 1.35);
+        ctx.stroke();
+        // pectoral fin, paddling
+        ctx.fillStyle = 'rgba(255,190,110,.9)';
+        ctx.beginPath();
+        ctx.ellipse(10, 14, 14, 6, 0.5 + Math.sin(B.t * 7) * 0.35, 0, Math.PI * 2);
+        ctx.fill();
+        // mouth: big lips that open wide
+        ctx.fillStyle = '#c4501c';
+        ctx.beginPath();
+        ctx.ellipse(46, 6, 9, 4 + gulp * 12, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#3a1406';
+        ctx.beginPath();
+        ctx.ellipse(47, 6, 6, 1 + gulp * 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // eye, with a highlight
+        ctx.fillStyle = '#fff8e8';
+        ctx.beginPath();
+        ctx.arc(26, -12, 9, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = '#0b1820';
         ctx.beginPath();
-        ctx.arc(26, -12, 4.5, 0, Math.PI * 2);
+        ctx.arc(28, -12, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.arc(29.5, -14, 1.8, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
         if (B.x < -260 || B.x > w + 260) big = null;
@@ -224,27 +334,7 @@ export default function subsea(colors: string[]): Effect {
         if (f.x < -30) f.x = w + 30;
         if (f.x > w + 30) f.x = -30;
         f.y = Math.max(h * 0.12, Math.min(bed() - 30, f.y));
-        const dir = f.vx >= 0 ? 1 : -1;
-        ctx.save();
-        ctx.translate(f.x, f.y);
-        ctx.scale(dir, 1);
-        ctx.fillStyle = '#ffd23a';
-        ctx.beginPath();
-        ctx.ellipse(0, 0, f.s * 1.1, f.s * 0.7, 0, 0, Math.PI * 2);
-        ctx.moveTo(-f.s, 0);
-        ctx.lineTo(-f.s * 1.8, -f.s * 0.55 + Math.sin(t * 12 + f.s) * 1.5);
-        ctx.lineTo(-f.s * 1.8, f.s * 0.55 + Math.sin(t * 12 + f.s) * 1.5);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = '#fff'; // one big eye at the front
-        ctx.beginPath();
-        ctx.arc(f.s * 0.5, -f.s * 0.05, f.s * 0.42, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#0b1820';
-        ctx.beginPath();
-        ctx.arc(f.s * 0.62, -f.s * 0.05, f.s * 0.22, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+        drawFish(ctx, f, t);
       }
 
       // seagrass: short blades swaying gently in the current (no cursor physics)
