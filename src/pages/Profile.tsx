@@ -11,6 +11,7 @@ import { Shelves } from '../components/Shelf';
 import { useAsync, useTitle, formatPlaytime, timeAgo } from '../lib/useAsync';
 import { getProfileStats, type ProfileStats } from '../platform/steamClient';
 import { drawStatsCard, shareOrDownload } from '../lib/shareCard';
+import { openFeedback } from '../components/Feedback';
 
 type OkStats = Extract<ProfileStats, { state: 'ok' }>;
 
@@ -164,6 +165,8 @@ export function Profile() {
           {profile && <button class="btn btn-primary btn-sm" onClick={() => setEditing(true)}>Edit profile</button>}
           {profile && <a class="btn btn-ghost btn-sm" href={`/u/${profile.handle || profile.steamid}`}>{profile.public_page === false ? 'Your page (private)' : 'View public page'}</a>}
           {profile?.profile_url && <a class="btn btn-ghost btn-sm" href={profile.profile_url} target="_blank" rel="noopener">Steam profile</a>}
+          {(profile?.role === 'mod' || profile?.role === 'owner') && <a class="btn btn-ghost btn-sm" href="/staff">🛡 Staff panel</a>}
+          <button class="btn btn-ghost btn-sm" onClick={() => openFeedback()}>💬 Send feedback</button>
           <button class="btn btn-ghost btn-sm" onClick={() => signOut()}>Sign out</button>
         </div>
       </div>

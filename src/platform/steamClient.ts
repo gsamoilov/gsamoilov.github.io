@@ -255,3 +255,43 @@ export interface SiteFriend {
 }
 export const getSiteFriends = (userId: string) =>
   once(`sitefriends:${userId}`, LIVE, () => callSteam<{ state: 'private' } | { state: 'ok'; friends: SiteFriend[] }>('site-friends'));
+
+// ---------- feedback + staff panel ----------
+export type FeedbackKind = 'bug' | 'idea' | 'other';
+export const sendFeedback = (f: { kind: FeedbackKind; message: string; page: string; contact?: string; device?: string }) =>
+  callSteam<{ ok: boolean }>('feedback', f);
+export const markSeen = () => callSteam<{ ok: boolean }>('seen');
+
+export type Role = 'user' | 'mod' | 'owner';
+export interface StaffPerson { steamid: string; name: string; avatar: string; handle: string | null; role: Role; lastSeen: string | null }
+export interface StaffOverview {
+  myRole: 'mod' | 'owner';
+  counts: { total: number; new7: number; active1: number; active7: number; publicPages: number; hidden: number; psn: number; xbox: number; feedbackNew: number; feedbackAll: number };
+  signups: { day: string; n: number }[];
+  topPlaying: { platform: string; id: string; name: string; players: number }[];
+  staff: StaffPerson[];
+  announcement: { announcement: string; announcement_level: 'info' | 'warn'; announcement_link: string; updated_at: string | null };
+}
+export interface StaffHealth { integrations: { name: string; ok: boolean }[]; psnDaysLeft: number | null; cacheRows: number | null }
+export interface StaffUser extends StaffPerson {
+  joined: string;
+  publicPage: boolean;
+  modHidden: boolean;
+  steamPublic: boolean;
+  consoles: { platform: string; handle: string }[];
+  playing: number;
+}
+export interface StaffUsers { total: number; page: number; pageSize: number; users: StaffUser[] }
+export interface FeedbackItem {
+  id: number; kind: FeedbackKind; message: string; page: string; contact: string; device: string;
+  status: 'new' | 'seen' | 'done'; note: string; at: string; from: StaffPerson | null;
+}
+export interface LogItem { id: number; action: string; detail: Record<string, unknown>; at: string; actor: StaffPerson | null; target: StaffPerson | null }
+
+export const staffOverview = () => callSteam<StaffOverview>('staff-overview');
+export const staffHealth = () => callSteam<StaffHealth>('staff-health');
+export const staffUsers = (o: { q?: string; sort?: 'new' | 'active' | 'name'; filter?: 'all' | 'staff' | 'hidden'; page?: number }) => callSteam<StaffUsers>('staff-users', o);
+export const staffFeedback = (status?: 'new' | 'seen' | 'done') => callSteam<FeedbackItem[]>('staff-feedback', status ? { status } : {});
+export const staffFeedbackSet = (id: number, patch: { status?: 'new' | 'seen' | 'done'; note?: string; delete?: boolean }) => callSteam<{ ok: boolean }>('staff-feedback-set', { id, ...patch });
+export const staffLog = () => callSteam<LogItem[]>('staff-log');
+export const announce = (a: { text: string; level: 'info' | 'warn'; link: string }) => callSteam<{ ok: boolean }>('announce', a);

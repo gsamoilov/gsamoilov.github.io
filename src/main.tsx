@@ -18,6 +18,9 @@ import { NotFound } from './pages/NotFound';
 import { AuthSteam } from './pages/AuthSteam';
 import { PublicProfilePage } from './pages/PublicProfile';
 import { LinkHubPage } from './pages/LinkHub';
+import { StaffPage } from './pages/Staff';
+import { FeedbackHost } from './components/Feedback';
+import { Announcement } from './components/Announcement';
 import { Toasts } from './components/Toasts';
 import { SmoothNav } from './components/SmoothNav';
 import { earnBadge, useBadgeSync } from './lib/badges';
@@ -51,6 +54,7 @@ function App() {
       {isDebug() && <DebugPanel />}
       <TopNav />
       <main>
+        <Announcement />
         <Router onRouteChange={() => window.scrollTo(0, 0)}>
           <Route path="/" component={Home} />
           <Route path="/game/:appid" component={SteamLandingPage} />
@@ -65,11 +69,13 @@ function App() {
           <Route path="/u/:steamid" component={PublicProfilePage} />
           <Route path="/go" component={LinkHubPage} />
           <Route path="/about" component={About} />
+          <Route path="/staff" component={StaffPage} />
           <Route path="/auth/steam" component={AuthSteam} />
           <Route default component={NotFound} />
         </Router>
       </main>
       <Footer />
+      <FeedbackHost />
       <TabBar />
     </LocationProvider>
   );

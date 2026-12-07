@@ -8,6 +8,7 @@ import { crystalSvg } from '../lib/crystalIcon';
 import { GameSearch } from './GameSearch';
 import { IconSearch } from './Icons';
 import { useState } from 'preact/hooks';
+import { openFeedback } from './Feedback';
 
 const NAV = [
   { href: '/', label: 'Home', Icon: IconHome, match: (p: string) => p === '/' },
@@ -92,6 +93,7 @@ export function Footer() {
     <footer class="footer">
       <div class="wrap">
         <span>samoilov.org · no ads, no clutter</span>
+        <button class="footer-feedback" onClick={() => openFeedback()}>💬 Send feedback</button>
         <span>
           <a href="/about">About &amp; credits</a> · Not affiliated with Valve. Game data and art © their owners.
         </span>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
+import { markSeen } from '../platform/steamClient';
 import { buildSteamLoginUrl } from '../../supabase/functions/_shared/openid';
 
 export interface Profile {
@@ -125,6 +126,8 @@ async function loadProfile(session: Session | null) {
   profileFor = session.user.id;
   const { data } = await supabase.from('profiles').select('*').eq('id', session.user.id).maybeSingle();
   emit({ ready: true, session, profile: (data as Profile) ?? null });
+  // activity stats for the staff panel (the server writes at most every 10 minutes)
+  if (data) markSeen().catch(() => {});
 }
 function invalidateProfile() {
   profileFor = null;

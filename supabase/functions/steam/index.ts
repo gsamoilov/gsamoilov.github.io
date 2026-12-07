@@ -16,6 +16,16 @@
  *   mod-edit { id, op, bio?, badges? }   reset-handle, set-bio, clear-favorites, clear-showcase, clear-wishlist,
  *                                        remove-badges, hide, unhide
  *   mod-role { id, role }        owner only: make someone a mod or a regular user
+ * Feedback + staff panel (samoilov.org/staff; staff = mods + owner, see staff.ts):
+ *   feedback { kind, message, page?, contact?, device? }   anyone; 5 per hour per account / address
+ *   seen {}                      signed in: remember when you last opened the site (activity stats)
+ *   staff-overview {}            counts, signups per day, most-played, staff list, announcement
+ *   staff-health {}              which integrations are configured, PSN token days left
+ *   staff-users { q?, sort?, filter?, page? }   everyone registered
+ *   staff-feedback { status? }   the feedback inbox
+ *   staff-feedback-set { id, status?, note?, delete? }   (delete: owner only)
+ *   staff-log {}                 recent moderation actions
+ *   announce { text, level, link }   owner only: banner at the top of every page
  *   hub-save { title, description, theme, accent, buttonStyle, effects, links[], avatarFrom }
  *                                owner only: the samoilov.org/go link hub (icons copied into the `hub` bucket)
  *   hub-upload { dataUrl }       owner only: upload your own picture/icon (png/jpg/webp/gif ≤ 1 MB, content checked)
@@ -54,6 +64,7 @@ import { logo } from './logos.ts';
 import { publicProfile, resolvePublic, searchPeople } from './people.ts';
 import { shelf } from './shelf.ts';
 import { modEdit, roleOf, setRole } from './mod.ts';
+import { markSeen, sendFeedback, setAnnouncement, staffFeedback, staffFeedbackSet, staffHealth, staffLog, staffOverview, staffUsers } from './staff.ts';
 import { saveHub, uploadHubImage } from './hub.ts';
 import { rates } from './rates.ts';
 import { awardBadge, badgesFor, handleCheck, saveProfile } from './profileEdit.ts';
@@ -95,6 +106,24 @@ Deno.serve(async (req) => {
         return json(req, await uploadHubImage(db, await userIdFor(db, req), body));
       case 'hub-save':
         return json(req, await saveHub(db, await userIdFor(db, req), body));
+      case 'feedback':
+        return json(req, await sendFeedback(db, req, await userIdFor(db, req).catch(() => null), body));
+      case 'seen':
+        return json(req, await markSeen(db, await userIdFor(db, req)));
+      case 'staff-overview':
+        return json(req, await staffOverview(db, await userIdFor(db, req)));
+      case 'staff-health':
+        return json(req, await staffHealth(db, await userIdFor(db, req)));
+      case 'staff-users':
+        return json(req, await staffUsers(db, await userIdFor(db, req), body));
+      case 'staff-feedback':
+        return json(req, await staffFeedback(db, await userIdFor(db, req), body));
+      case 'staff-feedback-set':
+        return json(req, await staffFeedbackSet(db, await userIdFor(db, req), body));
+      case 'staff-log':
+        return json(req, await staffLog(db, await userIdFor(db, req)));
+      case 'announce':
+        return json(req, await setAnnouncement(db, await userIdFor(db, req), body));
       case 'mod-role':
         return json(req, await setRole(db, await userIdFor(db, req), String(body.id ?? ''), String(body.role ?? '')));
       case 'shelf': {

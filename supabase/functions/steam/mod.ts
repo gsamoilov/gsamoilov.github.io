@@ -10,9 +10,13 @@ import { cleanBio, CLIENT_BADGES } from './profileEdit.ts';
 type Db = ReturnType<typeof adminClient>;
 export type Role = 'user' | 'mod' | 'owner';
 
+/** The site owner (samoilov.org/u/yum). Always the owner, whatever the row says. */
+export const OWNER_STEAMID = '76561199467818742';
+
 export async function roleOf(db: Db, userId: string | null): Promise<Role> {
   if (!userId) return 'user';
-  const { data } = await db.from('profiles').select('role').eq('id', userId).maybeSingle();
+  const { data } = await db.from('profiles').select('role, steamid').eq('id', userId).maybeSingle();
+  if (data?.steamid === OWNER_STEAMID) return 'owner';
   return (data?.role as Role) ?? 'user';
 }
 

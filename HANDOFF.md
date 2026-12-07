@@ -231,6 +231,22 @@ Per-theme touch icons regenerated for all 14 themes (public/images/touch, public
   the old data stays on screen until the new data arrives, and stays if the refresh fails. Unexpired cache
   entries come straight back, so only live data actually refetches.
 
+## Feedback + staff panel (Dec 7)
+- "💬 Send feedback" in the footer (every page) and on /profile opens a sheet (Bug / Idea / Other, message, optional
+  reply contact when signed out). It sends the page path and a short browser + screen size. Anyone may send;
+  5 per hour per account or (hashed) address. Stored in `feedback` (server-only table).
+- samoilov.org/staff (noindex, not in the nav; "🛡 Staff panel" button on /profile for staff). Staff = role mod or
+  owner. The owner is always SteamID 76561199467818742 (/u/yum): OWNER_STEAMID in mod.ts, re-asserted in migration 22.
+  Tabs: Overview (users, new this week, active today/week, public pages, consoles linked, feedback, hidden pages;
+  sign-ups per day for 30 days; most-played across everyone's Playing; site announcement; system health: which
+  integrations are configured, PSN token days left, cache size), Users (search/sort/filter, hide/unhide, make/remove
+  moderator, link to their page for the full mod tools), Feedback (New/Seen/Done, staff notes, owner deletes),
+  Staff (team list; owner adds moderators by search), Log (mod_log, with names).
+- Owner-only: roles, announcements, deleting feedback. Server code: supabase/functions/steam/staff.ts.
+- Activity: profiles.last_seen_at, written by the `seen` action when a signed-in user opens the site (≤ every 10 min).
+- Site announcement: `site_settings` (one row, public read); banner at the top of every page (Announcement.tsx);
+  closing it hides that message until a new one is posted.
+
 ## /legacy (secret page, Dec 7)
 samoilov.org/legacy: the old site ("Greg's Playground", Nov 17–26), recovered from git history (last commit before
 Phase 1: f9a0fb4, still on branch claude/dreamy-mayer-9erhqw). Plain static files in public/legacy/, outside the
