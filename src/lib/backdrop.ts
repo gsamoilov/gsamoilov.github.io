@@ -12,6 +12,7 @@ const LOADERS: Record<BackdropKind, () => Promise<{ default: (colors: string[]) 
   rain: () => import('../backdrops/code'),
   western: () => import('../backdrops/western'),
   summit: () => import('../backdrops/summit'),
+  sandbox: () => import('../backdrops/sandbox'),
   cyberpunk: () => import('../backdrops/cyberpunk'),
   anime: () => import('../backdrops/anime'),
   manga: () => import('../backdrops/manga'),
@@ -31,16 +32,31 @@ export function startBackdrop(canvas: HTMLCanvasElement, kind: BackdropKind, col
   let effect: Effect | null = null;
   let w = 0, h = 0;
   const mouse: Mouse = { x: -9999, y: -9999, vx: 0, vy: 0, down: false, active: false, nx: 0, ny: 0 };
-  let lastX = 0, lastY = 0;
-  const start = performance.now();
-  let last = start;
+  // Every screen gets the same speed: the scene always advances in steps of 1/60 s, whatever the refresh rate.
+  // (Most effects move things "per frame", so at 144 Hz or 240 Hz they used to run 2–4× too fast, and at 30 Hz,
+  // e.g. an iPhone in Low Power Mode, half as fast.) Faster screens skip the frames in between; slower ones
+  // take two steps per frame and only draw the last one.
+  const STEP = 1 / 60;
+  let simT = 0, acc = 0;
+  let last = performance.now();
+  // where the pointer was at the last step (its speed is measured per step, so it's the same at any Hz)
+  let stepX = 0, stepY = 0;
 
-  const frameInfo = (): Frame => {
-    const now = performance.now();
-    const dt = Math.min(0.05, (now - last) / 1000);
-    last = now;
-    return { ctx, w, h, t: (now - start) / 1000, dt, mouse };
-  };
+  const frameInfo = (c: CanvasRenderingContext2D = ctx): Frame => ({ ctx: c, w, h, t: simT, dt: STEP, mouse });
+
+  // the steps that are only catching up: everything runs, nothing is painted (painting is the costly part)
+  const PAINT = new Set(['fill', 'stroke', 'fillRect', 'strokeRect', 'clearRect', 'drawImage', 'fillText', 'strokeText', 'putImageData']);
+  const noop = () => {};
+  const ghost = new Proxy(ctx, {
+    get(t, p) {
+      const v = (t as any)[p];
+      return typeof v === 'function' ? (PAINT.has(p as string) ? noop : v.bind(t)) : v;
+    },
+    set(t, p, v) {
+      (t as any)[p] = v;
+      return true;
+    },
+  });
 
   // Phones: the address bar showing/hiding (e.g. pulling the page) fires resize with only the height changed.
   // Rebuilding then re-randomised the whole scene every frame, so on touch devices we only rebuild when the
@@ -69,15 +85,11 @@ export function startBackdrop(canvas: HTMLCanvasElement, kind: BackdropKind, col
   const onMove = (e: PointerEvent) => {
     if (e.pointerType !== 'mouse' && !effect?.touch) return; // cursor effects are for cursors, not fingers
     if (!mouse.active) {
-      lastX = e.clientX;
-      lastY = e.clientY;
+      stepX = e.clientX;
+      stepY = e.clientY;
     }
     mouse.x = e.clientX;
     mouse.y = e.clientY;
-    mouse.vx = mouse.vx * 0.6 + (e.clientX - lastX) * 0.4;
-    mouse.vy = mouse.vy * 0.6 + (e.clientY - lastY) * 0.4;
-    lastX = e.clientX;
-    lastY = e.clientY;
     mouse.active = e.pointerType === 'mouse' || mouse.down;
     mouse.nx = e.clientX / w - 0.5;
     mouse.ny = e.clientY / h - 0.5;
@@ -86,10 +98,8 @@ export function startBackdrop(canvas: HTMLCanvasElement, kind: BackdropKind, col
     if (e.button > 0 || (e.pointerType !== 'mouse' && !effect?.touch)) return; // no tap effects on touch screens (unless the effect wants them)
     mouse.down = true;
     mouse.active = true;
-    mouse.x = e.clientX;
-    mouse.y = e.clientY;
-    lastX = e.clientX;
-    lastY = e.clientY;
+    mouse.x = stepX = e.clientX;
+    mouse.y = stepY = e.clientY;
     // background effects are for clicks on empty space, not on controls or fields
     if ((e.target as HTMLElement).closest('input, textarea, select, a, button, label, summary, [role=button], [role=menuitemradio], [role=dialog], .crystal, .lucky')) return;
     effect?.click?.(e.clientX, e.clientY, frameInfo());
@@ -103,19 +113,36 @@ export function startBackdrop(canvas: HTMLCanvasElement, kind: BackdropKind, col
     mouse.x = mouse.y = -9999;
   };
 
+  // dev builds only: lets the refresh-rate test read the scene clock and count painted frames
+  let painted = 0;
+  if (import.meta.env.DEV) (window as any).__backdrop = { get t() { return simT; }, get painted() { return painted; } };
+
   let raf = 0;
   const loop = () => {
     raf = requestAnimationFrame(loop);
+    const now = performance.now();
+    const elapsed = Math.min(0.1, (now - last) / 1000);
+    last = now;
     if (document.hidden || !effect) return;
-    if (touch && performance.now() < scrollingUntil) {
-      last = performance.now(); // don't count the pause as one huge frame
-      return;
+    if (touch && now < scrollingUntil) return; // paused while scrolling; the pause isn't counted
+    // how many 1/60 s steps are due (a little slack, so a 60 Hz screen's jitter never drops or doubles a step)
+    acc += elapsed;
+    let n = Math.floor(acc / STEP + 0.3);
+    acc -= n * STEP;
+    if (n > 4) (n = 4), (acc = 0); // a long hitch: don't race to catch up
+    for (let i = 0; i < n; i++) {
+      simT += STEP;
+      // the pointer's speed in px per step, smoothed
+      if (mouse.active) {
+        mouse.vx = mouse.vx * 0.55 + (mouse.x - stepX) * 0.36;
+        mouse.vy = mouse.vy * 0.55 + (mouse.y - stepY) * 0.36;
+        stepX = mouse.x;
+        stepY = mouse.y;
+      } else mouse.vx = mouse.vy = 0;
+      const lastStep = i === n - 1;
+      if (lastStep) ctx.clearRect(0, 0, w, h), painted++;
+      effect.frame(frameInfo(lastStep ? ctx : ghost));
     }
-    const f = frameInfo();
-    mouse.vx *= 0.9;
-    mouse.vy *= 0.9;
-    ctx.clearRect(0, 0, w, h);
-    effect.frame(f);
   };
 
   LOADERS[kind]().then((m) => {
@@ -124,8 +151,7 @@ export function startBackdrop(canvas: HTMLCanvasElement, kind: BackdropKind, col
     resize();
     if (reduced) {
       // a single, still frame
-      const f = frameInfo();
-      for (let i = 0; i < 60; i++) effect.frame({ ...f, t: i / 60, dt: 1 / 60 });
+      for (let i = 0; i < 60; i++) effect.frame({ ...frameInfo(), t: i / 60 });
     } else loop();
   });
 

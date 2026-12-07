@@ -26,6 +26,7 @@
  *   staff-feedback { status? }   the feedback inbox
  *   staff-feedback-set { id, status?, note?, delete? }   (delete: owner only)
  *   staff-log {}                 recent moderation actions
+ *   staff-secret-badges {}       what every secret badge is (staff can peek at ones they haven't found)
  *   announce { text, level, link }   owner only: banner at the top of every page
  *   hub-save { title, description, theme, accent, buttonStyle, effects, links[], avatarFrom }
  *                                owner only: the samoilov.org/go link hub (icons copied into the `hub` bucket)
@@ -65,7 +66,7 @@ import { logo } from './logos.ts';
 import { publicProfile, resolvePublic, searchPeople } from './people.ts';
 import { shelf } from './shelf.ts';
 import { modEdit, roleOf, setRole } from './mod.ts';
-import { markSeen, sendFeedback, setAnnouncement, staffFeedback, staffFeedbackSet, staffHealth, staffLog, staffOverview, staffUsers } from './staff.ts';
+import { markSeen, sendFeedback, setAnnouncement, staffFeedback, staffFeedbackSet, staffHealth, staffLog, staffOverview, staffSecretBadges, staffUsers } from './staff.ts';
 import { saveHub, uploadHubImage } from './hub.ts';
 import { rates } from './rates.ts';
 import { awardBadge, badgesFor, handleCheck, mySecretBadges, saveProfile } from './profileEdit.ts';
@@ -121,6 +122,8 @@ Deno.serve(async (req) => {
         return json(req, await staffFeedback(db, await userIdFor(db, req), body));
       case 'staff-feedback-set':
         return json(req, await staffFeedbackSet(db, await userIdFor(db, req), body));
+      case 'staff-secret-badges':
+        return json(req, await staffSecretBadges(db, await userIdFor(db, req)));
       case 'staff-log':
         return json(req, await staffLog(db, await userIdFor(db, req)));
       case 'announce':

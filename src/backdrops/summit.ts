@@ -14,19 +14,18 @@
 import { badgeEvent, bit, clamp, rand, stepBits, type Bit, type Effect } from './kit';
 
 /** pixel sprites: one character per pixel */
+// a small arrow (7×10 cells; each cell is still one big art pixel)
 const ARROW = [
-  'X.......',
-  'XX......',
-  'XoX.....',
-  'XooX....',
-  'XoooX...',
-  'XoeoeX..',
-  'XoooooX.',
-  'XoooXXXX',
-  'XoXooX..',
-  'XX.XoX..',
-  'X...XoX.',
-  '.....XX.',
+  'X......',
+  'XX.....',
+  'XoX....',
+  'XooX...',
+  'XeoeX..',
+  'XooooX.',
+  'XooXXXX',
+  'XXoX...',
+  'X.XoX..',
+  '...XX..',
 ];
 const BERRY = [
   '..g.g..',
@@ -368,7 +367,7 @@ export default function summit(_colors: string[]): Effect {
       g.fillStyle = '#ffd26a';
       g.fillRect(cove.x + i, cove.y + 1 - Math.max(1, hgt - 2), 1, Math.max(1, hgt - 2));
     }
-    if (Math.random() < 0.08) sparks.push({ x: cove.x + rand(-1, 1), y: cove.y - 3, vy: rand(4, 8), life: 1 });
+    if (Math.random() < 0.035) sparks.push({ x: cove.x + rand(-1, 1), y: cove.y - 3, vy: rand(4, 8), life: 1 });
     sparks = sparks.filter((s) => (s.life -= 0.02) > 0 && s.y > cove.y - 9);
     g.fillStyle = '#ffb35a';
     for (const s of sparks) {
@@ -379,7 +378,7 @@ export default function summit(_colors: string[]): Effect {
   };
 
   const drawBerry = (g: CanvasRenderingContext2D, b: { x: number; y: number }, wings: boolean, gold: boolean, t: number, seed: number) => {
-    const bob = Math.round(Math.sin(t * (wings ? 3 : 2) + seed) * (wings ? 2 : 1));
+    const bob = Math.round(Math.sin(t * (wings ? 1.5 : 1.1) + seed) * (wings ? 2 : 1)); // a slow, lazy bob
     const x = Math.round(b.x / P) - 4, y = Math.round(b.y / P) - 5 + bob;
     if (gold) {
       g.fillStyle = 'rgba(255,215,106,.35)';
@@ -390,7 +389,7 @@ export default function summit(_colors: string[]): Effect {
       }
     }
     if (wings) {
-      const wing = Math.sin(t * 14 + seed) > 0 ? wingUp : wingDown;
+      const wing = Math.sin(t * 8 + seed) > 0 ? wingUp : wingDown;
       g.drawImage(wing, x - 4, y + 1);
       g.save();
       g.scale(-1, 1);
@@ -423,7 +422,7 @@ export default function summit(_colors: string[]): Effect {
       cx = Math.round(lw * (w > h ? 0.585 : 0.74));
       ty = Math.round(lh * (w > h ? 0.25 : 0.38));
       paintBack();
-      snow = Array.from({ length: Math.round((lw * lh) / 160) }, () => ({ x: rand(0, lw), y: rand(0, lh), v: rand(0.5, 1.3), a: rand(0.5, 1) }));
+      snow = Array.from({ length: Math.round((lw * lh) / 380) }, () => ({ x: rand(0, lw), y: rand(0, lh), v: rand(0.5, 1.2), a: rand(0.3, 0.75) }));
       placeBerries();
       // the page may still be laying out (fonts, the save point): look again in a moment
       clearTimeout(placeTimer);
@@ -432,7 +431,7 @@ export default function summit(_colors: string[]): Effect {
     click(x, y) {
       const from = trail.length > 8 ? trail[trail.length - 8] : { x: x - 60, y: y + 20 };
       dashes.push({ x0: from.x, y0: from.y, x1: x, y1: y, life: 1 });
-      for (let i = 0; i < 14; i++) bits.push(bit({ x: x / P, y: y / P, vx: rand(-0.7, 0.7), vy: rand(-0.7, 0.1), decay: rand(0.02, 0.04), r: 1, c: Math.random() < 0.5 ? '#ffd1e3' : '#ffffff' }));
+      for (let i = 0; i < 9; i++) bits.push(bit({ x: x / P, y: y / P, vx: rand(-0.7, 0.7), vy: rand(-0.7, 0.1), decay: rand(0.02, 0.04), r: 1, c: Math.random() < 0.5 ? '#ffd1e3' : '#ffffff' }));
       const reach = 9 * P;
       for (const b of berries) {
         if (!b.got && Math.hypot(b.x - x, b.y - y) < reach) {
@@ -481,8 +480,8 @@ export default function summit(_colors: string[]): Effect {
 
       // snow, blowing sideways
       for (const f of snow) {
-        f.x += wind * f.v * 0.45;
-        f.y += f.v * 0.18 + Math.sin(t + f.x * 0.05) * 0.04;
+        f.x += wind * f.v * 0.32;
+        f.y += f.v * 0.14 + Math.sin(t + f.x * 0.05) * 0.03;
         if (f.x > lw + 2) f.x -= lw + 4;
         if (f.x < -2) f.x += lw + 4;
         if (f.y > lh + 2) f.y = -2;
@@ -490,8 +489,8 @@ export default function summit(_colors: string[]): Effect {
         g.fillRect(Math.round(f.x), Math.round(f.y), 1, 1);
       }
       if (gust > 0.25) {
-        g.fillStyle = `rgba(255,235,248,${gust * 0.35})`;
-        for (let i = 0; i < 5; i++) {
+        g.fillStyle = `rgba(255,235,248,${gust * 0.2})`;
+        for (let i = 0; i < 3; i++) {
           const y = Math.round((lh * (0.15 + i * 0.15) + t * 6) % lh), x = Math.round(((t * 160 * (1 + i * 0.15)) % (lw + 100)) - 50);
           g.fillRect(x, y, 26, 1);
         }
@@ -540,7 +539,7 @@ export default function summit(_colors: string[]): Effect {
         for (let i = 7; i >= 1; i--) {
           const q = at(t - DELAY - i * 0.035);
           if (!q) continue;
-          const size = Math.max(s, Math.round(s * (4 - i * 0.42)));
+          const size = Math.max(s, Math.round(s * (3.3 - i * 0.33)));
           ctx.globalAlpha = twin.alpha * (0.95 - i * 0.08);
           ctx.fillStyle = HAIR[Math.min(HAIR.length - 1, Math.floor(i / 2))];
           ctx.fillRect(Math.round(q.x + 2 * s - size / 2), Math.round(q.y + 4 * s - size / 2), size, size);

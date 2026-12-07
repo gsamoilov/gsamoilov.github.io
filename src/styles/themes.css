@@ -53,6 +53,17 @@
   --good: #c8e07a; --warn: #ffd166; --bad: #ff6b5a;
 }
 
+[data-theme='overworld'] {
+  --bg: #0d1822; --bg-rgb: 13, 24, 34;
+  --bg-2: #142330; --bg2-rgb: 20, 35, 48;
+  --ink: #eef6ea; --ink-soft: #d2e2cf; --muted: #8fa99a; --faint: #4b6358;
+  --card: rgba(111, 207, 74, 0.06); --card-hi: rgba(111, 207, 74, 0.11); --bd: rgba(140, 220, 110, 0.2); --line-strong: #1e3a2a;
+  --acc: linear-gradient(100deg, #b8f06a, #5fbf3a 55%, #2f8f5a); --acc-solid: #6fcf4a; --acc-2: #4fae3a;
+  --acc-rgb: 111, 207, 74; --acc2-rgb: 79, 174, 58; --accink: #0a1a06;
+  --hero-a: #16301e; --pop-bg: #12202a; --tint: #1e4a2a;
+  --good: #9ff0a0; --warn: #ffd166; --bad: #ff6b6b;
+}
+
 [data-theme='summit'] {
   --bg: #1a1233; --bg-rgb: 26, 18, 51;
   --bg-2: #241a45; --bg2-rgb: 36, 26, 69;

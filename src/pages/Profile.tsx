@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import { SteamButton } from '../components/SteamButton';
-import { IconClock, IconTag, IconTrophy, IconUser, IconUsers } from '../components/Icons';
+import { IconClock, IconEye, IconPencil, IconSteam, IconTag, IconTrophy, IconUser, IconUsers } from '../components/Icons';
 import { FriendsPlaying, SiteFriends } from '../components/Friends';
 import { PriceWatch } from '../components/Price';
 import { CurrencyPicker } from '../components/CurrencyPicker';
@@ -161,13 +161,17 @@ export function Profile() {
             )}
           </div>
         </div>
-        <div class="profile-actions">
-          {profile && <button class="btn btn-primary btn-sm" onClick={() => setEditing(true)}>Edit profile</button>}
-          {profile && <a class="btn btn-ghost btn-sm" href={`/u/${profile.handle || profile.steamid}`}>{profile.public_page === false ? 'Your page (private)' : 'View public page'}</a>}
-          {profile?.profile_url && <a class="btn btn-ghost btn-sm" href={profile.profile_url} target="_blank" rel="noopener">Steam profile</a>}
-          {(profile?.role === 'mod' || profile?.role === 'owner') && <a class="btn btn-ghost btn-sm" href="/staff">🛡 Staff panel</a>}
-          <button class="btn btn-ghost btn-sm" onClick={() => openFeedback()}>💬 Send feedback</button>
-          <button class="btn btn-ghost btn-sm" onClick={() => signOut()}>Sign out</button>
+        <div class="me-actions">
+          <div class="me-main">
+            {profile && <button class="btn btn-primary btn-sm" onClick={() => setEditing(true)}><IconPencil class="ic" /> Edit profile</button>}
+            {profile && <a class="btn btn-ghost btn-sm" href={`/u/${profile.handle || profile.steamid}`}><IconEye class="ic" /> {profile.public_page === false ? 'Your page (private)' : 'View public page'}</a>}
+          </div>
+          <nav class="me-links" aria-label="Account">
+            {profile?.profile_url && <a class="me-link" href={profile.profile_url} target="_blank" rel="noopener"><IconSteam class="ic" /> Steam profile</a>}
+            {(profile?.role === 'mod' || profile?.role === 'owner') && <a class="me-link" href="/staff">🛡 Staff panel</a>}
+            <button class="me-link" onClick={() => openFeedback()}>💬 Feedback</button>
+            <button class="me-link me-signout" onClick={() => signOut()}>Sign out</button>
+          </nav>
         </div>
       </div>
 

@@ -7,6 +7,7 @@ import type { adminClient } from '../_shared/clients.ts';
 import { HttpError } from './logic.ts';
 import { roleOf, type Role } from './mod.ts';
 import { psnDaysLeft } from './psn.ts';
+import { SECRET_IDS, secretInfo } from './secretBadges.ts';
 
 type Db = ReturnType<typeof adminClient>;
 const DAY = 86400e3;
@@ -342,4 +343,10 @@ export async function setAnnouncement(db: Db, uid: string, body: any) {
   await db.from('site_settings').upsert({ id: 1, announcement, announcement_level, announcement_link, updated_at: new Date().toISOString() });
   await db.from('mod_log').insert({ actor: uid, target: null, action: 'announcement', detail: { text: announcement } });
   return { ok: true };
+}
+
+/** Staff only: what every secret badge is, so mods can peek at the ones they haven't found (never cached on the device). */
+export async function staffSecretBadges(db: Db, uid: string) {
+  await requireStaff(db, uid);
+  return secretInfo(SECRET_IDS);
 }

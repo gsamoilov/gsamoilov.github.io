@@ -191,9 +191,12 @@ export function createStage(
     if (pinned && scrollY > innerHeight * 0.45) return;
     const t = clock.elapsedTime;
     if (!stage.dragging) {
-      rotate(stage.vel.x, stage.vel.y);
-      stage.vel.x *= stage.damping;
-      stage.vel.y *= stage.damping;
+      // vel is in radians per 1/60 s, so a flick spins and slows down the same on 30 Hz and 240 Hz screens
+      const k = dt * 60;
+      rotate(stage.vel.x * k, stage.vel.y * k);
+      const damp = Math.pow(stage.damping, k);
+      stage.vel.x *= damp;
+      stage.vel.y *= damp;
       if (Math.hypot(stage.vel.x, stage.vel.y) < 0.0005) stage.vel.x = stage.vel.y = 0;
       if (stage.vel.x === 0 && stage.vel.y === 0 && stage.idleSpin) root.rotateY(dt * stage.idleSpin);
       // ease back upright (keeping the direction it faces) once it's been left alone for a bit

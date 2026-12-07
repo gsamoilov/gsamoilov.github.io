@@ -3,7 +3,8 @@
  * - a low orange sun, layered mesas, a windmill pump turning slowly, cactus silhouettes, a hawk circling
  * - a wheat field that waves in the wind and parts around the cursor
  * - a fence with bottles on the posts; tumbleweeds roll through now and then
- * - click: a gunshot (flash, kick, bullet hole or dust puff). Hit a bottle and it shatters; hit a tumbleweed and it
+ * - click: a gunshot: a tracer from the six-shooter, a starburst flash with a brief warm light, a kick of the
+ *   screen and the gun, a curl of smoke, then a bullet hole with sparks (sky) or a spray of dirt (field). Hit a bottle and it shatters; hit a tumbleweed and it
  *   bursts. A six-shooter in the corner turns one chamber per shot; after six it swings out and reloads.
  *   Six bottles with one cylinder earns the Sharpshooter badge.
  */
@@ -19,8 +20,12 @@ export default function western(colors: string[]): Effect {
   let cacti: { x: number; y: number; s: number }[] = [];
   let motes: { x: number; y: number; s: number }[] = [];
   let bits: Bit[] = [];
-  let holes: { x: number; y: number; life: number; r: number }[] = [];
-  let flashes: { x: number; y: number; life: number }[] = [];
+  let holes: { x: number; y: number; life: number; r: number; cracks: number[] }[] = [];
+  let flashes: { x: number; y: number; life: number; rays: number[]; rot: number }[] = [];
+  let tracers: { x0: number; y0: number; x1: number; y1: number; life: number }[] = [];
+  let puffs: { x: number; y: number; vx: number; vy: number; r: number; life: number }[] = [];
+  let light = 0; // the shot lighting up the scene for an instant
+  let kick = 0; // the gun jumping back
   let weed: { x: number; y: number; vx: number; vy: number; r: number; rot: number } | null = null;
   let nextWeed = rand(4, 9);
   let shake = 0;
@@ -204,11 +209,11 @@ export default function western(colors: string[]): Effect {
       swing = p < 0.15 ? p / 0.15 : p > 0.85 ? (1 - p) / 0.15 : 1;
       spin = p * Math.PI * 4;
     }
-    cx -= swing * 26;
-    cy -= swing * 8;
+    cx -= swing * 26 - kick * 6;
+    cy -= swing * 8 + kick * 10;
     c.save();
     c.translate(cx, cy);
-    c.rotate(gun.turn + spin);
+    c.rotate(gun.turn + spin - kick * 0.25);
     c.fillStyle = '#3a3a3e';
     c.strokeStyle = '#8f8a80';
     c.lineWidth = 2;
@@ -290,7 +295,14 @@ export default function western(colors: string[]): Effect {
       gun.loaded--;
       gun.turnTo += Math.PI / 3;
       shake = 1;
-      flashes.push({ x, y, life: 1 });
+      kick = 1;
+      light = 1;
+      flashes.push({ x, y, life: 1, rays: Array.from({ length: 8 }, () => rand(0.55, 1)), rot: rand(0, Math.PI) });
+      // the bullet's path, from the six-shooter in the corner
+      const R = 30 * clamp(k, 0.8, 1.2);
+      tracers.push({ x0: w - R - 28, y0: h - R * 2 - 30, x1: x, y1: y, life: 1 });
+      // a curl of gun smoke where it lands
+      for (let i = 0; i < 6; i++) puffs.push({ x: x + rand(-5, 5), y: y + rand(-5, 5), vx: rand(-0.3, 0.3), vy: rand(-0.6, -0.2), r: rand(6, 11), life: 1 });
       let hit = false;
       // bottles
       for (const p of posts) {
@@ -313,11 +325,17 @@ export default function western(colors: string[]): Effect {
       }
       if (!hit) {
         if (y > horizon) {
-          // dust puff in the field
-          for (let i = 0; i < 14; i++) bits.push(bit({ x, y, vx: rand(-1.5, 1.5), vy: rand(-2.5, -0.3), decay: rand(0.015, 0.03), r: rand(3, 8), c: 'rgba(190,140,80,.5)', kind: 3 }));
+          // dust puff in the field, and clods of dirt thrown up
+          for (let i = 0; i < 12; i++) bits.push(bit({ x, y, vx: rand(-1.5, 1.5), vy: rand(-2.5, -0.3), decay: rand(0.015, 0.03), r: rand(3, 8), c: 'rgba(190,140,80,.5)', kind: 3 }));
+          for (let i = 0; i < 8; i++) bits.push(bit({ x, y, vx: rand(-2.2, 2.2), vy: rand(-5.5, -2.5), decay: rand(0.02, 0.035), r: rand(1.2, 2.4), c: pick(['#5a3418', '#7a4a22', '#3e220e']), vr: rand(-0.3, 0.3), kind: 1 }));
         } else {
-          holes.push({ x, y, life: 1, r: rand(3, 4.5) });
+          holes.push({ x, y, life: 1, r: rand(2.6, 3.6), cracks: Array.from({ length: 6 }, (_, i) => (i / 6) * Math.PI * 2 + rand(-0.35, 0.35)) });
           if (holes.length > 12) holes.shift();
+          // ricochet sparks
+          for (let i = 0; i < 7; i++) {
+            const a = rand(0, Math.PI * 2), v = rand(2, 5);
+            bits.push(bit({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 1, decay: rand(0.05, 0.09), r: 1, c: pick(['#fff2c0', '#ffc14a', '#ff9a3a']), kind: 5 }));
+          }
         }
       }
       if (gun.loaded === 0) {
@@ -328,8 +346,10 @@ export default function western(colors: string[]): Effect {
     frame({ ctx, t, dt, mouse: m }) {
       ctx.save();
       if (shake > 0) {
-        ctx.translate(rand(-3, 3) * shake, rand(-3, 3) * shake);
-        shake = Math.max(0, shake - dt * 8);
+        // one sharp jolt that settles (a recoil, not a rattle)
+        const s = Math.sin((1 - shake) * Math.PI * 3) * shake * shake;
+        ctx.translate(s * 1.5, -s * 3.5);
+        shake = Math.max(0, shake - dt * 5);
       }
       if (back) ctx.drawImage(back, 0, 0);
       // the hawk, circling high up
@@ -346,19 +366,29 @@ export default function western(colors: string[]): Effect {
       for (const o of holes) {
         o.life -= dt / 5;
         ctx.globalAlpha = clamp(o.life, 0, 1);
-        ctx.fillStyle = '#140804';
+        // a scorched ring, the hole, and a few cracks of different lengths
+        ctx.fillStyle = 'rgba(40,14,6,.45)';
+        ctx.beginPath();
+        ctx.arc(o.x, o.y, o.r * 2.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,220,170,.3)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (const [i, a] of o.cracks.entries()) {
+          const len = o.r * (2.4 + ((i * 7) % 4) * 0.6);
+          ctx.moveTo(o.x + Math.cos(a) * o.r * 1.2, o.y + Math.sin(a) * o.r * 1.2);
+          ctx.lineTo(o.x + Math.cos(a + 0.12) * len * 0.6, o.y + Math.sin(a + 0.12) * len * 0.6);
+          ctx.lineTo(o.x + Math.cos(a) * len, o.y + Math.sin(a) * len);
+        }
+        ctx.stroke();
+        ctx.fillStyle = '#120603';
         ctx.beginPath();
         ctx.arc(o.x, o.y, o.r, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = 'rgba(255,220,170,.35)';
-        ctx.lineWidth = 1;
-        for (let i = 0; i < 5; i++) {
-          const a = i * 1.3 + o.r;
-          ctx.beginPath();
-          ctx.moveTo(o.x + Math.cos(a) * o.r, o.y + Math.sin(a) * o.r);
-          ctx.lineTo(o.x + Math.cos(a) * o.r * 3, o.y + Math.sin(a) * o.r * 3);
-          ctx.stroke();
-        }
+        ctx.strokeStyle = 'rgba(255,200,140,.45)';
+        ctx.beginPath();
+        ctx.arc(o.x, o.y, o.r + 0.8, Math.PI * 0.9, Math.PI * 1.7);
+        ctx.stroke();
       }
       ctx.globalAlpha = 1;
       holes = holes.filter((o) => o.life > 0);
@@ -442,7 +472,15 @@ export default function western(colors: string[]): Effect {
       for (const b of bits) {
         ctx.globalAlpha = clamp(b.life, 0, 1);
         ctx.fillStyle = b.c;
-        if (b.kind === 3) {
+        if (b.kind === 5) {
+          // a spark: a short bright streak along its path
+          ctx.strokeStyle = b.c;
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(b.x, b.y);
+          ctx.lineTo(b.x - b.vx * 2.2, b.y - b.vy * 2.2);
+          ctx.stroke();
+        } else if (b.kind === 3) {
           ctx.beginPath();
           ctx.arc(b.x, b.y, b.r * (1.6 - b.life), 0, Math.PI * 2);
           ctx.fill();
@@ -466,23 +504,67 @@ export default function western(colors: string[]): Effect {
         }
       }
       ctx.globalAlpha = 1;
-      // muzzle flash where the shot lands
-      for (const fl of flashes) {
-        fl.life -= dt * 7;
-        drawGlow(ctx, fl.x, fl.y, 6 * Math.max(0, fl.life), '#fff2c0', Math.max(0, fl.life));
-        ctx.globalAlpha = Math.max(0, fl.life);
-        ctx.strokeStyle = '#fff2c0';
-        ctx.lineWidth = 2;
+      // gun smoke: soft grey curls that rise, spread and thin out
+      for (const p of puffs) {
+        p.life -= dt / 1.6;
+        p.x += p.vx + Math.sin(t * 2 + p.r) * 0.15;
+        p.y += p.vy;
+        p.vy *= 0.985;
+        p.r += 0.22;
+        drawGlow(ctx, p.x, p.y, p.r * 0.38, '#e0d4c2', Math.max(0, p.life) * 0.55);
+      }
+      puffs = puffs.filter((p) => p.life > 0);
+      // the tracer: a hot streak from the gun that shrinks toward the target
+      ctx.lineCap = 'round';
+      for (const tr of tracers) {
+        tr.life -= dt * 9;
+        const l = Math.max(0, tr.life), from = 1 - l; // the tail catches up with the head
+        const ax = tr.x0 + (tr.x1 - tr.x0) * from, ay = tr.y0 + (tr.y1 - tr.y0) * from;
+        ctx.globalAlpha = l * 0.85;
+        ctx.strokeStyle = '#ffe6a8';
+        ctx.lineWidth = 2.2;
         ctx.beginPath();
-        ctx.arc(fl.x, fl.y, 18 * (1.2 - fl.life), 0, Math.PI * 2);
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(tr.x1, tr.y1);
+        ctx.stroke();
+      }
+      ctx.lineCap = 'butt';
+      tracers = tracers.filter((tr) => tr.life > 0);
+      // the flash where the shot lands: a white-hot core and a starburst of uneven spikes, gone in a blink
+      for (const fl of flashes) {
+        fl.life -= dt * 6;
+        const l = Math.max(0, fl.life);
+        drawGlow(ctx, fl.x, fl.y, 4 + 7 * l, '#ffd88a', l * 0.8);
+        ctx.globalAlpha = l;
+        ctx.fillStyle = l > 0.6 ? '#fffbe8' : '#ffd27a';
+        ctx.beginPath();
+        const n = fl.rays.length;
+        for (let i = 0; i < n * 2; i++) {
+          const a = fl.rot + (i / (n * 2)) * Math.PI * 2;
+          const r = i % 2 ? 4 + 3 * l : (16 + 30 * fl.rays[i / 2]) * (0.45 + l * 0.65);
+          ctx.lineTo(fl.x + Math.cos(a) * r, fl.y + Math.sin(a) * r);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#fff2c0';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(fl.x, fl.y, 8 + 26 * (1 - l), 0, Math.PI * 2);
         ctx.stroke();
       }
       ctx.globalAlpha = 1;
       flashes = flashes.filter((f) => f.life > 0);
+      // the whole scene lit up for an instant (faint, so it isn't a strobe)
+      if (light > 0) {
+        ctx.fillStyle = `rgba(255,214,150,${light * 0.09})`;
+        ctx.fillRect(-10, -10, w + 20, h + 20);
+        light = Math.max(0, light - dt * 9);
+      }
       ctx.restore();
 
       // the six-shooter (not shaken)
       gun.turn += (gun.turnTo - gun.turn) * Math.min(1, dt * 18);
+      kick = Math.max(0, kick - dt * 6);
       if (gun.reload >= 0) {
         gun.reload += dt / 1.6;
         if (gun.reload >= 1) {

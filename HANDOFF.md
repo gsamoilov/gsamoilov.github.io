@@ -342,3 +342,26 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
   × 48 animals picked from the hash. Same account (or same IP when signed out) → same name. Shown to all staff
   (it's a hash, not the IP); for signed-out senders it replaces "Anonymous". Older rows with no hash get one
   made the same way as sendFeedback does.
+
+## Dec 7 round 6
+- Same speed on every screen: lib/backdrop.ts steps every background in fixed 1/60 s steps (most effects move
+  "per frame"). 120/144/240 Hz screens skip frames in between (and paint at 60 fps); 30 Hz screens (iPhone Low
+  Power Mode) take two steps per frame and only paint the last (catch-up steps draw through a Proxy whose paint
+  calls are no-ops). mouse.vx/vy is measured per step. The 3D save point/D20 flick spin + damping are scaled by
+  dt too (three/stage.ts). Test: scratchpad hz.cjs fakes rAF at 30/60/144/240 and reads window.__backdrop
+  (dev builds only); every theme ran at 100% ± 0.2% of real time.
+- Badges on profiles: a real tooltip (hover, keyboard focus or tap) with what the badge is and how to get it;
+  kept inside the window. Staff (mods + owner) can click a secret badge they haven't found to peek: new action
+  staff-secret-badges (staff only; the answer stays on the page, never cached on the device).
+- Your profile header: on desktop, Edit profile + View public page on the right with a quiet row of account
+  links underneath (Steam profile, Staff panel, Feedback, Sign out); phones get the two buttons side by side and
+  the links in a row. PlayStation/Xbox link cards: input and button line up, cards start at the top.
+- Summit: smaller shadow twin (7×10 cells, same pixel size), slower strawberry bob and wing flaps, less snow,
+  fewer gust streaks and campfire sparks.
+- Western gunshot: tracer from the six-shooter, starburst flash, faint scene light-up, recoil jolt (not a random
+  rattle), gun kick, rising smoke, scorched bullet holes with ricochet sparks, dirt clods in the field.
+- Home headline: a faint halo in the page colour behind "Your save point for every game." for readability.
+- New theme Overworld (backdrops/sandbox.ts): pixel sandbox world at dusk (moon, hills with parallax, block ground
+  that darkens with depth, trees, torches). Click blocks to dig (2–4 hits), drops fly to the cursor; holes grow
+  back after 50 s. Click sky: a falling star. A slime hops by now and then (click: pop). Fireflies shy away from
+  the cursor; grass bends. Save point: emerald hex. Migration 26 allows it as a page theme; hub.ts too.

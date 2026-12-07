@@ -1,6 +1,6 @@
 // Run: deno test tests/deno/ — feedback + staff panel
 import { assertEquals, assertRejects, assertThrows } from 'jsr:@std/assert@1';
-import { cleanFeedback, dayBuckets, sendFeedback, senderAlias, setAnnouncement, staffOverview, topGames, userSearchFilter } from '../../supabase/functions/steam/staff.ts';
+import { cleanFeedback, dayBuckets, sendFeedback, senderAlias, staffSecretBadges, setAnnouncement, staffOverview, topGames, userSearchFilter } from '../../supabase/functions/steam/staff.ts';
 import { OWNER_STEAMID, roleOf } from '../../supabase/functions/steam/mod.ts';
 import { HttpError } from '../../supabase/functions/steam/logic.ts';
 
@@ -121,4 +121,11 @@ Deno.test('senderAlias: same sender, same nickname; different senders, different
   assertEquals(senderAlias(a) === senderAlias(b), false);
   // never throws on junk
   assertEquals(typeof senderAlias(''), 'string');
+});
+
+Deno.test('staffSecretBadges: staff get every secret badge, everyone else is refused', async () => {
+  const { db } = fakeDb([{ id: 'mod', steamid: '76561190000000001', role: 'mod' }, { id: 'pleb', steamid: '76561190000000002', role: 'user' }]);
+  const all = await staffSecretBadges(db, 'mod');
+  assertEquals(all.length > 3 && all.every((b) => b.name && b.how), true);
+  await assertRejects(() => staffSecretBadges(db, 'pleb'), HttpError);
 });

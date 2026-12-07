@@ -6,7 +6,7 @@ import { StatsBody } from './Profile';
 import { useAuth } from '../lib/auth';
 import { previewTheme } from '../lib/theme';
 import { formatPlaytime, useAsync, useTitle } from '../lib/useAsync';
-import { getPublicProfile } from '../platform/steamClient';
+import { callSteam, getPublicProfile } from '../platform/steamClient';
 import { badgeInfo, BADGES, SECRET_BADGE_IDS, type BadgeInfo } from '../lib/badges';
 import { Shelves } from '../components/Shelf';
 import { ModPanel } from '../components/ModPanel';
@@ -27,13 +27,45 @@ function StaffMark({ role }: { role: 'owner' | 'mod' }) {
 
 type Locked = { id: string; secret: true } | (BadgeInfo & { secret?: false });
 
+/** Keeps a badge's tooltip inside the window (it's centred over the badge, which can sit at either edge). */
+function fitTip(e: Event) {
+  const tip = (e.currentTarget as HTMLElement).querySelector<HTMLElement>('.badge-tip');
+  if (!tip) return;
+  tip.style.setProperty('--dx', '0px');
+  const r = tip.getBoundingClientRect(), pad = 8;
+  const dx = Math.max(pad - r.left, 0) + Math.min(innerWidth - pad - r.right, 0);
+  tip.style.setProperty('--dx', `${Math.round(dx)}px`);
+}
+
+/** One badge chip, with what it is and how to get it on hover, keyboard focus or tap. */
+function Badge({ icon, name, tip, locked, secret, onClick }: { icon: string; name?: string; tip: preact.ComponentChildren; locked?: boolean; secret?: boolean; onClick?: () => void }) {
+  return (
+    <li
+      class={`ach-badge${locked ? ' ach-locked' : ''}${secret ? ' ach-secret' : ''}${onClick ? ' ach-peekable' : ''}`}
+      tabIndex={0}
+      onPointerEnter={fitTip}
+      onFocus={fitTip}
+      onClick={onClick}
+      onKeyDown={onClick ? (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onClick()) : undefined}
+      role={onClick ? 'button' : undefined}
+    >
+      <span class="badge-ic" aria-hidden="true">{icon}</span>
+      {name ?? <span class="ach-blur" aria-hidden="true" />}
+      <span class="badge-tip" role="tooltip">{tip}</span>
+    </li>
+  );
+}
+
 /**
  * Earned badges in a small box: the first few, then "Show all". On your own page, "Show all" is the whole
  * collection: badges you haven't got yet are greyed out, and secret ones are a blurred "?" with no text at all
- * (their names aren't in the site's code either; the server only sends them once earned).
+ * (their names aren't in the site's code either; the server only sends them once earned). Staff can click a
+ * secret one to peek at it: that asks the server, and the answer is only kept on this page.
  */
-function BadgeBox({ ids, secrets, mine }: { ids: string[]; secrets: BadgeInfo[]; mine: boolean }) {
+function BadgeBox({ ids, secrets, mine, staff }: { ids: string[]; secrets: BadgeInfo[]; mine: boolean; staff: boolean }) {
   const [open, setOpen] = useState(false);
+  const [peeked, setPeeked] = useState<Record<string, BadgeInfo> | null>(null);
+  const [peekErr, setPeekErr] = useState('');
   const info = (id: string) => secrets.find((s) => s.id === id) ?? badgeInfo(id);
   const list = ids.map(info).filter((b): b is BadgeInfo => !!b);
   const locked: Locked[] = mine
@@ -43,6 +75,15 @@ function BadgeBox({ ids, secrets, mine }: { ids: string[]; secrets: BadgeInfo[];
       ]
     : [];
   if (!list.length && !locked.length) return null;
+  const peek = async () => {
+    if (peeked) return;
+    try {
+      const all = await callSteam<BadgeInfo[]>('staff-secret-badges');
+      setPeeked(Object.fromEntries(all.map((b) => [b.id, b])));
+    } catch (e) {
+      setPeekErr(e instanceof Error ? e.message : 'Couldn’t load them.');
+    }
+  };
   const SHOW = 4;
   const total = list.length + locked.length;
   const shown = open ? list : list.slice(0, SHOW);
@@ -54,18 +95,23 @@ function BadgeBox({ ids, secrets, mine }: { ids: string[]; secrets: BadgeInfo[];
         <span class="muted small">{mine ? `${list.length} of ${total}` : list.length}</span>
       </div>
       <ul class="badge-row">
-        {shown.map((b) => <li class="ach-badge" title={b.how}><span class="badge-ic" aria-hidden="true">{b.icon}</span>{b.name}</li>)}
-        {open && locked.map((b) =>
-          b.secret ? (
-            <li class="ach-badge ach-locked ach-secret" title="Secret badge" aria-label="Secret badge, not found yet">
-              <span class="badge-ic" aria-hidden="true">?</span>
-              <span class="ach-blur" aria-hidden="true" />
-            </li>
-          ) : (
-            <li class="ach-badge ach-locked" title={`Not yet: ${b.how}`}><span class="badge-ic" aria-hidden="true">{b.icon}</span>{b.name}</li>
-          ),
-        )}
+        {shown.map((b) => <Badge icon={b.icon} name={b.name} tip={<><b>{b.name}</b>{b.how}</>} />)}
+        {open && locked.map((b) => {
+          if (!b.secret) return <Badge locked icon={b.icon} name={b.name} tip={<><b>{b.name}</b><span><span class="muted">Not yet:</span> {b.how}</span></>} />;
+          const p = peeked?.[b.id];
+          if (p) return <Badge locked icon={p.icon} name={p.name} tip={<><b>{p.name} <span class="badge-tip-tag">secret · staff peek</span></b>{p.how}</>} />;
+          return (
+            <Badge
+              locked
+              secret
+              icon="?"
+              onClick={staff ? peek : undefined}
+              tip={<><b>Secret badge</b>{staff ? 'Not found yet. You’re staff: click to peek.' : 'Not found yet. Keep exploring the site to find it.'}</>}
+            />
+          );
+        })}
       </ul>
+      {peekErr && <p class="muted small">{peekErr}</p>}
       {(more || open) && (
         <button class="link-btn small" onClick={() => setOpen(!open)} aria-expanded={open}>
           {open ? 'Show fewer' : mine ? `…see all ${total} badges` : `…show all ${list.length} achievements`}
@@ -141,7 +187,7 @@ export function PublicProfilePage() {
 
       {p.bio && <div class="card pad bio">{p.bio}</div>}
 
-      <BadgeBox ids={p.badges.filter((b) => b !== 'owner' && b !== 'mod')} secrets={p.secretBadges ?? []} mine={!!mine} />
+      <BadgeBox ids={p.badges.filter((b) => b !== 'owner' && b !== 'mod')} secrets={p.secretBadges ?? []} mine={!!mine} staff={me?.role === 'mod' || me?.role === 'owner'} />
 
       {p.favorites.length > 0 && (
         <section class="profile-section">
