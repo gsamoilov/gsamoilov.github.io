@@ -10,19 +10,16 @@
  */
 import { badgeEvent, rand, type Effect } from './kit';
 
-interface Fish { x: number; y: number; vx: number; vy: number; s: number; school: number }
+interface Fish { x: number; y: number; vx: number; vy: number; s: number; school: number; face: number }
 
 /**
  * A little reef fish: a tapered body with a darker back and pale belly, a forked tail that wags (the body
  * bends with it), a dorsal and a pectoral fin, and a bright eye near the front. Tilts with its swim direction.
  */
-function drawFish(ctx: CanvasRenderingContext2D, f: Fish, t: number) {
-  const dir = f.vx >= 0 ? 1 : -1, s = f.s;
-  const wag = Math.sin(t * 12 + s * 3) * s * 0.18;
+function paintFish(ctx: CanvasRenderingContext2D, s: number, wagPhase: number) {
+  const wag = Math.sin(wagPhase) * s * 0.18;
+  const t = wagPhase / 12;
   ctx.save();
-  ctx.translate(f.x, f.y);
-  ctx.scale(dir, 1);
-  ctx.rotate(Math.atan2(f.vy, Math.abs(f.vx) + 0.001) * 0.6);
   // tail fin
   ctx.fillStyle = '#e0a51c';
   ctx.beginPath();
@@ -82,6 +79,77 @@ function drawFish(ctx: CanvasRenderingContext2D, f: Fish, t: number) {
   ctx.restore();
 }
 
+/** The fish drawn once per tail position (8 frames, at 2× for sharpness), so a frame is just a few drawImages. */
+const FISH_S = 12, FISH_FRAMES = 8;
+let fishSheet: HTMLCanvasElement | null = null;
+function fishFrames() {
+  if (fishSheet) return fishSheet;
+  const cw = FISH_S * 4, ch = FISH_S * 2.4;
+  fishSheet = document.createElement('canvas');
+  fishSheet.width = cw * 2 * FISH_FRAMES;
+  fishSheet.height = ch * 2;
+  const g = fishSheet.getContext('2d')!;
+  for (let i = 0; i < FISH_FRAMES; i++) {
+    g.save();
+    g.translate((i * cw + cw * 0.55) * 2, ch);
+    g.scale(2, 2);
+    paintFish(g, FISH_S, (i / FISH_FRAMES) * Math.PI * 2);
+    g.restore();
+  }
+  return fishSheet;
+}
+function drawFish(ctx: CanvasRenderingContext2D, f: Fish, t: number) {
+  const sheet = fishFrames(), cw = FISH_S * 4, ch = FISH_S * 2.4;
+  const fr = Math.floor((((t * 12 + f.s * 3) / (Math.PI * 2)) % 1) * FISH_FRAMES);
+  const k = f.s / FISH_S;
+  ctx.save();
+  ctx.translate(f.x, f.y);
+  // turning round: the fish squashes through face-on instead of flipping in one frame
+  ctx.scale(f.face * k, k);
+  ctx.rotate(Math.atan2(f.vy, Math.abs(f.vx) + 0.3) * 0.5);
+  ctx.drawImage(sheet, fr * cw * 2, 0, cw * 2, ch * 2, -cw * 0.55, -ch / 2, cw, ch);
+  ctx.restore();
+}
+
+/** A far-off giant: a long dark shape that drifts across the deep, very slowly. */
+function drawLeviathan(ctx: CanvasRenderingContext2D, x: number, y: number, len: number, dir: number, t: number) {
+  const N = 28, top: [number, number][] = [], bot: [number, number][] = [];
+  for (let i = 0; i <= N; i++) {
+    const f = i / N; // 0 = head, 1 = tail tip
+    const px = x - dir * f * len;
+    const py = y + Math.sin(t * 0.6 - f * 5) * len * 0.035 * f + Math.sin(f * 3) * len * 0.02;
+    // head bulge, a long thick body, a thin whip of a tail
+    const wdt = len * (f < 0.08 ? 0.03 + f * 0.6 : 0.078 * (1 - Math.pow(f, 1.6)) + 0.004);
+    top.push([px, py - wdt]);
+    bot.push([px, py + wdt * 0.8]);
+  }
+  ctx.beginPath();
+  ctx.moveTo(...top[0]);
+  for (const p of top) ctx.lineTo(...p);
+  for (let i = bot.length - 1; i >= 0; i--) ctx.lineTo(...bot[i]);
+  ctx.closePath();
+  ctx.fill();
+  // fins along the body, rippling
+  for (const f of [0.18, 0.32, 0.5]) {
+    const i = Math.round(f * N), [px, py] = bot[i];
+    const flap = Math.sin(t * 0.9 + f * 6) * len * 0.02;
+    ctx.beginPath();
+    ctx.moveTo(px, py);
+    ctx.lineTo(px - dir * len * 0.08, py + len * 0.07 + flap);
+    ctx.lineTo(px - dir * len * 0.1, py + len * 0.01);
+    ctx.closePath();
+    ctx.fill();
+  }
+  // a pair of long head fins sweeping back
+  const [hx, hy] = top[2];
+  ctx.beginPath();
+  ctx.moveTo(hx, hy);
+  ctx.quadraticCurveTo(hx - dir * len * 0.08, hy - len * 0.08, hx - dir * len * 0.2, hy - len * 0.05 + Math.sin(t * 0.7) * len * 0.01);
+  ctx.lineTo(hx - dir * len * 0.06, hy + len * 0.01);
+  ctx.closePath();
+  ctx.fill();
+}
+
 export default function subsea(colors: string[]): Effect {
   const [teal, glow, coralPink] = colors;
   let w = 0, h = 0;
@@ -93,7 +161,13 @@ export default function subsea(colors: string[]): Effect {
   let scans: { x: number; y: number; r: number }[] = [];
   let big: { x: number; y: number; dir: number; t: number } | null = null;
   let nextBig = rand(12, 22);
+  let giant: { x: number; y: number; dir: number; len: number } | null = null;
+  let nextGiant = rand(15, 30);
+  let shafts: CanvasGradient | null = null;
+  let fanSprites: HTMLCanvasElement[] = [];
   const bed = () => h - Math.max(50, h * 0.11);
+  /** the sand's surface at x (the dunes rise and dip around bed()) */
+  const sandY = (x: number) => bed() - Math.sin(x * 0.008) * 14 - Math.sin(x * 0.021) * 5;
 
   /** Water, the far wreck, sand and the coral (static). */
   const buildBack = () => {
@@ -126,16 +200,19 @@ export default function subsea(colors: string[]): Effect {
     g.fillStyle = '#d8c99c';
     g.beginPath();
     g.moveTo(0, h);
-    for (let x = 0; x <= w + 20; x += 20) g.lineTo(x, bed() - Math.sin(x * 0.008) * 14 - Math.sin(x * 0.021) * 5);
+    for (let x = 0; x <= w + 20; x += 10) g.lineTo(x, sandY(x));
     g.lineTo(w, h);
     g.closePath();
     g.fill();
     g.fillStyle = 'rgba(120,100,60,0.18)';
-    for (let i = 0; i < w / 6; i++) g.fillRect(rand(0, w), rand(bed(), h), 2, 1); // grains
+    for (let i = 0; i < w / 6; i++) {
+      const x = rand(0, w);
+      g.fillRect(x, rand(sandY(x) + 2, h), 2, 1); // grains
+    }
     // coral: brain domes, table coral, tube coral (stay put; the glowing fans are animated)
     const k = Math.max(0.8, Math.min(1.4, w / 900));
     for (let i = 0; i < Math.round(w / 150); i++) {
-      const x = rand(0, w), y = bed() + rand(0, 14);
+      const x = rand(0, w), y = sandY(x) + rand(3, 8); // sitting in the sand, not floating over a dip
       const type = i % 3;
       if (type === 0) {
         // brain coral: a bumpy dome with ridges
@@ -176,6 +253,7 @@ export default function subsea(colors: string[]): Effect {
   };
 
   return {
+    maxDpr: 1.25,
     resize(nw, nh) {
       w = nw;
       h = nh;
@@ -185,8 +263,35 @@ export default function subsea(colors: string[]): Effect {
       fish = [];
       for (let sc = 0; sc < 3; sc++) {
         const cx = rand(w * 0.1, w * 0.9), cy = rand(h * 0.25, h * 0.7);
-        for (let i = 0; i < 6; i++) fish.push({ x: cx + rand(-40, 40), y: cy + rand(-25, 25), vx: rand(0.5, 1) * (sc % 2 ? -1 : 1), vy: 0, s: rand(7, 11), school: sc });
+        for (let i = 0; i < 6; i++) fish.push({ x: cx + rand(-40, 40), y: cy + rand(-25, 25), vx: rand(0.5, 1) * (sc % 2 ? -1 : 1), vy: 0, s: rand(7, 11), school: sc, face: sc % 2 ? -1 : 1 });
       }
+      shafts = null;
+      // sea fans are drawn once with their glow baked in (shadowBlur every frame was slow)
+      fanSprites = [glow, coralPink].map((c) => {
+        const R = 22 * Math.max(0.8, w / 900) * 1.2, pad = 14;
+        const cv = document.createElement('canvas');
+        cv.width = Math.ceil(R * 2 + pad * 2);
+        cv.height = Math.ceil(R + pad * 2);
+        const g = cv.getContext('2d')!;
+        g.fillStyle = c;
+        g.shadowColor = c;
+        g.shadowBlur = 12;
+        g.beginPath();
+        g.moveTo(cv.width / 2, R + pad);
+        g.arc(cv.width / 2, R + pad, R, Math.PI * 1.1, Math.PI * 1.9);
+        g.closePath();
+        g.fill();
+        g.shadowBlur = 0;
+        g.strokeStyle = 'rgba(255,255,255,.35)';
+        g.lineWidth = 1;
+        for (let a = 1.15; a < 1.9; a += 0.12) {
+          g.beginPath();
+          g.moveTo(cv.width / 2, R + pad);
+          g.lineTo(cv.width / 2 + Math.cos(a * Math.PI) * R * 0.92, R + pad + Math.sin(a * Math.PI) * R * 0.92);
+          g.stroke();
+        }
+        return cv;
+      });
       bubbles = Array.from({ length: 25 }, () => ({ x: rand(0, w), y: rand(0, h), r: rand(1, 4), vy: rand(0.4, 1.2) }));
     },
     click(x, y) {
@@ -210,13 +315,30 @@ export default function subsea(colors: string[]): Effect {
         ctx.stroke();
       }
       ctx.globalAlpha = 1;
+      // the giant in the deep: every couple of minutes, a dark shape a screen long drifts across, far off
+      nextGiant -= 1 / 60;
+      if (!giant && nextGiant <= 0) {
+        const dir = Math.random() < 0.5 ? 1 : -1, len = Math.max(w, h) * rand(0.7, 0.95);
+        giant = { x: dir > 0 ? -60 : w + 60, y: rand(h * 0.3, h * 0.5), dir, len };
+      }
+      if (giant) {
+        giant.x += giant.dir * 0.45;
+        ctx.fillStyle = 'rgba(8,52,70,0.26)';
+        drawLeviathan(ctx, giant.x, giant.y, giant.len, giant.dir, t);
+        if ((giant.dir > 0 && giant.x - giant.len > w + 60) || (giant.dir < 0 && giant.x + giant.len < -60)) {
+          giant = null;
+          nextGiant = rand(90, 150);
+        }
+      }
       // light shafts
       for (const fx of [0.2, 0.5, 0.78]) {
         const sway = Math.sin(t * 0.3 + fx * 7) * 30;
-        const lg = ctx.createLinearGradient(0, 0, 0, h * 0.85);
-        lg.addColorStop(0, 'rgba(255,255,250,0.16)');
-        lg.addColorStop(1, 'rgba(255,255,250,0)');
-        ctx.fillStyle = lg;
+        if (!shafts) {
+          shafts = ctx.createLinearGradient(0, 0, 0, h * 0.85);
+          shafts.addColorStop(0, 'rgba(255,255,250,0.16)');
+          shafts.addColorStop(1, 'rgba(255,255,250,0)');
+        }
+        ctx.fillStyle = shafts;
         ctx.beginPath();
         ctx.moveTo(w * fx - 30 + sway, 0);
         ctx.lineTo(w * fx + 30 + sway, 0);
@@ -314,26 +436,38 @@ export default function subsea(colors: string[]): Effect {
       }
 
       // little yellow big-eyed fish, in schools; they scatter from the cursor
+      const top = h * 0.14, floor = bed() - 60;
+      const centres = [0, 1, 2].map((sc) => {
+        const mates = fish.filter((o) => o.school === sc);
+        return { x: mates.reduce((a, o) => a + o.x, 0) / mates.length, y: mates.reduce((a, o) => a + o.y, 0) / mates.length, vx: mates.reduce((a, o) => a + o.vx, 0) / mates.length };
+      });
       for (const f of fish) {
-        const mates = fish.filter((o) => o.school === f.school);
-        const cx = mates.reduce((a, o) => a + o.x, 0) / mates.length, cy = mates.reduce((a, o) => a + o.y, 0) / mates.length;
-        f.vx += (cx - f.x) * 0.0006;
-        f.vy += (cy - f.y) * 0.0006 + Math.sin(t + f.s) * 0.005;
+        const c = centres[f.school];
+        // stay together and swim the same way
+        f.vx += (c.x - f.x) * 0.0006 + (c.vx - f.vx) * 0.02;
+        f.vy += (c.y - f.y) * 0.0006 + Math.sin(t + f.s) * 0.005;
         if (m.active) {
-          const d = Math.hypot(f.x - m.x, f.y - m.y);
-          if (d < 100) {
-            f.vx += ((f.x - m.x) / d) * 0.22;
-            f.vy += ((f.y - m.y) / d) * 0.22;
+          const dx = f.x - m.x, dy = f.y - m.y, d = Math.hypot(dx, dy);
+          if (d < 110 && d > 0.1) {
+            // dart away mostly sideways (a frightened fish turns and flees, it doesn't dive)
+            const k = (1 - d / 110) * 0.35;
+            f.vx += (dx / d) * k;
+            f.vy += (dy / d) * k * 0.45;
           }
         }
+        // keep off the sand and out of the surface: a soft push back that grows near the edge
+        if (f.y > floor) f.vy -= (f.y - floor) * 0.004 + 0.02;
+        if (f.y < top) f.vy += (top - f.y) * 0.004 + 0.02;
+        f.vy *= 0.97;
         const sp = Math.hypot(f.vx, f.vy);
-        if (sp > 2.2) [f.vx, f.vy] = [(f.vx / sp) * 2.2, (f.vy / sp) * 2.2];
-        if (sp < 0.5) f.vx += Math.sign(f.vx || 1) * 0.05;
+        if (sp > 2.4) [f.vx, f.vy] = [(f.vx / sp) * 2.4, (f.vy / sp) * 2.4];
+        if (Math.abs(f.vx) < 0.4) f.vx += Math.sign(f.vx || f.face) * 0.04;
         f.x += f.vx;
         f.y += f.vy;
-        if (f.x < -30) f.x = w + 30;
-        if (f.x > w + 30) f.x = -30;
-        f.y = Math.max(h * 0.12, Math.min(bed() - 30, f.y));
+        if (f.x < -40) f.x = w + 40;
+        if (f.x > w + 40) f.x = -40;
+        f.y = Math.max(h * 0.08, Math.min(bed() - 20, f.y));
+        f.face += ((f.vx >= 0 ? 1 : -1) - f.face) * 0.15;
         drawFish(ctx, f, t);
       }
 
@@ -342,7 +476,7 @@ export default function subsea(colors: string[]): Effect {
       ctx.lineWidth = 2;
       ctx.lineCap = 'round';
       for (const gr of grass) {
-        const base = bed() + 8;
+        const base = sandY(gr.x) + 6;
         for (const dx of [-3, 0, 3]) {
           const sway = Math.sin(t * 1.1 + gr.seed + dx * 0.3) * 5;
           ctx.beginPath();
@@ -351,25 +485,19 @@ export default function subsea(colors: string[]): Effect {
           ctx.stroke();
         }
       }
-      // glowing sea fans
+      // glowing sea fans (pre-drawn with their glow; they pulse in brightness)
       for (const f of fans) {
-        const base = bed() + 12, s = f.s * Math.max(0.8, w / 900);
+        const spr = fanSprites[f.seed > 5 ? 0 : 1];
+        if (!spr) break;
         const pulse = 0.5 + Math.sin(t * 1.5 + f.seed) * 0.3;
         ctx.globalAlpha = 0.55 + pulse * 0.35;
-        ctx.fillStyle = f.seed > 5 ? glow : coralPink;
-        ctx.shadowColor = ctx.fillStyle as string;
-        ctx.shadowBlur = 12;
-        ctx.beginPath();
-        ctx.moveTo(f.x, base);
-        ctx.arc(f.x, base, 22 * s, Math.PI * 1.1, Math.PI * 1.9);
-        ctx.closePath();
-        ctx.fill();
-        ctx.shadowBlur = 0;
-        ctx.globalAlpha = 1;
+        const sw = spr.width * f.s, sh = spr.height * f.s;
+        ctx.drawImage(spr, f.x - sw / 2, sandY(f.x) + 10 - sh + 14 * f.s, sw, sh);
       }
+      ctx.globalAlpha = 1;
 
       // bubbles
-      if (Math.random() < 0.08) bubbles.push({ x: rand(0, w), y: bed() + 10, r: rand(1, 3.5), vy: rand(0.5, 1.4) });
+      if (Math.random() < 0.08) bubbles.push({ x: rand(0, w), y: bed(), r: rand(1, 3.5), vy: rand(0.5, 1.4) });
       ctx.strokeStyle = 'rgba(255,255,255,0.7)';
       ctx.lineWidth = 1;
       for (let i = bubbles.length - 1; i >= 0; i--) {

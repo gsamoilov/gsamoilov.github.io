@@ -493,6 +493,7 @@ export default function summit(_colors: string[]): Effect {
   };
 
   return {
+    maxDpr: 1,
     resize(nw, nh) {
       w = nw;
       h = nh;

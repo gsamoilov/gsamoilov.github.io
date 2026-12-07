@@ -71,8 +71,9 @@ export function startBackdrop(canvas: HTMLCanvasElement, kind: BackdropKind, col
   let scrollingUntil = 0;
   const onScroll = () => (scrollingUntil = performance.now() + 140);
   const resize = () => {
-    const dpr = Math.min(devicePixelRatio || 1, touch ? 1.25 : 1.5);
-    if (touch && effect && innerWidth === w) {
+    // an effect can ask for fewer pixels (pixel art is scaled up anyway; soft scenes don't need retina sharpness)
+    const dpr = Math.min(devicePixelRatio || 1, touch ? 1.25 : 1.5, effect?.maxDpr ?? 9);
+    if (touch && effect && innerWidth === w && canvas.width === Math.round(w * dpr)) {
       if (innerHeight <= h) return;
     }
     w = innerWidth;

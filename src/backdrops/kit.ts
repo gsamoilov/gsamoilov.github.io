@@ -28,6 +28,8 @@ export interface Effect {
   resize(w: number, h: number): void;
   frame(f: Frame): void;
   click?(x: number, y: number, f: Frame): void;
+  /** most device pixels per CSS pixel this effect needs (default: the screen's, capped at 1.5) */
+  maxDpr?: number;
   /** also react to fingers (most effects are cursor-only on touch screens) */
   touch?: boolean;
   /** true while the effect is holding the pointer (dragging something): the page shouldn't scroll */

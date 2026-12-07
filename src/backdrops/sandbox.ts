@@ -437,6 +437,7 @@ export default function sandbox(_colors: string[]): Effect {
   }
 
   return {
+    maxDpr: 1,
     resize(nw, nh) {
       w = nw;
       h = nh;
