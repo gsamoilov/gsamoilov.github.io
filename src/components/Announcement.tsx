@@ -1,10 +1,14 @@
 import { useEffect, useState } from 'preact/hooks';
+import { useLocation } from 'preact-iso';
 import { supabase } from '../lib/supabase';
 
 interface Ann { announcement: string; announcement_level: 'info' | 'warn'; announcement_link: string; updated_at: string }
 const KEY = 'samoilov:announcement-closed';
 
-/** Site-wide banner the owner sets in the staff panel. Closing it hides that message until a new one is posted. */
+/**
+ * Site-wide banner the owner sets in the staff panel. Closing it hides that message until a new one is posted.
+ * Not on /go: the link page is its own little site and never shows samoilov.org's messages.
+ */
 export function Announcement() {
   const [a, setA] = useState<Ann | null>(null);
   const [closed, setClosed] = useState(() => localStorage.getItem(KEY));
@@ -17,6 +21,8 @@ export function Announcement() {
     addEventListener('samoilov:announcement', load); // the staff panel posts a new one
     return () => removeEventListener('samoilov:announcement', load);
   }, []);
+  const { path } = useLocation();
+  if (path === '/go' || path.startsWith('/go/')) return null;
   if (!a?.announcement || closed === a.updated_at) return null;
   const link = a.announcement_link;
   return (

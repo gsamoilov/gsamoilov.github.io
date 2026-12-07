@@ -106,6 +106,20 @@ export function crystalSvg(t: Theme, opts: { glow?: boolean } = {}): string {
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${glowDefs}<path d="${emblemPath()}" fill="${hex(c.body)}" stroke="${e}" stroke-width="1" stroke-linejoin="round"/>`
       + EMBLEM.stripes.map((y) => `<path d="M25.5,${y}H38.5" stroke="${bg}" stroke-width="1.8" stroke-linecap="round"/>`).join('') + '</svg>';
   }
+  if (c.shape === 'pylon') {
+    // a long green crystal (its waist zigzags) floating over a stone stand with two claws and a glowing ring
+    const b = hex(c.body), e = hex(c.edge);
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${glowDefs}`
+      + '<path d="M17,50Q10,38 15,26L18,24Q14,37 21,48Z M47,50Q54,38 49,26L46,24Q50,37 43,48Z" fill="#8a919c" stroke="#3a3f48" stroke-width="1"/>'
+      + '<path d="M20,50H44L48,55H16Z" fill="#6d7480" stroke="#3a3f48" stroke-width="1" stroke-linejoin="round"/><path d="M13,55H51L54,61H10Z" fill="#4a505c" stroke="#2a2e36" stroke-width="1" stroke-linejoin="round"/>'
+      + `<ellipse cx="32" cy="50" rx="8" ry="1.6" fill="none" stroke="${hex(c.light)}" stroke-width="1.4"/>`
+      + '<path d="M14,58Q22,53 30,56T50,54" fill="none" stroke="#4fae3a" stroke-width="1.3"/>'
+      + `<polygon points="32,3 42,19 42,27 32,44 22,27 22,19" fill="${b}" stroke="${e}" stroke-width="1.2" stroke-linejoin="round"/>`
+      + '<polygon points="32,3 22,19 27,25 32,21" fill="#fff" fill-opacity=".28"/><polygon points="32,3 32,21 37,25 42,19" fill="#fff" fill-opacity=".12"/>'
+      + '<polygon points="42,27 32,44 37,25" fill="#000" fill-opacity=".2"/>'
+      + `<path d="M22,19L27,25L32,21L37,25L42,19M22,27L27,25M37,25L42,27M27,25L32,44L37,25" fill="none" stroke="${e}" stroke-width=".7" stroke-opacity=".7"/>`
+      + `<polygon points="32,20 34.5,25 32,31 29.5,25" fill="${c.core}"/></svg>`;
+  }
   if (c.shape === 'omega') {
     // a closed Ω (ring and bar in one piece) with dark runes cut into it
     const d = 'M4,53.5H60V46.5H44.4A22,22 0 1,0 19.6,46.5H4ZM32,15.5A13.5,13.5 0 1,0 32.01,15.5Z';

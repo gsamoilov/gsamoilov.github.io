@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'preact/hooks';
 
 export type BackdropKind = 'embers' | 'space' | 'rain' | 'western' | 'summit' | 'cyberpunk' | 'anime' | 'manga' | 'realm' | 'ruins' | 'norse' | 'hollow' | 'coast' | 'subsea' | 'phosphor' | 'sandbox';
-export type CrystalShape = 'octa' | 'hex' | 'geode' | 'icicle' | 'cube' | 'star' | 'omega' | 'emblem' | 'ring' | 'wanted' | 'cluster' | 'bulb' | 'leaf' | 'sheriff' | 'heart' | 'sakura' | 'diamond' | 'dodeca' | 'paw' | 'pillar';
+export type CrystalShape = 'octa' | 'hex' | 'geode' | 'icicle' | 'cube' | 'star' | 'omega' | 'emblem' | 'ring' | 'wanted' | 'cluster' | 'bulb' | 'leaf' | 'sheriff' | 'heart' | 'sakura' | 'diamond' | 'dodeca' | 'paw' | 'pillar' | 'pylon';
 export type ShardShape = 'octa' | 'sphere' | 'tetra' | 'cube';
 
 export interface CrystalLook {
@@ -116,13 +116,13 @@ export const THEMES: Theme[] = [
   },
   {
     id: 'summit', name: 'Summit', blurb: 'A pixel mountain at sunset. A cloud sea, a campfire cove, strawberries, and a shadow that follows you', swatch: ['#150818', '#c23a6e', '#ff8fb3'], metaColor: '#1a1233',
-    crystal: { shape: 'heart', shards: 'octa', body: 0xd6336c, emissive: 0x3a0820, core: '#ffd1e3', edge: 0xffb3cf, light: 0xff5c96, opacity: 1 },
+    crystal: { shape: 'heart', shards: 'octa', body: 0xd6336c, emissive: 0x3a0820, core: '#ffd1e3', edge: 0xffb3cf, light: 0xff5c96, opacity: 0.8 },
     die: { body: 0x2c1036, edge: 0xff5c96, num: '#ffd1e3' },
     backdrop: { kind: 'summit', colors: ['#ff5c96', '#a14fd0', '#ffd1e3'] },
   },
   {
     id: 'overworld', name: 'Overworld', blurb: 'A pixel world at dusk. Dig up blocks, catch a falling star, a slime hops by', swatch: ['#0d1822', '#5fbf3a', '#b8f06a'], metaColor: '#0d1822',
-    crystal: { shape: 'hex', shards: 'cube', body: 0x3fbf6a, emissive: 0x062a14, core: '#d8ffb0', edge: 0xb8f06a, light: 0x6fcf4a, opacity: 0.88 },
+    crystal: { shape: 'pylon', shards: 'cube', body: 0x2fc455, emissive: 0x0d6a26, core: '#d8ffb0', edge: 0xc8ff8a, light: 0x6fcf4a, opacity: 0.88 },
     die: { body: 0x1a2a1c, edge: 0x6fcf4a, num: '#d8ffb0' },
     backdrop: { kind: 'sandbox', colors: ['#6fcf4a', '#e8c04a', '#7fb8ff'] },
   },

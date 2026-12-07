@@ -4,8 +4,8 @@
   "description": "Your save point for every game: wiki, missed achievements, notes and patch notes for PC, PlayStation and Xbox.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#1a1233",
-  "theme_color": "#1a1233",
+  "background_color": "#150818",
+  "theme_color": "#150818",
   "icons": [
     {
       "src": "/images/touch/summit-192.png",

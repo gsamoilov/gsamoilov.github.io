@@ -59,6 +59,31 @@ const RUNES: [number, number, number, number][][] = [
 ];
 
 export function crystalGeometry(shape: CrystalLook['shape']): THREE.BufferGeometry {
+  if (shape === 'pylon') {
+    // a pylon's crystal: a long double point whose waist zigzags up and down, so its facets alternate short and tall
+    const N = 8, T = new THREE.Vector3(0, 1.75, 0), Bt = new THREE.Vector3(0, -1.35, 0);
+    const ring = Array.from({ length: N }, (_, i) => {
+      const a = (i / N) * Math.PI * 2;
+      return new THREE.Vector3(Math.cos(a) * 0.82, i % 2 ? -0.35 : 0.35, Math.sin(a) * 0.82);
+    });
+    const pos: number[] = [];
+    const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), mid = new THREE.Vector3();
+    const tri = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3) => {
+      // wind it outwards whichever way round it came
+      e1.subVectors(b, a);
+      e2.subVectors(c, a);
+      mid.copy(a).add(b).add(c).divideScalar(3);
+      const out = e1.cross(e2).dot(mid) >= 0;
+      for (const v of out ? [a, b, c] : [a, c, b]) pos.push(v.x, v.y, v.z);
+    };
+    for (let i = 0; i < N; i++) {
+      tri(ring[i], ring[(i + 1) % N], T);
+      tri(ring[i], ring[(i + 1) % N], Bt);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    return g;
+  }
   if (shape === 'hex' || shape === 'icicle') {
     return new THREE.LatheGeometry(PROFILES[shape].map(([r, h]) => new THREE.Vector2(r, h)), 6);
   }
@@ -389,10 +414,76 @@ function shardGeometry(kind: ShardShape): THREE.BufferGeometry {
   return g;
 }
 
+/** The pylon's stand: stone tiers, a glowing ring under the crystal, two stone claws, vines. It never spins. */
+function pylonBase(look: CrystalLook): { group: THREE.Group; ring: THREE.Mesh; motes: THREE.Mesh[] } {
+  const group = new THREE.Group();
+  group.position.y = -2.05;
+  const stone = new THREE.MeshStandardMaterial({ color: 0x6d7480, roughness: 0.9, flatShading: true });
+  const stoneDark = new THREE.MeshStandardMaterial({ color: 0x4a505c, roughness: 0.95, flatShading: true });
+  const tier = (rTop: number, rBot: number, h: number, y: number, mat: THREE.Material) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, 8), mat);
+    m.position.y = y;
+    m.rotation.y = Math.PI / 8;
+    group.add(m);
+  };
+  tier(1.35, 1.5, 0.32, 0, stoneDark);
+  tier(1.05, 1.2, 0.36, 0.34, stone);
+  tier(0.78, 0.92, 0.3, 0.67, stoneDark);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.045, 6, 24), new THREE.MeshBasicMaterial({ color: look.light }));
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = 0.83;
+  group.add(ring);
+  for (const side of [-1, 1]) {
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(side * 0.95, 0.4, 0), new THREE.Vector3(side * 1.25, 1.1, 0), new THREE.Vector3(side * 1.2, 1.9, 0), new THREE.Vector3(side * 0.95, 2.4, 0),
+    ]);
+    group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.11, 5), stone));
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.35, 5), stone);
+    tip.position.set(side * 0.88, 2.55, 0);
+    tip.rotation.z = side * 0.5;
+    group.add(tip);
+  }
+  const vineMat = new THREE.MeshStandardMaterial({ color: 0x3f9a2a, roughness: 0.7, flatShading: true });
+  const leafMat = new THREE.MeshStandardMaterial({ color: 0x5fcf3a, roughness: 0.6, flatShading: true });
+  const leafGeo = new THREE.OctahedronGeometry(0.09);
+  leafGeo.scale(1.6, 0.5, 1);
+  let seed = 1;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const vine = (pts: [number, number, number][], leaves: number) => {
+    const c = new THREE.CatmullRomCurve3(pts.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+    group.add(new THREE.Mesh(new THREE.TubeGeometry(c, 40, 0.035, 5), vineMat));
+    for (let i = 1; i <= leaves; i++) {
+      const l = new THREE.Mesh(leafGeo, leafMat);
+      l.position.copy(c.getPoint(i / (leaves + 1)));
+      l.rotation.set(rnd() * 2, rnd() * 6, rnd() * 2);
+      group.add(l);
+    }
+  };
+  const spiral = (r0: number, r1: number, y0: number, y1: number, a0: number, turns: number): [number, number, number][] =>
+    Array.from({ length: 16 }, (_, i) => {
+      const k = i / 15, a = a0 + k * turns * Math.PI * 2, r = r0 + (r1 - r0) * k;
+      return [Math.cos(a) * r, y0 + (y1 - y0) * k, Math.sin(a) * r];
+    });
+  vine(spiral(1.52, 0.95, -0.12, 0.78, 0.4, 0.9), 7);
+  vine(spiral(1.4, 1.0, -0.05, 0.6, 2.9, 0.6), 5);
+  vine([[-1.22, 0.5, 0.12], [-1.32, 1.0, 0.1], [-1.27, 1.5, 0.08], [-1.15, 1.9, 0.06]], 4);
+  vine([[1.2, 0.45, -0.1], [1.3, 0.85, -0.12], [1.28, 1.25, -0.1]], 3);
+  // little lights drifting up from the ring
+  const motes: THREE.Mesh[] = [];
+  const moteGeo = new THREE.BoxGeometry(0.05, 0.05, 0.05);
+  for (let i = 0; i < 12; i++) {
+    const m = new THREE.Mesh(moteGeo, new THREE.MeshBasicMaterial({ color: look.core, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+    m.userData = { a: (i / 12) * Math.PI * 2, r: 0.25 + ((i * 37) % 10) / 20, t: (i * 0.73) % 3 };
+    group.add(m);
+    motes.push(m);
+  }
+  return { group, ring, motes };
+}
+
 export function mountSaveCrystal(el: HTMLElement, onTap: () => void, look: CrystalLook): CrystalControls {
   let active = false;
   let flash = 0;
-  const zFor = (l: CrystalLook) => (l.shape === 'icicle' ? 7 : 6.4);
+  const zFor = (l: CrystalLook) => (l.shape === 'pylon' ? 8.6 : l.shape === 'icicle' ? 7 : 6.4);
 
   const build = (look: CrystalLook) => (s: Stage) => {
     const coreColor = new THREE.Color(look.core);
@@ -449,6 +540,10 @@ export function mountSaveCrystal(el: HTMLElement, onTap: () => void, look: Cryst
     core.visible = look.shape !== 'emblem' && look.shape !== 'omega'; // the emblem's body is its own centre; the Ω is open
     const glow = new THREE.PointLight(look.light, 6, 5);
     s.root.add(glow);
+    // the pylon: the crystal floats over a stand that stays put while the crystal turns
+    const pylon = look.shape === 'pylon' ? pylonBase(look) : null;
+    if (pylon) s.scene.add(pylon.group);
+    const lift = pylon ? 0.45 : 0;
 
     // cyberpunk: two colour-split "ghost" outlines that tear sideways while it glitches
     const canGlitch = look.shape === 'cube';
@@ -470,7 +565,7 @@ export function mountSaveCrystal(el: HTMLElement, onTap: () => void, look: Cryst
       ? new THREE.MeshPhysicalMaterial({ color: look.edge, transparent: true, opacity: 0.45, roughness: 0, clearcoat: 1 })
       : new THREE.MeshStandardMaterial({ color: look.body, emissive: look.emissive, flatShading: true, wireframe: !!look.wire });
     const shards: THREE.Mesh[] = [];
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < (pylon ? 0 : 3); i++) {
       const shard = new THREE.Mesh(shardGeometry(look.shards), shardMat);
       if (look.sketch) {
         // the same inked outline as the main gem (back faces, slightly bigger, flat ink)
@@ -490,7 +585,7 @@ export function mountSaveCrystal(el: HTMLElement, onTap: () => void, look: Cryst
       },
       tick(t: number, dt: number) {
         const motion = s.reducedMotion ? 0 : 1;
-        s.root.position.y = Math.sin(t * 1.6) * 0.08 * motion;
+        s.root.position.y = lift + Math.sin(t * 1.6) * 0.08 * motion;
         s.root.position.x = 0;
         const speed = active ? 4.5 : 2.6;
         const pulse = Math.sin(t * speed) * (active ? 0.14 : 0.07);
@@ -511,6 +606,17 @@ export function mountSaveCrystal(el: HTMLElement, onTap: () => void, look: Cryst
           const tw = 1 + Math.max(0, Math.sin(t * 3.1)) ** 8 * 0.12 + Math.sin(t * 2) * 0.02;
           gem.scale.setScalar(tw);
           edges.scale.setScalar(tw);
+        }
+        if (pylon) {
+          (pylon.ring.material as THREE.MeshBasicMaterial).color.set(look.light).offsetHSL(0, 0, Math.sin(t * 2.2) * 0.08 + flash * 0.2);
+          for (const m of pylon.motes) {
+            const d = m.userData as { a: number; r: number; t: number };
+            d.t += dt * motion;
+            const k = (d.t % 3) / 3;
+            m.position.set(Math.cos(d.a + k * 2) * d.r, 0.85 + k * 3, Math.sin(d.a + k * 2) * d.r);
+            (m.material as THREE.MeshBasicMaterial).opacity = Math.sin(k * Math.PI) * 0.9;
+            m.rotation.set(t, t * 1.3, 0);
+          }
         }
         if (sketchLines.length && t > nextBoil) {
           boil();

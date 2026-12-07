@@ -394,3 +394,27 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
   the big fish has fins, spots, gills, lips (mouth position unchanged for the Snack badge).
 - 3D save points: stage.ts gives every scene a RoomEnvironment reflection (PMREM, intensity 0.45). Heart is a cut
   gem (girdle outline + three ridge points per side). Ω has one wide flat bevel (gem cut) and no floating core.
+
+## Dec 7 round 8
+- Crossplay badge removed (badges.ts + profileEdit.ts). Hero eyebrow ("For PC, PlayStation & Xbox") is a lit pill.
+- Summit: storms (random 3.2 s gust: clouds race, flag whips, wind streaks), strawberries hide behind the mountain
+  (drawn before the separate `mountain` canvas) or between the cloud layers, golden berry glow via drawGlow. Heart
+  is translucent (0.8) with its core showing; its faces wind outwards (it looked hollow before).
+- Alien Sea: fish sprites pre-rendered (FISH_FRAMES), fan sprites with the glow baked in, maxDpr 1.25; schools
+  with alignment, flee sideways, kept off the sand (sandY()) and the surface; a dim leviathan silhouette every
+  1.5–2.5 min. Effect.maxDpr caps the backdrop canvas resolution (summit/sandbox/phosphor 1).
+- Western: Dead Eye. Hits fill a 12-segment meter round the cylinder; when full, a click starts 4.5 s of
+  quarter-speed sepia; clicks mark targets (red X), then it fires them all in a volley.
+- Gems: star and sakura are gem-cut (gemFromOutline: girdle + facets to a point on both faces), Hollow emblem has
+  thick rounded bevels. Ragnarök Ω is closed (ring and bar one shape), red, with dark runes on both faces (vertex
+  colours); its icon matches. Overworld is a pylon: zigzag-waisted crystal (trial "gem B") over a stationary
+  stone stand with claws, vines, a glowing ring and rising motes (pylonBase(), added to the scene, not root;
+  camera z 8.6; no orbiting shards). Touch icons regenerated for overworld, ragnarok, summit.
+- D20: glassy clearcoat shell over a glowing core, glowing numbers (gilded 20 with a crown, red 1), sparks while it
+  tumbles, gold burst + swell on a natural 20, shudder on a natural 1.
+- Overworld scrolls: the world is DEPTH_SCREENS (2.4) screens deeper; camY follows scrollY (scaled 0.5–1.6× so the
+  page bottom is the world bottom). Caverns (value noise), a mid tunnel, richer ore deeper, cave torches, chests
+  (click: Gold Coins, close after 45 s), underworld of ash/hellstone over lava (items burn). The ground canvas
+  repaints only dirty rows. Effect.scrolls keeps it drawing while a phone scrolls; Backdrop.tsx keeps sandbox at
+  ≥ 0.6 opacity when scrolled (others fade to 0.3).
+- /go: no announcements (Announcement checks the path) and no toasts (body.hub-mode .toasts hidden).
