@@ -162,7 +162,8 @@ Every theme's save point is a different shape (CrystalShape in theme.ts; 3D in s
 paths in src/lib/crystalIcon.ts): crimson octa, aliensea cluster, void geode, autumn leaf, cyberpunk cube, anime
 sakura, manga diamond (sketch look), underground star, ragnarok omega, hollow emblem, neoncoast ring (spins like a
 loading spinner), lightbulb bulb, realm pillar, terminal dodeca. The 'axe' shape is gone.
-Ragnarök is a snowy frost forest again (norse.ts) with draugr, runestones and the axe throw.
+Ragnarök is a snowy frost forest again (norse.ts) with draugr, runestones and the axe throw. Dec 7: draugr are slow
+(lean out over ~3 s, linger 3.5–6 s, freeze 0.6 s when the cursor comes near, then shuffle back) so an axe throw can hit.
 Alien Sea (subsea.ts) is now bright shallows: sand, brain/table/tube coral, glowing fans, gently swaying seagrass
 (no cursor physics), schools of yellow big-eyed fish; no leviathan. Snack badge: put the cursor in the big round
 fish's mouth while it gulps.
@@ -233,8 +234,10 @@ Per-theme touch icons regenerated for all 14 themes (public/images/touch, public
 
 ## Feedback + staff panel (Dec 7)
 - "💬 Send feedback" in the footer (every page) and on /profile opens a sheet (Bug / Idea / Other, message, optional
-  reply contact when signed out). It sends the page path and a short browser + screen size. Anyone may send;
-  5 per hour per account or (hashed) address. Stored in `feedback` (server-only table).
+  reply contact when signed out). It sends the page path and a short browser + screen size, and the server keeps the
+  sender's IP (feedback.ip, migration 23; the form says so). The owner sees it in an "i" popup on each message
+  (mods never get it). No hourly limit; only a flood guard of 10 per minute per account/address (FEEDBACK_PER_MINUTE),
+  because the free Supabase plan caps database size and function calls. Stored in `feedback` (server-only table).
 - samoilov.org/staff (noindex, not in the nav; "🛡 Staff panel" button on /profile for staff). Staff = role mod or
   owner. The owner is always SteamID 76561199467818742 (/u/yum): OWNER_STEAMID in mod.ts, re-asserted in migration 22.
   Tabs: Overview (users, new this week, active today/week, public pages, consoles linked, feedback, hidden pages;

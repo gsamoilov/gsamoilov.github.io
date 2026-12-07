@@ -104,7 +104,7 @@ function FeedbackSheet({ initial, onClose }: { initial: FeedbackKind; onClose: (
               />
             )}
             <p class="muted small feedback-meta">
-              Also sends the page you're on ({page.length > 40 ? page.slice(0, 40) + '…' : page}) and your browser and screen size{session ? ', and who you are' : ''}.
+              Also sends the page you're on ({page.length > 40 ? page.slice(0, 40) + '…' : page}) your browser and screen size, and your IP address{session ? ', and who you are' : ''}.
             </p>
             {err && <p class="form-err">{err}</p>}
             <button class="btn btn-primary" disabled={state === 'sending'}>{state === 'sending' ? 'Sending…' : 'Send'}</button>

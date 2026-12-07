@@ -285,6 +285,8 @@ export interface StaffUsers { total: number; page: number; pageSize: number; use
 export interface FeedbackItem {
   id: number; kind: FeedbackKind; message: string; page: string; contact: string; device: string;
   status: 'new' | 'seen' | 'done'; note: string; at: string; from: StaffPerson | null;
+  /** sender's IP address, only sent to the owner */
+  ip?: string | null;
 }
 export interface LogItem { id: number; action: string; detail: Record<string, unknown>; at: string; actor: StaffPerson | null; target: StaffPerson | null }
 

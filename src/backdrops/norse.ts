@@ -12,7 +12,7 @@ import { bit, pick, rand, stepBits, type Bit, type Effect } from './kit';
 const RUNES = 'ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ';
 
 interface Trunk { x: number; w: number; layer: number }
-interface Draugr { trunk: Trunk; side: number; t: number; out: number; state: 'in' | 'peek' | 'back' | 'flee'; hold: number; dead: boolean }
+interface Draugr { trunk: Trunk; side: number; t: number; out: number; state: 'in' | 'peek' | 'back' | 'flee'; hold: number; dead: boolean; startle: number }
 
 export default function norse(colors: string[]): Effect {
   const [, frost] = colors; // colors[0] (blood red) is the page accent
@@ -252,22 +252,25 @@ export default function norse(colors: string[]): Effect {
       if (!draugr && nextDraugr <= 0) {
         const tr = pick(trunks.filter((q) => q.x > 20 && q.x < w - 20));
         const side = tr.x < w * 0.3 ? 1 : tr.x > w * 0.7 ? -1 : Math.random() < 0.5 ? 1 : -1;
-        draugr = { trunk: tr, side, t: 0, out: 0, state: 'in', hold: rand(1.5, 3), dead: false };
-        nextDraugr = rand(5, 10);
+        draugr = { trunk: tr, side, t: 0, out: 0, state: 'in', hold: rand(3.5, 6), dead: false, startle: 0 };
+        nextDraugr = rand(4, 8);
       }
       if (draugr) {
         const d = draugr;
         d.t += 1 / 60;
         const hd = draugrHead(d);
-        if (d.state !== 'flee' && m.active && Math.hypot(m.x - hd.x, m.y - hd.y) < 110) d.state = 'flee';
+        // the cursor startles him, but he's slow: he freezes for a moment, then shuffles back,
+        // which leaves time for an axe throw (0.45 s in the air) to land
+        if (d.state !== 'flee' && m.active && Math.hypot(m.x - hd.x, m.y - hd.y) < 110) d.startle += 1 / 60;
+        if (d.state !== 'flee' && d.startle > 0.6) d.state = 'flee';
         if (d.state === 'in') {
-          d.out = Math.min(1, d.out + 0.012);
+          d.out = Math.min(1, d.out + 0.006);
           if (d.out >= 1) d.state = 'peek';
         } else if (d.state === 'peek') {
           d.hold -= 1 / 60;
           if (d.hold <= 0) d.state = 'back';
         } else {
-          d.out -= d.state === 'flee' ? 0.08 : 0.015;
+          d.out -= d.state === 'flee' ? 0.014 : 0.007;
           if (d.out <= 0) draugr = null;
         }
         if (draugr) drawDraugr(ctx, d, t);
@@ -357,9 +360,9 @@ export default function norse(colors: string[]): Effect {
               bits.push(bit({ x: a.tx, y: a.ty, vx: Math.cos(an) * sp, vy: Math.sin(an) * sp, decay: rand(0.02, 0.04), r: rand(1, 2.5), c: frost }));
             }
             // a hit on a lurking draugr: it bursts into ash
-            if (draugr && draugr.out > 0.3) {
+            if (draugr && draugr.out > 0.2) {
               const hd = draugrHead(draugr);
-              if (Math.hypot(hd.x - a.tx, hd.y + 40 * hd.s - a.ty) < 80 * hd.s) {
+              if (Math.hypot(hd.x - a.tx, hd.y + 40 * hd.s - a.ty) < 95 * hd.s) {
                 for (let i = 0; i < 40; i++) {
                   const an = rand(0, Math.PI * 2), sp = rand(0.5, 4);
                   bits.push(bit({ x: hd.x + rand(-20, 20), y: hd.y + rand(-10, 60), vx: Math.cos(an) * sp, vy: Math.sin(an) * sp - 1, decay: rand(0.01, 0.025), r: rand(1.5, 3.5), c: Math.random() < 0.3 ? '#ff8a1e' : '#3a3f3c' }));

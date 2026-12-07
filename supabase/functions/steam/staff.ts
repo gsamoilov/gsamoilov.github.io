@@ -22,7 +22,11 @@ async function requireStaff(db: Db, uid: string): Promise<Role> {
 // ---------- feedback ----------
 
 export const FEEDBACK_KINDS = ['bug', 'idea', 'other'] as const;
-export const FEEDBACK_PER_HOUR = 5;
+/**
+ * No hourly limit. Only a flood guard against scripts: the free Supabase plan caps the database (500 MB) and
+ * Edge Function calls, so one sender can't post more than this many messages per minute.
+ */
+export const FEEDBACK_PER_MINUTE = 10;
 const clip = (v: unknown, n: number) => String(v ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim().slice(0, n);
 
 /** Validates a feedback form. Exported for tests. */
@@ -47,10 +51,11 @@ export async function sendFeedback(db: Db, req: Request, uid: string | null, bod
   const fb = cleanFeedback(body);
   // signed-in users are limited per account; everyone else per (hashed) address
   const sender_hash = await sha256(uid ? `user:${uid}` : `ip:${clientIp(req) || 'unknown'}`);
-  const since = new Date(Date.now() - 3600e3).toISOString();
+  const since = new Date(Date.now() - 60e3).toISOString();
   const { count } = await db.from('feedback').select('id', { count: 'exact', head: true }).eq('sender_hash', sender_hash).gte('created_at', since);
-  if ((count ?? 0) >= FEEDBACK_PER_HOUR) throw new HttpError(429, 'Thanks! That’s a lot of feedback for one hour. Try again a bit later.');
-  const { error } = await db.from('feedback').insert({ ...fb, user_id: uid, sender_hash });
+  if ((count ?? 0) >= FEEDBACK_PER_MINUTE) throw new HttpError(429, 'Whoa, that’s a lot of feedback at once. Wait a minute and try again.');
+  const ip = clientIp(req).slice(0, 64);
+  const { error } = await db.from('feedback').insert({ ...fb, user_id: uid, sender_hash, ip });
   if (error) throw new HttpError(500, 'Couldn’t save your feedback. Try again.');
   return { ok: true };
 }
@@ -218,9 +223,9 @@ export async function staffUsers(db: Db, uid: string, body: any) {
 // ---------- feedback inbox ----------
 
 export async function staffFeedback(db: Db, uid: string, body: any) {
-  await requireStaff(db, uid);
+  const role = await requireStaff(db, uid);
   const status = ['new', 'seen', 'done'].includes(body?.status) ? body.status : null;
-  let q = db.from('feedback').select('id, user_id, kind, message, page, contact, device, status, staff_note, created_at').order('created_at', { ascending: false }).limit(100);
+  let q = db.from('feedback').select('id, user_id, kind, message, page, contact, device, ip, status, staff_note, created_at').order('created_at', { ascending: false }).limit(100);
   if (status) q = q.eq('status', status);
   const { data, error } = await q;
   if (error) throw new HttpError(500, 'Couldn’t load feedback.');
@@ -241,6 +246,8 @@ export async function staffFeedback(db: Db, uid: string, body: any) {
     note: f.staff_note,
     at: f.created_at,
     from: f.user_id ? people.get(f.user_id) ?? null : null,
+    // the sender's IP address: owner only
+    ...(role === 'owner' ? { ip: f.ip || null } : {}),
   }));
 }
 

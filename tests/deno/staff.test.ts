@@ -80,12 +80,14 @@ Deno.test('only staff see the panel; only the owner announces', async () => {
   assertEquals(inserted[0][1].announcement_level, 'warn');
 });
 
-Deno.test('feedback is rate limited per sender', async () => {
+Deno.test('feedback keeps the IP and only stops floods', async () => {
   const req = new Request('https://x', { headers: { 'x-forwarded-for': '1.2.3.4' } });
   const ok = fakeDb([], 0);
   assertEquals(await sendFeedback(ok.db, req, null, { message: 'love it' }), { ok: true });
   assertEquals(ok.inserted[0][1].user_id, null);
   assertEquals(ok.inserted[0][1].sender_hash.length, 64);
-  const busy = fakeDb([], 5);
+  assertEquals(ok.inserted[0][1].ip, '1.2.3.4');
+  assertEquals(await sendFeedback(fakeDb([], 9).db, req, 'u', { message: 'still fine' }), { ok: true });
+  const busy = fakeDb([], 10);
   await assertRejects(() => sendFeedback(busy.db, req, 'u', { message: 'again' }), HttpError, 'a lot of feedback');
 });

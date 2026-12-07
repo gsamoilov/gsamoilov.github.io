@@ -392,6 +392,7 @@ function FeedbackCard({ f, myRole, onChanged }: { f: FeedbackItem; myRole: 'mod'
         <span class="pill">{KIND_MARK[f.kind]}</span>
         <Who p={f.from} sub={!f.from && f.contact ? f.contact : undefined} />
         <span class="muted small staff-fb-when" title={new Date(f.at).toLocaleString()}>{ago(f.at)}</span>
+        {f.ip !== undefined && <SenderInfo f={f} />}
       </div>
       <p class="staff-fb-msg">{f.message}</p>
       <p class="muted small staff-fb-meta">
@@ -416,6 +417,39 @@ function FeedbackCard({ f, myRole, onChanged }: { f: FeedbackItem; myRole: 'mod'
         {myRole === 'owner' && <button class="btn btn-ghost btn-sm mod-danger" disabled={busy} onClick={() => confirm('Delete this feedback for good?') && set({ delete: true })}>Delete</button>}
       </div>
     </li>
+  );
+}
+
+/** Owner only: a little popup with where a message came from. */
+function SenderInfo({ f }: { f: FeedbackItem }) {
+  const [open, setOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: Event) => !(e.target as Element).closest?.('.staff-info') && setOpen(false);
+    addEventListener('pointerdown', close);
+    return () => removeEventListener('pointerdown', close);
+  }, [open]);
+  return (
+    <span class="staff-info">
+      <button class="staff-info-btn" aria-label="Sender info" aria-expanded={open} onClick={() => setOpen(!open)}>i</button>
+      {open && (
+        <span class="staff-info-pop" role="dialog" aria-label="Sender info">
+          <b>IP address</b>
+          {f.ip ? (
+            <span class="staff-info-ip">
+              <code>{f.ip}</code>
+              <button
+                class="btn btn-ghost btn-sm"
+                onClick={() => navigator.clipboard?.writeText(f.ip!).then(() => (setCopied(true), setTimeout(() => setCopied(false), 1200)))}
+              >{copied ? 'Copied' : 'Copy'}</button>
+            </span>
+          ) : <span class="muted">not recorded (sent before IPs were kept)</span>}
+          <span class="muted">sent {new Date(f.at).toLocaleString()}</span>
+          {f.device && <span class="muted">{f.device}</span>}
+        </span>
+      )}
+    </span>
   );
 }
 
