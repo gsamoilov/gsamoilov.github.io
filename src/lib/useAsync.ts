@@ -91,7 +91,7 @@ export const timeAgo = (unixSeconds: number) => {
   const d = Date.now() / 1000 - unixSeconds;
   if (d < 3600) return `${Math.max(1, Math.round(d / 60))} min ago`;
   if (d < 86400) return `${Math.round(d / 3600)} h ago`;
-  if (d < 86400 * 30) return `${Math.round(d / 86400)} days ago`;
+  if (d < 86400 * 30) { const n = Math.round(d / 86400); return n === 1 ? 'yesterday' : `${n} days ago`; }
   return new Date(unixSeconds * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 };
 
