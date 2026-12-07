@@ -411,7 +411,15 @@
 .hero-inner { position: relative; }
 .crystal { position: relative; height: 230px; margin: -8px 0 6px; cursor: grab; touch-action: none; -webkit-tap-highlight-color: transparent; }
 .crystal:active { cursor: grabbing; }
-.crystal-hint { position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; font-size: .72rem; color: var(--muted); pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* the hint under a save point / the die: a small frosted pill, readable over any backdrop */
+.crystal-hint { position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%); max-width: calc(100% - 16px); width: max-content; padding: 4px 11px; border-radius: 999px;
+  text-align: center; font-size: .72rem; font-weight: 500; color: var(--ink-soft); background: rgba(var(--bg-rgb), .6); border: 1px solid var(--bd);
+  backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* "Tap to continue": you have a save waiting, so it glows in the theme's colour */
+.crystal-hint.is-cta { padding: 6px 14px; font-size: .8rem; font-weight: 600; color: var(--acc-solid); border-color: rgba(var(--acc-rgb), .55);
+  text-shadow: 0 0 10px rgba(var(--acc-rgb), .6); box-shadow: 0 0 18px rgba(var(--acc-rgb), .3), inset 0 0 12px rgba(var(--acc-rgb), .1); }
+@media (prefers-reduced-motion: no-preference) { .crystal-hint.is-cta { animation: hint-glow 2.4s ease-in-out infinite; } }
+@keyframes hint-glow { 50% { box-shadow: 0 0 26px rgba(var(--acc-rgb), .5), inset 0 0 14px rgba(var(--acc-rgb), .16); } }
 @media (min-width: 860px) {
   .crystal { position: absolute; right: clamp(0px, 3vw, 40px); top: 50%; transform: translateY(-46%); width: min(42%, 480px); height: 470px; margin: 0; }
   .hero-inner > :not(.crystal):not(.picker-backdrop) { max-width: 56%; }

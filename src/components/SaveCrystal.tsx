@@ -95,7 +95,7 @@ export function SaveCrystal() {
     <>
       <div class={`crystal ${active ? 'is-active' : ''}`} ref={el} role="img" aria-label={`Save point. ${hint}`} title={hint}>
         <span class="crystal-aura" aria-hidden="true" />
-        <span class="crystal-hint">{hint}</span>
+        <span class={`crystal-hint ${games.length ? 'is-cta' : ''}`}>{hint}</span>
       </div>
       {/* rendered on <body>: the home hero is transformed while pinned, which would trap a fixed overlay inside it */}
       {picking && createPortal(<SavePicker games={games} onClose={() => setPicking(false)} />, document.body)}
