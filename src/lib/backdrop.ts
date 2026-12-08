@@ -178,6 +178,12 @@ export function startBackdrop(canvas: HTMLCanvasElement, kind: BackdropKind, col
   const onTouchMove = (e: TouchEvent) => effect?.capturing?.() && e.cancelable && e.preventDefault();
   addEventListener('touchmove', onTouchMove, { passive: false });
   addEventListener('pointerup', onUp, { passive: true });
+  const onKey = (e: KeyboardEvent) => {
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if ((e.target as HTMLElement)?.closest?.('input, textarea, select, [contenteditable]')) return;
+    effect?.key?.(e.key.toLowerCase());
+  };
+  addEventListener('keydown', onKey);
   document.addEventListener('pointerleave', onLeave);
 
   return () => {
@@ -190,6 +196,7 @@ export function startBackdrop(canvas: HTMLCanvasElement, kind: BackdropKind, col
     removeEventListener('pointerdown', onDown);
     removeEventListener('touchmove', onTouchMove);
     removeEventListener('pointerup', onUp);
+    removeEventListener('keydown', onKey);
     document.removeEventListener('pointerleave', onLeave);
     ctx.clearRect(0, 0, w, h);
   };

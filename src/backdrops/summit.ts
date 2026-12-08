@@ -415,6 +415,7 @@ export default function summit(_colors: string[]): Effect {
     for (const gap of [0.16, 0.08, 0]) {
       for (const s of pool) {
         if (out.length >= 5) break;
+        if (s.hide === 'clouds' && out.some((o) => o.hide === 'clouds')) continue; // one in the cloud sea at most
         if (out.every((o) => Math.hypot(o.x - s.x, o.y - s.y) > Math.min(w, h) * gap && (o.x !== s.x || o.y !== s.y))) out.push({ ...s, got: false, seed: rand(0, 10) });
       }
     }

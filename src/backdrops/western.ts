@@ -7,9 +7,9 @@
  *   screen and the gun, a curl of smoke, then a bullet hole with sparks (sky) or a spray of dirt (field). Hit a bottle and it shatters; hit a tumbleweed and it
  *   bursts. A six-shooter in the corner turns one chamber per shot; after six it swings out and reloads.
  *   Six bottles with one cylinder earns the Sharpshooter badge.
- * - Dead Eye (a nod to the classic open-range westerns): every hit charges a meter by the six-shooter. Full, the
- *   next click slows time right down and drains the colour to sepia; each click then paints a red X on a spot
- *   (up to the rounds left in the cylinder), and when the time runs out or the marks are all placed, they all
+ * - Dead Eye (a nod to the classic open-range westerns): hits charge a meter by the six-shooter (it also fills
+ *   by itself in 15 s). Full, press E (tap, on a touch screen) and time slows right down and drains the colour to sepia; each click then paints a red X on a spot
+ *   (one on the tumbleweed locks on and follows it; up to the rounds left in the cylinder), and when the time runs out or the marks are all placed, they all
  *   fire in one quick volley.
  */
 import { badgeEvent, bit, clamp, drawGlow, pageCovers, pick, rand, stepBits, type Bit, type Effect } from './kit';
@@ -73,6 +73,16 @@ export default function western(colors: string[]): Effect {
   let st = 0; // scene time (slows down in Dead Eye)
   let stepAcc = 0;
   let vignette: CanvasGradient | null = null;
+  const noKeys = matchMedia('(hover: none)').matches;
+  /** E (or a tap on a touch screen) with a full meter: time slows and clicks mark targets */
+  const startDeadEye = () => {
+    if (dead.on || dead.meter < 1 || gun.reload >= 0 || gun.loaded <= 0) return false;
+    dead.on = true;
+    dead.left = DEAD_TIME;
+    dead.meter = 1;
+    dead.marks = [];
+    return true;
+  };
   const charge = (n: number) => {
     if (!dead.on) dead.meter = Math.min(1, dead.meter + n);
   };
@@ -517,7 +527,7 @@ export default function western(colors: string[]): Effect {
       motes = Array.from({ length: 40 }, () => ({ x: rand(0, w), y: rand(horizon * 0.5, h), s: rand(0, 10) }));
     },
     click(x, y) {
-      // Dead Eye: the first click with a full meter starts it; then clicks mark targets
+      // in Dead Eye, clicks mark targets
       if (dead.on) {
         if (dead.marks.length < gun.loaded) {
           const onWeed = weed && Math.hypot(x - weed.x, y - (weed.y - weed.r)) < weed.r * 1.5;
@@ -527,14 +537,12 @@ export default function western(colors: string[]): Effect {
         if (dead.marks.length >= gun.loaded) dead.left = Math.min(dead.left, 0.25);
         return;
       }
-      if (dead.meter >= 1 && gun.reload < 0 && gun.loaded > 0) {
-        dead.on = true;
-        dead.left = DEAD_TIME;
-        dead.meter = 1;
-        dead.marks = [];
-        return;
-      }
+      // no keyboard on a touch screen: there, a tap with a full meter starts it
+      if (noKeys && startDeadEye()) return;
       shoot(x, y);
+    },
+    key(k) {
+      if (k === 'e') startDeadEye();
     },
     frame({ ctx, t: realT, dt: realDt, mouse: m }) {
       // Dead Eye slows the world; the HUD and the volley run in real time
@@ -859,7 +867,7 @@ export default function western(colors: string[]): Effect {
         const mk = dead.volley.shift()!;
         shoot(mk.x, mk.y);
       }
-      if (!dead.on && !dead.volley.length) dead.meter = Math.min(1, dead.meter + realDt / 30); // it creeps back up on its own too
+      if (!dead.on && !dead.volley.length) dead.meter = Math.min(1, dead.meter + realDt / 15); // it creeps back up on its own too
 
       drawGun(ctx, t);
       // the Dead Eye meter: a ring of segments round the cylinder, glowing when full
@@ -879,7 +887,7 @@ export default function western(colors: string[]): Effect {
           ctx.font = `700 ${Math.round(11 * clamp(k, 0.9, 1.2))}px ui-monospace, Menlo, monospace`;
           ctx.textAlign = 'right';
           ctx.fillStyle = full ? `rgba(255,120,90,${0.7 + Math.sin(realT * 6) * 0.3})` : '#ff5a48';
-          ctx.fillText(dead.on ? `DEAD EYE · ${dead.marks.length}/${gun.loaded}` : 'DEAD EYE · click', w - 22, h - R * 2 - 54);
+          ctx.fillText(dead.on ? `DEAD EYE · ${dead.marks.length}/${gun.loaded}` : noKeys ? 'DEAD EYE · tap' : 'DEAD EYE · press E', w - 22, h - R * 2 - 54);
         }
       }
       void orange;

@@ -32,6 +32,8 @@ export interface Effect {
   maxDpr?: number;
   /** also react to fingers (most effects are cursor-only on touch screens) */
   touch?: boolean;
+  /** a key pressed anywhere on the page (not while typing in a field) */
+  key?(key: string): void;
   /** the scene moves with the page scroll (so it keeps drawing while the page scrolls, even on phones) */
   scrolls?: boolean;
   /** true while the effect is holding the pointer (dragging something): the page shouldn't scroll */
@@ -150,10 +152,20 @@ export function drawGlow(ctx: CanvasRenderingContext2D, x: number, y: number, r:
  */
 export function pageCovers(x: number, y: number, w: number, h: number, pad = 30) {
   if (y < 80 || y > h - 40 || x < 20 || x > w - 20) return true;
-  const els = document.querySelectorAll('.crystal, .hero-inner > :not(.crystal), .topnav, .tabbar');
-  for (const el of els) {
+  const hit = (r: DOMRect) => r.width && x > r.left - pad && x < r.right + pad && y > r.top - pad && y < r.bottom + pad;
+  for (const el of document.querySelectorAll('.topnav, .tabbar')) if (hit(el.getBoundingClientRect())) return true;
+  // the 3D save point: its box is much bigger than the gem drawn in it, so only the round middle counts
+  for (const el of document.querySelectorAll('.crystal')) {
     const r = el.getBoundingClientRect();
-    if (r.width && x > r.left - pad && x < r.right + pad && y > r.top - pad && y < r.bottom + pad) return true;
+    if (r.width && Math.hypot(x - (r.left + r.right) / 2, y - (r.top + r.bottom) / 2) < Math.min(r.width, r.height) * 0.36 + pad) return true;
+  }
+  // the hero's text and buttons: what's actually drawn (each line of a headline), not the whole block, which
+  // runs the full column width even where a line ends early
+  const range = document.createRange();
+  for (const el of document.querySelectorAll('.hero-inner > :not(.crystal)')) {
+    if (!hit(el.getBoundingClientRect())) continue;
+    range.selectNodeContents(el);
+    for (const r of range.getClientRects()) if (hit(r)) return true;
   }
   return false;
 }
