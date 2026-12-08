@@ -65,8 +65,10 @@ export default function western(colors: string[]): Effect {
   let shake = 0;
   // the six-shooter
   const gun = { loaded: 6, turn: 0, turnTo: 0, reload: -1, hitsThisCylinder: 0, clickT: 0 };
+  // a Dead Eye mark; one put on the tumbleweed locks on and rides along with it (lock is that tumbleweed)
+  type Mark = { x: number; y: number; lock?: object | null; dx?: number; dy?: number };
   // Dead Eye: meter 0..1; while on, time runs slow and clicks place marks that all fire at the end
-  const dead = { meter: 0, on: false, left: 0, marks: [] as { x: number; y: number }[], volley: [] as { x: number; y: number; at: number }[], fade: 0 };
+  const dead = { meter: 0, on: false, left: 0, marks: [] as Mark[], volley: [] as (Mark & { at: number })[], fade: 0 };
   const DEAD_TIME = 4.5; // real seconds
   let st = 0; // scene time (slows down in Dead Eye)
   let stepAcc = 0;
@@ -517,7 +519,11 @@ export default function western(colors: string[]): Effect {
     click(x, y) {
       // Dead Eye: the first click with a full meter starts it; then clicks mark targets
       if (dead.on) {
-        if (dead.marks.length < gun.loaded) dead.marks.push({ x, y });
+        if (dead.marks.length < gun.loaded) {
+          const onWeed = weed && Math.hypot(x - weed.x, y - (weed.y - weed.r)) < weed.r * 1.5;
+          // on the tumbleweed: snap to its middle and follow it
+          dead.marks.push(onWeed && weed ? { x: weed.x, y: weed.y - weed.r, lock: weed, dx: 0, dy: -weed.r } : { x, y });
+        }
         if (dead.marks.length >= gun.loaded) dead.left = Math.min(dead.left, 0.25);
         return;
       }
@@ -821,6 +827,8 @@ export default function western(colors: string[]): Effect {
         ctx.fillRect(0, 0, w, h);
         ctx.restore();
       }
+      // marks locked on the tumbleweed ride along with it (if it's gone, they stay where it was)
+      for (const mk of [...dead.marks, ...dead.volley]) if (mk.lock && mk.lock === weed && weed) (mk.x = weed.x + (mk.dx ?? 0)), (mk.y = weed.y + (mk.dy ?? 0));
       // the marks: a painted red X that pops in
       ctx.lineCap = 'round';
       for (const mk of [...dead.marks, ...dead.volley]) {

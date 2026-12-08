@@ -28,14 +28,13 @@ const ARROW = [
   '...XX..',
 ];
 const BERRY = [
-  '..g.g..',
-  '.ggggg.',
-  '.rrrrr.',
-  'rrwrrrr',
-  'rrrrrwr',
-  '.rwrrr.',
-  '..rrr..',
-  '...r...',
+  '.g.g.',
+  '.ggg.',
+  'rrrrr',
+  'rwrrr',
+  'rrrwr',
+  '.rrr.',
+  '..r..',
 ];
 const WING_UP = ['w...', 'ww..', '.www'];
 const WING_DOWN = ['.www', 'ww..', 'w...'];
@@ -410,6 +409,9 @@ export default function summit(_colors: string[]): Effect {
     const shuffle = <T,>(a: T[]) => a.map((v) => [Math.random(), v] as const).sort((p, q) => p[0] - q[0]).map((p) => p[1]);
     const pool = [...shuffle(hidden.filter(ok)), ...shuffle(open.filter(ok))];
     const out: Berry[] = [];
+    // one always sits on the snowy ledge in front of the ruin, above the campfire (if the page isn't over it)
+    const perch = { x: (cx + 6) * P, y: (ty + 18 - 4) * P };
+    if (!covered(perch.x, perch.y)) out.push({ ...perch, wings: false, hide: 'none', got: false, seed: rand(0, 10) });
     for (const gap of [0.16, 0.08, 0]) {
       for (const s of pool) {
         if (out.length >= 5) break;
@@ -465,11 +467,11 @@ export default function summit(_colors: string[]): Effect {
 
   const drawBerry = (g: CanvasRenderingContext2D, b: { x: number; y: number }, wings: boolean, gold: boolean, t: number, seed: number) => {
     const bob = Math.round(Math.sin(t * (wings ? 1.5 : 1.1) + seed) * (wings ? 2 : 1)); // a slow, lazy bob
-    const x = Math.round(b.x / P) - 4 + Math.round(storm * 3 * Math.sin(t * 9 + seed)), y = Math.round(b.y / P) - 5 + bob;
+    const x = Math.round(b.x / P) - 3 + Math.round(storm * 3 * Math.sin(t * 9 + seed)), y = Math.round(b.y / P) - 4 + bob;
     if (gold) {
       if (Math.sin(t * 5) > 0.6) {
         g.fillStyle = '#fffbe0';
-        g.fillRect(x - 2 + Math.round(hash(Math.floor(t * 3)) * 12), y - 2 + Math.round(hash(Math.floor(t * 3) + 1) * 12), 1, 1);
+        g.fillRect(x - 2 + Math.round(hash(Math.floor(t * 3)) * 10), y - 2 + Math.round(hash(Math.floor(t * 3) + 1) * 10), 1, 1);
       }
     }
     if (wings) {
@@ -477,7 +479,7 @@ export default function summit(_colors: string[]): Effect {
       g.drawImage(wing, x - 4, y + 1);
       g.save();
       g.scale(-1, 1);
-      g.drawImage(wing, -(x + 13), y + 1);
+      g.drawImage(wing, -(x + 11), y + 1);
       g.restore();
     }
     g.drawImage(gold ? berryGold : berry, x, y);
