@@ -1175,3 +1175,16 @@ a.staff-who .staff-alias::before { content: '· '; font-style: normal; }
 .ach-locked { color: var(--muted); border-color: var(--bd); background: rgba(var(--bg-rgb), .35); }
 .ach-locked > .badge-ic { filter: grayscale(1); opacity: .6; }
 .ach-locked:hover, .ach-locked:focus { color: var(--ink-soft); }
+
+/* home: the eye button hides everything but the theme's scene */
+.gui-toggle { position: fixed; z-index: 70; left: 16px; bottom: 16px; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center;
+  color: var(--ink-soft); background: rgba(var(--bg-rgb), .6); border: 1px solid var(--bd); cursor: pointer;
+  backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); transition: opacity .2s, color .2s; }
+.gui-toggle:hover { color: var(--acc-solid); }
+.gui-toggle .ic { width: 20px; height: 20px; }
+@media (hover: none) { .gui-toggle { bottom: calc(84px + env(safe-area-inset-bottom)); } }
+body.gui-off .gui-toggle { bottom: 16px; opacity: .55; }
+body.gui-off .gui-toggle:hover { opacity: 1; }
+body.gui-off .topnav, body.gui-off .tabbar, body.gui-off main, body.gui-off .footer, body.gui-off .toasts, body.gui-off .theme-nudge { visibility: hidden; }
+body.gui-off .backdrop { opacity: 1 !important; }
+body.gui-off { overflow: hidden; }

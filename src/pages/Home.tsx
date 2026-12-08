@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { createPortal } from 'preact/compat';
 import { useTitle } from '../lib/useAsync';
 import { SteamButton } from '../components/SteamButton';
 import { GameSearch } from '../components/GameSearch';
@@ -6,7 +7,7 @@ import { JumpBackIn } from '../components/NowPlaying';
 import { ChartRow, ComingSoonRow } from './Browse';
 import { SaveCrystal } from '../components/SaveCrystal';
 import { LuckyD20 } from '../components/LuckyD20';
-import { IconArrow, IconBook, IconNote, IconTrophy, IconNews } from '../components/Icons';
+import { IconArrow, IconBook, IconNote, IconTrophy, IconNews, IconEye, IconEyeOff } from '../components/Icons';
 
 const FEATURES = [
   { Icon: IconBook, title: 'The real wiki', body: 'The independent wiki for your game, shown in a clean panel here. No Fandom ads, no autoplay videos.' },
@@ -81,12 +82,33 @@ function useHeroPin() {
   return pin;
 }
 
+/** The eye button: hides the whole interface so you can look at the theme's scene (and play with it). Esc brings it back. */
+function GuiToggle() {
+  const [off, setOff] = useState(false);
+  useEffect(() => {
+    document.body.classList.toggle('gui-off', off);
+    if (!off) return;
+    scrollTo({ top: 0 }); // the scene is at its brightest at the top of the page
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOff(false);
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  }, [off]);
+  useEffect(() => () => document.body.classList.remove('gui-off'), []);
+  return createPortal(
+    <button type="button" class="gui-toggle" aria-pressed={off} aria-label={off ? 'Show the page again' : 'Hide the page to admire the theme'} title={off ? 'Show the page (Esc)' : 'Hide the page and admire the theme'} onClick={() => setOff(!off)}>
+      {off ? <IconEyeOff class="ic" /> : <IconEye class="ic" />}
+    </button>,
+    document.body,
+  );
+}
+
 export function Home() {
   useTitle('');
   const pin = useHeroPin();
 
   return (
     <>
+      <GuiToggle />
       <div class="hero-pin" ref={pin}>
       <section class="hero hero-full">
         <div class="hero-glow" aria-hidden="true" />
