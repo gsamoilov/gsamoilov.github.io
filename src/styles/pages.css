@@ -471,6 +471,13 @@
 /* ---------- themes ---------- */
 .backdrop { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: -1; pointer-events: none; }
 .theme-switch { position: relative; }
+.theme-nudge { position: absolute; top: calc(100% + 12px); right: -6px; z-index: 60; white-space: nowrap; padding: 7px 12px; border-radius: 10px;
+  font: 600 .78rem/1.2 inherit; color: var(--accink); background: var(--acc-solid); border: 0; cursor: pointer;
+  box-shadow: 0 6px 20px rgba(0,0,0,.35), 0 0 18px rgba(var(--acc-rgb), .35); }
+/* the arrow, pointing up at the theme button */
+.theme-nudge::before { content: ''; position: absolute; top: -6px; right: 18px; width: 12px; height: 12px; background: inherit; transform: rotate(45deg); border-radius: 2px; }
+@media (prefers-reduced-motion: no-preference) { .theme-nudge { animation: nudge-bob 1.8s ease-in-out infinite; } }
+@keyframes nudge-bob { 50% { transform: translateY(4px); } }
 .theme-btn { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--bd); background: var(--card-hi); }
 .theme-btn:hover { border-color: var(--acc-solid); }
 .theme-ico { width: 26px; height: 26px; display: block; }

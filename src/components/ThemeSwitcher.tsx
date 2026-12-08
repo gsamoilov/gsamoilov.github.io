@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
-import { peekTheme, setTheme, themeById, useMenuThemes, useTheme } from '../lib/theme';
+import { THEMES, peekTheme, setTheme, themeById, useMenuThemes, useTheme } from '../lib/theme';
 import { crystalSvg } from '../lib/crystalIcon';
 import { showStillBackdrop } from '../lib/backdrop';
 
@@ -106,6 +106,12 @@ export function ThemeSwitcher() {
       <button class="theme-btn" aria-haspopup="dialog" aria-expanded={open} aria-label={`Theme: ${current.name}. Change theme`} onClick={() => (open ? close() : setOpen(true))}>
         <span class="theme-ico" aria-hidden="true" dangerouslySetInnerHTML={{ __html: crystalSvg(current, { glow: true }) }} />
       </button>
+      {/* on the default theme, a nudge pointing at this button; gone as soon as another theme is picked */}
+      {!open && current.id === THEMES[0].id && (
+        <button type="button" class="theme-nudge" onClick={() => setOpen(true)}>
+          Check out other themes!
+        </button>
+      )}
       {open && createPortal(
         <div class="theme-overlay" onClick={(e) => e.target === e.currentTarget && close()}>
           <div class="theme-menu" role="dialog" aria-modal="true" aria-label="Themes">

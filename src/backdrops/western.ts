@@ -447,6 +447,7 @@ export default function western(colors: string[]): Effect {
         shatter(p.x, p.y - 12 * s, p.bottle.c);
         hit = true;
         gun.hitsThisCylinder++;
+        charge(0.5); // two bottles fill it
         break;
       }
     }
@@ -456,9 +457,10 @@ export default function western(colors: string[]): Effect {
       weed = null;
       nextWeed = rand(3, 7);
       hit = true;
-      charge(0.5);
+      charge(1); // a tumbleweed fills it outright
     }
     if (!hit) {
+      charge(0.08); // even a miss builds it a little
       if (y > horizon) {
         // dust puff in the field, and clods of dirt thrown up
         for (let i = 0; i < 12; i++) bits.push(bit({ x, y, vx: rand(-1.5, 1.5), vy: rand(-2.5, -0.3), decay: rand(0.015, 0.03), r: rand(3, 8), c: 'rgba(190,140,80,.5)', kind: 3 }));
@@ -849,7 +851,7 @@ export default function western(colors: string[]): Effect {
         const mk = dead.volley.shift()!;
         shoot(mk.x, mk.y);
       }
-      if (!dead.on && !dead.volley.length) dead.meter = Math.min(1, dead.meter + realDt / 90); // it creeps back up on its own too
+      if (!dead.on && !dead.volley.length) dead.meter = Math.min(1, dead.meter + realDt / 30); // it creeps back up on its own too
 
       drawGun(ctx, t);
       // the Dead Eye meter: a ring of segments round the cylinder, glowing when full
