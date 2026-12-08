@@ -1182,8 +1182,8 @@ a.staff-who .staff-alias::before { content: '· '; font-style: normal; }
   backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); transition: opacity .2s, color .2s; }
 .gui-toggle:hover { color: var(--acc-solid); }
 .gui-toggle .ic { width: 20px; height: 20px; }
-@media (hover: none) { .gui-toggle { bottom: calc(84px + env(safe-area-inset-bottom)); } }
-body.gui-off .gui-toggle { bottom: 16px; opacity: .55; }
+@media (max-width: 859px) { .gui-toggle { position: absolute; bottom: auto; top: calc(var(--nav-h) + 12px + env(safe-area-inset-top)); width: 38px; height: 38px; } body.gui-off .gui-toggle { position: fixed; top: auto; } }
+body.gui-off .gui-toggle { bottom: calc(16px + env(safe-area-inset-bottom)); opacity: .55; }
 body.gui-off .gui-toggle:hover { opacity: 1; }
 body.gui-off .topnav, body.gui-off .tabbar, body.gui-off main, body.gui-off .footer, body.gui-off .toasts, body.gui-off .theme-nudge { visibility: hidden; }
 body.gui-off .backdrop { opacity: 1 !important; }

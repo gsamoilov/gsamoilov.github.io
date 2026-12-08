@@ -112,6 +112,61 @@ export function crystalGeometry(shape: CrystalLook['shape']): THREE.BufferGeomet
     g.translate(-(bb.min.x + bb.max.x) / 2, -(bb.min.y + bb.max.y) / 2, -(bb.min.z + bb.max.z) / 2);
     return g;
   };
+  if (shape === 'stone') {
+    // a standing stone: a rough tapered monolith, a glowing gem set through it, runes cut down both faces
+    const o = new THREE.Shape();
+    const outline: [number, number][] = [[-0.62, -1.7], [0.6, -1.7], [0.56, -0.6], [0.5, 0.6], [0.4, 1.25], [0.18, 1.62], [-0.08, 1.72], [-0.34, 1.5], [-0.48, 1.0], [-0.55, 0.0]];
+    o.moveTo(...outline[0]);
+    for (const p of outline.slice(1)) o.lineTo(...p);
+    o.closePath();
+    const depth = 0.44, bevel = 0.07;
+    const slab = new THREE.ExtrudeGeometry(o, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 1 }).toNonIndexed();
+    slab.deleteAttribute('uv');
+    slab.deleteAttribute('normal');
+    slab.translate(0, 0, -depth / 2);
+    const face = depth / 2 + bevel + 0.004;
+    // the gem: a cut stone bulging out of both faces
+    const gem = new THREE.OctahedronGeometry(0.3, 0).toNonIndexed();
+    gem.deleteAttribute('uv');
+    gem.deleteAttribute('normal');
+    gem.scale(1.1, 1.4, 1.7);
+    gem.translate(0, 0.72, 0);
+    const strokes: THREE.BufferGeometry[] = [];
+    const glyph = (cx: number, cy: number, gl: [number, number, number, number][], k = 0.8) => {
+      for (const [u0, v0, u1, v1] of gl) {
+        const len = Math.hypot(u1 - u0, v1 - v0) * k;
+        for (const side of [1, -1]) {
+          const b = new THREE.BoxGeometry(len + 0.03, 0.035, 0.008).toNonIndexed();
+          b.deleteAttribute('uv');
+          b.deleteAttribute('normal');
+          b.rotateZ(Math.atan2(v1 - v0, u1 - u0));
+          b.translate(((u0 + u1) / 2) * k + cx, ((v0 + v1) / 2) * k + cy, side * face);
+          strokes.push(b);
+        }
+      }
+    };
+    // a ring of strokes round the gem, then a column of runes below it
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      const b = new THREE.BoxGeometry(0.1, 0.03, 0.008).toNonIndexed();
+      b.deleteAttribute('uv');
+      b.deleteAttribute('normal');
+      b.rotateZ(a + Math.PI / 2);
+      for (const side of [1, -1]) strokes.push(b.clone().translate(Math.cos(a) * 0.5, 0.72 + Math.sin(a) * 0.58, side * face));
+    }
+    [RUNES[3], RUNES[0], RUNES[4], RUNES[2], RUNES[1]].forEach((gl, i) => glyph(0, 0.0 - i * 0.36, gl));
+    const paint = (geo: THREE.BufferGeometry, c: THREE.Color) => {
+      const col = new Float32Array(geo.attributes.position.count * 3);
+      for (let i = 0; i < geo.attributes.position.count; i++) c.toArray(col, i * 3);
+      geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      return geo;
+    };
+    const g = mergeGeometries([paint(slab, new THREE.Color(0x5d6866)), paint(gem, new THREE.Color(0x6ff0c4)), ...strokes.map((st) => paint(st, new THREE.Color(0x1c2423)))])!;
+    g.computeBoundingBox();
+    const bb = g.boundingBox!;
+    g.translate(0, -(bb.min.y + bb.max.y) / 2, 0);
+    return g;
+  }
   if (shape === 'omega') {
     // Ω, closed: a ring that runs down into one bar across the bottom (the bar joins both feet through the
     // ring, so there's no gap in the middle). Gem-cut edges; dark runes cut into the ring on both faces.
@@ -483,7 +538,7 @@ function pylonBase(look: CrystalLook): { group: THREE.Group; ring: THREE.Mesh; m
 export function mountSaveCrystal(el: HTMLElement, onTap: () => void, look: CrystalLook): CrystalControls {
   let active = false;
   let flash = 0;
-  const zFor = (l: CrystalLook) => (l.shape === 'pylon' ? 8.6 : l.shape === 'icicle' ? 7 : 6.4);
+  const zFor = (l: CrystalLook) => (l.shape === 'pylon' ? 8.6 : l.shape === 'stone' ? 7.8 : l.shape === 'icicle' ? 7 : 6.4);
 
   const build = (look: CrystalLook) => (s: Stage) => {
     const coreColor = new THREE.Color(look.core);
@@ -537,7 +592,7 @@ export function mountSaveCrystal(el: HTMLElement, onTap: () => void, look: Cryst
     const core = new THREE.Mesh(look.shape === 'bulb' ? new THREE.TorusKnotGeometry(0.24, 0.035, 64, 6, 2, 5) : new THREE.OctahedronGeometry(0.32, 0), coreMat);
     core.scale.y = look.shape === 'icicle' ? 2 : look.shape === 'bulb' ? 1 : 1.5;
     s.root.add(core);
-    core.visible = look.shape !== 'emblem' && look.shape !== 'omega'; // the emblem's body is its own centre; the Ω is open
+    core.visible = look.shape !== 'emblem' && look.shape !== 'omega' && look.shape !== 'stone'; // the emblem's body is its own centre; the Ω is open
     const glow = new THREE.PointLight(look.light, 6, 5);
     s.root.add(glow);
     // the pylon: the crystal floats over a stand that stays put while the crystal turns

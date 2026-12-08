@@ -23,6 +23,7 @@ const LOADERS: Record<BackdropKind, () => Promise<{ default: (colors: string[]) 
   subsea: () => import('../backdrops/subsea'),
   phosphor: () => import('../backdrops/phosphor'),
   ruins: () => import('../backdrops/ruins'),
+  tundra: () => import('../backdrops/tundra'),
 };
 
 export function startBackdrop(canvas: HTMLCanvasElement, kind: BackdropKind, colors: string[]): () => void {

@@ -53,6 +53,17 @@
   --good: #c8e07a; --warn: #ffd166; --bad: #ff6b5a;
 }
 
+[data-theme='frostfell'] {
+  --bg: #0c1213; --bg-rgb: 12, 18, 19;
+  --bg-2: #131c1d; --bg2-rgb: 19, 28, 29;
+  --ink: #f1ede3; --ink-soft: #d9d3c4; --muted: #94a39e; --faint: #4d5b58;
+  --card: rgba(94, 224, 180, 0.05); --card-hi: rgba(94, 224, 180, 0.1); --bd: rgba(180, 225, 205, 0.18); --line-strong: #20302d;
+  --acc: linear-gradient(100deg, #e3d3ad, #9fe8cc 50%, #5ee0b4); --acc-solid: #5ee0b4; --acc-2: #e3d3ad;
+  --acc-rgb: 94, 224, 180; --acc2-rgb: 227, 211, 173; --accink: #08140f;
+  --hero-a: #13302a; --pop-bg: #111a1b; --tint: #1c3a33;
+  --good: #9ff0c8; --warn: #ffd166; --bad: #ff6b6b;
+}
+
 [data-theme='overworld'] {
   --bg: #0d1822; --bg-rgb: 13, 24, 34;
   --bg-2: #142330; --bg2-rgb: 20, 35, 48;

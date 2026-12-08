@@ -1,8 +1,8 @@
 /** Themes: colours (themes.css), the save point's look, the D20, and the animated background. */
 import { useEffect, useState } from 'preact/hooks';
 
-export type BackdropKind = 'embers' | 'space' | 'rain' | 'western' | 'summit' | 'cyberpunk' | 'anime' | 'manga' | 'realm' | 'ruins' | 'norse' | 'hollow' | 'coast' | 'subsea' | 'phosphor' | 'sandbox';
-export type CrystalShape = 'octa' | 'hex' | 'geode' | 'icicle' | 'cube' | 'star' | 'omega' | 'emblem' | 'ring' | 'wanted' | 'cluster' | 'bulb' | 'leaf' | 'sheriff' | 'heart' | 'sakura' | 'diamond' | 'dodeca' | 'paw' | 'pillar' | 'pylon';
+export type BackdropKind = 'embers' | 'space' | 'rain' | 'western' | 'summit' | 'cyberpunk' | 'anime' | 'manga' | 'realm' | 'ruins' | 'norse' | 'hollow' | 'coast' | 'subsea' | 'phosphor' | 'sandbox' | 'tundra';
+export type CrystalShape = 'octa' | 'hex' | 'geode' | 'icicle' | 'cube' | 'star' | 'omega' | 'emblem' | 'ring' | 'wanted' | 'cluster' | 'bulb' | 'leaf' | 'sheriff' | 'heart' | 'sakura' | 'diamond' | 'dodeca' | 'paw' | 'pillar' | 'pylon' | 'stone';
 export type ShardShape = 'octa' | 'sphere' | 'tetra' | 'cube';
 
 export interface CrystalLook {
@@ -125,6 +125,12 @@ export const THEMES: Theme[] = [
     crystal: { shape: 'pylon', shards: 'cube', body: 0x2fc455, emissive: 0x0d6a26, core: '#d8ffb0', edge: 0xc8ff8a, light: 0x6fcf4a, opacity: 0.88 },
     die: { body: 0x1a2a1c, edge: 0x6fcf4a, num: '#d8ffb0' },
     backdrop: { kind: 'sandbox', colors: ['#6fcf4a', '#e8c04a', '#7fb8ff'] },
+  },
+  {
+    id: 'frostfell', name: 'Frostfell', blurb: 'Snowy peaks under the northern lights, a dragon on the wind. Click to shout', swatch: ['#0c1213', '#5ee0b4', '#e3d3ad'], metaColor: '#0c1213',
+    crystal: { shape: 'stone', shards: 'tetra', body: 0x5d6866, emissive: 0x0a1a16, core: '#6ff0c4', edge: 0x2a3634, light: 0x5ee0b4, opacity: 1 },
+    die: { body: 0x1a2422, edge: 0x5ee0b4, num: '#e3d3ad' },
+    backdrop: { kind: 'tundra', colors: ['#5ee0b4', '#e3d3ad'] },
   },
   {
     id: 'terminal', name: 'Terminal', secret: true, blurb: 'Green on black. Code rain, hidden messages', swatch: ['#020a04', '#1fcf5f', '#47ff86'], metaColor: '#020a04',

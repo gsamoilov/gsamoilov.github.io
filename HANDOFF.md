@@ -418,3 +418,24 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
   repaints only dirty rows. Effect.scrolls keeps it drawing while a phone scrolls; Backdrop.tsx keeps sandbox at
   ≥ 0.6 opacity when scrolled (others fade to 0.3).
 - /go: no announcements (Announcement checks the path) and no toasts (body.hub-mode .toasts hidden).
+
+## Dec 8 round 9
+- Save point CTA ("Tap to continue …") is plain haloed text with a bobbing ▲ in the accent; the aura pulses
+  harder when there's a saved game. Default theme only: a "Check out other themes!" bubble next to the switcher
+  (ThemeSwitcher, `.theme-nudge`).
+- Summit: berries are 5×7 sprites; a berry sits on the ruin ledge above the campfire. `pageCovers()` (kit.ts) now
+  measures the hero's real text lines (Range.getClientRects) and only a circle round the 3D gem, so the home page
+  no longer pushes every berry into the clouds; at most one berry ever hides in the clouds.
+- Western Dead Eye: marks near the tumbleweed lock on and follow it. The meter also fills by itself in 15 s; Dead
+  Eye starts with E on keyboards (tap the scene on touch screens). Effects can take keys: `Effect.key(key)`,
+  fed by a keydown listener in lib/backdrop.ts that ignores typing in inputs and modifier combos.
+- Home: eye button (GuiToggle in Home.tsx, portalled to body) hides everything but the backdrop so you can
+  admire/play with the scene; Esc or the button brings the page back. Desktop: fixed bottom-left. Phones: top-left
+  under the nav, scrolls away with the hero.
+- New theme Frostfell (Skyrim-inspired, original jade #5ee0b4 + bone #e3d3ad on pine-black #0c1213;
+  backdrops/tundra.ts): two faceted snowy ranges with mist at their feet, a pine ridge and a watchtower with a lit
+  window, two moons, an aurora (computed at ¼ res into ImageData every other frame, top 56% only, folds + rays,
+  bends away from the cursor), snowfall, and a dragon crossing every 40–80 s. Click to shout: rings roll out,
+  snow blows away, the aurora flares; three quick clicks build FUS… RO… DAH! (shake, knocks the dragon off
+  course). maxDpr 1. Save point is a runed standing stone with a jade gem through it (`shape: 'stone'`, camera z
+  7.8); icon + touch icons/manifest generated. Migration 27 adds 'frostfell' to the page_theme check; hub.ts too.
