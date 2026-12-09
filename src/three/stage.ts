@@ -33,14 +33,107 @@ export interface Stage {
   /** how fast it's turning right now, in radians per second (dragging included) */
   spin: number;
   /** swap the model without a new WebGL context (theme changes) */
-  rebuild(build: (s: Stage) => StageHooks, opts?: { rim?: number; z?: number }): void;
+  rebuild(build: (s: Stage) => StageHooks, opts?: { rim?: number; z?: number; ascii?: boolean }): void;
   dispose(): void;
+}
+
+// ---------- ASCII mode: the scene is drawn to a texture, then each cell of the screen becomes a character ----------
+const RAMP = " .,:;-=+*cox%#&@";
+
+function glyphAtlas(): THREE.CanvasTexture {
+  const cw = 24, ch = 40;
+  const c = document.createElement('canvas');
+  c.width = cw * RAMP.length;
+  c.height = ch;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#fff';
+  g.font = `700 ${ch * 0.78}px ui-monospace, Menlo, Consolas, monospace`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  [...RAMP].forEach((k, i) => g.fillText(k, i * cw + cw / 2, ch / 2 + 1));
+  const tex = new THREE.CanvasTexture(c);
+  tex.minFilter = THREE.LinearFilter;
+  tex.generateMipmaps = false;
+  return tex;
+}
+
+function asciiPass(color: number) {
+  const mat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthTest: false,
+    uniforms: {
+      tScene: { value: null },
+      tGlyphs: { value: glyphAtlas() },
+      res: { value: new THREE.Vector2(1, 1) },
+      cell: { value: new THREE.Vector2(8, 13) },
+      n: { value: RAMP.length },
+      color: { value: new THREE.Color(color) },
+      time: { value: 0 },
+    },
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: `
+      uniform sampler2D tScene; uniform sampler2D tGlyphs;
+      uniform vec2 res; uniform vec2 cell; uniform float n; uniform vec3 color; uniform float time;
+      void main() {
+        vec2 c = floor(gl_FragCoord.xy / cell);
+        // average a few samples across the cell
+        vec4 s = vec4(0.0);
+        for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++)
+          s += texture2D(tScene, (c * cell + cell * vec2(0.25 + 0.5 * float(i), 0.25 + 0.5 * float(j))) / res);
+        s *= 0.25;
+        if (s.a < 0.04) discard;
+        vec3 rgb = s.rgb / max(s.a, 0.001);
+        float l = pow(clamp(max(rgb.r, max(rgb.g, rgb.b)) * 1.3, 0.0, 1.0), 0.75);
+        // a faint flicker, cell by cell, like an old terminal
+        float fl = fract(sin(dot(c, vec2(12.9898, 78.233)) + floor(time * 8.0)) * 43758.5453);
+        l = clamp(l + (fl - 0.5) * 0.06, 0.0, 1.0);
+        float idx = floor(l * (n - 1.0) + 0.5);
+        if (idx < 0.5) discard;
+        vec2 f = fract(gl_FragCoord.xy / cell);
+        float g = texture2D(tGlyphs, vec2((idx + f.x) / n, f.y)).a;
+        float a = clamp(g * 1.4, 0.0, 1.0) * clamp(s.a * 1.6, 0.0, 1.0);
+        vec3 col = color * (0.75 + 0.45 * l) + vec3(0.3) * l * l;
+        gl_FragColor = vec4(col * a, a);
+      }`,
+  });
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat);
+  quad.frustumCulled = false;
+  const scene = new THREE.Scene();
+  scene.add(quad);
+  const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const target = new THREE.WebGLRenderTarget(1, 1);
+  return {
+    render(renderer: THREE.WebGLRenderer, src: THREE.Scene, camera: THREE.Camera, t: number) {
+      const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+      if (target.width !== size.x || target.height !== size.y) target.setSize(size.x, size.y);
+      const pr = renderer.getPixelRatio();
+      mat.uniforms.res.value.copy(size);
+      mat.uniforms.cell.value.set(Math.round(7 * pr), Math.round(12 * pr));
+      mat.uniforms.time.value = t;
+      renderer.setRenderTarget(target);
+      renderer.setClearColor(0x000000, 0);
+      renderer.clear();
+      renderer.render(src, camera);
+      renderer.setRenderTarget(null);
+      mat.uniforms.tScene.value = target.texture;
+      renderer.render(scene, cam);
+    },
+    setColor(c: number) {
+      mat.uniforms.color.value.set(c);
+    },
+    dispose() {
+      target.dispose();
+      mat.uniforms.tGlyphs.value.dispose();
+      mat.dispose();
+      quad.geometry.dispose();
+    },
+  };
 }
 
 export function createStage(
   el: HTMLElement,
   build: (s: Stage) => StageHooks,
-  opts: { idleSpin?: number; damping?: number; fov?: number; z?: number; /** bigger area that starts a drag (defaults to el) */ dragEl?: HTMLElement; /** rim light colour */ rim?: number; /** seconds after the last touch before easing back upright */ realignAfter?: number } = {},
+  opts: { idleSpin?: number; damping?: number; fov?: number; z?: number; /** bigger area that starts a drag (defaults to el) */ dragEl?: HTMLElement; /** rim light colour */ rim?: number; /** draw it as ASCII characters (in the rim colour) */ ascii?: boolean; /** seconds after the last touch before easing back upright */ realignAfter?: number } = {},
 ): Stage {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
   // phones have 3× screens; 1.5× is sharp enough for a glowing gem and draws far fewer pixels
@@ -68,6 +161,13 @@ export function createStage(
 
   const root = new THREE.Group();
   scene.add(root);
+  let ascii: ReturnType<typeof asciiPass> | null = null;
+  const setAscii = (on: boolean, color: number) => {
+    if (on && !ascii) ascii = asciiPass(color);
+    if (!on && ascii) (ascii.dispose(), (ascii = null));
+    ascii?.setColor(color);
+  };
+  setAscii(!!opts.ascii, opts.rim ?? EMBER);
 
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const stage: Stage = {
@@ -105,6 +205,7 @@ export function createStage(
     }
     if (o.rim !== undefined) rim.color.set(o.rim);
     if (o.z !== undefined) camera.position.z = o.z;
+    setAscii(!!o.ascii, o.rim ?? rim.color.getHex());
     hooks = next(stage);
   };
 
@@ -217,7 +318,8 @@ export function createStage(
     prevQ.copy(root.quaternion);
     stage.spin = stage.spin * 0.8 + (turned / Math.max(dt, 0.001)) * 0.2;
     hooks.tick?.(t, dt, stage);
-    renderer.render(scene, camera);
+    if (ascii) ascii.render(renderer, scene, camera, t);
+    else renderer.render(scene, camera);
   });
 
   stage.dispose = () => {
@@ -229,6 +331,7 @@ export function createStage(
     window.removeEventListener('pointerup', onUp);
     window.removeEventListener('pointercancel', onUp);
     disposeTree(scene);
+    ascii?.dispose();
     env.dispose();
     renderer.dispose();
     renderer.domElement.remove();

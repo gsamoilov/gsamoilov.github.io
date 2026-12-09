@@ -18,6 +18,8 @@ export interface CrystalLook {
   wire?: boolean;
   /** hand-drawn look: flat paper tones, ink outline, wobbly "boiling" pencil lines (manga) */
   sketch?: boolean;
+  /** drawn as ASCII characters (terminal) */
+  ascii?: boolean;
 }
 
 export interface Theme {
@@ -134,7 +136,7 @@ export const THEMES: Theme[] = [
   },
   {
     id: 'terminal', name: 'Terminal', secret: true, blurb: 'Green on black. Code rain, hidden messages', swatch: ['#020a04', '#1fcf5f', '#47ff86'], metaColor: '#020a04',
-    crystal: { shape: 'dodeca', shards: 'cube', body: 0x02140a, emissive: 0x001a08, core: '#47ff86', edge: 0x47ff86, light: 0x47ff86, opacity: 0.35, wire: true },
+    crystal: { shape: 'dodeca', shards: 'cube', body: 0x3fb46a, emissive: 0x05200f, core: '#47ff86', edge: 0x47ff86, light: 0x47ff86, opacity: 0.95, ascii: true },
     die: { body: 0x021a0a, edge: 0x47ff86, num: '#47ff86' },
     backdrop: { kind: 'rain', colors: ['#47ff86', '#1fcf5f'] },
   },

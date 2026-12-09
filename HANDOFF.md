@@ -452,3 +452,7 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
   below the snow. Cursor swirls the snow in an eddy and lights up the aurora above it.
 - Neon Coast palms: fronds are arching midribs with leaflets hanging off both sides; trunk rings, coconuts.
 - Overworld: hill parallax up to 54 art px (layers 120 px wider), plus a little vertical; eases faster.
+- Terminal save point is drawn in ASCII: stage.ts `ascii` option (createStage opts / rebuild opts, from
+  CrystalLook.ascii) renders the scene to a render target, then a full-screen shader turns each 7×12 css-px cell
+  into a character from " .,:;-=+*cox%#&@" by brightness (glyph atlas from a 2D canvas), in the rim colour,
+  with a faint per-cell flicker. GPU only, no readback; dragging/spinning unchanged. Terminal's gem is now solid.
