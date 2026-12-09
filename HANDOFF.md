@@ -456,3 +456,7 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
   CrystalLook.ascii) renders the scene to a render target, then a full-screen shader turns each 7×12 css-px cell
   into a character from " .,:;-=+*cox%#&@" by brightness (glyph atlas from a 2D canvas), in the rim colour,
   with a faint per-cell flicker. GPU only, no readback; dragging/spinning unchanged. Terminal's gem is now solid.
+- Summit: the dash and the dash crystals are gone (user asked). A click pops a small pink pixel ring plus sparkles
+  and collects a berry under it.
+- Frostfell: shouts no longer force the aurora to redraw every frame, and the shout words use a jade stroke
+  instead of shadowBlur. Worst frame during FUS RO DAH went from ~83 ms to ~37 ms in headless (same as idle).

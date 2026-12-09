@@ -543,7 +543,7 @@ export default function tundra(colors: string[]): Effect {
       const offBack = -M - par * M * 0.3, offNear = -M - par * M * 0.9;
       ctx.drawImage(back, offBack, 0);
       // the aurora moves slowly: redraw it every other frame
-      if ((auroraTick = (auroraTick + 1) % 2) === 0 || shouts.length) drawAurora(t, m.x, m.y, m.active);
+      if ((auroraTick = (auroraTick + 1) % 2) === 0) drawAurora(t, m.x, m.y, m.active); // shouts included: every frame was too heavy
       if (aur) {
         ctx.globalCompositeOperation = 'lighter';
         ctx.imageSmoothingEnabled = true;
@@ -660,11 +660,14 @@ export default function tundra(colors: string[]): Effect {
         const size = (wd.big ? 64 : 40) * (1 + k * 0.25);
         ctx.font = `700 ${Math.round(size)}px "Cinzel", "Trajan Pro", Georgia, serif`;
         ctx.globalAlpha = Math.min(1, wd.life * 2);
-        ctx.shadowColor = jade;
-        ctx.shadowBlur = 18;
+        // a jade edge instead of a blurred glow (shadowBlur on big text every frame was costly)
+        ctx.strokeStyle = jade;
+        ctx.lineWidth = wd.big ? 5 : 3.5;
+        ctx.globalAlpha *= 0.55;
+        ctx.strokeText(wd.text, wd.x, wd.y - k * 30);
+        ctx.globalAlpha = Math.min(1, wd.life * 2);
         ctx.fillStyle = bone;
         ctx.fillText(wd.text, wd.x, wd.y - k * 30);
-        ctx.shadowBlur = 0;
       }
       ctx.globalAlpha = 1;
       ctx.restore();

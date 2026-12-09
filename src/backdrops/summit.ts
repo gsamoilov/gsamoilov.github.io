@@ -7,11 +7,11 @@
  * - a sea of pink clouds drifting round the mountain's foot; snow blowing sideways, gusts now and then
  * - now and then a shadow twin shows up: a deep violet cursor with vivid magenta hair streaming behind and orange
  *   eyes, following the path your cursor took a second ago. It stays a few seconds, then vanishes in a puff
- * - click: a dash. Afterimages streak from where the cursor was to where you clicked, pink fading to blue
+ * - click: a little pixel ring pops and a few pink and white sparkles fly off
  * - five strawberries (some on ledges, some flying on little wings), placed where the page doesn't cover
  *   them. Click all five and a golden one appears by the flag: catch it for a secret badge.
  */
-import { badgeEvent, bit, clamp, drawGlow, pick, rand, stepBits, type Bit, type Effect, pageCovers } from './kit';
+import { badgeEvent, bit, clamp, drawGlow, rand, stepBits, type Bit, type Effect, pageCovers } from './kit';
 
 /** pixel sprites: one character per pixel */
 // a small arrow (7×10 cells; each cell is still one big art pixel)
@@ -35,14 +35,6 @@ const BERRY = [
   'rrrwr',
   '.rrr.',
   '..r..',
-];
-const CRYSTAL = [
-  '..l..',
-  '.lgg.',
-  'lggdg',
-  'gggdd',
-  '.gdd.',
-  '..d..',
 ];
 const WING_UP = ['w...', 'ww..', '.www'];
 const WING_DOWN = ['.www', 'ww..', 'w...'];
@@ -98,11 +90,8 @@ export default function summit(_colors: string[]): Effect {
   let berries: Berry[] = [];
   let golden = { x: 0, y: 0, on: false, got: false };
   let bits: Bit[] = [];
-  let dashes: { x0: number; y0: number; x1: number; y1: number; life: number }[] = [];
-  // the dash: a beat of freeze-frame, a ring bursting where it starts; green crystals to dash through
-  let freeze = 0;
+  // click rings, popping out in chunky pixels
   let bursts: { x: number; y: number; life: number; c: string }[] = [];
-  let crystals: { x: number; y: number; regrow: number; ph: number }[] = [];
   let pops: { x: number; y: number; text: string; life: number }[] = [];
   let sparks: { x: number; y: number; vy: number; life: number }[] = [];
   const trail: { x: number; y: number; t: number }[] = [];
@@ -112,10 +101,7 @@ export default function summit(_colors: string[]): Effect {
   // colours after the dark twin: vivid magenta hair, deep violet jacket, hot orange eyes (saturated, not pastel)
   const shadow = sprite(ARROW, { X: '#ff3db4', o: '#5b1fa8', e: '#ff6a00' });
   const HAIR = ['#ff3db4', '#e81f9c', '#c81288', '#a00c72'];
-  const dashPink = sprite(ARROW, { default: '#ff6aa8' });
-  const dashBlue = sprite(ARROW, { default: '#6ad1ff' });
   const berry = sprite(BERRY, { g: '#4cc96a', r: '#e8344a', w: '#ffd0d6' }, '#4a0d2a');
-  const crystal = sprite(CRYSTAL, { l: '#d6ffe6', g: '#4fe39a', d: '#1fa866' }, '#0c3d2a');
   const berryGold = sprite(BERRY, { g: '#fff1a8', r: '#ffc93a', w: '#fffbe0' }, '#7a4a00');
   const wingUp = sprite(WING_UP, { default: '#ffffff' });
   const wingDown = sprite(WING_DOWN, { default: '#ffffff' });
@@ -421,15 +407,6 @@ export default function summit(_colors: string[]): Effect {
     const ok = (s: Spot) => !covered(s.x, s.y) && Math.hypot(s.x - (cx + 6) * P, s.y - (ty - 10) * P) > 16 * P && Math.hypot(s.x - cove.x * P, s.y - cove.y * P) > 12 * P;
     const shuffle = <T,>(a: T[]) => a.map((v) => [Math.random(), v] as const).sort((p, q) => p[0] - q[0]).map((p) => p[1]);
     const pool = [...shuffle(hidden.filter(ok)), ...shuffle(open.filter(ok))];
-    // dash crystals floating in open sky near the mountain
-    crystals = [];
-    for (let i = 0; i < 80 && crystals.length < 3; i++) {
-      const x = (cx + rand(-60, 60)) * P, y = (ty + rand(-20, 40)) * P;
-      if (x < 20 || x > w - 20 || covered(x, y) || !ok({ x, y, wings: false, hide: 'none' })) continue;
-      if (Math.abs(x / P - cx) < 20 && y / P > ty - 8) continue; // not on the mountain itself
-      if (crystals.some((c) => Math.hypot(c.x - x, c.y - y) < 24 * P)) continue;
-      crystals.push({ x, y, regrow: 0, ph: rand(0, 6) });
-    }
     const out: Berry[] = [];
     // one always sits at the left end of the snowy ledge in front of the ruin, above the campfire (clear of the save point)
     const perch = { x: (cx - 8) * P, y: (ty + 18 - 4) * P };
@@ -539,32 +516,11 @@ export default function summit(_colors: string[]): Effect {
       placeTimer = window.setTimeout(placeBerries, 1500);
     },
     click(x, y) {
-      // dash the way the cursor was heading, snapped to the 8 directions (up if it was still)
-      const back = trail.length > 6 ? trail[trail.length - 6] : null;
-      let a = -Math.PI / 2;
-      if (back && Math.hypot(x - back.x, y - back.y) > 6) a = Math.atan2(y - back.y, x - back.x);
-      a = Math.round(a / (Math.PI / 4)) * (Math.PI / 4);
-      const L = 40 * P * (Math.abs(Math.cos(a)) > 0.1 && Math.abs(Math.sin(a)) > 0.1 ? 0.8 : 1);
-      const x1 = clamp(x + Math.cos(a) * L, 0, w), y1 = clamp(y + Math.sin(a) * L, 0, h);
-      dashes.push({ x0: x, y0: y, x1, y1, life: 1 });
-      freeze = 0.06;
-      bursts.push({ x, y, life: 1, c: '#ffffff' });
+      bursts.push({ x, y, life: 1, c: '#ffd1e3' });
       for (let i = 0; i < 9; i++) bits.push(bit({ x: x / P, y: y / P, vx: rand(-0.7, 0.7), vy: rand(-0.7, 0.1), decay: rand(0.02, 0.04), r: 1, c: Math.random() < 0.5 ? '#ffd1e3' : '#ffffff' }));
-      // how close a point is to the dash's path
-      const near = (px: number, py: number) => {
-        const vx = x1 - x, vy = y1 - y, l2 = vx * vx + vy * vy || 1;
-        const k = clamp(((px - x) * vx + (py - y) * vy) / l2, 0, 1);
-        return Math.hypot(px - (x + vx * k), py - (y + vy * k));
-      };
-      for (const c of crystals) {
-        if (c.regrow > 0 || near(c.x, c.y) > 7 * P) continue;
-        c.regrow = 2.5;
-        bursts.push({ x: c.x, y: c.y, life: 1, c: '#7dffb8' });
-        for (let i = 0; i < 14; i++) bits.push(bit({ x: c.x / P, y: c.y / P, vx: rand(-0.9, 0.9), vy: rand(-0.9, 0.5), decay: rand(0.02, 0.035), r: 1, c: pick(['#4fe39a', '#d6ffe6', '#1fa866']) }));
-      }
       const reach = 9 * P;
       for (const b of berries) {
-        if (!b.got && (Math.hypot(b.x - x, b.y - y) < reach || near(b.x, b.y) < reach * 0.8)) {
+        if (!b.got && Math.hypot(b.x - x, b.y - y) < reach) {
           b.got = true;
           const n = berries.filter((q) => q.got).length;
           pops.push({ x: b.x, y: b.y - 20, text: n === berries.length ? `${n}/${n} ✦` : `${n}/${berries.length}`, life: 1 });
@@ -580,14 +536,8 @@ export default function summit(_colors: string[]): Effect {
         setTimeout(placeBerries, 20000); // a fresh set later
       }
     },
-    frame({ ctx, t, dt: realDt, mouse: m }) {
+    frame({ ctx, t, dt, mouse: m }) {
       if (!lo || !back || !cloudsBack || !cloudsFront) return;
-      // freeze-frame: the world holds for a beat when you dash
-      let dt = realDt;
-      if (freeze > 0) {
-        freeze -= realDt;
-        dt = 0;
-      }
       const g = lo.getContext('2d')!;
       g.drawImage(back, 0, 0);
       for (const b of berries) if (!b.got && b.hide === 'mountain') drawBerry(g, b, b.wings, false, t, b.seed);
@@ -677,7 +627,7 @@ export default function summit(_colors: string[]): Effect {
         ctx.globalAlpha = 1;
       }
 
-      // the shadow cursor and dashes, as pixel sprites at full size
+      // the shadow cursor, as pixel sprites at full size
       const s = Math.max(3, Math.round(P * 0.75));
       const sw = ARROW[0].length * s, sh = ARROW.length * s;
       if (m.active) {
@@ -718,23 +668,13 @@ export default function summit(_colors: string[]): Effect {
         ctx.drawImage(shadow, Math.round(twin.x), Math.round(twin.y), sw, sh);
         ctx.globalAlpha = 1;
       }
-      // dash crystals: bob in the air, shatter when dashed through, grow back
-      for (const c of crystals) {
-        if (c.regrow > 0) {
-          c.regrow -= dt;
-          if (c.regrow > 0) continue;
-          bursts.push({ x: c.x, y: c.y, life: 0.6, c: '#4fe39a' });
-        }
-        const cy = c.y + Math.round(Math.sin(t * 2 + c.ph) * 1.5) * s;
-        ctx.drawImage(crystal, Math.round(c.x - 3.5 * s), Math.round(cy - 4 * s), 7 * s, 8 * s);
-      }
-      // the ring bursting where a dash starts, in chunky pixels
+      // the click ring, in chunky pixels
       for (const b of bursts) {
-        b.life -= dt * 3;
-        const r = (1 - b.life) * 14 * s;
+        b.life -= dt * 3.5;
+        const r = (2 + (1 - b.life) * 7) * s;
         ctx.globalAlpha = clamp(b.life, 0, 1);
         ctx.fillStyle = b.c;
-        const n = 16;
+        const n = 12;
         for (let i = 0; i < n; i++) {
           const a = (i / n) * Math.PI * 2;
           ctx.fillRect(Math.round((b.x + Math.cos(a) * r) / s) * s - s / 2, Math.round((b.y + Math.sin(a) * r) / s) * s - s / 2, s, s);
@@ -742,18 +682,6 @@ export default function summit(_colors: string[]): Effect {
       }
       ctx.globalAlpha = 1;
       bursts = bursts.filter((b) => b.life > 0);
-      for (const d of dashes) {
-        d.life -= dt * 2.2;
-        const reach = Math.min(1, (1 - d.life) * 6); // the head shoots out, the afterimages follow
-        for (let i = 0; i < 9; i++) {
-          const f = (i / 8) * reach;
-          ctx.globalAlpha = Math.max(0, d.life) * (0.25 + (i / 8) * 0.6);
-          ctx.drawImage(f < 0.5 ? dashPink : dashBlue, Math.round(d.x0 + (d.x1 - d.x0) * f), Math.round(d.y0 + (d.y1 - d.y0) * f), sw, sh);
-        }
-      }
-      ctx.globalAlpha = 1;
-      dashes = dashes.filter((d) => d.life > 0);
-
       ctx.font = `700 ${Math.round(clamp(P * 3.6, 13, 18))}px ui-monospace, Menlo, monospace`;
       ctx.textAlign = 'center';
       for (const p of pops) {
