@@ -46,7 +46,7 @@ export default function western(colors: string[]): Effect {
   let back: HTMLCanvasElement | null = null;
   let horizon = 0;
   let wheat: { x: number; y: number; hgt: number; seed: number; bend: number; c: string }[] = [];
-  let posts: { x: number; y: number; bottle: { c: string; up: boolean; respawn: number } }[] = [];
+  let posts: { x: number; y: number; bottle: { c: string; up: boolean; respawn: number; fall?: number; vy?: number } }[] = [];
   let cacti: { x: number; y: number; s: number }[] = [];
   let motes: { x: number; y: number; s: number }[] = [];
   let bits: Bit[] = [];
@@ -426,6 +426,10 @@ export default function western(colors: string[]): Effect {
     c.fillText(label, w - 22, h - R * 2 - 38);
   };
 
+  // a little puff of dust and a wood chip where a falling bottle lands on its post
+  const puff = (x: number, y: number) => {
+    for (let i = 0; i < 5; i++) bits.push(bit({ x: x + rand(-6, 6), y, vx: rand(-0.8, 0.8), vy: rand(-0.8, -0.2), decay: rand(0.03, 0.05), r: rand(2, 4), c: 'rgba(200,150,90,.4)', kind: 3 }));
+  };
   const shatter = (x: number, y: number, col: string) => {
     for (let i = 0; i < 22; i++) {
       bits.push(bit({ x, y, vx: rand(-4, 4), vy: rand(-6, -1), decay: rand(0.012, 0.025), r: rand(1.5, 3.5), c: Math.random() < 0.3 ? '#fff' : col, vr: rand(-0.3, 0.3), kind: 1 }));
@@ -646,8 +650,29 @@ export default function western(colors: string[]): Effect {
         ctx.fillRect(p.x - 5 * k, p.y, 10 * k, 46 * k);
         ctx.fillStyle = '#6a3818';
         ctx.fillRect(p.x - 5 * k, p.y, 10 * k, 3 * k);
-        if (p.bottle.up) drawBottle(ctx, p.x, p.y, p.bottle.c, k * 1.25);
-        else if ((p.bottle.respawn -= dt) <= 0) p.bottle.up = true;
+        const b = p.bottle;
+        if (b.up) drawBottle(ctx, p.x, p.y, b.c, k * 1.25);
+        else if (b.fall !== undefined) {
+          // a new bottle plops down from the sky, bounces once and settles
+          b.vy = (b.vy ?? 0) + 2600 * dt;
+          b.fall += b.vy * dt;
+          if (b.fall >= 0) {
+            b.fall = 0;
+            if (b.vy > 260) {
+              b.vy = -b.vy * 0.28;
+              puff(p.x, p.y);
+            } else {
+              b.up = true;
+              b.fall = undefined;
+              b.vy = 0;
+            }
+          }
+          if (b.fall !== undefined) drawBottle(ctx, p.x, p.y + b.fall, b.c, k * 1.25);
+        } else if ((b.respawn -= dt) <= 0) {
+          b.c = pick(['#3f8f5a', '#8a5a24', '#9cc6c0', '#5a7a3a']);
+          b.fall = -(p.y + 60);
+          b.vy = 0;
+        }
       }
       // tumbleweed
       nextWeed -= dt;
@@ -884,10 +909,63 @@ export default function western(colors: string[]): Effect {
           ctx.stroke();
         }
         if (full || dead.on) {
-          ctx.font = `700 ${Math.round(11 * clamp(k, 0.9, 1.2))}px ui-monospace, Menlo, monospace`;
-          ctx.textAlign = 'right';
-          ctx.fillStyle = full ? `rgba(255,120,90,${0.7 + Math.sin(realT * 6) * 0.3})` : '#ff5a48';
-          ctx.fillText(dead.on ? `DEAD EYE · ${dead.marks.length}/${gun.loaded}` : noKeys ? 'DEAD EYE · tap' : 'DEAD EYE · press E', w - 22, h - R * 2 - 54);
+          // a banner at the top centre: "Press [E] · DEAD EYE" when it's ready, the marks while it's on
+          const fs = Math.round(clamp(w / 34, 17, 26));
+          const by = (w < 860 ? 100 : 104) + fs * 0.5, pulse = full ? 0.75 + Math.sin(realT * 5) * 0.25 : 1;
+          const title = 'DEAD EYE';
+          const pre = dead.on ? '' : noKeys ? 'TAP ·' : 'PRESS', post = dead.on ? `${dead.marks.length} / ${gun.loaded}` : '';
+          ctx.save();
+          ctx.textBaseline = 'middle';
+          ctx.font = `700 ${fs}px Rye, 'Rockwell', Georgia, serif`;
+          const tw = ctx.measureText(title).width;
+          ctx.font = `700 ${Math.round(fs * 0.62)}px ui-monospace, Menlo, monospace`;
+          const preW = pre ? ctx.measureText(pre).width + fs * 0.5 : 0, keyW = !dead.on && !noKeys ? fs * 1.5 : 0;
+          const postW = post ? ctx.measureText(post).width + fs * 0.7 : 0;
+          const total = preW + keyW + (keyW ? fs * 0.5 : 0) + tw + postW;
+          let x = w / 2 - total / 2;
+          // a dark band behind it, fading at the ends
+          const band = ctx.createLinearGradient(x - fs * 2, 0, x + total + fs * 2, 0);
+          band.addColorStop(0, 'rgba(20,6,4,0)');
+          band.addColorStop(0.2, 'rgba(20,6,4,.62)');
+          band.addColorStop(0.8, 'rgba(20,6,4,.62)');
+          band.addColorStop(1, 'rgba(20,6,4,0)');
+          ctx.fillStyle = band;
+          ctx.fillRect(x - fs * 2, by - fs * 1.05, total + fs * 4, fs * 2.1);
+          ctx.fillStyle = `rgba(255,236,210,${0.85 * pulse})`;
+          if (pre) {
+            ctx.textAlign = 'left';
+            ctx.fillText(pre, x, by + 1);
+            x += preW;
+          }
+          if (keyW) {
+            // the key itself
+            const kh = fs * 1.4, ky = by - kh / 2 + (full ? Math.sin(realT * 5) * 1.5 : 0);
+            ctx.fillStyle = 'rgba(40,12,8,.9)';
+            ctx.strokeStyle = `rgba(255,${90 + pulse * 60},70,${pulse})`;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(x, ky, keyW, kh, fs * 0.25);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#fff1e0';
+            ctx.font = `800 ${Math.round(fs * 0.8)}px ui-monospace, Menlo, monospace`;
+            ctx.textAlign = 'center';
+            ctx.fillText('E', x + keyW / 2, ky + kh / 2 + 1);
+            x += keyW + fs * 0.5;
+          }
+          ctx.font = `700 ${fs}px Rye, 'Rockwell', Georgia, serif`;
+          ctx.textAlign = 'left';
+          ctx.shadowColor = 'rgba(255,60,40,.8)';
+          ctx.shadowBlur = 14 * pulse;
+          ctx.fillStyle = dead.on ? '#ff5a48' : `rgba(255,${100 + pulse * 40},80,1)`;
+          ctx.fillText(title, x, by + 1);
+          ctx.shadowBlur = 0;
+          if (post) {
+            ctx.font = `700 ${Math.round(fs * 0.62)}px ui-monospace, Menlo, monospace`;
+            ctx.fillStyle = '#ffe6d0';
+            ctx.fillText(post, x + tw + fs * 0.7, by + 1);
+          }
+          ctx.restore();
         }
       }
       void orange;

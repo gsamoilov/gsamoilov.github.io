@@ -145,7 +145,7 @@ export default function sandbox(_colors: string[]): Effect {
   let pops: { x: number; y: number; text: string; life: number }[] = [];
   let bits: Bit[] = [];
   const tally: Record<string, number> = {};
-  let par = 0; // smoothed parallax
+  let par = 0, parY = 0; // smoothed parallax
   let slime: { x: number; y: number; vx: number; vy: number; dir: number; air: boolean; wait: number; squash: number } | null = null;
   let nextSlime = rand(12, 25);
   let shakeBlock: { r: number; c: number; until: number } | null = null;
@@ -256,7 +256,7 @@ export default function sandbox(_colors: string[]): Effect {
   /** a strip of hills with pixel trees on top (transparent around it), a little wider than the screen for parallax */
   function hillLayer(base: number, amp: number, hill: string, tree: string, seed: number, treeEvery: number) {
     const c = document.createElement('canvas');
-    c.width = lw + 48;
+    c.width = lw + 120;
     c.height = lh;
     const g = c.getContext('2d')!;
     const top: number[] = [];
@@ -631,8 +631,10 @@ export default function sandbox(_colors: string[]): Effect {
         g.drawImage(cl.img, Math.round(cl.x), Math.round(cl.y));
       }
       // hills, shifting a touch with the cursor
-      par += ((m.active ? m.nx : 0) - par) * (1 - Math.exp(-dt * 2));
-      hills.forEach((layer, i) => g.drawImage(layer, Math.round(-24 - par * (6 + i * 8)), Math.round(-camY * (0.8 + i * 0.07))));
+      // the nearer the layer, the further it slides (up to 54 art px of its 60 px margin)
+      par += ((m.active ? m.nx * 2 : 0) - par) * (1 - Math.exp(-dt * 3.5));
+      parY += ((m.active ? m.ny * 2 : 0) - parY) * (1 - Math.exp(-dt * 3.5));
+      hills.forEach((layer, i) => g.drawImage(layer, Math.round(-60 - par * (14 + i * 20)), Math.round(-camY * (0.8 + i * 0.07) - parY * (2 + i * 3))));
 
       g.drawImage(ground!, 0, camY, lw, lh, 0, 0, lw, lh);
       // everything below lives in the world, so it moves with the view

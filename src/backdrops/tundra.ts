@@ -31,7 +31,8 @@ export default function tundra(colors: string[]): Effect {
   // the aurora is drawn small and scaled up soft: it's a glow, it doesn't need detail
   const AS = 4;
   let aur: HTMLCanvasElement | null = null;
-  let push: number[] = []; // per aurora column: how far the cursor has bent it
+  let push: number[] = [];
+  let glowAt: number[] = []; // per aurora column: how much the cursor lights it up // per aurora column: how far the cursor has bent it
   let flakes: { x: number; y: number; vx: number; vy: number; r: number; a: number; z: number }[] = [];
   let shouts: { x: number; y: number; t0: number; power: number }[] = [];
   let words: { x: number; y: number; text: string; life: number; big: boolean }[] = [];
@@ -41,6 +42,12 @@ export default function tundra(colors: string[]): Effect {
   let dragon: { x: number; y: number; vx: number; vy: number; s: number; ph: number; hit: number } | null = null;
   let nextDragon = rand(8, 16);
   let auroraTick = 0;
+  // the scene is painted a little wider than the screen so the layers can slide with the mouse
+  const M = 36;
+  let par = 0; // eased mouse position, -1..1 across the screen
+  let lastProf: number[] = []; // the surface of the last range painted
+  let lights: { x: number; y: number; ph: number; r: number; win?: boolean }[] = []; // windows and far-off farms
+  let smoke: { x: number; y: number }[] = []; // chimneys
 
   /** a jagged ridge line: midpoint displacement, then light smoothing */
   function ridge(n: number, base: number, rough: number, seed: number): number[] {
@@ -76,6 +83,7 @@ export default function tundra(colors: string[]): Effect {
     c.height = h;
     const g = c.getContext('2d')!;
     tall *= clamp(w / h, 0.5, 1);
+    lastProf = [];
     const peaks: { x: number; top: number; k: number; off: number }[] = [];
     for (let x = -80, i = 0; x < w + 120; i++) {
       const height = tall * (0.45 + hash(seed + i * 3.7) * 0.55);
@@ -99,6 +107,7 @@ export default function tundra(colors: string[]): Effect {
         if (py < y) (y = py), (pk = p);
       }
       y = Math.min(base + 30, y + rough[x] * clamp((y - pk.top) / 40, 0, 1)); // summits stay sharp
+      lastProf[x] = y;
       // the lit face is left of a line from the summit down to its foot
       const span = base - pk.top;
       let litA = y, litB = base;
@@ -244,6 +253,75 @@ export default function tundra(colors: string[]): Effect {
     // the window (lit at frame time)
     g.fillStyle = '#2a1a0c';
     g.fillRect(tx - 3 * s, ty - th * 0.8, 6 * s, 10 * s);
+    paintVillage(g, s);
+  }
+
+  /** a village in a dip of the near ridge: snowy roofs, lit windows, smoking chimneys */
+  function paintVillage(g: CanvasRenderingContext2D, s: number) {
+    s *= 1.5;
+    let vx = Math.round(w * 0.62);
+    for (let x = Math.round(w * 0.6); x < w * 0.8; x++) if (ridgeNear[x] > ridgeNear[vx]) vx = x;
+    const n = w < 700 ? 4 : 7;
+    const spots: number[] = [];
+    for (let i = 0; i < n; i++) spots.push(vx + (i - (n - 1) / 2) * 30 * s + (hash(i * 9.1) - 0.5) * 12 * s);
+    spots.sort((a, b) => ridgeNear[Math.round(b)] - ridgeNear[Math.round(a)]); // the higher houses behind
+    for (const [i, hx] of spots.entries()) {
+      const xi = clamp(Math.round(hx), 0, w);
+      const gy = ridgeNear[xi] + 4 * s;
+      const hw = (16 + hash(i * 3.7) * 12) * s, hh = (10 + hash(i * 1.9) * 7) * s, roof = hw * 0.42;
+      const x0 = hx - hw / 2;
+      // the house and its pitched roof
+      g.fillStyle = '#1c2629';
+      g.fillRect(x0, gy - hh, hw, hh + 6 * s);
+      g.fillStyle = 'rgba(0,0,0,.25)';
+      g.fillRect(x0 + hw * 0.6, gy - hh, hw * 0.4, hh + 6 * s);
+      g.fillStyle = '#2a2220';
+      g.beginPath();
+      g.moveTo(x0 - 3 * s, gy - hh);
+      g.lineTo(hx, gy - hh - roof);
+      g.lineTo(x0 + hw + 3 * s, gy - hh);
+      g.closePath();
+      g.fill();
+      // snow on the roof
+      g.fillStyle = 'rgba(215,226,223,.85)';
+      g.beginPath();
+      g.moveTo(x0 - 3 * s, gy - hh);
+      g.lineTo(hx, gy - hh - roof);
+      g.lineTo(x0 + hw + 3 * s, gy - hh);
+      g.lineTo(x0 + hw, gy - hh + 1.5 * s);
+      g.lineTo(hx, gy - hh - roof + 3 * s);
+      g.lineTo(x0, gy - hh + 1.5 * s);
+      g.closePath();
+      g.fill();
+      // a chimney on some
+      if (hash(i * 5.3) < 0.6) {
+        const cx = hx + hw * 0.22;
+        g.fillStyle = '#0a1012';
+        g.fillRect(cx, gy - hh - roof * 0.75, 3 * s, roof * 0.55);
+        smoke.push({ x: cx + 1.5 * s, y: gy - hh - roof * 0.75 });
+      }
+      // windows (lit at frame time)
+      const nw = hw > 22 * s ? 2 : 1;
+      for (let k = 0; k < nw; k++) {
+        const wx = nw === 1 ? hx : x0 + hw * (k ? 0.72 : 0.28);
+        lights.push({ x: wx, y: gy - hh * 0.55, ph: hash(i * 7 + k) * 20, r: s * 0.8, win: true });
+      }
+    }
+  }
+
+  /** a few lonely farms on the lower slopes of the mid range */
+  function placeFarms(base: number) {
+    let tries = 0;
+    for (let n = 0; n < (w < 700 ? 4 : 9) && tries < 200; tries++) {
+      const x = Math.round(hash(tries * 3.3 + 5) * w);
+      const surf = lastProf[x];
+      if (surf === undefined) continue;
+      const top = Math.max(surf + 14, h * 0.67); // below the snow
+      const y = top + hash(tries * 1.7) * Math.max(0, base - top - 8);
+      if (y > base - 6 || y > ridgeNear[x] - 10) continue;
+      lights.push({ x, y, ph: hash(tries) * 20, r: 0.7 + hash(tries * 2.9) * 0.5 });
+      n++;
+    }
   }
 
   // the aurora's colour from its foot (0) to its top (1): pale mint, jade, then blue and violet fading out.
@@ -279,7 +357,8 @@ export default function tundra(colors: string[]): Effect {
       const X = i * AS;
       // the cursor bends the curtains up and away
       const near = active ? Math.exp(-(((X - mx) / 140) ** 2)) * clamp(1 - Math.abs(my - h * 0.3) / (h * 0.4), 0, 1) : 0;
-      push[i] = (push[i] ?? 0) + (near * 40 - (push[i] ?? 0)) * 0.1;
+      push[i] = (push[i] ?? 0) + (near * 70 - (push[i] ?? 0)) * 0.1;
+      glowAt[i] = (glowAt[i] ?? 0) + (near - (glowAt[i] ?? 0)) * 0.08;
       // shockwaves ripple through
       let ripple = 0;
       for (const s of shouts) {
@@ -294,7 +373,7 @@ export default function tundra(colors: string[]): Effect {
         if (fold < 0.01) continue; // gaps between the curtains
         // fine vertical rays
         const ray = 0.55 + 0.45 * Math.sin(X * 0.09 + t * 0.9 + b.ph) * Math.sin(X * 0.037 - t * 0.4);
-        const k = clamp(b.a * fold * ray * 1.4 * (1 + flare * 1.2), 0, 1);
+        const k = clamp(b.a * fold * ray * 1.4 * (1 + flare * 1.2 + glowAt[i] * 1.1), 0, 1); // brighter under the cursor
         const len = (b.len * h * (0.6 + fold * 0.5 + ray * 0.3)) / AS;
         // a faint haze just under the foot, so the bright edge doesn't leave a dark shape below it
         const haze = len * 0.25;
@@ -394,14 +473,19 @@ export default function tundra(colors: string[]): Effect {
     // soft light and snow: no need for every device pixel
     maxDpr: 1,
     resize(nw, nh) {
-      w = nw;
+      // paint everything M px wider on each side; the frame slides the layers by up to M
+      w = nw + M * 2;
       h = nh;
+      lights = [];
+      smoke = [];
       paintBack();
       ranges = [
         paintRange(h * 0.6, h * 0.3, 11, '#1c2c30', '#152327', '#7d9395', '#5b7073'),
         paintRange(h * 0.76, h * 0.32, 37, '#131e21', '#0d1618', '#d3e0dd', '#90a5a5'),
       ];
       paintNear();
+      placeFarms(h * 0.76);
+      w = nw;
       // the far range never moves either: paint it into the sky (the aurora is drawn above it, but only over the sky)
       back!.getContext('2d')!.drawImage(ranges[0], 0, 0);
       // the mid range and the near ridge never move apart: one layer
@@ -412,6 +496,7 @@ export default function tundra(colors: string[]): Effect {
       aur.width = Math.ceil(w / AS);
       aur.height = Math.ceil(h / AS);
       push = [];
+      glowAt = [];
       flakes = Array.from({ length: Math.round(clamp((w * h) / 9000, 60, 220)) }, () => {
         const z = rand(0.3, 1);
         return { x: rand(0, w), y: rand(0, h), vx: 0, vy: 0, r: z * 2.2, a: 0.3 + z * 0.6, z };
@@ -453,7 +538,10 @@ export default function tundra(colors: string[]): Effect {
         shake = Math.max(0, shake - dt * 2.2);
         ctx.translate((Math.random() - 0.5) * 14 * shake, (Math.random() - 0.5) * 10 * shake);
       }
-      ctx.drawImage(back, 0, 0);
+      // the layers slide with the mouse: the sky a little, the near ridge more
+      par += ((m.active ? clamp((m.x / w) * 2 - 1, -1, 1) : 0) - par) * Math.min(1, dt * 3);
+      const offBack = -M - par * M * 0.3, offNear = -M - par * M * 0.9;
+      ctx.drawImage(back, offBack, 0);
       // the aurora moves slowly: redraw it every other frame
       if ((auroraTick = (auroraTick + 1) % 2) === 0 || shouts.length) drawAurora(t, m.x, m.y, m.active);
       if (aur) {
@@ -484,23 +572,52 @@ export default function tundra(colors: string[]): Effect {
           nextDragon = rand(40, 80);
         }
       }
-      ctx.drawImage(near, 0, 0); // the mid range with the near ridge on it
+      ctx.drawImage(near, offNear, 0); // the mid range with the near ridge on it
+      ctx.save();
+      ctx.translate(offNear, 0);
       // the tower's window and torch
       const flick = 0.8 + Math.sin(t * 9) * 0.1 + Math.sin(t * 13.7) * 0.08;
       ctx.fillStyle = `rgba(255,180,90,${0.75 * flick})`;
       ctx.fillRect(tower.x - 3 * tower.s, tower.y - 1, 6 * tower.s, 10 * tower.s);
       drawGlow(ctx, tower.x, tower.y + 4 * tower.s, 7 * tower.s * flick, '#ffb060', 0.35);
+      // village windows and far-off farms, each flickering on its own
+      for (const l of lights) {
+        const f = 0.82 + Math.sin(t * 7 + l.ph) * 0.08 + Math.sin(t * 11.3 + l.ph * 2) * 0.06;
+        if (l.win) {
+          ctx.fillStyle = `rgba(255,190,100,${0.85 * f})`;
+          ctx.fillRect(l.x - 2 * l.r, l.y - 2.5 * l.r, 4 * l.r, 5 * l.r);
+          drawGlow(ctx, l.x, l.y, 5 * l.r * f, '#ffb060', 0.18);
+        } else {
+          ctx.fillStyle = `rgba(255,200,120,${0.9 * f})`;
+          ctx.fillRect(l.x - l.r, l.y - l.r, l.r * 2, l.r * 2);
+          drawGlow(ctx, l.x, l.y, 4.5 * l.r * f, '#ffa850', 0.22);
+        }
+      }
+      // chimney smoke curling off on the wind
+      ctx.fillStyle = '#9fb0ae';
+      for (const [j, c] of smoke.entries()) {
+        for (let i = 0; i < 7; i++) {
+          const a = ((t * 0.35 + i / 7 + j * 0.13) % 1);
+          ctx.globalAlpha = 0.14 * (1 - a);
+          ctx.beginPath();
+          ctx.arc(c.x + a * 26 + Math.sin(a * 6 + t + j) * 3, c.y - a * 34, 2 + a * 6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
       ctx.globalAlpha = 1;
+      ctx.restore();
 
       // snow: falls slow, drifts on the wind, stirred by the cursor
       const wind = Math.sin(t * 0.13) * 0.4 + 0.3;
       ctx.fillStyle = '#eef4f2';
       for (const fl of flakes) {
         if (m.active) {
+          // the cursor stirs the snow: dragged along, and swirled round it in a little eddy
           const dx = fl.x - m.x, dy = fl.y - m.y, d2 = dx * dx + dy * dy;
-          if (d2 < 9000) {
-            fl.vx += m.vx * 0.015 * fl.z;
-            fl.vy += m.vy * 0.015 * fl.z;
+          if (d2 < 16000) {
+            const d = Math.sqrt(d2) || 1, f = (1 - d / 126) * fl.z;
+            fl.vx += m.vx * 0.02 * f + (-dy / d) * 0.12 * f + (dx / d) * 0.05 * f;
+            fl.vy += m.vy * 0.02 * f + (dx / d) * 0.12 * f + (dy / d) * 0.05 * f;
           }
         }
         fl.vx *= 0.96;

@@ -439,3 +439,16 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
   snow blows away, the aurora flares; three quick clicks build FUS… RO… DAH! (shake, knocks the dragon off
   course). maxDpr 1. Save point is a runed standing stone with a jade gem through it (`shape: 'stone'`, camera z
   7.8); icon + touch icons/manifest generated. Migration 27 adds 'frostfell' to the page_theme check; hub.ts too.
+
+## Dec 9 round 10
+- Summit: the ledge berry sits at the left end of the ruin ledge. Clicks in the save point's empty corners (outside
+  the gem circle, radius 0.36 × box) reach the backdrop (lib/backdrop.ts). Dash: snaps to 8 directions from the
+  cursor's last movement (up if still), 40 art px long, 0.06 s freeze-frame, pixel ring burst, collects berries
+  along its path. Three green dash crystals float near the mountain: dash through one and it shatters, regrows in 2.5 s.
+- Western: Dead Eye banner at the top centre ("PRESS [E] DEAD EYE", or "TAP ·" on touch; marks count while on).
+  Shot bottles respawn by dropping from the sky onto their post with a bounce and a puff of dust.
+- Frostfell: layers painted M=36 px wider and slide with the mouse (sky 0.3, mid+near 0.9). Village of snowy
+  houses with lit windows and chimney smoke in a dip of the near ridge (0.6–0.8 w), farm lights on the mid range
+  below the snow. Cursor swirls the snow in an eddy and lights up the aurora above it.
+- Neon Coast palms: fronds are arching midribs with leaflets hanging off both sides; trunk rings, coconuts.
+- Overworld: hill parallax up to 54 art px (layers 120 px wider), plus a little vertical; eases faster.

@@ -7,6 +7,11 @@
  */
 import { rand, type Effect } from './kit';
 
+const hash = (n: number) => {
+  const s = Math.sin(n * 127.1) * 43758.5453;
+  return s - Math.floor(s);
+};
+
 export default function coast(colors: string[]): Effect {
   const [pink, orange, teal] = colors;
   let w = 0, h = 0;
@@ -65,15 +70,67 @@ export default function coast(colors: string[]): Effect {
     ctx.moveTo(x, base);
     ctx.quadraticCurveTo(x + lean * ph * 0.2 + ph * 0.04, base - ph * 0.55, tx, ty);
     ctx.stroke();
-    ctx.lineWidth = Math.max(2, ph * 0.02);
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2 + 0.2 + Math.sin(t * 1.2 + seed + i) * 0.04;
-      const reach = ph * (0.32 + (i % 2) * 0.08);
+    // rings on the trunk
+    ctx.lineWidth = Math.max(1, ph * 0.006);
+    ctx.strokeStyle = '#2a0c36';
+    for (let k = 0.15; k < 0.95; k += 0.07) {
+      const q = 1 - k, bx = q * q * x + 2 * q * k * (x + lean * ph * 0.2 + ph * 0.04) + k * k * tx;
+      const by = q * q * base + 2 * q * k * (base - ph * 0.55) + k * k * ty;
+      const r = Math.max(1.5, ph * 0.02);
       ctx.beginPath();
-      ctx.moveTo(tx, ty);
-      ctx.quadraticCurveTo(tx + Math.cos(a) * reach * 0.6, ty - ph * 0.08 + Math.sin(a) * reach * 0.15, tx + Math.cos(a) * reach, ty + ph * 0.1 + Math.abs(Math.sin(a)) * ph * 0.12);
+      ctx.moveTo(bx - r, by + r * 0.3);
+      ctx.lineTo(bx + r, by - r * 0.3);
       ctx.stroke();
     }
+    ctx.strokeStyle = '#1a0624';
+    ctx.fillStyle = '#1a0624';
+    // fronds: an arching midrib with leaflets hanging off both sides, longest mid-way, drooping with gravity
+    const leaf = Math.max(1.2, ph * 0.009);
+    ctx.lineWidth = leaf;
+    ctx.beginPath();
+    const n = 9;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + seed + Math.sin(t * 1.2 + seed + i) * 0.05;
+      const side = Math.cos(a), depth = Math.sin(a); // depth: towards/away from us, so foreshortened
+      const reach = ph * (0.36 + hash(seed + i) * 0.1) * (0.35 + 0.65 * Math.abs(side));
+      const lift = ph * (0.06 + hash(seed * 2 + i) * 0.08);
+      const droop = reach * (0.55 + hash(seed * 3 + i) * 0.35) * (0.6 + 0.4 * Math.abs(side));
+      const p1x = tx + side * reach * 0.55, p1y = ty - lift + depth * ph * 0.02;
+      const p2x = tx + side * reach, p2y = ty + droop * 0.5 + depth * ph * 0.04;
+      const steps = 16;
+      let px = tx, py = ty;
+      for (let j = 1; j <= steps; j++) {
+        const u = j / steps, q = 1 - u;
+        const sx = q * q * tx + 2 * q * u * p1x + u * u * p2x, sy = q * q * ty + 2 * q * u * p1y + u * u * p2y;
+        // the midrib
+        ctx.moveTo(px, py);
+        ctx.lineTo(sx, sy);
+        // leaflets: longest a third of the way out, angled towards the tip and hanging down
+        const len = reach * 0.24 * Math.sin(Math.PI * Math.min(1, u * 1.15)) ** 0.7;
+        const dx = sx - px, dy = sy - py, dl = Math.hypot(dx, dy) || 1;
+        const ux = dx / dl, uy = dy / dl;
+        for (const sgn of [1, -1]) {
+          const nx = -uy * sgn, ny = ux * sgn;
+          let lx = ux * 0.55 + nx, ly = uy * 0.55 + ny + 0.9; // gravity pulls them down
+          const ll = Math.hypot(lx, ly);
+          lx /= ll;
+          ly /= ll;
+          ctx.moveTo(sx, sy);
+          ctx.quadraticCurveTo(sx + lx * len * 0.5 + ux * len * 0.15, sy + ly * len * 0.35, sx + lx * len, sy + ly * len);
+        }
+        px = sx;
+        py = sy;
+      }
+    }
+    ctx.stroke();
+    // a thicker base for each midrib near the crown, and coconuts
+    ctx.beginPath();
+    for (let i = 0; i < 3; i++) {
+      const a = seed + i * 2.1;
+      ctx.moveTo(tx + Math.cos(a) * ph * 0.018 + ph * 0.012, ty + ph * 0.02);
+      ctx.arc(tx + Math.cos(a) * ph * 0.018, ty + ph * 0.02, ph * 0.012, 0, Math.PI * 2);
+    }
+    ctx.fill();
   };
 
   const drawStar = (ctx: CanvasRenderingContext2D, x: number, y: number, r: number) => {
