@@ -103,7 +103,14 @@ export function startBackdrop(canvas: HTMLCanvasElement, kind: BackdropKind, col
     mouse.x = stepX = e.clientX;
     mouse.y = stepY = e.clientY;
     // background effects are for clicks on empty space, not on controls or fields
-    if ((e.target as HTMLElement).closest('input, textarea, select, a, button, label, summary, [role=button], [role=menuitemradio], [role=dialog], .crystal, .lucky')) return;
+    const t = e.target as HTMLElement;
+    if (t.closest('input, textarea, select, a, button, label, summary, [role=button], [role=menuitemradio], [role=dialog], .lucky')) return;
+    // the save point's box is square but the gem is round: its empty corners belong to the scene
+    const gem = t.closest('.crystal');
+    if (gem) {
+      const r = gem.getBoundingClientRect();
+      if (Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)) < Math.min(r.width, r.height) * 0.36) return;
+    }
     effect?.click?.(e.clientX, e.clientY, frameInfo());
   };
   const onUp = (e: PointerEvent) => {

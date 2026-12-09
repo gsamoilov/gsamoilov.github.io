@@ -409,8 +409,8 @@ export default function summit(_colors: string[]): Effect {
     const shuffle = <T,>(a: T[]) => a.map((v) => [Math.random(), v] as const).sort((p, q) => p[0] - q[0]).map((p) => p[1]);
     const pool = [...shuffle(hidden.filter(ok)), ...shuffle(open.filter(ok))];
     const out: Berry[] = [];
-    // one always sits on the snowy ledge in front of the ruin, above the campfire (if the page isn't over it)
-    const perch = { x: (cx + 6) * P, y: (ty + 18 - 4) * P };
+    // one always sits at the left end of the snowy ledge in front of the ruin, above the campfire (clear of the save point)
+    const perch = { x: (cx - 8) * P, y: (ty + 18 - 4) * P };
     if (!covered(perch.x, perch.y)) out.push({ ...perch, wings: false, hide: 'none', got: false, seed: rand(0, 10) });
     for (const gap of [0.16, 0.08, 0]) {
       for (const s of pool) {
