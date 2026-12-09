@@ -460,3 +460,10 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
   and collects a berry under it.
 - Frostfell: shouts no longer force the aurora to redraw every frame, and the shout words use a jade stroke
   instead of shadowBlur. Worst frame during FUS RO DAH went from ~83 ms to ~37 ms in headless (same as idle).
+- Sunlit Realm is a secret theme now (was hubOnly). Unlocked by opening /go while signed in (LinkHub calls
+  unlockRealm() from lib/realmUnlock.ts); signed-out visitors get nothing. /go hides toasts, so the "Secret theme
+  unlocked" toast is queued in localStorage (samoilov:realm-toast) and shown when you leave /go (LinkHub unmount)
+  or on the next load of the main site (main.tsx). Migration 28 allows 'realm' as a profile page theme.
+- Realm floating islands are painted once per size (paintIsle): strata, cracks, lit edge, roots and vines, grass
+  tufts, a tree, bushes, flowers, a fluted broken column with ivy and a fallen drum. Animated per frame: the
+  waterfall (gradient ribbon, running streaks, mist puffs) and three small rocks bobbing underneath.

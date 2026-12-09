@@ -5,6 +5,7 @@ import { useAuth } from '../lib/auth';
 import { previewTheme, THEMES } from '../lib/theme';
 import { crystalSvg } from '../lib/crystalIcon';
 import { callSteam } from '../platform/steamClient';
+import { flushRealmToast, unlockRealm } from '../lib/realmUnlock';
 
 type IconMode = 'site' | 'avatar' | 'custom' | 'none';
 interface HubLink { id: string; label: string; url: string; icon: IconMode; iconUrl: string; refreshIcon?: boolean }
@@ -199,7 +200,7 @@ export function HubEditor({ hub, onChange, onSaved, onClose, steamAvatar = '' }:
 
 /** samoilov.org/go: the owner's link hub. Not linked from anywhere; hidden from search engines. */
 export function LinkHubPage() {
-  const { profile } = useAuth();
+  const { profile, session } = useAuth();
   const [hub, setHub] = useState<Hub | null>(null);
   const [draft, setDraft] = useState<Hub | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -228,8 +229,13 @@ export function LinkHubPage() {
       document.body.classList.remove('hub-mode', 'hub-no-fx');
       meta.remove();
       previewTheme(null);
+      flushRealmToast(); // a secret theme found here is announced once you're back on the main site
     };
   }, []);
+  // signed in with Steam and here: the secret Sunlit Realm theme (nothing for visitors who aren't signed in)
+  useEffect(() => {
+    if (session) unlockRealm();
+  }, [!!session]);
   useEffect(() => {
     if (!shown) return;
     previewTheme(shown.theme, shown.accent || undefined);

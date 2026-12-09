@@ -26,7 +26,7 @@ export interface Theme {
   id: string;
   /** only for the /go link page: not in the theme menu or profile themes */
   hubOnly?: boolean;
-  /** hidden from the theme menu until unlocked (Terminal: the Konami code) */
+  /** hidden from the theme menu until unlocked (Terminal: the Konami code; Sunlit Realm: visit /go signed in) */
   secret?: boolean;
   name: string;
   blurb: string;
@@ -111,7 +111,7 @@ export const THEMES: Theme[] = [
     backdrop: { kind: 'phosphor', colors: ['#b9b2ff', '#6a5cd8', '#ffd77a'] },
   },
   {
-    id: 'realm', name: 'Sunlit Realm', blurb: 'Golden meadows under a big sky. Old broken pillars, drifting light', swatch: ['#17283a', '#e8b04a', '#7fc77a'], metaColor: '#17283a', hubOnly: true,
+    id: 'realm', name: 'Sunlit Realm', blurb: 'Golden meadows under a big sky. Old broken pillars, drifting light', swatch: ['#17283a', '#e8b04a', '#7fc77a'], metaColor: '#17283a', secret: true,
     crystal: { shape: 'pillar', shards: 'octa', body: 0xf3d48a, emissive: 0x4a3008, core: '#fff3c4', edge: 0xfff6dc, light: 0xffc85a, opacity: 0.9 },
     die: { body: 0x2a3a2a, edge: 0xe8b04a, num: '#fff3c4' },
     backdrop: { kind: 'realm', colors: ['#ffd27a', '#7fc77a', '#e8b04a'] },
