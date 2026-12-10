@@ -1,6 +1,6 @@
 // Run: deno test tests/deno/ — custom link moderation, bio cleaning, favorites, badges
 import { assertEquals } from 'jsr:@std/assert@1';
-import { awardBadge, cleanBio, cleanFavorites, handleProblem, isOffensive } from '../../supabase/functions/steam/profileEdit.ts';
+import { awardBadge, cleanBio, cleanFavorites, cleanLayout, handleProblem, isOffensive } from '../../supabase/functions/steam/profileEdit.ts';
 import { HttpError } from '../../supabase/functions/steam/logic.ts';
 import { secretInfo } from '../../supabase/functions/steam/secretBadges.ts';
 
@@ -66,4 +66,16 @@ Deno.test('secret badges: details only come back once earned', async () => {
   assertEquals((r as any).secret?.name, 'Cheat code');
   assertEquals('secret' in (await awardBadge(db, 'u', 'nat20')), false);
   assertEquals(secretInfo(['nat20', 'golden-berry', 'nope']).map((b) => b.id), ['golden-berry']);
+});
+
+Deno.test('layout: known showcases only, each once, order kept', () => {
+  assertEquals(cleanLayout(['stats', 'bio', 'stats', 'nope', 3, 'played']), ['stats', 'bio', 'played']);
+  assertEquals(cleanLayout([]), []);
+  let threw = false;
+  try {
+    cleanLayout('bio');
+  } catch (e) {
+    threw = e instanceof HttpError;
+  }
+  assertEquals(threw, true);
 });

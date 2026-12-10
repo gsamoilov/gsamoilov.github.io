@@ -9,7 +9,7 @@
  *   public-profile { steamid | id }  someone's public page by SteamID or custom link, if they made it public
  * Signed-in profile editing:
  *   handle-check { handle }      is this custom link name allowed and free?
- *   save-profile { handle?, bio?, favorites?, showcase_mode?, showcase? }   validated + moderated here
+ *   save-profile { handle?, bio?, favorites?, showcase_mode?, showcase?, layout? }   validated + moderated here
  *   award-badge { badge }        fun site badges (glitched, snack, nat20, theme-hopper)
  *   my-badges {}                 my badges
  *   my-secret-badges {}          names/descriptions of the secret badges I've earned

@@ -92,6 +92,9 @@ export default function summit(_colors: string[]): Effect {
   let bits: Bit[] = [];
   // click rings, popping out in chunky pixels
   let bursts: { x: number; y: number; life: number; c: string }[] = [];
+  // a click is a dash: shards burst out red (Madeline's hair), turn blue as they slow (her hair after a dash),
+  // then drift up and fade like embers; a few white stars twinkle among them
+  let dashBits: { x: number; y: number; vx: number; vy: number; age: number; max: number; star: boolean; ph: number }[] = [];
   let pops: { x: number; y: number; text: string; life: number }[] = [];
   let sparks: { x: number; y: number; vy: number; life: number }[] = [];
   const trail: { x: number; y: number; t: number }[] = [];
@@ -509,8 +512,16 @@ export default function summit(_colors: string[]): Effect {
       placeTimer = window.setTimeout(placeBerries, 1500);
     },
     click(x, y) {
-      bursts.push({ x, y, life: 1, c: '#ffd1e3' });
-      for (let i = 0; i < 9; i++) bits.push(bit({ x: x / P, y: y / P, vx: rand(-0.7, 0.7), vy: rand(-0.7, 0.1), decay: rand(0.02, 0.04), r: 1, c: Math.random() < 0.5 ? '#ffd1e3' : '#ffffff' }));
+      bursts.push({ x, y, life: 1, c: '#ffffff' });
+      const n = 26;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + rand(-0.25, 0.25), sp = rand(140, 640);
+        dashBits.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, age: 0, max: rand(1.1, 1.8), star: false, ph: rand(0, 9) });
+      }
+      for (let i = 0; i < 5; i++) {
+        const a = rand(0, Math.PI * 2), sp = rand(60, 180);
+        dashBits.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40, age: 0, max: rand(1.4, 2.2), star: true, ph: rand(0, 9) });
+      }
       const reach = 9 * P;
       for (const b of berries) {
         if (!b.got && Math.hypot(b.x - x, b.y - y) < reach) {
@@ -529,11 +540,11 @@ export default function summit(_colors: string[]): Effect {
         setTimeout(placeBerries, 20000); // a fresh set later
       }
     },
-    frame({ ctx, t, dt, mouse: m }) {
+    frame({ ctx, t, dt, mouse: m, home }) {
       if (!lo || !back || !cloudsBack || !cloudsFront) return;
       const g = lo.getContext('2d')!;
       g.drawImage(back, 0, 0);
-      for (const b of berries) if (!b.got && b.hide === 'mountain') drawBerry(g, b, b.wings, false, t, b.seed);
+      for (const b of berries) if (home && !b.got && b.hide === 'mountain') drawBerry(g, b, b.wings, false, t, b.seed);
       g.drawImage(mountain!, 0, 0);
       flag(g, t);
       fire(g, t);
@@ -562,15 +573,15 @@ export default function summit(_colors: string[]): Effect {
       wind += ((0.5 + gust * 2.4 + storm * 9 + (m.active ? m.vx * 0.04 : 0)) - wind) * (1 - Math.exp(-dt * 2));
       flagPhase += dt * (5 + gust * 4 + storm * 14);
 
-      for (const b of berries) if (!b.got && b.hide === 'none') drawBerry(g, b, b.wings, false, t, b.seed);
-      if (golden.on && !golden.got) drawBerry(g, golden, true, true, t, 0);
+      for (const b of berries) if (home && !b.got && b.hide === 'none') drawBerry(g, b, b.wings, false, t, b.seed);
+      if (home && golden.on && !golden.got) drawBerry(g, golden, true, true, t, 0);
 
       // clouds drift round the foot of the mountain (and race along in the gust)
       cloudB += dt * (1.6 + storm * 30);
       cloudF += dt * (3.2 + storm * 55);
       const ob = -(cloudB % (cloudsBack.width / 2)), of = -(cloudF % (cloudsFront.width / 2));
       g.drawImage(cloudsBack, Math.round(ob), lh - cloudsBack.height - Math.round(lh * 0.1));
-      for (const b of berries) if (!b.got && b.hide === 'clouds') drawBerry(g, b, b.wings, false, t, b.seed);
+      for (const b of berries) if (home && !b.got && b.hide === 'clouds') drawBerry(g, b, b.wings, false, t, b.seed);
       g.drawImage(cloudsFront, Math.round(of), lh - cloudsFront.height + 2);
 
       // snow, blowing sideways
@@ -602,7 +613,7 @@ export default function summit(_colors: string[]): Effect {
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(lo, 0, 0, lw * P, lh * P);
       // the golden berry shines (a soft glow at full resolution, not a box)
-      if (golden.on && !golden.got) {
+      if (home && golden.on && !golden.got) {
         const bob = Math.round(Math.sin(t * 1.5) * 2) * P;
         drawGlow(ctx, golden.x, golden.y + bob, 5 * P, '#ffd76a', 0.35 + Math.sin(t * 3) * 0.12);
         drawGlow(ctx, golden.x, golden.y + bob, 2 * P, '#fff6c8', 0.3);
@@ -661,20 +672,71 @@ export default function summit(_colors: string[]): Effect {
         ctx.drawImage(shadow, Math.round(twin.x), Math.round(twin.y), sw, sh);
         ctx.globalAlpha = 1;
       }
-      // the click ring, in chunky pixels
+      // the dash: a white diamond flash and a quick pixel shockwave…
+      const snap = (v: number) => Math.round(v / s) * s;
       for (const b of bursts) {
-        b.life -= dt * 3.5;
-        const r = (2 + (1 - b.life) * 7) * s;
+        b.life -= dt * 2.6;
+        const k = 1 - b.life;
         ctx.globalAlpha = clamp(b.life, 0, 1);
         ctx.fillStyle = b.c;
-        const n = 12;
+        // the flash: a pixel diamond that shrinks away
+        const d = Math.round((1 - k) * 5);
+        for (let i = -d; i <= d; i++) ctx.fillRect(snap(b.x) - (d - Math.abs(i)) * s, snap(b.y) + i * s, (2 * (d - Math.abs(i)) + 1) * s, s);
+        // the shockwave ring
+        const r = (3 + k * 14) * s, n = 20;
+        ctx.fillStyle = '#9fe2ff';
         for (let i = 0; i < n; i++) {
           const a = (i / n) * Math.PI * 2;
-          ctx.fillRect(Math.round((b.x + Math.cos(a) * r) / s) * s - s / 2, Math.round((b.y + Math.sin(a) * r) / s) * s - s / 2, s, s);
+          ctx.fillRect(snap(b.x + Math.cos(a) * r) - s / 2, snap(b.y + Math.sin(a) * r) - s / 2, s, s);
         }
       }
       ctx.globalAlpha = 1;
       bursts = bursts.filter((b) => b.life > 0);
+      // …and the shards: fast out, quick drag, then a slow drift upwards
+      for (const p of dashBits) {
+        p.age += dt;
+        const drag = Math.pow(p.star ? 0.2 : 0.012, dt);
+        p.vx *= drag;
+        p.vy = p.vy * drag - dt * 30; // they float up once they've slowed
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        const life = 1 - p.age / p.max;
+        if (life <= 0) continue;
+        const fade = Math.min(1, life * 2.5);
+        if (p.star) {
+          // a twinkling plus
+          const tw = 0.5 + 0.5 * Math.sin(p.age * 14 + p.ph);
+          ctx.globalAlpha = fade * tw;
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(snap(p.x) - s, snap(p.y), s * 3, s);
+          ctx.fillRect(snap(p.x), snap(p.y) - s, s, s * 3);
+          continue;
+        }
+        // red → blue over the first half second (the hair colour after a dash)
+        const m = clamp((p.age - 0.08) / 0.45, 0, 1);
+        // (round the hue wheel through violet: a straight mix of red and blue passes through grey)
+        const col = `hsl(${Math.round(352 - m * 152)},95%,${Math.round(60 + m * 8)}%)`;
+        const big = p.ph > 6 && p.age < 0.5 ? 2 : 1; // a few chunkier shards
+        const sp = Math.hypot(p.vx, p.vy);
+        if (sp > 60) {
+          // a streak behind it while it's fast
+          ctx.globalAlpha = fade * 0.45;
+          ctx.fillStyle = col;
+          for (let k = 1; k <= 3; k++) ctx.fillRect(snap(p.x - p.vx * 0.012 * k), snap(p.y - p.vy * 0.012 * k), s, s);
+        }
+        ctx.globalAlpha = fade * 0.18;
+        ctx.fillStyle = col;
+        ctx.fillRect(snap(p.x) - s * big, snap(p.y) - s * big, s * (big * 2 + 1), s * (big * 2 + 1)); // soft halo
+        ctx.globalAlpha = fade;
+        ctx.fillRect(snap(p.x) - (big - 1) * s, snap(p.y) - (big - 1) * s, s * (big * 2 - 1), s * (big * 2 - 1));
+        if (p.age < 0.12) {
+          // white-hot for an instant
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(snap(p.x), snap(p.y), s, s);
+        }
+      }
+      ctx.globalAlpha = 1;
+      dashBits = dashBits.filter((p) => p.age < p.max);
       ctx.font = `700 ${Math.round(clamp(P * 3.6, 13, 18))}px ui-monospace, Menlo, monospace`;
       ctx.textAlign = 'center';
       for (const p of pops) {

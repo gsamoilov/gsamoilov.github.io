@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { reloadProfile, updateMySettings, type Profile } from '../lib/auth';
 import { menuThemes } from '../lib/theme';
+import { moveShowcase, readLayout, SHOWCASES, showcaseInfo, type ShowcaseId } from '../lib/profileLayout';
 import { crystalSvg } from '../lib/crystalIcon';
 import { checkHandle, getMyStats, saveProfile, searchGames, type FavoriteGame, type MyAchievement, type SearchHit } from '../platform/steamClient';
 
@@ -39,8 +40,15 @@ export function GamePicker({ steamOnly, label, onPick }: { steamOnly?: boolean; 
 
 const coverOf = (f: FavoriteGame) => f.cover || (f.platform === 'steam' ? `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${f.id}/library_600x900.jpg` : '');
 
-/** Edit profile: everything on your public page except your name and avatar (those always come from Steam). */
+type Tab = 'general' | 'theme' | 'showcases';
+
+/**
+ * Edit profile, laid out like Steam's: General (public switch, link, bio), Theme, and Showcases, where you
+ * add, remove and order what's on your page and set each one up in place (favorite games, achievements).
+ * Your name and avatar always come from Steam.
+ */
 export function ProfileEditor({ me, userId, onClose }: { me: Profile; userId: string; onClose: () => void }) {
+  const [tab, setTab] = useState<Tab>('general');
   const [handle, setHandle] = useState(me.handle ?? '');
   const [handleState, setHandleState] = useState<{ ok: boolean; reason?: string } | null>(null);
   const [bio, setBio] = useState(me.bio ?? '');
@@ -49,6 +57,8 @@ export function ProfileEditor({ me, userId, onClose }: { me: Profile; userId: st
   const [picks, setPicks] = useState<{ appid: number; apiname: string; name: string; icon: string; game: string }[]>(
     (me.showcase ?? []).map((s) => ({ appid: s.appid, apiname: s.apiname, name: s.name, icon: s.icon, game: s.game })),
   );
+  const [layout, setLayout] = useState<ShowcaseId[]>(() => readLayout(me.layout));
+  const [open, setOpen] = useState<ShowcaseId | null>(null);
   const [achGame, setAchGame] = useState<{ appid: number; name: string } | null>(null);
   const [achList, setAchList] = useState<MyAchievement[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -103,6 +113,7 @@ export function ProfileEditor({ me, userId, onClose }: { me: Profile; userId: st
         favorites: favs,
         showcase_mode: mode,
         showcase: picks.map((p) => ({ appid: p.appid, apiname: p.apiname })),
+        layout,
       });
       await reloadProfile();
       onClose();
@@ -113,56 +124,24 @@ export function ProfileEditor({ me, userId, onClose }: { me: Profile; userId: st
   };
 
   const isPublic = me.public_page !== false;
-  const theme = me.page_theme ?? 'crimson';
-  return (
-    <div class="picker-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div class="picker editor" role="dialog" aria-modal="true" aria-labelledby="ed-title" ref={box}>
-        <div class="picker-head">
-          <h2 id="ed-title">Edit profile</h2>
-          <button class="picker-x" aria-label="Close" onClick={onClose}>✕</button>
-        </div>
-        <p class="muted small">Your name and picture come from Steam and can only be changed there.</p>
+  const themes = menuThemes();
+  const themeId = me.page_theme ?? 'crimson';
+  const current = themes.find((t) => t.id === themeId) ?? themes[0];
+  const unused = SHOWCASES.filter((s) => !layout.includes(s.id));
 
-        <section class="ed-sec">
-          <label class="switch-row">
-            <input type="checkbox" checked={isPublic} onChange={(e) => updateMySettings({ public_page: (e.target as HTMLInputElement).checked })} />
-            <span class="switch" aria-hidden="true" />
-            <span><b>Public page</b><span class="muted small"> Anyone can see your page and find you by Steam name in search.</span></span>
-          </label>
-        </section>
-
-        <section class="ed-sec">
-          <h3 class="sub-head">Your link</h3>
-          <div class="handle-input">
-            <span class="muted">samoilov.org/u/</span>
-            <input class="text-input" value={handle} maxLength={20} placeholder={me.steamid} autocomplete="off" spellcheck={false}
-              onInput={(e) => setHandle((e.target as HTMLInputElement).value.replace(/\s/g, ''))} aria-describedby="handle-help" />
-          </div>
-          <p id="handle-help" class={`small ${handleState ? (handleState.ok ? 'ok-text' : 'form-err') : 'muted'}`}>
-            {handleState ? (handleState.ok ? 'Available ✓' : handleState.reason) : '3–20 letters, numbers, - or _. Your SteamID link keeps working. You can change it once a week.'}
-          </p>
-        </section>
-
-        <section class="ed-sec">
-          <h3 class="sub-head">Page theme</h3>
-          <div class="theme-chooser" role="radiogroup" aria-label="Theme for your public page">
-            {menuThemes().map((t) => (
-              <button role="radio" aria-checked={t.id === theme} class="theme-chip" onClick={() => updateMySettings({ page_theme: t.id })} title={t.blurb}>
-                <span class="theme-chip-ic" style={{ background: t.swatch[0] }} dangerouslySetInnerHTML={{ __html: crystalSvg(t) }} />
-                {t.name}
-              </button>
-            ))}
-          </div>
-        </section>
-
-        <section class="ed-sec">
-          <h3 class="sub-head">Bio</h3>
+  /** What you set up inside a showcase (Steam: you edit a showcase where it sits). */
+  const settings = (id: ShowcaseId) => {
+    if (id === 'bio') {
+      return (
+        <>
           <textarea class="notes bio-input" maxLength={600} value={bio} placeholder="A few words about you and what you play." onInput={(e) => setBio((e.target as HTMLTextAreaElement).value)} />
           <p class="muted small">{bio.length}/600</p>
-        </section>
-
-        <section class="ed-sec">
-          <h3 class="sub-head">Favorite games ({favs.length}/6)</h3>
+        </>
+      );
+    }
+    if (id === 'favorites') {
+      return (
+        <>
           {favs.length > 0 && (
             <ul class="ed-favs">
               {favs.map((f) => (
@@ -174,17 +153,19 @@ export function ProfileEditor({ me, userId, onClose }: { me: Profile; userId: st
               ))}
             </ul>
           )}
-          {favs.length < 6 && (
-            <GamePicker label="Add a favorite game…" onPick={(h) => {
+          {favs.length < 6 ? (
+            <GamePicker label={`Add a favorite game… (${favs.length}/6)`} onPick={(h) => {
               const f: FavoriteGame = h.appid ? { platform: 'steam', id: String(h.appid), name: h.name, cover: '' } : { platform: 'igdb', id: String(h.igdbId), name: h.name, cover: h.cover };
               if (!favs.some((x) => x.platform === f.platform && x.id === f.id)) setFavs([...favs, f]);
             }} />
-          )}
-        </section>
-
-        <section class="ed-sec">
-          <h3 class="sub-head">Achievements on your page</h3>
-          <div class="seg" role="radiogroup">
+          ) : <p class="muted small">6 of 6. Remove one to add another.</p>}
+        </>
+      );
+    }
+    if (id === 'achievements') {
+      return (
+        <>
+          <div class="seg" role="radiogroup" aria-label="Which achievements">
             <button role="radio" aria-checked={mode === 'rarest'} onClick={() => setMode('rarest')}>Rarest (automatic)</button>
             <button role="radio" aria-checked={mode === 'showcase'} onClick={() => setMode('showcase')}>Pick my own</button>
           </div>
@@ -222,7 +203,106 @@ export function ProfileEditor({ me, userId, onClose }: { me: Profile; userId: st
               )}
             </>
           )}
-        </section>
+        </>
+      );
+    }
+    return null;
+  };
+  const configurable = (id: ShowcaseId) => id === 'bio' || id === 'favorites' || id === 'achievements';
+
+  return (
+    <div class="picker-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div class="picker editor" role="dialog" aria-modal="true" aria-labelledby="ed-title" ref={box}>
+        <div class="picker-head">
+          <h2 id="ed-title">Edit profile</h2>
+          <button class="picker-x" aria-label="Close" onClick={onClose}>✕</button>
+        </div>
+        <div class="ed-tabs" role="tablist">
+          {([['general', 'General'], ['theme', 'Theme'], ['showcases', 'Showcases']] as const).map(([k, label]) => (
+            <button role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{label}</button>
+          ))}
+        </div>
+
+        {tab === 'general' && (
+          <div class="ed-pane" role="tabpanel">
+            <label class="switch-row">
+              <input type="checkbox" checked={isPublic} onChange={(e) => updateMySettings({ public_page: (e.target as HTMLInputElement).checked })} />
+              <span class="switch" aria-hidden="true" />
+              <span><b>Public page</b><span class="muted small"> Anyone can see it and find you by Steam name.</span></span>
+            </label>
+            <div class="ed-field">
+              <h3 class="sub-head">Your link</h3>
+              <div class="handle-input">
+                <span class="muted">samoilov.org/u/</span>
+                <input class="text-input" value={handle} maxLength={20} placeholder={me.steamid} autocomplete="off" spellcheck={false}
+                  onInput={(e) => setHandle((e.target as HTMLInputElement).value.replace(/\s/g, ''))} aria-describedby="handle-help" />
+              </div>
+              <p id="handle-help" class={`small ${handleState ? (handleState.ok ? 'ok-text' : 'form-err') : 'muted'}`}>
+                {handleState ? (handleState.ok ? 'Available ✓' : handleState.reason) : '3–20 letters, numbers, - or _. Changeable once a week.'}
+              </p>
+            </div>
+            <div class="ed-field">
+              <h3 class="sub-head">About me</h3>
+              {settings('bio')}
+            </div>
+            <p class="muted small">Your name and picture come from Steam and can only be changed there.</p>
+          </div>
+        )}
+
+        {tab === 'theme' && (
+          <div class="ed-pane" role="tabpanel">
+            <div class="theme-grid" role="radiogroup" aria-label="Theme for your public page">
+              {themes.map((t) => (
+                <button role="radio" aria-checked={t.id === themeId} aria-label={t.name} title={t.name} class="theme-tile" style={{ background: t.swatch[0] }}
+                  onClick={() => updateMySettings({ page_theme: t.id })} dangerouslySetInnerHTML={{ __html: crystalSvg(t) }} />
+              ))}
+            </div>
+            <div class="theme-now">
+              <b>{current.name}</b>
+              <span class="muted small">{current.blurb}</span>
+              <span class="muted small">Your page switches to it as soon as you pick one.</span>
+            </div>
+          </div>
+        )}
+
+        {tab === 'showcases' && (
+          <div class="ed-pane" role="tabpanel">
+            <p class="muted small">What's on your page, top to bottom. Move them, remove them, or add more below.</p>
+            <ol class="sc-list">
+              {layout.map((id, i) => {
+                const info = showcaseInfo(id);
+                return (
+                  <li class={`sc-item ${open === id ? 'is-open' : ''}`}>
+                    <div class="sc-row">
+                      <span class="sc-ic" aria-hidden="true">{info.icon}</span>
+                      <span class="sc-text"><b>{info.name}</b><span>{info.about}</span></span>
+                      {configurable(id) && (
+                        <button class="sc-btn sc-edit" aria-expanded={open === id} onClick={() => setOpen(open === id ? null : id)}>{open === id ? 'Done' : 'Edit'}</button>
+                      )}
+                      <button class="sc-btn" aria-label={`Move ${info.name} up`} disabled={i === 0} onClick={() => setLayout(moveShowcase(layout, i, -1))}>↑</button>
+                      <button class="sc-btn" aria-label={`Move ${info.name} down`} disabled={i === layout.length - 1} onClick={() => setLayout(moveShowcase(layout, i, 1))}>↓</button>
+                      <button class="sc-btn sc-remove" aria-label={`Remove ${info.name}`} onClick={() => setLayout(layout.filter((x) => x !== id))}>✕</button>
+                    </div>
+                    {open === id && <div class="sc-settings">{settings(id)}</div>}
+                  </li>
+                );
+              })}
+              {!layout.length && <li class="muted small">Your page is empty. Add a showcase below.</li>}
+            </ol>
+            {unused.length > 0 && (
+              <>
+                <h3 class="sub-head">Add a showcase</h3>
+                <div class="sc-add">
+                  {unused.map((s) => (
+                    <button onClick={() => setLayout([...layout, s.id])}>
+                      <span aria-hidden="true">{s.icon}</span> {s.name}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        )}
 
         {err && <p class="form-err">{err}</p>}
         <div class="profile-actions ed-actions">

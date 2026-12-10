@@ -548,7 +548,7 @@ export default function western(colors: string[]): Effect {
     key(k) {
       if (k === 'e') startDeadEye();
     },
-    frame({ ctx, t: realT, dt: realDt, mouse: m }) {
+    frame({ ctx, t: realT, dt: realDt, mouse: m, home }) {
       // Dead Eye slows the world; the HUD and the volley run in real time
       const slow = dead.on ? 0.25 : 1;
       const dt = realDt * slow;
@@ -894,9 +894,11 @@ export default function western(colors: string[]): Effect {
       }
       if (!dead.on && !dead.volley.length) dead.meter = Math.min(1, dead.meter + realDt / 15); // it creeps back up on its own too
 
-      drawGun(ctx, t);
+      // the gun, the Dead Eye meter and its banner are the home page's game; elsewhere it's just the scene
+      if (!home && dead.on) (dead.on = false), (dead.marks = []);
+      if (home) drawGun(ctx, t);
       // the Dead Eye meter: a ring of segments round the cylinder, glowing when full
-      {
+      if (home) {
         const R = 30 * clamp(k, 0.8, 1.2), cx = w - R - 28, cy = h - R - 28;
         const full = dead.meter >= 1 && !dead.on;
         const lit = dead.on ? Math.max(0, dead.left / DEAD_TIME) : dead.meter;

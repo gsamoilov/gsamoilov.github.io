@@ -21,6 +21,8 @@ export interface PublicProfile extends Person {
   favorites: { platform: 'steam' | 'igdb'; id: string; name: string; cover: string }[];
   showcaseMode: 'rarest' | 'showcase';
   showcase: { appid: number; game: string; apiname: string; name: string; icon: string; percent: number | null }[];
+  /** the showcases on the page, in order (null: the default layout) */
+  layout: string[] | null;
   badges: string[];
   /** names + descriptions of the secret badges in `badges` (the site's code doesn't contain them) */
   secretBadges: SecretBadge[];
@@ -58,7 +60,7 @@ export async function publicProfile(db: Db, key: string, viewerRole: 'user' | 'm
   const handle = key.trim().toLowerCase();
   if (!bySteamid && !/^[a-z0-9_-]{3,20}$/.test(handle)) throw new HttpError(400, 'bad steamid');
   const { data: p } = await db.from('profiles')
-    .select('id, steamid, persona_name, avatar_url, profile_url, public_page, page_theme, handle, bio, favorite_games, showcase_mode, showcase, role, mod_hidden')
+    .select('id, steamid, persona_name, avatar_url, profile_url, public_page, page_theme, handle, bio, favorite_games, showcase_mode, showcase, layout, role, mod_hidden')
     .eq(bySteamid ? 'steamid' : 'handle', bySteamid ? key : handle).maybeSingle();
   // moderators can still open private/hidden pages (to review or undo); everyone else gets "not public"
   const visible = !!p && p.public_page && !p.mod_hidden;
@@ -76,6 +78,7 @@ export async function publicProfile(db: Db, key: string, viewerRole: 'user' | 'm
   return {
     steamid, name: p.persona_name, avatar: p.avatar_url, profileUrl: p.profile_url, theme: p.page_theme,
     handle: p.handle ?? null, bio: p.bio ?? '', favorites: p.favorite_games ?? [], showcaseMode: p.showcase_mode ?? 'rarest', showcase: p.showcase ?? [],
+    layout: Array.isArray(p.layout) ? p.layout : null,
     badges: [...(p.role === 'owner' ? ['owner'] : p.role === 'mod' ? ['mod'] : []), ...badges, ...statBadges(stats)],
     secretBadges: secretInfo(badges),
     role: (p.role ?? 'user') as 'user' | 'mod' | 'owner',

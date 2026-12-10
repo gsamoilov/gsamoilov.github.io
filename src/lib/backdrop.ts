@@ -43,7 +43,9 @@ export function startBackdrop(canvas: HTMLCanvasElement, kind: BackdropKind, col
   // where the pointer was at the last step (its speed is measured per step, so it's the same at any Hz)
   let stepX = 0, stepY = 0;
 
-  const frameInfo = (c: CanvasRenderingContext2D = ctx): Frame => ({ ctx: c, w, h, t: simT, dt: STEP, mouse });
+  // the scenes are playable on the home page only; everywhere else they're just a backdrop (no clicks or keys)
+  const onHome = () => location.pathname === '/';
+  const frameInfo = (c: CanvasRenderingContext2D = ctx): Frame => ({ ctx: c, w, h, t: simT, dt: STEP, mouse, home: onHome() });
 
   // the steps that are only catching up: everything runs, nothing is painted (painting is the costly part)
   const PAINT = new Set(['fill', 'stroke', 'fillRect', 'strokeRect', 'clearRect', 'drawImage', 'fillText', 'strokeText', 'putImageData']);
@@ -102,6 +104,7 @@ export function startBackdrop(canvas: HTMLCanvasElement, kind: BackdropKind, col
     mouse.active = true;
     mouse.x = stepX = e.clientX;
     mouse.y = stepY = e.clientY;
+    if (!onHome()) return;
     // background effects are for clicks on empty space, not on controls or fields
     const t = e.target as HTMLElement;
     if (t.closest('input, textarea, select, a, button, label, summary, [role=button], [role=menuitemradio], [role=dialog], .lucky')) return;
@@ -189,6 +192,7 @@ export function startBackdrop(canvas: HTMLCanvasElement, kind: BackdropKind, col
   const onKey = (e: KeyboardEvent) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     if ((e.target as HTMLElement)?.closest?.('input, textarea, select, [contenteditable]')) return;
+    if (!onHome()) return;
     effect?.key?.(e.key.toLowerCase());
   };
   addEventListener('keydown', onKey);
@@ -237,7 +241,7 @@ async function stillFrame(kind: BackdropKind, colors: string[]): Promise<HTMLCan
   // run it for a moment so it settles into a typical look (same as the reduced-motion still)
   for (let i = 0; i < 60; i++) {
     ctx.clearRect(0, 0, w, h);
-    effect.frame({ ctx, w, h, t: i / 60, dt: 1 / 60, mouse });
+    effect.frame({ ctx, w, h, t: i / 60, dt: 1 / 60, mouse, home: false });
   }
   stills.set(key, c);
   return c;

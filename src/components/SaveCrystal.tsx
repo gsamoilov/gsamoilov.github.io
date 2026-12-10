@@ -5,7 +5,11 @@ import { companionHref, usePlaying, type PlayingGame } from '../lib/playing';
 import { useAuth } from '../lib/auth';
 import { Poster } from './Poster';
 import type { CrystalControls } from '../three/saveCrystal';
-import { useTheme } from '../lib/theme';
+import { ASTRAL_PYLON, useTheme } from '../lib/theme';
+
+// remembered across page changes, so coming back home still shows the astral pylon while the infection is out
+let astralOut = false;
+addEventListener('samoilov:astral', (e) => (astralOut = !!(e as CustomEvent<boolean>).detail));
 
 /** "Continue where you left off": shown when you tap the save point with several saved games. */
 function SavePicker({ games, onClose }: { games: PlayingGame[]; onClose: () => void }) {
@@ -57,7 +61,7 @@ export function SaveCrystal() {
   const latest = useRef(games);
   latest.current = games;
   const active = games.length > 0;
-  const lookRef = useRef(theme.crystal);
+  const lookRef = useRef(astralOut && theme.crystal.shape === 'pylon' ? ASTRAL_PYLON : theme.crystal);
 
   useEffect(() => {
     let cancelled = false;
@@ -86,6 +90,19 @@ export function SaveCrystal() {
     if (lookRef.current === theme.crystal) return;
     lookRef.current = theme.crystal;
     ctl.current?.setLook(theme.crystal);
+  }, [theme.id]);
+
+  // the overworld's "astrum" secret: while the astral infection is out, the pylon turns astral too
+  useEffect(() => {
+    const on = (e: Event) => {
+      if (theme.crystal.shape !== 'pylon') return;
+      const look = (e as CustomEvent<boolean>).detail ? ASTRAL_PYLON : theme.crystal;
+      if (lookRef.current === look) return;
+      lookRef.current = look;
+      ctl.current?.setLook(look);
+    };
+    addEventListener('samoilov:astral', on);
+    return () => removeEventListener('samoilov:astral', on);
   }, [theme.id]);
 
   useEffect(() => ctl.current?.setActive(active), [active]);

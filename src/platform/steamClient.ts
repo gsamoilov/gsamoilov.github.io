@@ -114,6 +114,8 @@ export interface PublicProfile extends Person {
   favorites: FavoriteGame[];
   showcaseMode: 'rarest' | 'showcase';
   showcase: ShowcaseAch[];
+  /** the page's showcases in order (null: the default layout) */
+  layout: string[] | null;
   badges: string[];
   /** names + descriptions of the secret badges among `badges` (only sent for earned ones) */
   secretBadges?: { id: string; name: string; how: string; icon: string }[];
@@ -133,7 +135,7 @@ export const getShelf = (id?: string) => callSteam<Shelf>('shelf', id ? { id } :
 export const modEdit = (id: string, op: string, extra: Record<string, unknown> = {}) => callSteam<{ ok: boolean }>('mod-edit', { id, op, ...extra });
 export const modRole = (id: string, role: 'mod' | 'user') => callSteam<{ ok: boolean }>('mod-role', { id, role });
 export const checkHandle = (handle: string) => callSteam<{ ok: boolean; reason?: string }>('handle-check', { handle });
-export interface ProfilePatch { handle?: string | null; bio?: string; favorites?: FavoriteGame[]; showcase_mode?: 'rarest' | 'showcase'; showcase?: { appid: number; apiname: string }[] }
+export interface ProfilePatch { handle?: string | null; bio?: string; favorites?: FavoriteGame[]; showcase_mode?: 'rarest' | 'showcase'; showcase?: { appid: number; apiname: string }[]; layout?: string[] | null }
 export const saveProfile = (patch: ProfilePatch) => callSteam<{ saved: boolean }>('save-profile', { ...patch });
 
 /** Steam pictures at the newer hashed paths, for games whose plain cover/hero URL 404s. */

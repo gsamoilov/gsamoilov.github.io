@@ -22,6 +22,9 @@ export interface Frame {
   /** seconds since last frame (capped) */
   dt: number;
   mouse: Mouse;
+  /** on the home page? Scenes are only playable there (clicks and keys never reach them anywhere else),
+   *  so their game bits (berries to collect, the Dead Eye gun and meter…) hide on other pages */
+  home: boolean;
 }
 
 export interface Effect {

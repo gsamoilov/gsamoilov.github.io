@@ -500,3 +500,42 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
 - Cyberpunk rocket: flies a 26 s quadratic curve from the rooftops that ends at the moon (no more overshooting),
   shrinks from half size to a speck and fades out over the last 18%. Smaller, dimmer glow and flame, a thin faint
   contrail. First launch 20–40 s after load, then every 70–140 s.
+
+## Dec 10 round 13
+- Astral sky seam (sandbox.ts): the violet sky sheen ended in a hard stop at 0.6× the land height, which split the
+  sky in two. It's now one soft 'lighter' gradient over the full height (0 → .16 at 45% → 0).
+- Astral pylon: while the astral infection is on, sandbox.ts fires `samoilov:astral` (detail true/false; false on
+  cleanse and on world rebuild). SaveCrystal.tsx listens and swaps the pylon to `ASTRAL_PYLON` (theme.ts,
+  `astral: true`): a violet crystal with an orange core and cyan edges. `pylonBase` in saveCrystal.ts then builds a
+  violet metal base with glowing orange/cyan seams, orange vein "vines", cyan crystal buds instead of leaves, and
+  cyan motes. A module flag means a remount keeps the astral look.
+- Theme toys only on the home page: `Frame.home` (kit.ts) is true only at "/". lib/backdrop.ts sends no clicks
+  or keys to the scene elsewhere. Western's Dead Eye (revolver + meter) and Summit's strawberries and golden
+  berry are drawn only on home. The other ambient effects run everywhere as before.
+- Celeste click (summit.ts `dashBits`): a dash burst. A pixel-diamond flash and a pale-blue shockwave ring,
+  26 shards that streak out fast, then drag, float up and shift pink → violet → blue (the hair colours), plus
+  a few twinkling white stars.
+- Home "What you get on every game" cards: hover/focus shows a small static window preview above the card
+  (`FeaturePeek` in Home.tsx, an SVG with lines only, no text): wiki page, achievement list with the missed ones
+  highlighted, notes with a blinking caret, and patch-note cards. Opaque background in the theme's --bg2.
+- Small grey text is more readable: `.muted.small`, `.small .muted`, `.hit-meta` and `.cg-meta` mix --muted 62%
+  toward --ink, and `.hit-meta` is .78rem (.74 on phones). This covers the "N games · N hours" lines.
+- Profile showcases (Steam-style):
+  - migration 29 adds `profiles.layout` jsonb (an array of up to 12 showcase ids; null = default order).
+  - the steam function's saveProfile accepts `layout`, cleaned by `cleanLayout` (known ids only, each once, in
+    order; 400 if it isn't an array). public-profile returns it.
+  - src/lib/profileLayout.ts holds the showcase catalogue (bio, badges, favorites, recent, played, wishlist,
+    stats, achievements, top), `DEFAULT_LAYOUT` (everything but "top", which is the old order), `readLayout`
+    and `moveShowcase`.
+  - PublicProfile.tsx renders `layout.map(Showcase)`. If Steam game details are private, the "details are
+    private" note appears once, in place of the first stats-type showcase.
+  - The editor (ProfileEditor.tsx) has tabs:
+    - General: public switch, link, About me.
+    - Theme: a grid of crystal tiles. A pick saves straight away.
+    - Showcases: the list in page order with ↑ ↓ ✕, and an inline Edit for About me, Favorites and the
+      achievement showcase, then "Add a showcase" chips for the unused ones.
+- Games played no longer looks cut off: the collapsed shelf shows whole rows (`useColumns` reads the grid's
+  column count with a ResizeObserver): 2 rows minus one, plus a "+N more games" tile that expands it. The shelf
+  response is cached per page, so "Games played" and "Wishlist" as separate showcases share one request.
+- /profile (private) dropped "Most played"; the stats card shows the numbers and rarest achievements. Most
+  played is still available as a showcase on the public page.

@@ -341,6 +341,7 @@ export default function sandbox(_colors: string[]): Effect {
     mined = [];
     toppling = [];
     regrow = [];
+    if (astral) dispatchEvent(new CustomEvent('samoilov:astral', { detail: false }));
     astral = null;
     motes = [];
     treeHits.clear();
@@ -551,6 +552,7 @@ export default function sandbox(_colors: string[]): Effect {
     markDirty(r0 - 3, r0 + 5);
     quake = 1;
     for (let i = 0; i < 40; i++) bits.push(bit({ x, y: r0 * B, vx: rand(-2.2, 2.2), vy: rand(-3.2, -0.6), decay: rand(0.015, 0.03), r: 1, c: ['#3fd8ff', '#ffa25a', '#b06aff', '#ffffff'][i % 4] }));
+    dispatchEvent(new CustomEvent('samoilov:astral', { detail: true })); // the save point's pylon turns astral too
     dispatchEvent(new CustomEvent('samoilov:toast', { detail: { title: 'The Astral Infection has spread', body: 'Something fell from the stars…', icon: '✦' } }));
   }
 
@@ -625,6 +627,7 @@ export default function sandbox(_colors: string[]): Effect {
       typed = '';
       if (astral && astral.want > 0) {
         astral.want = 0; // cleansed: it shrinks back
+        dispatchEvent(new CustomEvent('samoilov:astral', { detail: false }));
         dispatchEvent(new CustomEvent('samoilov:toast', { detail: { title: 'The world is cleansed', body: 'The Astral Infection recedes.', icon: '✧' } }));
         return;
       }
@@ -1052,12 +1055,14 @@ export default function sandbox(_colors: string[]): Effect {
           g.fillRect(x0, 0, x1 - x0, lh);
           // a cyan sheen on the sky above
           g.globalCompositeOperation = 'lighter';
-          const sk = g.createLinearGradient(0, 0, 0, lh * 0.6);
-          sk.addColorStop(0, 'rgba(40,80,120,.0)');
-          sk.addColorStop(1, 'rgba(90,30,120,.18)');
+          // (fades in and out again over the whole height: a hard stop drew a visible line across the screen)
+          const sk = g.createLinearGradient(0, 0, 0, lh);
+          sk.addColorStop(0, 'rgba(90,30,120,0)');
+          sk.addColorStop(0.45, 'rgba(90,30,120,.16)');
+          sk.addColorStop(1, 'rgba(90,30,120,0)');
           g.globalAlpha = 1;
           g.fillStyle = sk;
-          g.fillRect(x0, 0, x1 - x0, lh * 0.6);
+          g.fillRect(x0, 0, x1 - x0, lh);
           g.restore();
           // astral ore and glowing specks in the infected ground stay bright over the tint
           const firstR = Math.max(0, Math.floor(camY / B)), lastR = Math.min(rows - 1, Math.ceil((camY + lh) / B));

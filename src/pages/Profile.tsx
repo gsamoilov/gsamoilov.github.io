@@ -15,63 +15,49 @@ import { openFeedback } from '../components/Feedback';
 
 type OkStats = Extract<ProfileStats, { state: 'ok' }>;
 
-/** The numbers, rarest achievements and most played games (your profile and public pages). */
-export function StatsBody({ s, showcase }: { s: OkStats; showcase?: { appid: number; game: string; name: string; icon: string; percent: number | null }[] }) {
+type ShowcaseAch = { appid: number; game: string; name: string; icon: string; percent: number | null };
+
+/** Steam stats showcase: the four big numbers. */
+export function StatNumbers({ s }: { s: OkStats }) {
   return (
-    <>
-      <div class="stats-grid">
-        <div class="big-stat"><b class="grad">{formatPlaytime(s.totalMinutes)}</b><span><IconClock class="ic" /> total playtime</span></div>
-        <div class="big-stat"><b>{s.avgCompletion !== null ? `${Math.round(s.avgCompletion)}%` : '—'}</b><span><IconTrophy class="ic" /> avg completion</span></div>
-        <div class="big-stat"><b>{s.achievementsEarned.toLocaleString()}</b><span>achievements</span></div>
-        <div class="big-stat"><b>{s.perfectGames}</b><span>perfect games</span></div>
-      </div>
+    <div class="stats-grid">
+      <div class="big-stat"><b class="grad">{formatPlaytime(s.totalMinutes)}</b><span><IconClock class="ic" /> total playtime</span></div>
+      <div class="big-stat"><b>{s.avgCompletion !== null ? `${Math.round(s.avgCompletion)}%` : '—'}</b><span><IconTrophy class="ic" /> avg completion</span></div>
+      <div class="big-stat"><b>{s.achievementsEarned.toLocaleString()}</b><span>achievements</span></div>
+      <div class="big-stat"><b>{s.perfectGames}</b><span>perfect games</span></div>
+    </div>
+  );
+}
 
-      {showcase ? (
-        <>
-          <h3 class="sub-head">Showcase</h3>
-          <ul class="rare-list">
-            {showcase.map((r) => (
-              <li>
-                {r.icon ? <img src={r.icon} alt="" width={40} height={40} loading="lazy" /> : <span class="ach-icon" />}
-                <span class="rare-text">
-                  <span class="rare-name">{r.name}</span>
-                  <a class="rare-game" href={`/game/${r.appid}`}>{r.game}</a>
-                </span>
-                {r.percent !== null && <span class="ach-pct rare">{r.percent < 1 ? r.percent.toFixed(1) : Math.round(r.percent)}%</span>}
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : s.rarest.length > 0 && (
-        <>
-          <h3 class="sub-head">Rarest achievements</h3>
-          <ul class="rare-list">
-            {s.rarest.map((r) => (
-              <li>
-                {r.icon ? <img src={r.icon} alt="" width={40} height={40} loading="lazy" /> : <span class="ach-icon" />}
-                <span class="rare-text">
-                  <span class="rare-name">{r.name}</span>
-                  <a class="rare-game" href={`/game/${r.appid}`}>{r.game}</a>
-                </span>
-                <span class="ach-pct rare">{r.percent < 1 ? r.percent.toFixed(1) : Math.round(r.percent)}%</span>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+/** Achievement showcase: the ones picked by hand, or else the rarest ones earned. */
+export function AchievementList({ s, picked }: { s: OkStats; picked?: ShowcaseAch[] }) {
+  const list: ShowcaseAch[] = picked?.length ? picked : s.rarest;
+  if (!list.length) return null;
+  return (
+    <ul class="rare-list">
+      {list.map((r) => (
+        <li>
+          {r.icon ? <img src={r.icon} alt="" width={40} height={40} loading="lazy" /> : <span class="ach-icon" />}
+          <span class="rare-text">
+            <span class="rare-name">{r.name}</span>
+            <a class="rare-game" href={`/game/${r.appid}`}>{r.game}</a>
+          </span>
+          {r.percent !== null && <span class="ach-pct rare">{r.percent < 1 ? r.percent.toFixed(1) : Math.round(r.percent)}%</span>}
+        </li>
+      ))}
+    </ul>
+  );
+}
 
-      {s.topGames.length > 0 && (
-        <>
-          <h3 class="sub-head">Most played</h3>
-          <ol class="top-games">
-            {s.topGames.map((g) => (
-              <li><a href={`/game/${g.appid}`}>{g.name}</a><span class="muted">{formatPlaytime(g.minutes)}</span></li>
-            ))}
-          </ol>
-        </>
-      )}
-
-    </>
+/** Most played showcase. */
+export function TopGames({ s }: { s: OkStats }) {
+  if (!s.topGames.length) return null;
+  return (
+    <ol class="top-games">
+      {s.topGames.map((g) => (
+        <li><a href={`/game/${g.appid}`}>{g.name}</a><span class="muted">{formatPlaytime(g.minutes)}</span></li>
+      ))}
+    </ol>
   );
 }
 
@@ -111,7 +97,13 @@ function StatsCard({ userId, name, avatar }: { userId: string; name: string; ava
 
   return (
     <div class="stats-card card">
-      <StatsBody s={s} />
+      <StatNumbers s={s} />
+      {s.rarest.length > 0 && (
+        <>
+          <h3 class="sub-head">Rarest achievements</h3>
+          <AchievementList s={s} />
+        </>
+      )}
       <p class="muted small">
         {s.gamesPlayed} of {s.gamesOwned} owned games played. Completion and rarity use your {s.sampledGames} most-played games with
         achievements. Updated {timeAgo(new Date(s.generatedAt).getTime() / 1000)}. Family Library games aren't included.

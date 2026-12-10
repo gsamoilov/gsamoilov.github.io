@@ -86,6 +86,19 @@ export async function handleCheck(db: Db, userId: string, raw: string) {
 
 const IMG_HOSTS = /^https:\/\/(images\.igdb\.com|shared\.(akamai|fastly|cloudflare)\.steamstatic\.com|cdn\.(akamai|cloudflare)\.steamstatic\.com|steamcdn-a\.akamaihd\.net)\//;
 
+/** The showcases a public page can have (see src/lib/profileLayout.ts for their names). */
+export const SHOWCASE_IDS = ['bio', 'badges', 'favorites', 'recent', 'played', 'wishlist', 'stats', 'achievements', 'top'] as const;
+
+/** A page layout: known showcases only, each once, in the order given. */
+export function cleanLayout(list: unknown): string[] {
+  if (!Array.isArray(list)) throw new HttpError(400, 'bad layout');
+  const out: string[] = [];
+  for (const id of list.slice(0, 30)) {
+    if (typeof id === 'string' && (SHOWCASE_IDS as readonly string[]).includes(id) && !out.includes(id)) out.push(id);
+  }
+  return out;
+}
+
 interface FavIn { platform?: unknown; id?: unknown; name?: unknown; cover?: unknown }
 export function cleanFavorites(list: unknown): { platform: 'steam' | 'igdb'; id: string; name: string; cover: string }[] {
   if (!Array.isArray(list)) throw new HttpError(400, 'bad favorites');
@@ -128,6 +141,7 @@ export async function saveProfile(db: Db, userId: string, steamid: string, body:
     patch.bio = bio;
   }
   if (body.favorites !== undefined) patch.favorite_games = cleanFavorites(body.favorites);
+  if (body.layout !== undefined) patch.layout = body.layout === null ? null : cleanLayout(body.layout);
   if (body.showcase_mode !== undefined) {
     if (body.showcase_mode !== 'rarest' && body.showcase_mode !== 'showcase') throw new HttpError(400, 'bad mode');
     patch.showcase_mode = body.showcase_mode;

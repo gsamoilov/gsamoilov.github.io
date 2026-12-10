@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'preact/hooks';
 import { useRoute } from 'preact-iso';
-import { IconTrophy, IconUser, IconPlay } from '../components/Icons';
+import { IconClock, IconTrophy, IconUser, IconPlay } from '../components/Icons';
 import { Poster } from '../components/Poster';
-import { StatsBody } from './Profile';
+import { AchievementList, StatNumbers, TopGames } from './Profile';
+import { readLayout, type ShowcaseId } from '../lib/profileLayout';
 import { useAuth } from '../lib/auth';
 import { previewTheme } from '../lib/theme';
 import { formatPlaytime, useAsync, useTitle } from '../lib/useAsync';
-import { callSteam, getPublicProfile } from '../platform/steamClient';
+import { callSteam, getPublicProfile, type PublicProfile } from '../platform/steamClient';
 import { badgeInfo, BADGES, SECRET_BADGE_IDS, type BadgeInfo } from '../lib/badges';
 import { Shelves } from '../components/Shelf';
 import { ModPanel } from '../components/ModPanel';
@@ -121,6 +122,82 @@ function BadgeBox({ ids, secrets, mine, staff }: { ids: string[]; secrets: Badge
   );
 }
 
+/** One showcase on a public page (the owner picks which, and their order: Edit profile → Showcases). */
+function Showcase({ id, p, mine, staff, privateNote }: { id: ShowcaseId; p: PublicProfile; mine: boolean; staff: boolean; privateNote: boolean }) {
+  const stats = p.stats?.state === 'ok' ? p.stats : null;
+  const statsSection = (title: preact.ComponentChildren, body: preact.ComponentChildren) => {
+    if (!stats) {
+      // said once, in place of the first stats-type showcase
+      if (!privateNote) return null;
+      return (
+        <section class="profile-section">
+          <h2 class="section-title"><IconTrophy class="ic" /> Steam stats</h2>
+          <div class="card pad"><p class="muted">{p.name}'s Steam game details are private, so there are no stats to show.</p></div>
+        </section>
+      );
+    }
+    return (
+      <section class="profile-section">
+        <h2 class="section-title">{title}</h2>
+        <div class="stats-card card">{body}</div>
+      </section>
+    );
+  };
+  switch (id) {
+    case 'bio':
+      return p.bio ? <div class="card pad bio">{p.bio}</div> : null;
+    case 'badges':
+      return <BadgeBox ids={p.badges.filter((b) => b !== 'owner' && b !== 'mod')} secrets={p.secretBadges ?? []} mine={mine} staff={staff} />;
+    case 'favorites':
+      return p.favorites.length > 0 ? (
+        <section class="profile-section">
+          <h2 class="section-title"><IconTrophy class="ic" /> Favorite games</h2>
+          <div class="poster-grid recent-grid">
+            {p.favorites.map((f) => (
+              <div class="hit-card">
+                <Poster appid={f.platform === 'steam' ? Number(f.id) : 0} src={f.platform === 'steam' ? undefined : f.cover} name={f.name} href={f.platform === 'steam' ? `/game/${f.id}` : `/g/${f.id}`} />
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null;
+    case 'recent':
+      return p.recent.length + p.consoleRecent.length > 0 ? (
+        <section class="profile-section">
+          <h2 class="section-title"><IconPlay class="ic" /> Playing lately</h2>
+          <div class="poster-grid recent-grid">
+            {p.recent.map((g) => (
+              <div class="hit-card">
+                <Poster appid={g.appid} name={g.name} href={`/game/${g.appid}`} />
+                <span class="hit-meta">PC · {formatPlaytime(g.minutes2Weeks)} in the last 2 weeks</span>
+              </div>
+            ))}
+            {p.consoleRecent.map((g) => (
+              <div class="hit-card">
+                <Poster appid={0} src={g.image} name={g.name} href={`/search?q=${encodeURIComponent(g.name)}`} />
+                <span class="hit-meta">{g.device}{g.minutes ? ` · ${formatPlaytime(g.minutes)} total` : ''}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null;
+    case 'played':
+      return <Shelves publicId={p.handle || p.steamid} part="played" />;
+    case 'wishlist':
+      return <Shelves publicId={p.handle || p.steamid} part="quest" />;
+    case 'stats':
+      return statsSection(<><IconClock class="ic" /> Steam stats</>, stats && <StatNumbers s={stats} />);
+    case 'achievements': {
+      const picked = p.showcaseMode === 'showcase' && p.showcase.length ? p.showcase : undefined;
+      if (stats && !picked && !stats.rarest.length) return null;
+      return statsSection(<><IconTrophy class="ic" /> {picked ? 'Achievement showcase' : 'Rarest achievements'}</>, stats && <AchievementList s={stats} picked={picked} />);
+    }
+    case 'top':
+      if (stats && !stats.topGames.length) return null;
+      return statsSection(<><IconClock class="ic" /> Most played</>, stats && <TopGames s={stats} />);
+  }
+}
+
 /** samoilov.org/u/<steamid>: someone's public page, shown in the theme they picked. */
 export function PublicProfilePage() {
   const { params } = useRoute();
@@ -158,7 +235,9 @@ export function PublicProfilePage() {
     );
   }
   const mine = me?.steamid === p.steamid;
-  const playedLately = p.recent.length + p.consoleRecent.length > 0;
+  const layout = readLayout(p.layout);
+  // with private Steam details, the stats showcases collapse into one note where the first of them was
+  const firstStats = p.stats?.state === 'ok' ? null : layout.find((id) => id === 'stats' || id === 'achievements' || id === 'top');
   return (
     <div class="wrap profile-page public-page">
       <div class="profile-card card">
@@ -185,53 +264,9 @@ export function PublicProfilePage() {
 
       {(me?.role === 'mod' || me?.role === 'owner') && !mine && <ModPanel p={p} myRole={me.role} onChanged={() => setTick((n) => n + 1)} />}
 
-      {p.bio && <div class="card pad bio">{p.bio}</div>}
-
-      <BadgeBox ids={p.badges.filter((b) => b !== 'owner' && b !== 'mod')} secrets={p.secretBadges ?? []} mine={!!mine} staff={me?.role === 'mod' || me?.role === 'owner'} />
-
-      {p.favorites.length > 0 && (
-        <section class="profile-section">
-          <h2 class="section-title"><IconTrophy class="ic" /> Favorite games</h2>
-          <div class="poster-grid recent-grid">
-            {p.favorites.map((f) => (
-              <div class="hit-card">
-                <Poster appid={f.platform === 'steam' ? Number(f.id) : 0} src={f.platform === 'steam' ? undefined : f.cover} name={f.name} href={f.platform === 'steam' ? `/game/${f.id}` : `/g/${f.id}`} />
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {playedLately && (
-        <section class="profile-section">
-          <h2 class="section-title"><IconPlay class="ic" /> Playing lately</h2>
-          <div class="poster-grid recent-grid">
-            {p.recent.map((g) => (
-              <div class="hit-card">
-                <Poster appid={g.appid} name={g.name} href={`/game/${g.appid}`} />
-                <span class="hit-meta">PC · {formatPlaytime(g.minutes2Weeks)} in the last 2 weeks</span>
-              </div>
-            ))}
-            {p.consoleRecent.map((g) => (
-              <div class="hit-card">
-                <Poster appid={0} src={g.image} name={g.name} href={`/search?q=${encodeURIComponent(g.name)}`} />
-                <span class="hit-meta">{g.device}{g.minutes ? ` · ${formatPlaytime(g.minutes)} total` : ''}</span>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      <Shelves publicId={p.handle || p.steamid} />
-
-      <section class="profile-section">
-        <h2 class="section-title"><IconTrophy class="ic" /> Steam stats</h2>
-        {p.stats?.state === 'ok' ? (
-          <div class="stats-card card"><StatsBody s={p.stats} showcase={p.showcaseMode === 'showcase' && p.showcase.length ? p.showcase : undefined} /></div>
-        ) : (
-          <div class="card pad"><p class="muted">{p.name}'s Steam game details are private, so there are no stats to show.</p></div>
-        )}
-      </section>
+      {layout.map((id) => (
+        <Showcase id={id} p={p} mine={!!mine} staff={me?.role === 'mod' || me?.role === 'owner'} privateNote={id === firstStats} />
+      ))}
     </div>
   );
 }

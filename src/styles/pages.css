@@ -35,6 +35,24 @@
 .feature-ic svg { width: 20px; height: 20px; }
 .feature h3 { font-size: 1.02rem; letter-spacing: -.01em; margin-bottom: 6px; }
 .feature p { color: var(--muted); font-size: .92rem; }
+/* hover a feature: a little static preview window of it pops up above the card (lines only, no text) */
+.feature { overflow: visible; outline: none; }
+.feature:hover, .feature:focus-visible, .feature:focus { z-index: 5; }
+.feature-peek { position: absolute; left: 50%; bottom: calc(100% + 10px); width: min(240px, 90%); pointer-events: none; opacity: 0;
+  transform: translate(-50%, 8px) scale(.96); transform-origin: 50% 100%; transition: opacity .18s var(--ease), transform .22s var(--ease); filter: drop-shadow(0 14px 30px rgba(0,0,0,.45)); }
+.feature-peek svg { display: block; width: 100%; height: auto; border-radius: 10px; background: rgb(var(--bg2-rgb)); }
+.feature:hover .feature-peek, .feature:focus .feature-peek { opacity: 1; transform: translate(-50%, 0) scale(1); }
+.pk-frame { fill: rgba(255,255,255,.02); stroke: var(--bd); }
+.pk-dot { fill: var(--ink); opacity: .18; }
+.pk-line { fill: var(--ink); }
+.pk-box { fill: rgba(255,255,255,.035); stroke: var(--bd); }
+.pk-img { fill: var(--ink); opacity: .12; }
+.pk-acc { fill: var(--acc-solid); }
+.pk-hi { fill: rgba(var(--acc-rgb), .14); stroke: var(--acc-solid); stroke-width: 1.2; }
+.pk-tick { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: .7; }
+.pk-caret { animation: pk-blink 1s steps(1) infinite; }
+@keyframes pk-blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .feature-peek { transition: none; } .pk-caret { animation: none; } }
 
 /* ---------- game page ---------- */
 .game-hero { position: relative; isolation: isolate; }
@@ -163,6 +181,8 @@
 .pill-good { color: var(--good); border-color: rgba(143,220,157,.35); }
 .pill-warn { color: var(--warn); border-color: rgba(255,200,87,.35); }
 .small { font-size: .85rem; margin-top: 10px; }
+/* small grey notes ("12 games · 40 h", captions, hints): a lighter grey than --muted so they read on every backdrop */
+.muted.small, .small .muted, .hit-meta, .cg-meta { color: color-mix(in srgb, var(--muted) 62%, var(--ink)); }
 .center { text-align: center; }
 
 /* ---------- phase 3: game page panels ---------- */
@@ -445,7 +465,7 @@
 .browse-page .game-search { margin-top: 0; }
 .poster.skel { border: 0; }
 .hit-card { display: grid; gap: 2px; min-width: 0; }
-.hit-meta { font-size: .74rem; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hit-meta { font-size: .78rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .search-hits .hit-text { display: grid; min-width: 0; }
 .search-hits .hit-text > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .search-hits img.thumb-cover, .search-hits .thumb-cover { width: 36px; height: 48px; object-fit: cover; border-radius: 4px; background: var(--bg-2); flex: none; }
@@ -874,6 +894,42 @@
 .picker.editor { width: min(640px, calc(100vw - 24px)); max-height: min(88vh, 900px); overflow-y: auto; overscroll-behavior: contain; display: grid; gap: 4px; }
 .ed-sec { padding: 12px 0; border-top: 1px solid var(--bd); display: grid; gap: 8px; }
 .ed-sec .sub-head { margin: 0; }
+/* the editor's tabs (General / Theme / Showcases), Steam-style */
+.picker.editor { align-content: start; }
+.ed-tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--bd); margin: 4px 0 2px; }
+.ed-tabs button { padding: 9px 14px; font-weight: 600; font-size: .9rem; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.ed-tabs button:hover { color: var(--ink); }
+.ed-tabs button[aria-selected='true'] { color: var(--ink); border-bottom-color: var(--acc-solid); }
+.ed-pane { display: grid; gap: 14px; padding: 12px 0 4px; align-content: start; min-height: 300px; }
+.ed-field { display: grid; gap: 6px; }
+.ed-field .sub-head { margin: 0; }
+/* theme: a compact grid of swatches, the chosen one named underneath */
+.theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 8px; }
+.theme-tile { aspect-ratio: 1; border-radius: 12px; padding: 8px; border: 1px solid var(--bd); transition: transform .15s, box-shadow .15s; }
+.theme-tile svg { width: 100%; height: 100%; display: block; }
+.theme-tile:hover { transform: translateY(-2px); }
+.theme-tile[aria-checked='true'] { box-shadow: 0 0 0 2px var(--bg-2), 0 0 0 4px var(--acc-solid); }
+.theme-now { display: grid; gap: 2px; padding: 10px 12px; border-radius: var(--rad-sm); background: var(--card-hi); border: 1px solid var(--bd); }
+.theme-now .small { margin: 0; }
+/* showcases: the page's sections in order, each movable/removable and set up in place */
+.sc-list { list-style: none; padding: 0; display: grid; gap: 6px; }
+.sc-item { border-radius: var(--rad-sm); border: 1px solid var(--bd); background: var(--card-hi); }
+.sc-item.is-open { border-color: rgba(var(--acc-rgb), .55); }
+.sc-row { display: flex; align-items: center; gap: 6px; padding: 8px 8px 8px 10px; }
+.sc-ic { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: rgba(var(--acc-rgb), .12); color: var(--acc-solid); font-size: .9rem; }
+.sc-text { flex: 1; min-width: 0; display: grid; line-height: 1.25; }
+.sc-text b { font-size: .92rem; }
+.sc-text span { font-size: .78rem; color: color-mix(in srgb, var(--muted) 62%, var(--ink)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sc-btn { flex: none; min-width: 30px; height: 30px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--bd); color: var(--ink-soft); font-size: .85rem; }
+.sc-btn:hover:not(:disabled) { border-color: var(--acc-solid); color: var(--ink); }
+.sc-btn:disabled { opacity: .3; }
+.sc-edit { font-weight: 600; }
+.sc-remove:hover:not(:disabled) { border-color: var(--danger, #e5484d); color: var(--danger, #e5484d); }
+.sc-settings { display: grid; gap: 8px; padding: 4px 10px 12px; }
+.sc-add { display: flex; flex-wrap: wrap; gap: 6px; }
+.sc-add button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: var(--pill); border: 1px dashed var(--bd); font-size: .84rem; color: var(--ink-soft); }
+.sc-add button:hover { border-style: solid; border-color: var(--acc-solid); color: var(--ink); }
+@media (max-width: 480px) { .sc-text span { display: none; } .sc-btn { min-width: 28px; padding: 0 6px; } }
 .handle-input { display: flex; align-items: center; gap: 6px; border: 1px solid var(--bd); border-radius: var(--rad-sm); padding-left: 10px; background: var(--card); }
 .handle-input .text-input { border: 0; background: transparent; flex: 1; min-width: 0; padding-left: 0; }
 .ok-text { color: var(--good); }
@@ -920,6 +976,12 @@
 
 /* profile shelves */
 .shelf-card { position: relative; }
+/* the "+N more" tile that ends a collapsed shelf: poster-shaped, so the grid ends on a whole row */
+.shelf-more { aspect-ratio: 2 / 3; display: grid; place-content: center; justify-items: center; gap: 2px; border-radius: var(--rad-sm);
+  border: 1px dashed var(--bd); background: rgba(255,255,255,.03); color: var(--ink-soft); transition: border-color .15s, background .15s; }
+.shelf-more b { font-family: var(--font-num); font-size: 1.4rem; color: var(--ink); }
+.shelf-more span { font-size: .78rem; }
+.shelf-more:hover { border-color: var(--acc-solid); background: rgba(var(--acc-rgb), .08); }
 .shelf-x { position: absolute; top: 6px; right: 6px; z-index: 3; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: .75rem;
   background: rgba(var(--bg-rgb), .8); color: var(--ink); border: 1px solid var(--bd); opacity: 0; transition: opacity .15s; }
 .shelf-card:hover .shelf-x, .shelf-x:focus-visible { opacity: 1; }
@@ -1073,7 +1135,7 @@ input[type='color'] { width: 44px; height: 32px; padding: 0; border: 1px solid v
   .profile-section .section-title { margin-bottom: 10px; }
   /* cover grids: three across instead of two giant covers */
   .recent-grid, .profile-page .poster-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-  .recent-grid .hit-meta, .profile-page .hit-meta { font-size: .68rem; }
+  .recent-grid .hit-meta, .profile-page .hit-meta { font-size: .74rem; }
   .recent-grid .poster-caption, .profile-page .poster-caption { font-size: .72rem; }
   /* forms: input and button stacked, full width */
   .link-form { display: grid; grid-template-columns: 1fr; }

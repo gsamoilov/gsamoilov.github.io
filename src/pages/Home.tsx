@@ -9,11 +9,98 @@ import { SaveCrystal } from '../components/SaveCrystal';
 import { LuckyD20 } from '../components/LuckyD20';
 import { IconArrow, IconBook, IconNote, IconTrophy, IconNews, IconEye, IconEyeOff } from '../components/Icons';
 
+/**
+ * A tiny static preview of each feature, shown when you hover (or tap) its card: a little app window drawn in
+ * lines and blocks, no text. The colours come from the theme (accent, ink, borders).
+ */
+function FeaturePeek({ kind }: { kind: 'wiki' | 'ach' | 'notes' | 'news' }) {
+  const L = (x: number, y: number, w: number, o = 0.22, h = 4) => <rect x={x} y={y} width={w} height={h} rx={h / 2} class="pk-line" opacity={o} />;
+  let body;
+  if (kind === 'wiki') {
+    body = (
+      <>
+        {L(12, 30, 70, 0.55, 7)}
+        {/* the infobox card on the right */}
+        <rect x={138} y={28} width={70} height={98} rx={5} class="pk-box" />
+        <rect x={145} y={35} width={56} height={6} rx={3} class="pk-acc" opacity={0.7} />
+        <rect x={151} y={47} width={44} height={36} rx={3} class="pk-img" />
+        {L(145, 91, 22)}{L(172, 91, 28, 0.35)}
+        {L(145, 101, 18)}{L(172, 101, 22, 0.35)}
+        {L(145, 111, 24)}{L(172, 111, 26, 0.35)}
+        {[44, 52, 60, 68].map((y, i) => L(12, y, [116, 108, 118, 80][i]))}
+        {L(12, 82, 54, 0.45, 5)}
+        <rect x={12} y={90} width={116} height={1} class="pk-line" opacity={0.25} />
+        {[98, 106, 114, 122].map((y, i) => L(12, y, [112, 118, 96, 104][i]))}
+      </>
+    );
+  } else if (kind === 'ach') {
+    // a short list: done ones faded with a tick, the one you missed lit up
+    const rows = [
+      { y: 30, done: true },
+      { y: 56, missed: true },
+      { y: 82, done: true },
+      { y: 108, done: false },
+    ];
+    body = (
+      <>
+        {rows.map((r) => (
+          <g opacity={r.done ? 0.4 : 1}>
+            {r.missed && <rect x={8} y={r.y - 4} width={204} height={26} rx={6} class="pk-hi" />}
+            <rect x={14} y={r.y} width={18} height={18} rx={4} class={r.missed ? 'pk-acc' : 'pk-img'} />
+            {L(40, r.y + 3, r.missed ? 88 : 74, r.missed ? 0.7 : 0.4, 5)}
+            {L(40, r.y + 12, r.missed ? 120 : 100, 0.22, 3)}
+            {r.done && <path d={`M190 ${r.y + 9} l4 4 l8 -8`} class="pk-tick" />}
+            {r.missed && <circle cx={196} cy={r.y + 9} r={4} class="pk-acc" />}
+          </g>
+        ))}
+      </>
+    );
+  } else if (kind === 'notes') {
+    body = (
+      <>
+        <rect x={12} y={28} width={196} height={98} rx={6} class="pk-box" />
+        {L(22, 38, 60, 0.55, 5)}
+        <circle cx={196} cy={40} r={3} class="pk-acc" />
+        {[54, 64, 74].map((y, i) => L(22, y, [150, 132, 160][i], 0.3))}
+        {L(22, 90, 84, 0.3)}
+        <rect x={110} y={86} width={2} height={11} class="pk-acc pk-caret" />
+        {L(22, 108, 40, 0.15)}
+      </>
+    );
+  } else {
+    body = (
+      <>
+        <rect x={12} y={30} width={38} height={10} rx={5} class="pk-acc" opacity={0.55} />
+        {L(56, 33, 34, 0.25)}
+        {L(12, 48, 120, 0.6, 7)}
+        {[66, 78, 90, 102, 114].map((y, i) => (
+          <>
+            <circle cx={16} cy={y + 2} r={2} class="pk-acc" opacity={0.8} />
+            {L(24, y, [150, 128, 168, 112, 140][i], 0.28)}
+          </>
+        ))}
+      </>
+    );
+  }
+  return (
+    <span class="feature-peek" aria-hidden="true">
+      <svg viewBox="0 0 220 140">
+        <rect x={0.5} y={0.5} width={219} height={139} rx={10} class="pk-frame" />
+        <circle cx={14} cy={12} r={3} class="pk-dot" />
+        <circle cx={24} cy={12} r={3} class="pk-dot" />
+        <circle cx={34} cy={12} r={3} class="pk-dot" />
+        <rect x={0} y={21} width={220} height={1} class="pk-line" opacity={0.2} />
+        {body}
+      </svg>
+    </span>
+  );
+}
+
 const FEATURES = [
-  { Icon: IconBook, title: 'The real wiki', body: 'The independent wiki for your game, shown in a clean panel here. No Fandom ads, no autoplay videos.' },
-  { Icon: IconTrophy, title: 'Missed achievements', body: 'Only the ones you still need. Hidden achievements stay blurred until you tap them.' },
-  { Icon: IconNote, title: 'Where I left off', body: 'Private notes for each game that save as you type, so you know what you were doing next time.' },
-  { Icon: IconNews, title: 'Patch notes', body: 'The latest updates for your game, without a trip to the store page.' },
+  { Icon: IconBook, peek: 'wiki' as const, title: 'The real wiki', body: 'The independent wiki for your game, shown in a clean panel here. No Fandom ads, no autoplay videos.' },
+  { Icon: IconTrophy, peek: 'ach' as const, title: 'Missed achievements', body: 'Only the ones you still need. Hidden achievements stay blurred until you tap them.' },
+  { Icon: IconNote, peek: 'notes' as const, title: 'Where I left off', body: 'Private notes for each game that save as you type, so you know what you were doing next time.' },
+  { Icon: IconNews, peek: 'news' as const, title: 'Patch notes', body: 'The latest updates for your game, without a trip to the store page.' },
 ];
 
 /**
@@ -157,8 +244,10 @@ export function Home() {
             <h2>What you get on every game</h2>
           </div>
           <div class="features">
-            {FEATURES.map(({ Icon, title, body }) => (
-              <div class="feature card">
+            {FEATURES.map(({ Icon, peek, title, body }) => (
+              // tabIndex: a tap focuses the card, which shows the preview on touch screens
+              <div class="feature card" tabIndex={0}>
+                <FeaturePeek kind={peek} />
                 <span class="feature-ic"><Icon /></span>
                 <h3>{title}</h3>
                 <p>{body}</p>

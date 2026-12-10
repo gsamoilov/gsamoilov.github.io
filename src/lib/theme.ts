@@ -20,7 +20,12 @@ export interface CrystalLook {
   sketch?: boolean;
   /** drawn as ASCII characters (terminal) */
   ascii?: boolean;
+  /** the overworld pylon taken over by the astral infection (the "astrum" secret): violet metal stand, glowing veins */
+  astral?: boolean;
 }
+
+/** What the overworld pylon looks like while the astral infection is out. */
+export const ASTRAL_PYLON: CrystalLook = { shape: 'pylon', shards: 'cube', body: 0x6b3fe0, emissive: 0x2a0c66, core: '#ffb36a', edge: 0x6ff3ff, light: 0xb06aff, opacity: 0.9, astral: true };
 
 export interface Theme {
   id: string;

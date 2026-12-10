@@ -25,6 +25,8 @@ export interface Profile {
   favorite_games?: { platform: 'steam' | 'igdb'; id: string; name: string; cover: string }[];
   showcase_mode?: 'rarest' | 'showcase';
   showcase?: { appid: number; game: string; apiname: string; name: string; icon: string; percent: number | null }[];
+  /** public page showcases in order (null: the default; see lib/profileLayout.ts) */
+  layout?: string[] | null;
 }
 
 /** Re-read my profile row (after saving through the Edge Function). */
