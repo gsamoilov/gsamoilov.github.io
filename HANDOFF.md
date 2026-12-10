@@ -467,3 +467,6 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
 - Realm floating islands are painted once per size (paintIsle): strata, cracks, lit edge, roots and vines, grass
   tufts, a tree, bushes, flowers, a fluted broken column with ivy and a fallen drum. Animated per frame: the
   waterfall (gradient ribbon, running streaks, mist puffs) and three small rocks bobbing underneath.
+- Cyberpunk: a big pale moon (painted once: haze, seas, craters, cyan/magenta rim light) behind the towers, a nod
+  to Edgerunners. First rocket 12–25 s after load, then every 45–90 s: lifts off from behind the skyline, speeds
+  up on a curve towards the moon (~14 s), flame + glow, contrail puffs that widen, drift and fade over 14 s.

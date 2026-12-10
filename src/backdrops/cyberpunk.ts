@@ -2,6 +2,8 @@
  * Cyberpunk: a digital city at night.
  * - three layers of spaced-out towers with flickering windows, vertical Japanese neon signs and animated
  *   billboard ads; parallax with the cursor
+ * - a big pale moon behind the towers (a nod to a certain anime's dream of getting there); every minute or so a
+ *   rocket lifts off from behind the skyline and climbs towards it, leaving a contrail that drifts and fades
  * - slanted rain with splashes on the street
  * - busy sky traffic: flying cars (AVs) in lanes at different depths
  * - a holographic scanner follows the cursor and glitches the slices around it
@@ -38,6 +40,145 @@ export default function cyberpunk(colors: string[]): Effect {
   let glitch: { x: number; y: number; w: number; h: number; c: string; life: number }[] = [];
   let cars: { x: number; y: number; vx: number; layer: number; c: string }[] = [];
   const [yellow, cyan, magenta] = colors;
+  let moon: HTMLCanvasElement | null = null;
+  let moonAt = { x: 0, y: 0, r: 0 };
+  // the rocket: launched at t0 from x0; its contrail is a list of puffs
+  let rocket: { t0: number; x0: number } | null = null;
+  let nextLaunch = -1;
+  let trail: { x: number; y: number; t: number }[] = [];
+  let lastT = 0;
+
+  /** the moon on its own canvas: soft neon haze, a pale disc, darker seas and a few craters */
+  const paintMoon = () => {
+    const r = Math.min(w, h) * (w > h ? 0.1 : 0.13);
+    moonAt = { x: w * (w > h ? 0.83 : 0.74), y: h * (w > h ? 0.17 : 0.13), r };
+    const S = Math.ceil(r * 6);
+    const c = document.createElement('canvas');
+    c.width = c.height = S;
+    const g = c.getContext('2d')!;
+    const m = S / 2;
+    const halo = g.createRadialGradient(m, m, r * 0.9, m, m, r * 3);
+    halo.addColorStop(0, 'rgba(255,170,230,.2)');
+    halo.addColorStop(0.45, 'rgba(170,110,255,.06)');
+    halo.addColorStop(1, 'rgba(170,110,255,0)');
+    g.fillStyle = halo;
+    g.fillRect(0, 0, S, S);
+    const body = g.createRadialGradient(m - r * 0.35, m - r * 0.35, r * 0.1, m, m, r);
+    body.addColorStop(0, '#fffaf0');
+    body.addColorStop(0.7, '#f1e6e4');
+    body.addColorStop(1, '#d8c4d6');
+    g.fillStyle = body;
+    g.beginPath();
+    g.arc(m, m, r, 0, Math.PI * 2);
+    g.fill();
+    g.save();
+    g.clip();
+    // seas
+    g.fillStyle = 'rgba(150,130,165,.28)';
+    for (const [dx, dy, rx, ry, a] of [[-0.3, -0.2, 0.34, 0.24, 0.4], [0.2, 0.1, 0.28, 0.2, -0.3], [-0.05, 0.42, 0.22, 0.13, 0.1], [0.38, -0.32, 0.15, 0.12, 0]]) {
+      g.beginPath();
+      g.ellipse(m + dx * r, m + dy * r, rx * r, ry * r, a, 0, Math.PI * 2);
+      g.fill();
+    }
+    // craters: a dark bowl with a lit lower rim
+    for (const [dx, dy, cr] of [[0.45, 0.35, 0.09], [-0.5, 0.3, 0.07], [0.05, -0.55, 0.06], [-0.2, 0.05, 0.05], [0.6, -0.05, 0.05]]) {
+      g.fillStyle = 'rgba(120,100,135,.35)';
+      g.beginPath();
+      g.arc(m + dx * r, m + dy * r, cr * r, 0, Math.PI * 2);
+      g.fill();
+      g.strokeStyle = 'rgba(255,255,255,.35)';
+      g.lineWidth = Math.max(1, cr * r * 0.25);
+      g.beginPath();
+      g.arc(m + dx * r, m + dy * r, cr * r, 0.2, Math.PI - 0.2);
+      g.stroke();
+    }
+    // a magenta rim light on the lower right, cyan on the upper left: the city's neon reflected
+    const rim = g.createLinearGradient(m - r, m - r, m + r, m + r);
+    rim.addColorStop(0, 'rgba(125,249,255,.18)');
+    rim.addColorStop(0.5, 'rgba(0,0,0,0)');
+    rim.addColorStop(1, 'rgba(255,60,170,.22)');
+    g.fillStyle = rim;
+    g.fillRect(m - r, m - r, r * 2, r * 2);
+    g.restore();
+    moon = c;
+  };
+
+  /** where the rocket is, τ seconds after launch: speeding up, curving towards the moon */
+  const rocketAt = (x0: number, tau: number) => {
+    const rise = 0.5 * h * 0.011 * tau * tau + h * 0.012 * tau; // ~14 s from the rooftops to out of sight
+    const toMoon = (moonAt.x - x0) / Math.max(1, h - moonAt.y);
+    return { x: x0 + toMoon * rise * Math.min(1, rise / h) * 0.8, y: h + 10 - rise, vx: toMoon * Math.min(1, rise / h) * 1.6 };
+  };
+
+  const drawRocket = (ctx: CanvasRenderingContext2D, t: number) => {
+    const dt = Math.min(0.1, t - lastT);
+    lastT = t;
+    if (nextLaunch < 0) nextLaunch = t + rand(12, 25);
+    if (!rocket && t >= nextLaunch) rocket = { t0: t, x0: w * (w > h ? rand(0.55, 0.68) : rand(0.25, 0.45)) };
+    // the contrail: puffs that widen, drift on the wind and fade
+    for (const p of trail) p.x += dt * 8;
+    trail = trail.filter((p) => t - p.t < 14);
+    for (const p of trail) {
+      const age = t - p.t;
+      ctx.globalAlpha = Math.max(0, 0.1 * (1 - age / 14) * Math.min(1, age * 2));
+      ctx.fillStyle = '#d6cfe6';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 3 + age * 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    if (!rocket) return;
+    const tau = t - rocket.t0;
+    const p = rocketAt(rocket.x0, tau);
+    if (p.y < -60) {
+      rocket = null;
+      nextLaunch = t + rand(45, 90);
+      return;
+    }
+    if (!trail.length || Math.hypot(trail[trail.length - 1].x - p.x, trail[trail.length - 1].y - p.y) > 9) trail.push({ x: p.x, y: p.y + 14, t });
+    const ang = Math.atan2(p.vx, 1);
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(ang);
+    // flame: flickering, long and hot, with a glow lighting up the sky round it
+    const fl = 1 + Math.sin(t * 40) * 0.15 + Math.random() * 0.15;
+    const glow = ctx.createRadialGradient(0, 18, 2, 0, 18, 60);
+    glow.addColorStop(0, 'rgba(255,200,120,.45)');
+    glow.addColorStop(1, 'rgba(255,120,60,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(-60, -42, 120, 120);
+    const flame = ctx.createLinearGradient(0, 8, 0, 8 + 34 * fl);
+    flame.addColorStop(0, '#ffffff');
+    flame.addColorStop(0.3, '#ffe08a');
+    flame.addColorStop(1, 'rgba(255,80,40,0)');
+    ctx.fillStyle = flame;
+    ctx.beginPath();
+    ctx.moveTo(-3.5, 8);
+    ctx.quadraticCurveTo(0, 8 + 40 * fl, 3.5, 8);
+    ctx.fill();
+    // the body: a slim rocket with fins and a dark band
+    ctx.fillStyle = '#e8e4f0';
+    ctx.beginPath();
+    ctx.moveTo(0, -16);
+    ctx.quadraticCurveTo(4, -10, 4, -2);
+    ctx.lineTo(4, 8);
+    ctx.lineTo(-4, 8);
+    ctx.lineTo(-4, -2);
+    ctx.quadraticCurveTo(-4, -10, 0, -16);
+    ctx.fill();
+    ctx.fillStyle = '#2a2440';
+    ctx.fillRect(-4, -1, 8, 2);
+    ctx.fillStyle = magenta;
+    ctx.beginPath();
+    ctx.moveTo(-4, 3);
+    ctx.lineTo(-7.5, 9);
+    ctx.lineTo(-4, 8);
+    ctx.moveTo(4, 3);
+    ctx.lineTo(7.5, 9);
+    ctx.lineTo(4, 8);
+    ctx.fill();
+    ctx.restore();
+  };
 
   const build = () => {
     buildings = [];
@@ -157,6 +298,9 @@ export default function cyberpunk(colors: string[]): Effect {
       w = nw;
       h = nh;
       build();
+      paintMoon();
+      trail = [];
+      rocket = null;
       rain = Array.from({ length: Math.min(160, Math.round((w * h) / 9000)) }, () => ({ x: rand(0, w), y: rand(0, h), l: rand(8, 18), s: rand(7, 13) }));
     },
     click(x, y) {
@@ -167,6 +311,9 @@ export default function cyberpunk(colors: string[]): Effect {
       }
     },
     frame({ ctx, t, mouse: m }) {
+      // the moon, barely moving with the cursor, then the rocket (both behind every tower)
+      if (moon) ctx.drawImage(moon, moonAt.x - moon.width / 2 - (m.active ? m.nx : 0) * 3, moonAt.y - moon.height / 2);
+      drawRocket(ctx, t);
       // skyline layers (back to front), parallax with the cursor
       for (const b of buildings) {
         const par = (b.layer + 1) * 8;
