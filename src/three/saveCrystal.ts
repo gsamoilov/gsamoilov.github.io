@@ -473,10 +473,9 @@ function shardGeometry(kind: ShardShape): THREE.BufferGeometry {
 function pylonBase(look: CrystalLook): { group: THREE.Group; ring: THREE.Mesh; motes: THREE.Mesh[] } {
   const group = new THREE.Group();
   group.position.y = -2.05;
-  const astral = !!look.astral;
-  // astral: dark violet metal instead of grey stone
-  const stone = new THREE.MeshStandardMaterial({ color: astral ? 0x3b2a66 : 0x6d7480, roughness: astral ? 0.45 : 0.9, metalness: astral ? 0.5 : 0, flatShading: true });
-  const stoneDark = new THREE.MeshStandardMaterial({ color: astral ? 0x241a40 : 0x4a505c, roughness: astral ? 0.5 : 0.95, metalness: astral ? 0.4 : 0, flatShading: true });
+  if (look.astral) return astralBase(look);
+  const stone = new THREE.MeshStandardMaterial({ color: 0x6d7480, roughness: 0.9, flatShading: true });
+  const stoneDark = new THREE.MeshStandardMaterial({ color: 0x4a505c, roughness: 0.95, flatShading: true });
   const tier = (rTop: number, rBot: number, h: number, y: number, mat: THREE.Material) => {
     const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, 8), mat);
     m.position.y = y;
@@ -490,16 +489,6 @@ function pylonBase(look: CrystalLook): { group: THREE.Group; ring: THREE.Mesh; m
   ring.rotation.x = Math.PI / 2;
   ring.position.y = 0.83;
   group.add(ring);
-  if (astral) {
-    // glowing seams round each tier: orange below, cyan above
-    for (const [y, r, c] of [[0.17, 1.44, 0xffa25a], [0.53, 1.1, 0x5ff0ff], [0.83, 0.82, 0xffa25a]] as const) {
-      const seam = new THREE.Mesh(new THREE.TorusGeometry(r, 0.025, 4, 8), new THREE.MeshBasicMaterial({ color: c }));
-      seam.rotation.x = Math.PI / 2;
-      seam.rotation.z = Math.PI / 8;
-      seam.position.y = y;
-      group.add(seam);
-    }
-  }
   for (const side of [-1, 1]) {
     const curve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(side * 0.95, 0.4, 0), new THREE.Vector3(side * 1.25, 1.1, 0), new THREE.Vector3(side * 1.2, 1.9, 0), new THREE.Vector3(side * 0.95, 2.4, 0),
@@ -510,12 +499,10 @@ function pylonBase(look: CrystalLook): { group: THREE.Group; ring: THREE.Mesh; m
     tip.rotation.z = side * 0.5;
     group.add(tip);
   }
-  // astral: the vines become glowing orange veins with cyan crystal buds
-  const vineMat = astral ? new THREE.MeshBasicMaterial({ color: 0xff9a4a }) : new THREE.MeshStandardMaterial({ color: 0x3f9a2a, roughness: 0.7, flatShading: true });
-  const leafMat = astral ? new THREE.MeshBasicMaterial({ color: 0x6ff3ff }) : new THREE.MeshStandardMaterial({ color: 0x5fcf3a, roughness: 0.6, flatShading: true });
-  const leafGeo = new THREE.OctahedronGeometry(astral ? 0.07 : 0.09);
-  if (astral) leafGeo.scale(0.8, 1.8, 0.8);
-  else leafGeo.scale(1.6, 0.5, 1);
+  const vineMat = new THREE.MeshStandardMaterial({ color: 0x3f9a2a, roughness: 0.7, flatShading: true });
+  const leafMat = new THREE.MeshStandardMaterial({ color: 0x5fcf3a, roughness: 0.6, flatShading: true });
+  const leafGeo = new THREE.OctahedronGeometry(0.09);
+  leafGeo.scale(1.6, 0.5, 1);
   let seed = 1;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const vine = (pts: [number, number, number][], leaves: number) => {
@@ -541,8 +528,104 @@ function pylonBase(look: CrystalLook): { group: THREE.Group; ring: THREE.Mesh; m
   const motes: THREE.Mesh[] = [];
   const moteGeo = new THREE.BoxGeometry(0.05, 0.05, 0.05);
   for (let i = 0; i < 12; i++) {
-    const m = new THREE.Mesh(moteGeo, new THREE.MeshBasicMaterial({ color: astral && i % 2 ? 0x6ff3ff : look.core, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+    const m = new THREE.Mesh(moteGeo, new THREE.MeshBasicMaterial({ color: look.core, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
     m.userData = { a: (i / 12) * Math.PI * 2, r: 0.25 + ((i * 37) % 10) / 20, t: (i * 0.73) % 3 };
+    group.add(m);
+    motes.push(m);
+  }
+  return { group, ring, motes };
+}
+
+/** The pylon's base once the Astral Infection takes it: a cracked slab of dark astral rock glowing orange from
+ *  inside, cyan crystals breaking out of it, and the two arms grown into pale, gnarled astral branches. */
+function astralBase(look: CrystalLook): { group: THREE.Group; ring: THREE.Mesh; motes: THREE.Mesh[] } {
+  const group = new THREE.Group();
+  group.position.y = -2.05;
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const rock = new THREE.MeshStandardMaterial({ color: 0x2b2a3a, roughness: 0.85, flatShading: true });
+  const rockLight = new THREE.MeshStandardMaterial({ color: 0x45435a, roughness: 0.8, flatShading: true });
+  const ember = new THREE.MeshBasicMaterial({ color: 0xff8a32 });
+  const crystal = new THREE.MeshStandardMaterial({ color: 0x5fe8ff, emissive: 0x1aa6c8, emissiveIntensity: 0.9, roughness: 0.15, metalness: 0.1, flatShading: true, transparent: true, opacity: 0.92 });
+  const bark = new THREE.MeshStandardMaterial({ color: 0x9a94b4, roughness: 0.75, flatShading: true });
+  // the slab: a squat six-sided plinth, chipped, on a bed of broken rock
+  const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 1.15, 0.86, 6), rockLight);
+  plinth.position.y = 0.4;
+  group.add(plinth);
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2 + rnd() * 0.4, r = 1.05 + rnd() * 0.35, s = 0.32 + rnd() * 0.3;
+    const chunk = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), i % 3 ? rock : rockLight);
+    chunk.position.set(Math.cos(a) * r, s * 0.35, Math.sin(a) * r);
+    chunk.scale.set(1, 0.62 + rnd() * 0.3, 1);
+    chunk.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3);
+    group.add(chunk);
+  }
+  // orange cracks running up the plinth's faces (zigzags of thin glowing bars)
+  for (let f = 0; f < 6; f++) {
+    const a = (f / 6) * Math.PI * 2 + Math.PI / 6;
+    let y = 0.02, x = (rnd() - 0.5) * 0.3;
+    while (y < 0.78) {
+      const len = 0.12 + rnd() * 0.12, tilt = (rnd() - 0.5) * 1.1;
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.035, len, 0.02), ember);
+      const r = 1.13 - (y / 0.86) * 0.32 + 0.012; // just outside the sloping face
+      bar.position.set(Math.cos(a) * r - Math.sin(a) * x, y + len / 2, Math.sin(a) * r + Math.cos(a) * x);
+      bar.rotation.y = -a + Math.PI / 2;
+      bar.rotation.z = tilt;
+      group.add(bar);
+      y += len * 0.9;
+      x += Math.sin(tilt) * len * 0.6;
+    }
+  }
+  // cyan crystals breaking out between the rocks, leaning outward
+  const shard = new THREE.OctahedronGeometry(0.16, 0);
+  shard.scale(0.55, 2.2, 0.55);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + 0.5;
+    for (let k = 0; k < 3; k++) {
+      const s = k === 0 ? 1.2 : 0.55 + rnd() * 0.35;
+      const m = new THREE.Mesh(shard, crystal);
+      m.scale.setScalar(s);
+      m.position.set(Math.cos(a + (k - 1) * 0.16) * (1.05 + k * 0.06), 0.22 + s * 0.16, Math.sin(a + (k - 1) * 0.16) * (1.05 + k * 0.06));
+      m.rotation.set(Math.sin(a) * 0.5 + (rnd() - 0.5) * 0.4, rnd(), -Math.cos(a) * 0.5 + (rnd() - 0.5) * 0.4);
+      group.add(m);
+    }
+  }
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.045, 6, 24), new THREE.MeshBasicMaterial({ color: look.light }));
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = 0.85;
+  group.add(ring);
+  // the arms: pale astral branches, gnarled, forking near the top, cyan crystal buds at their tips
+  const branch = (pts: [number, number, number][], r: number) => {
+    const c = new THREE.CatmullRomCurve3(pts.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+    group.add(new THREE.Mesh(new THREE.TubeGeometry(c, 14, r, 5), bark));
+    const bud = new THREE.Mesh(shard, crystal);
+    bud.scale.setScalar(r * 6);
+    const end = c.getPoint(1), dir = c.getTangent(1);
+    bud.position.copy(end);
+    bud.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+    group.add(bud);
+    return c;
+  };
+  for (const side of [-1, 1]) {
+    const arm = branch([[side * 0.8, 0.7, 0], [side * 1.22, 1.15, 0.05], [side * 1.12, 1.7, -0.05], [side * 1.25, 2.15, 0.04], [side * 0.98, 2.6, 0]], 0.1);
+    for (const [k, dx, dy] of [[0.45, 0.42, 0.3], [0.72, -0.08, 0.45], [0.86, 0.36, 0.22]] as const) {
+      const p = arm.getPoint(k);
+      branch([[p.x, p.y, p.z], [p.x + side * dx * 0.5, p.y + dy * 0.6, p.z + 0.05], [p.x + side * dx, p.y + dy, p.z]], 0.045);
+    }
+    // glowing orange knots in the bark
+    for (const k of [0.25, 0.55]) {
+      const p = arm.getPoint(k);
+      const knot = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.12, 0.06), ember);
+      knot.position.set(p.x, p.y, p.z + 0.09);
+      group.add(knot);
+    }
+  }
+  // cyan and orange motes drifting up from the ring
+  const motes: THREE.Mesh[] = [];
+  const moteGeo = new THREE.BoxGeometry(0.05, 0.05, 0.05);
+  for (let i = 0; i < 14; i++) {
+    const m = new THREE.Mesh(moteGeo, new THREE.MeshBasicMaterial({ color: i % 2 ? 0x6ff3ff : 0xffa24a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+    m.userData = { a: (i / 14) * Math.PI * 2, r: 0.25 + ((i * 37) % 10) / 20, t: (i * 0.73) % 3 };
     group.add(m);
     motes.push(m);
   }

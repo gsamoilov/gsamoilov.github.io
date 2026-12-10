@@ -539,3 +539,41 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
   response is cached per page, so "Games played" and "Wishlist" as separate showcases share one request.
 - /profile (private) dropped "Most played"; the stats card shows the numbers and rarest achievements. Most
   played is still available as a showcase on the public page.
+
+## Dec 10 round 14
+- Overworld (sandbox.ts) depth fits the page. The world is still randomly generated (new seeds each load), but
+  `cell(r, c)` no longer depends on how deep the world is above the underworld: the stone caverns use a fixed
+  depth scale, and the long tunnel sits at baseRow + 25. So `setDepth()` can cut or extend just the depths
+  (everything from ~12 rows above the underworld down is regrown; the painted rows above are copied over, and
+  cave torches/chests are re-placed below the cut). `fitDeep()` = the page's scroll height in art px, clamped
+  between "caves + underworld" and 2.4 screens. It's re-checked every 30 frames and applied once two checks
+  agree, so the view sinks one to one with the scroll and the bottom of the page is the underworld.
+- Hide-GUI scroll: lib/backdrop.ts puts `body.scene-scrolls` on while the theme's effect has `scrolls`.
+  `body.gui-off` only locks scrolling without it, so in Overworld you can scroll down with the page hidden.
+- Astral recolour (closer to the Astral Infection and its gold-plated boss: slate, mauve-grey, orange, cyan, not
+  deep violet):
+  - the tint is #7d7396 at .8 ('color' blend), with a soft mauve sky haze; grass caps are pale grey with cyan
+    tips; astral ore is slate.
+  - infected trees get twinkling cyan crystal leaves and orange glints; dark monoliths with glowing orange cracks
+    rise round the crater once the edge passes them (`astral.spires`).
+  - while it's on, `html.astral` gives the Overworld theme orange→cyan accents (themes.css); lib/backdrop.ts
+    toggles the class from `samoilov:astral`.
+  - ASTRAL_PYLON is a steel-lavender crystal with an orange core and cyan edges. `astralBase()` in saveCrystal.ts
+    replaces the old seams: a dark six-sided slab with zigzag orange cracks on each face, broken rock round it,
+    cyan crystal clusters breaking out, and pale gnarled branch arms with crystal buds and ember knots.
+- Game info page (Landing.tsx):
+  - screenshot viewer: the image and its arrows sit in `.lb-frame`, so the arrows are on the picture's edges.
+    They're bold SVG chevrons on a dark blurred disc that turn accent-coloured on hover. There's a counter pill
+    and a close button.
+  - `themeForGame(name)` (theme.ts, tests/gameTheme.test.ts) gives a game's info page the theme that nods to it,
+    via previewTheme, reset on leaving. The companion page is not themed. Matches:
+    - Cyberpunk 2077 → cyberpunk; God of War* → ragnarok; Hollow Knight* → hollow; Celeste → summit;
+    - Terraria → overworld; Skyrim → frostfell; Red Dead Redemption* → western;
+    - Undertale/Deltarune → underground; Subnautica* → aliensea; GTA → neoncoast; OneShot → lightbulb.
+- Ragnarök draugr redrawn (norse.ts `drawDraugr`):
+  - hunched cloaked body, ragged fur mantle, a notched sword over the shoulder, a clawed arm reaching out;
+  - a domed helm with rivets and a nose guard, tapering ridged horns, a gaunt face with a hanging jaw and teeth;
+  - a swaying beard, frosty breath puffs, and eyes that flare when startled;
+  - a cold rim light along the outer edges. It leans out further now (46 instead of 34), so the face shows.
+- Home "What you get" previews are a mini companion page (header, "where I left off" bar, wiki panel, missed
+  achievements, patch notes). The feature's own part is lit with an accent outline and the rest is dimmed.

@@ -92,13 +92,16 @@ export default function norse(colors: string[]): Effect {
     g.fillRect(0, ground(), w, h - ground());
   };
 
-  /** A draugr leaning out from one side of a trunk: hunched shoulder, ragged horned helm, glowing eyes. */
+  /** A draugr leaning out from one side of a trunk: a hunched, cloaked corpse-warrior with a fur mantle, a notched
+   *  sword over its shoulder, a horned helm over a gaunt face, glowing eyes, frosty breath. Mostly silhouette, with a
+   *  cold rim of moonlight along its outer edge so the shapes read against the dark trees. */
   const drawDraugr = (ctx: CanvasRenderingContext2D, d: Draugr, t: number) => {
     const tr = d.trunk;
     const s = Math.max(0.8, Math.min(1.5, h / 650)) * (tr.layer ? 1.1 : 0.85);
     const edge = tr.x + d.side * tr.w / 2;
-    const x = edge + d.side * d.out * 34 * s - d.side * 30 * s; // starts hidden behind the trunk
+    const x = edge + d.side * d.out * 46 * s - d.side * 30 * s; // starts hidden behind the trunk
     const y = ground() - 150 * s;
+    const dark = '#0a0e11', mid = '#151d22', rim = 'rgba(170,215,240,.6)';
     ctx.save();
     // clip so it only appears on its side of the trunk (it's *behind* the tree)
     ctx.beginPath();
@@ -107,45 +110,190 @@ export default function norse(colors: string[]): Effect {
     ctx.clip();
     ctx.translate(x, y);
     ctx.scale(d.side, 1);
-    ctx.fillStyle = '#0b0f0d';
-    // shoulder + arm
-    ctx.beginPath();
-    ctx.ellipse(-8 * s, 46 * s, 26 * s, 40 * s, 0.1, 0, Math.PI * 2);
-    ctx.fill();
-    // head with a ragged helm and two curved horns
-    const tilt = Math.sin(t * 1.3) * 0.08;
-    ctx.rotate(tilt);
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 15 * s, 18 * s, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.lineWidth = 5 * s;
-    ctx.strokeStyle = '#0b0f0d';
+    ctx.scale(s, s);
     ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    const breathe = Math.sin(t * 1.6) * 1.2;
+    // a notched old sword slung over the shoulder, behind the body
+    ctx.fillStyle = '#1c2429';
+    ctx.beginPath();
+    ctx.moveTo(-2, 70);
+    ctx.lineTo(30, -30);
+    ctx.lineTo(36, -27);
+    ctx.lineTo(31, -12);
+    ctx.lineTo(27, -13);
+    ctx.lineTo(25, -4);
+    ctx.lineTo(5, 74);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = rim;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(36, -27);
+    ctx.lineTo(31, -12);
+    ctx.moveTo(25, -4);
+    ctx.lineTo(12, 40);
+    ctx.stroke();
+    ctx.fillStyle = '#2a2018'; // the crossguard and grip
+    ctx.fillRect(-6, 62, 16, 4);
+    // the body: a hunched, cloaked back and a shoulder
+    ctx.fillStyle = dark;
+    ctx.beginPath();
+    ctx.moveTo(-40, 34);
+    ctx.quadraticCurveTo(-32, 12 + breathe, -8, 12 + breathe);
+    ctx.quadraticCurveTo(16, 12 + breathe, 24, 36);
+    ctx.quadraticCurveTo(32, 66, 27, 104);
+    ctx.lineTo(22, 150);
+    ctx.lineTo(-44, 150);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = rim;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(2, 13 + breathe);
+    ctx.quadraticCurveTo(16, 12 + breathe, 24, 36);
+    ctx.quadraticCurveTo(32, 66, 27, 104);
+    ctx.stroke();
+    // a ragged fur mantle over the shoulders
+    ctx.fillStyle = mid;
+    ctx.beginPath();
+    for (let i = 0; i <= 14; i++) {
+      const a = Math.PI * (1.08 + (i / 14) * 0.95), r = i % 2 ? 26 : 34;
+      const px = -6 + Math.cos(a) * r * 1.15, py = 42 + breathe + Math.sin(a) * r * 0.8;
+      if (i) ctx.lineTo(px, py);
+      else ctx.moveTo(px, py);
+    }
+    ctx.lineTo(-6, 52);
+    ctx.closePath();
+    ctx.fill();
+    // a bony arm reaching out of hiding, claws slowly flexing
+    const reach = Math.sin(t * 0.9) * 3;
+    ctx.strokeStyle = dark;
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(20, 56);
+    ctx.quadraticCurveTo(34, 76, 42 + reach, 96);
+    ctx.stroke();
+    ctx.strokeStyle = rim;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(25, 56);
+    ctx.quadraticCurveTo(38, 74, 46 + reach, 93);
+    ctx.stroke();
+    ctx.strokeStyle = dark;
+    ctx.lineWidth = 2.2;
+    const curl = 0.5 + Math.sin(t * 1.7) * 0.35;
+    for (let k = -1; k <= 1; k++) {
+      ctx.beginPath();
+      ctx.moveTo(42 + reach, 97);
+      ctx.quadraticCurveTo(46 + reach + k * 3, 104, 44 + reach + k * 4 - curl * 4, 110 + curl * 2);
+      ctx.stroke();
+    }
+    // the head, tilting as it looks around
+    ctx.rotate(Math.sin(t * 1.3) * 0.08);
+    // gaunt face under the helm: hollow cheeks, a hanging jaw with a few teeth
+    ctx.fillStyle = '#19222a';
+    ctx.beginPath();
+    ctx.ellipse(1, 3, 12.5, 15, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = dark;
+    ctx.beginPath();
+    ctx.ellipse(-5, 6, 3.5, 5, 0.2, 0, Math.PI * 2);
+    ctx.ellipse(8, 6, 3.5, 5, -0.2, 0, Math.PI * 2);
+    ctx.fill();
+    const jaw = 3 + Math.max(0, Math.sin(t * 0.7)) * 3;
+    ctx.beginPath();
+    ctx.moveTo(-6, 12);
+    ctx.quadraticCurveTo(1, 16 + jaw, 9, 12);
+    ctx.lineTo(9, 15);
+    ctx.quadraticCurveTo(1, 20 + jaw, -6, 15);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = 'rgba(160,178,186,.55)';
+    for (const tx of [-3, 0, 3, 6]) ctx.fillRect(tx, 12.5, 1.4, 2);
+    // a cheekbone catching the moonlight
+    ctx.strokeStyle = rim;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(1, 3, 12.5, -0.5, 0.9);
+    ctx.stroke();
+    // the helm: a dome, a riveted rim band and a nose guard
+    ctx.fillStyle = dark;
+    ctx.beginPath();
+    ctx.arc(1, -3, 16, Math.PI, 0);
+    ctx.lineTo(17, -1);
+    ctx.lineTo(-15, -1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillRect(-1, -3, 4, 12);
+    ctx.fillStyle = 'rgba(150,190,210,.35)';
+    for (const rx of [-11, -5, 7, 13]) ctx.fillRect(rx, -3, 1.4, 1.4);
+    ctx.strokeStyle = rim;
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.arc(1, -3, 16, -1.2, -0.05);
+    ctx.stroke();
+    // two horns: tapering, curving up and out, with a few ridges
     for (const hx of [-1, 1]) {
+      ctx.fillStyle = dark;
       ctx.beginPath();
-      ctx.moveTo(hx * 10 * s, -10 * s);
-      ctx.quadraticCurveTo(hx * 26 * s, -22 * s, hx * 20 * s, -38 * s);
+      ctx.moveTo(1 + hx * 11, -12);
+      ctx.quadraticCurveTo(1 + hx * 34, -16, 1 + hx * 25, -46);
+      ctx.quadraticCurveTo(1 + hx * 25, -24, 1 + hx * 8, -6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(150,190,210,.28)';
+      ctx.lineWidth = 1;
+      for (let k = 1; k <= 3; k++) {
+        const f = k / 4.5;
+        ctx.beginPath();
+        ctx.moveTo(1 + hx * (11 + f * 16), -12 - f * 14);
+        ctx.lineTo(1 + hx * (8 + f * 14), -8 - f * 16);
+        ctx.stroke();
+      }
+      if (hx > 0) {
+        ctx.strokeStyle = rim;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(12, -12);
+        ctx.quadraticCurveTo(35, -16, 26, -46);
+        ctx.stroke();
+      }
+    }
+    // a ragged beard and strands of hair, swaying
+    ctx.strokeStyle = '#0d1317';
+    ctx.lineWidth = 1.8;
+    for (let k = -3; k <= 3; k++) {
+      const len = 16 + ((k * 7 + 21) % 5) * 3;
+      ctx.beginPath();
+      ctx.moveTo(1 + k * 3.5, 17);
+      ctx.quadraticCurveTo(1 + k * 4, 17 + len * 0.6, 1 + k * 4.5 + Math.sin(t * 2 + k) * 2.5, 17 + len);
       ctx.stroke();
     }
-    // tattered strands hanging from the helm
-    ctx.lineWidth = 2 * s;
-    for (let k = -2; k <= 2; k++) {
-      ctx.beginPath();
-      ctx.moveTo(k * 5 * s, 14 * s);
-      ctx.lineTo(k * 6 * s + Math.sin(t * 2 + k) * 2 * s, 30 * s);
-      ctx.stroke();
+    // frosty breath, a puff every couple of seconds
+    const ph = (t * 0.45) % 1;
+    if (ph < 0.6) {
+      for (let k = 0; k < 3; k++) {
+        const q = ph / 0.6;
+        ctx.fillStyle = `rgba(215,235,250,${(1 - q) * 0.16})`;
+        ctx.beginPath();
+        ctx.arc(12 + q * 22 + k * 5, 14 - q * 10 - k * 2, 3 + q * 7 + k * 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
-    // glowing orange eyes (flicker)
-    const glow = 0.75 + Math.sin(t * 9) * 0.15;
+    // glowing eyes deep in the sockets (they flare when something startles it)
+    const glow = Math.min(1, (0.72 + Math.sin(t * 9) * 0.12) * (1 + d.startle * 0.6));
     ctx.fillStyle = `rgba(255,150,40,${glow})`;
     ctx.shadowColor = '#ff8a1e';
-    ctx.shadowBlur = 14 * s;
-    for (const ex of [-5, 6]) {
+    ctx.shadowBlur = 16 * s;
+    for (const ex of [-5, 8]) {
       ctx.beginPath();
-      ctx.ellipse(ex * s, -2 * s, 2.6 * s, 1.6 * s, 0, 0, Math.PI * 2);
+      ctx.ellipse(ex, 4.5, 2.6, 1.5, ex < 0 ? 0.15 : -0.15, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.shadowBlur = 0;
+    ctx.fillStyle = `rgba(255,230,170,${glow})`;
+    for (const ex of [-5, 8]) ctx.fillRect(ex - 0.6, 4, 1.2, 1);
     ctx.restore();
   };
 
@@ -186,7 +334,7 @@ export default function norse(colors: string[]): Effect {
   const draugrHead = (d: Draugr) => {
     const s = Math.max(0.8, Math.min(1.5, h / 650)) * (d.trunk.layer ? 1.1 : 0.85);
     const edge = d.trunk.x + d.side * d.trunk.w / 2;
-    return { x: edge + d.side * d.out * 34 * s - d.side * 30 * s, y: ground() - 150 * s, s };
+    return { x: edge + d.side * d.out * 46 * s - d.side * 30 * s, y: ground() - 150 * s, s };
   };
 
   return {

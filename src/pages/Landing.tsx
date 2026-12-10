@@ -8,6 +8,7 @@ import { getIgdbGame, getLanding, getMyStats, hitHref, type Landing } from '../p
 import { steamArt, steamStoreUrl } from '../platform/steam';
 import { formatCount, formatPlaytime, timeAgo, useAsync } from '../lib/useAsync';
 import { useAuth } from '../lib/auth';
+import { previewTheme, themeForGame } from '../lib/theme';
 import { setPlayingGame, usePlaying } from '../lib/playing';
 import { Poster, SteamImg } from '../components/Poster';
 import { PosterRow } from '../components/PosterRow';
@@ -104,10 +105,22 @@ function Screenshots({ list }: { list: Landing['media']['screenshots'] }) {
       </div>
       {open !== null && (
         <div class="lightbox" onClick={() => setOpen(null)} role="dialog" aria-modal="true">
-          <img src={list[open].full} alt={`Screenshot ${open + 1}`} />
-          <button class="lb-nav prev" aria-label="Previous" onClick={(e) => (e.stopPropagation(), setOpen((open - 1 + list.length) % list.length))}>‹</button>
-          <button class="lb-nav next" aria-label="Next" onClick={(e) => (e.stopPropagation(), setOpen((open + 1) % list.length))}>›</button>
-          <span class="lb-count">{open + 1} / {list.length}</span>
+          {/* the arrows sit on the picture's own edges, not the far sides of the screen */}
+          <div class="lb-frame" onClick={(e) => e.stopPropagation()}>
+            <img src={list[open].full} alt={`Screenshot ${open + 1}`} />
+            {list.length > 1 && (
+              <>
+                <button class="lb-nav prev" aria-label="Previous screenshot" onClick={() => setOpen((open - 1 + list.length) % list.length)}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+                </button>
+                <button class="lb-nav next" aria-label="Next screenshot" onClick={() => setOpen((open + 1) % list.length)}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+                </button>
+              </>
+            )}
+            <span class="lb-count">{open + 1} / {list.length}</span>
+          </div>
+          <button class="lb-close" aria-label="Close" onClick={() => setOpen(null)}>✕</button>
         </div>
       )}
     </section>
@@ -184,6 +197,13 @@ function YourProgress({ appid, name, userId, companion }: { appid: number | null
 
 function LandingView({ d, appid, igdbId }: { d: Landing; appid: number | null; igdbId: number | null }) {
   const { session } = useAuth();
+  // a game one of the themes is a nod to gets that theme while you're on its page
+  const themed = themeForGame(d.name);
+  useEffect(() => {
+    if (!themed) return;
+    previewTheme(themed);
+    return () => previewTheme(null);
+  }, [themed]);
   const userId = session?.user.id ?? null;
   const playing = usePlaying();
   const [heroOk, setHeroOk] = useState(true);

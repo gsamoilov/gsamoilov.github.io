@@ -161,6 +161,8 @@ export function startBackdrop(canvas: HTMLCanvasElement, kind: BackdropKind, col
   LOADERS[kind]().then((m) => {
     if (!alive) return;
     effect = m.default(colors);
+    // with the page hidden (the eye button), a scene that follows the scroll still needs the page to scroll
+    document.body.classList.toggle('scene-scrolls', !!effect.scrolls);
     resize();
     if (reduced) {
       // a single, still frame
@@ -197,9 +199,15 @@ export function startBackdrop(canvas: HTMLCanvasElement, kind: BackdropKind, col
   };
   addEventListener('keydown', onKey);
   document.addEventListener('pointerleave', onLeave);
+  // the Terraria scene's secret recolours the site's accents while it lasts
+  const onAstral = (e: Event) => document.documentElement.classList.toggle('astral', !!(e as CustomEvent<boolean>).detail);
+  addEventListener('samoilov:astral', onAstral);
 
   return () => {
     alive = false;
+    document.body.classList.remove('scene-scrolls');
+    document.documentElement.classList.remove('astral');
+    removeEventListener('samoilov:astral', onAstral);
     cancelAnimationFrame(raf);
     removeEventListener('resize', resize);
     removeEventListener('scroll', onScroll);

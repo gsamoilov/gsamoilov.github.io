@@ -25,7 +25,8 @@ export interface CrystalLook {
 }
 
 /** What the overworld pylon looks like while the astral infection is out. */
-export const ASTRAL_PYLON: CrystalLook = { shape: 'pylon', shards: 'cube', body: 0x6b3fe0, emissive: 0x2a0c66, core: '#ffb36a', edge: 0x6ff3ff, light: 0xb06aff, opacity: 0.9, astral: true };
+// steel-lavender crystal with an orange core and cyan edges: the Astral Infection's colours
+export const ASTRAL_PYLON: CrystalLook = { shape: 'pylon', shards: 'cube', body: 0x8290b8, emissive: 0x1c2640, core: '#ffa94d', edge: 0x6ff3ff, light: 0x5ff0ff, opacity: 0.9, astral: true };
 
 export interface Theme {
   id: string;
@@ -229,6 +230,27 @@ export function setTheme(id: string) {
   }
   applyTheme(current);
   listeners.forEach((l) => l(current));
+}
+
+/** Games a theme is a nod to: their info page (not the companion) shows in that theme. Matched by name, so it
+ *  works for Steam and console (IGDB) pages alike. */
+const GAME_THEMES: [RegExp, string][] = [
+  [/^cyberpunk 2077\b/i, 'cyberpunk'],
+  [/^god of war\b/i, 'ragnarok'],
+  [/^hollow knight\b/i, 'hollow'],
+  [/^celeste$/i, 'summit'],
+  [/^terraria$/i, 'overworld'],
+  [/skyrim/i, 'frostfell'],
+  [/^red dead redemption\b/i, 'western'],
+  [/^(undertale|deltarune)\b/i, 'underground'],
+  [/^subnautica\b/i, 'aliensea'],
+  [/^(grand theft auto|gta)\b/i, 'neoncoast'],
+  [/^oneshot\b/i, 'lightbulb'],
+];
+
+export function themeForGame(name: string): string | null {
+  const n = name.trim();
+  return GAME_THEMES.find(([re]) => re.test(n))?.[1] ?? null;
 }
 
 export function previewTheme(id: string | null, accent?: string) {

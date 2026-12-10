@@ -33,7 +33,7 @@ const DEPTH_SCREENS = 2.4;
 const DIRT_C = { base: '#8f6446', dark: '#6b4a33', light: '#a8795a' };
 const STONE_C = { base: '#7a7a80', dark: '#5c5c63', light: '#94949b' };
 const ASH_C = { base: '#5a4f55', dark: '#40373d', light: '#72656c' };
-const ASTRAL_C = { base: '#3d2c62', dark: '#2a1d46', light: '#58428a' };
+const ASTRAL_C = { base: '#3b3a4f', dark: '#26253a', light: '#57566f' }; // slate, with cyan and orange in it
 const ORE: Record<number, [string, string]> = { [COPPER]: ['#c8763a', '#f0a565'], [GOLD]: ['#d9b23e', '#fff0a0'], [GEM]: ['#9a62d8', '#e2c0ff'], [HELL]: ['#c8361a', '#ffa040'], [ASTRAL]: ['#3fd8ff', '#ffa25a'] };
 
 const SLIME = [
@@ -118,7 +118,7 @@ export default function sandbox(_colors: string[]): Effect {
   let w = 0, h = 0, P = 4, lw = 0, lh = 0;
   let wh = 0; // the whole world's height in art px (lh plus the depths)
   let camY = 0; // how far the view has sunk, in art px (follows the page scroll)
-  let scrollMax = 0, scrollCheck = 0;
+  let scrollMax = 0, scrollCheck = 0, wantDeep = 0;
   let uw = 0; // first row of the underworld
   let lava: boolean[][] = [];
   let chests: { r: number; c: number; open: number }[] = [];
@@ -143,7 +143,7 @@ export default function sandbox(_colors: string[]): Effect {
   // (a nod to a well-known mod's Astral Infection). Type it again and the world is cleansed.
   const CODE = 'astrum';
   let typed = '';
-  let astral: { x: number; rad: number; want: number; meteor: { x: number; y: number; vx: number; vy: number; trail: { x: number; y: number }[] } | null } | null = null;
+  let astral: { x: number; rad: number; want: number; spires: { x: number; h: number; w: number; lean: number }[]; meteor: { x: number; y: number; vx: number; vy: number; trail: { x: number; y: number }[] } | null } | null = null;
   let quake = 0;
   let motes: { x: number; y: number; vy: number; life: number; c: string }[] = [];
   let treeCols = new Set<number>();
@@ -290,50 +290,111 @@ export default function sandbox(_colors: string[]): Effect {
     return c;
   }
 
+  // world-gen seeds and the surface row, kept so the depths can be regrown without touching the surface
+  let s1 = 0, s2 = 0, baseRow = 0;
+  /** what a cell starts as. Nothing above the underworld depends on how deep the world is, so the depths can be
+   *  cut or extended (to fit the page) without changing anything above them */
+  function cell(r: number, c: number): number {
+    const d = r - surf[c];
+    if (d < 0) return AIR;
+    if (d === 0) return GRASS;
+    const n0 = hash(r * 13.1 + c * 7.3 + s2);
+    // the underworld: ash, a band of hellstone, a big open cavern, and lava pooled at the bottom
+    const uwr = uw + Math.round(Math.sin(c * 0.13 + s1) * 1.6 + Math.sin(c * 0.37 + s2) * 0.8);
+    if (r >= uwr) {
+      if (r >= rows - 2) return ASH;
+      if (r >= uwr + 4 && (r >= rows - 8 || noise2(c * 0.09, r * 0.22) > 0.38)) return AIR;
+      return n0 > 0.86 ? HELL : ASH;
+    }
+    // big caverns in the stone layers, more of them the deeper it goes
+    const f = clamp((r - baseRow) / 90, 0, 1);
+    if (d > 16 && noise2(c * 0.11, r * 0.14) > 0.66 - f * 0.08) return AIR;
+    // a long winding tunnel through the stone
+    if (d > 16 && Math.abs(r - (baseRow + 25 + Math.sin(c * 0.08 + s2) * 4)) < 1.1 + noise2(c * 0.2, 3) * 1.4) return AIR;
+    // rarer, richer ore further down
+    if (d > 10) {
+      if (n0 > 0.955 - f * 0.02) return GEM;
+      if (n0 > 0.915 - f * 0.03) return GOLD;
+      if (n0 > 0.86 - f * 0.02) return COPPER;
+    }
+    const dirtDepth = 4 + Math.round(hash(c * 1.9 + s1) * 3);
+    const n = n0;
+    // winding caves a little way down (open, with the wall behind showing)
+    const cave = Math.sin(c * 0.19 + s1 * 2) * 2.2 + Math.sin(c * 0.07 + s2) * 3;
+    if (d > 6 && Math.abs(r - (surf[c] + 9 + cave)) < 1.2 + Math.sin(c * 0.31 + s2) * 1.1) return AIR;
+    if (d <= dirtDepth) return n > 0.93 ? STONE : DIRT;
+    if (n > 0.955) return GEM;
+    if (n > 0.92) return GOLD;
+    if (n > 0.86) return COPPER;
+    return n < 0.07 ? DIRT : STONE;
+  }
+
+  /** how deep the world goes below the first screen (art px): as far as the page scrolls, so the view sinks
+   *  one to one with it, but always deep enough for the caves and the underworld, and at most a few screens */
+  const fitDeep = () => {
+    const page = Math.max(0, document.documentElement.scrollHeight - innerHeight) / P;
+    const least = (baseRow + 4 + 46) * B - lh;
+    return Math.round(clamp(page, least, lh * DEPTH_SCREENS));
+  };
+
+  /** torches on cavern floors and a few chests, from row r0 down to the underworld */
+  function decorateCaves(r0: number) {
+    const floors: { r: number; c: number }[] = [];
+    for (let r = r0; r < uw; r++)
+      for (let c = 2; c < cols - 2; c++) if (!solid(r, c) && !solid(r - 1, c) && solid(r + 1, c) && solid(r + 1, c - 1) && solid(r + 1, c + 1)) floors.push({ r, c });
+    const bands = Math.max(1, Math.round((uw - r0) / 18));
+    for (let b = 0; b < bands; b++) {
+      const lo = r0 + ((uw - r0) * b) / bands, hi = r0 + ((uw - r0) * (b + 1)) / bands;
+      const here = floors.filter((f) => f.r >= lo && f.r < hi);
+      if (!here.length) continue;
+      const t = here[Math.floor(rand(0, here.length))];
+      torches.push({ x: t.c * B + 4, y: (t.r + 1) * B });
+      const ch = here.filter((f) => Math.abs(f.c - t.c) > 4 && b % 2 === 0);
+      if (ch.length) {
+        const k = ch[Math.floor(rand(0, ch.length))];
+        chests.push({ r: k.r, c: k.c, open: -1 });
+      }
+    }
+  }
+
+  /** Cut or extend the depths to `deep` art px below the first screen. Everything from a little above the old
+   *  (or new) underworld is regrown; the surface, the caves and whatever happened up there stay as they are. */
+  function setDepth(deep: number) {
+    const newRows = Math.ceil((lh + deep) / B) + 1;
+    if (newRows === rows || !ground) return;
+    const keep = Math.max(baseRow + 20, Math.min(uw, newRows - 17) - 12);
+    wh = lh + deep;
+    rows = newRows;
+    uw = rows - 17;
+    const fresh = Array.from({ length: rows - keep }, (_, i) => Array.from({ length: cols }, (_, c) => cell(keep + i, c)));
+    grid = grid.slice(0, keep).concat(fresh);
+    orig = orig.slice(0, keep).concat(fresh.map((row) => row.slice()));
+    lava = grid.map((row, r) => row.map((k) => k === AIR && r >= rows - 6 && r < rows - 2));
+    mined = mined.filter((m) => m.r < keep);
+    for (const k of [...dmg.keys()]) if (+k.split(',')[0] >= keep) dmg.delete(k);
+    chests = chests.filter((ch) => ch.r < keep - 1);
+    torches = torches.filter((o) => o.y / B - 1 < keep - 1);
+    decorateCaves(keep);
+    // keep the painted rows above the cut; repaint the rest
+    const old = ground;
+    ground = document.createElement('canvas');
+    ground.width = lw;
+    ground.height = rows * B;
+    ground.getContext('2d')!.drawImage(old, 0, 0, lw, keep * B, 0, 0, lw, keep * B);
+    markDirty(keep, rows - 1);
+  }
+
   function buildWorld() {
     cols = Math.ceil(lw / B) + 1;
+    baseRow = Math.floor((lh * (w < 700 ? 0.8 : 0.78)) / B);
+    wh = lh + fitDeep();
     rows = Math.ceil(wh / B) + 1;
     uw = rows - 17;
     nseed = rand(0, 100);
-    const baseRow = Math.floor((lh * (w < 700 ? 0.8 : 0.78)) / B);
-    const s1 = rand(0, 10), s2 = rand(0, 10);
+    s1 = rand(0, 10);
+    s2 = rand(0, 10);
     surf = Array.from({ length: cols }, (_, c) => baseRow + Math.round(Math.sin(c * 0.21 + s1) * 1.2 + Math.sin(c * 0.067 + s2) * 2.6 + Math.sin(c * 0.5 + s1 * 3) * 0.4));
-    grid = Array.from({ length: rows }, (_, r) =>
-      Array.from({ length: cols }, (_, c) => {
-        const d = r - surf[c];
-        if (d < 0) return AIR;
-        if (d === 0) return GRASS;
-        const n0 = hash(r * 13.1 + c * 7.3 + s2);
-        // the underworld: ash, a band of hellstone, a big open cavern, and lava pooled at the bottom
-        const uwr = uw + Math.round(Math.sin(c * 0.13 + s1) * 1.6 + Math.sin(c * 0.37 + s2) * 0.8);
-        if (r >= uwr) {
-          if (r >= rows - 2) return ASH;
-          if (r >= uwr + 4 && (r >= rows - 8 || noise2(c * 0.09, r * 0.22) > 0.38)) return AIR;
-          return n0 > 0.86 ? HELL : ASH;
-        }
-        // big caverns in the stone layers, more of them the deeper it goes
-        const f = clamp((r - baseRow) / Math.max(1, uw - baseRow), 0, 1);
-        if (d > 16 && noise2(c * 0.11, r * 0.14) > 0.66 - f * 0.08) return AIR;
-        // a long winding tunnel halfway down
-        if (d > 16 && Math.abs(r - (baseRow + (uw - baseRow) * 0.5 + Math.sin(c * 0.08 + s2) * 5)) < 1.1 + noise2(c * 0.2, 3) * 1.4) return AIR;
-        // rarer, richer ore further down
-        if (d > 10) {
-          if (n0 > 0.955 - f * 0.02) return GEM;
-          if (n0 > 0.915 - f * 0.03) return GOLD;
-          if (n0 > 0.86 - f * 0.02) return COPPER;
-        }
-        const dirtDepth = 4 + Math.round(hash(c * 1.9 + s1) * 3);
-        const n = hash(r * 13.1 + c * 7.3 + s2);
-        // winding caves a little way down (open, with the wall behind showing)
-        const cave = Math.sin(c * 0.19 + s1 * 2) * 2.2 + Math.sin(c * 0.07 + s2) * 3;
-        if (d > 6 && Math.abs(r - (surf[c] + 9 + cave)) < 1.2 + Math.sin(c * 0.31 + s2) * 1.1) return AIR;
-        if (d <= dirtDepth) return n > 0.93 ? STONE : DIRT;
-        if (n > 0.955) return GEM;
-        if (n > 0.92) return GOLD;
-        if (n > 0.86) return COPPER;
-        return n < 0.07 ? DIRT : STONE;
-      }),
-    );
+    grid = Array.from({ length: rows }, (_, r) => Array.from({ length: cols }, (_, c) => cell(r, c)));
     // lava fills the bottom of the underworld cavern
     lava = grid.map((row, r) => row.map((k) => k === AIR && r >= rows - 6 && r < rows - 2));
     orig = grid.map((row) => row.slice());
@@ -365,22 +426,7 @@ export default function sandbox(_colors: string[]): Effect {
     }
     // down in the caves: torches on cavern floors, and a few chests
     chests = [];
-    const floors: { r: number; c: number }[] = [];
-    for (let r = baseRow + 14; r < uw; r++)
-      for (let c = 2; c < cols - 2; c++) if (!solid(r, c) && !solid(r - 1, c) && solid(r + 1, c) && solid(r + 1, c - 1) && solid(r + 1, c + 1)) floors.push({ r, c });
-    const bands = Math.max(1, Math.round((uw - baseRow) / 18));
-    for (let b = 0; b < bands; b++) {
-      const lo = baseRow + 14 + ((uw - baseRow - 14) * b) / bands, hi = baseRow + 14 + ((uw - baseRow - 14) * (b + 1)) / bands;
-      const here = floors.filter((f) => f.r >= lo && f.r < hi);
-      if (!here.length) continue;
-      const t = here[Math.floor(rand(0, here.length))];
-      torches.push({ x: t.c * B + 4, y: (t.r + 1) * B });
-      const ch = here.filter((f) => Math.abs(f.c - t.c) > 4 && b % 2 === 0);
-      if (ch.length) {
-        const k = ch[Math.floor(rand(0, ch.length))];
-        chests.push({ r: k.r, c: k.c, open: -1 });
-      }
-    }
+    decorateCaves(baseRow + 14);
     // grass tufts and the odd flower
     tufts = [];
     for (let x = 0; x < lw; x += 2) {
@@ -551,7 +597,7 @@ export default function sandbox(_colors: string[]): Effect {
       }
     markDirty(r0 - 3, r0 + 5);
     quake = 1;
-    for (let i = 0; i < 40; i++) bits.push(bit({ x, y: r0 * B, vx: rand(-2.2, 2.2), vy: rand(-3.2, -0.6), decay: rand(0.015, 0.03), r: 1, c: ['#3fd8ff', '#ffa25a', '#b06aff', '#ffffff'][i % 4] }));
+    for (let i = 0; i < 40; i++) bits.push(bit({ x, y: r0 * B, vx: rand(-2.2, 2.2), vy: rand(-3.2, -0.6), decay: rand(0.015, 0.03), r: 1, c: ['#3fd8ff', '#ffa25a', '#9a92b4', '#ffffff'][i % 4] }));
     dispatchEvent(new CustomEvent('samoilov:astral', { detail: true })); // the save point's pylon turns astral too
     dispatchEvent(new CustomEvent('samoilov:toast', { detail: { title: 'The Astral Infection has spread', body: 'Something fell from the stars…', icon: '✦' } }));
   }
@@ -602,7 +648,6 @@ export default function sandbox(_colors: string[]): Effect {
       P = w > 2200 ? 3 : 2;
       lw = Math.ceil(w / P);
       lh = Math.ceil(h / P);
-      wh = lh + Math.round(lh * DEPTH_SCREENS);
       lo = document.createElement('canvas');
       lo.width = lw;
       lo.height = lh;
@@ -632,7 +677,9 @@ export default function sandbox(_colors: string[]): Effect {
         return;
       }
       const x = lw * rand(0.3, 0.7);
-      astral = { x, rad: 0, want: lw * 1.2, meteor: { x: x - 160, y: camY - 40, vx: 160 / 1.4, vy: 0, trail: [] } };
+      // dark astral monoliths, cracked with orange, rise round the crater as the infection reaches them
+      const spires = Array.from({ length: w < 700 ? 4 : 7 }, (_, i) => ({ x: Math.round(x + (i % 2 ? 1 : -1) * rand(14, lw * 0.4)), h: Math.round(rand(28, 58)), w: Math.round(rand(9, 14)), lean: rand(-0.1, 0.1) }));
+      astral = { x, rad: 0, want: lw * 1.2, spires, meteor: { x: x - 160, y: camY - 40, vx: 160 / 1.4, vy: 0, trail: [] } };
       astral.meteor!.vy = (groundY(x) - (camY - 40)) / 1.4;
     },
     click(x, y, f) {
@@ -688,6 +735,12 @@ export default function sandbox(_colors: string[]): Effect {
       if (--scrollCheck <= 0) {
         scrollMax = Math.max(1, document.documentElement.scrollHeight - innerHeight);
         scrollCheck = 30;
+        // the page got taller or shorter (another page, content loading in): once it settles, fit the depths to it
+        const want = fitDeep();
+        if (Math.abs(want - (wh - lh)) > 6 * B) {
+          if (Math.abs(want - wantDeep) < B) setDepth(want);
+          wantDeep = want;
+        }
       }
       const deepest = (wh - lh) * P;
       camY = Math.round((Math.max(0, scrollY) * clamp(deepest / scrollMax, 0.5, 1.6)) / P);
@@ -1016,7 +1069,7 @@ export default function sandbox(_colors: string[]): Effect {
         if (mt.trail.length > 26) mt.trail.shift();
         mt.trail.forEach((p, i) => {
           g.globalAlpha = i / mt.trail.length;
-          g.fillStyle = i % 3 === 0 ? '#ffa25a' : i % 3 === 1 ? '#3fd8ff' : '#b06aff';
+          g.fillStyle = i % 3 === 0 ? '#ffa25a' : i % 3 === 1 ? '#3fd8ff' : '#e6e2f4';
           g.fillRect(Math.round(p.x) - 1, Math.round(p.y) - 1, 2, 2);
         });
         g.globalAlpha = 1;
@@ -1042,7 +1095,8 @@ export default function sandbox(_colors: string[]): Effect {
 
       g.restore();
 
-      // the infection: everything within its reach turns astral violet (keeping its light and shade)
+      // the infection: everything within its reach turns a dusky astral grey-mauve (keeping its light and shade),
+      // lit by cyan and orange, like the Astral Infection's colours (and its golden-plated boss's)
       if (astral) {
         astral.rad += (astral.want - astral.rad) * Math.min(1, dt * (astral.want ? 0.35 : 0.8)) + (astral.want ? dt * 6 : -dt * 6);
         astral.rad = clamp(astral.rad, 0, lw * 1.3);
@@ -1050,16 +1104,16 @@ export default function sandbox(_colors: string[]): Effect {
           const x0 = Math.max(0, astral.x - astral.rad), x1 = Math.min(lw, astral.x + astral.rad);
           g.save();
           g.globalCompositeOperation = 'color';
-          g.fillStyle = '#7a46d8';
-          g.globalAlpha = 0.72;
+          g.fillStyle = '#7d7396';
+          g.globalAlpha = 0.8;
           g.fillRect(x0, 0, x1 - x0, lh);
-          // a cyan sheen on the sky above
+          // a dusky mauve haze low in the sky
           g.globalCompositeOperation = 'lighter';
           // (fades in and out again over the whole height: a hard stop drew a visible line across the screen)
           const sk = g.createLinearGradient(0, 0, 0, lh);
-          sk.addColorStop(0, 'rgba(90,30,120,0)');
-          sk.addColorStop(0.45, 'rgba(90,30,120,.16)');
-          sk.addColorStop(1, 'rgba(90,30,120,0)');
+          sk.addColorStop(0, 'rgba(92,70,110,0)');
+          sk.addColorStop(0.5, 'rgba(92,70,110,.14)');
+          sk.addColorStop(1, 'rgba(92,70,110,0)');
           g.globalAlpha = 1;
           g.fillStyle = sk;
           g.fillRect(x0, 0, x1 - x0, lh);
@@ -1067,13 +1121,13 @@ export default function sandbox(_colors: string[]): Effect {
           // astral ore and glowing specks in the infected ground stay bright over the tint
           const firstR = Math.max(0, Math.floor(camY / B)), lastR = Math.min(rows - 1, Math.ceil((camY + lh) / B));
           for (let c = Math.max(0, Math.floor(x0 / B)); c <= Math.min(cols - 1, Math.floor(x1 / B)); c++) {
-            // astral grass along the top: a violet cap with cyan tips
+            // astral grass along the top: a pale grey cap with cyan tips
             const sr = surf[c];
             if (grid[sr]?.[c] === GRASS && sr >= firstR - 1 && sr <= lastR) {
               const gy = sr * B - camY;
-              g.fillStyle = '#b25cff';
+              g.fillStyle = '#c4bfd6';
               g.fillRect(c * B, gy, B, 2);
-              g.fillStyle = '#6a2fc0';
+              g.fillStyle = '#77708f';
               g.fillRect(c * B, gy + 2, B, 1);
               g.fillStyle = '#5ff0ff';
               for (let i = 0; i < 3; i++) g.fillRect(c * B + Math.floor(hash(c * 7 + i) * B), gy - (hash(c + i * 3) > 0.5 ? 1 : 0), 1, 1);
@@ -1094,8 +1148,52 @@ export default function sandbox(_colors: string[]): Effect {
               }
             }
           }
+          // the monoliths: they rise once the infection's edge passes them, and sink again when it's cleansed
+          for (const sp of astral.spires) {
+            const reach = clamp((astral.rad - Math.abs(sp.x - astral.x)) / 40, 0, 1);
+            if (reach <= 0 || sp.x < -10 || sp.x > lw + 10) continue;
+            const base = groundY(sp.x) - camY + 2, hh = Math.round(sp.h * reach);
+            if (base - hh > lh || base < 0) continue;
+            for (let y = 0; y < hh; y++) {
+              const f = y / sp.h, half = Math.max(1, Math.round((sp.w / 2) * (1 - f * f * 0.85)));
+              const cx = Math.round(sp.x + sp.lean * y);
+              g.fillStyle = '#1d1a29';
+              g.fillRect(cx - half, base - y, half * 2, 1);
+              g.fillStyle = '#3a3550';
+              g.fillRect(cx - half, base - y, 1, 1);
+            }
+            // a glowing crack down the middle
+            g.globalAlpha = 0.75 + 0.25 * Math.sin(t * 2 + sp.x);
+            g.fillStyle = '#ff7a2a';
+            for (let y = Math.round(hh * 0.25); y < hh * 0.8; y++) g.fillRect(Math.round(sp.x + sp.lean * y + Math.sin(y * 0.7 + sp.x) * 0.8), base - y, 1, 1);
+            g.fillStyle = '#ffd28a';
+            g.fillRect(Math.round(sp.x + sp.lean * hh * 0.5), base - Math.round(hh * 0.5), 1, 2);
+            g.globalAlpha = 1;
+            if (reach > 0.9) (g.fillStyle = '#4fe6ff'), g.fillRect(Math.round(sp.x + sp.lean * hh) - 1, base - hh, 2, 1);
+          }
+          // infected trees: cyan crystal leaves in the crown, orange glints in the bark
+          for (const tr of trees) {
+            const bx = tr.c * B + 2;
+            if (bx < x0 || bx > x1) continue;
+            const by = surf[tr.c] * B - camY, cy = by - tr.hgt - 4;
+            if (by < -10 || cy - tr.r * 2 > lh) continue;
+            for (let i = 0; i < 26; i++) {
+              const a = hash(tr.c * 3.1 + i * 7.7) * Math.PI * 2, d = Math.sqrt(hash(tr.c + i * 1.3)) * (tr.r + 2);
+              const px = Math.round(bx + 2 + Math.cos(a) * d * 1.1), py = Math.round(cy + Math.sin(a) * d - (i % 3 === 0 ? tr.r * 0.5 : 0));
+              g.globalAlpha = 0.55 + 0.45 * Math.max(0, Math.sin(t * 1.6 + i * 2.3 + tr.c));
+              g.fillStyle = i % 5 === 0 ? '#e9fbff' : '#4fe6ff';
+              g.fillRect(px, py, 2, 1);
+              g.fillRect(px + (i % 2), py - 1, 1, 1);
+            }
+            g.fillStyle = '#ff9a3c';
+            for (let i = 0; i < 4; i++) {
+              g.globalAlpha = 0.5 + 0.5 * Math.max(0, Math.sin(t * 2.2 + i * 1.9 + tr.c));
+              g.fillRect(bx + 1 + (i % 2), Math.round(by - tr.hgt * (0.2 + i * 0.2)), 1, 2);
+            }
+            g.globalAlpha = 1;
+          }
           // the leading edge flickers
-          g.fillStyle = '#b06aff';
+          g.fillStyle = '#5ff0ff';
           for (const ex of [astral.x - astral.rad, astral.x + astral.rad]) {
             if (ex < 0 || ex > lw) continue;
             for (let i = 0; i < 3; i++) g.fillRect(Math.round(ex + rand(-2, 2)), Math.round(rand(0, lh)), 1, 2);

@@ -13,84 +13,76 @@ import { IconArrow, IconBook, IconNote, IconTrophy, IconNews, IconEye, IconEyeOf
  * A tiny static preview of each feature, shown when you hover (or tap) its card: a little app window drawn in
  * lines and blocks, no text. The colours come from the theme (accent, ink, borders).
  */
+/**
+ * A tiny, static sketch of the companion page (lines and boxes, no text), with the part a feature card talks about
+ * lit up and the rest dimmed: the same layout as the real page (game header, "where I left off" bar, the wiki
+ * beside missed achievements and patch notes), so the hover shows where that feature lives.
+ */
 function FeaturePeek({ kind }: { kind: 'wiki' | 'ach' | 'notes' | 'news' }) {
-  const L = (x: number, y: number, w: number, o = 0.22, h = 4) => <rect x={x} y={y} width={w} height={h} rx={h / 2} class="pk-line" opacity={o} />;
-  let body;
-  if (kind === 'wiki') {
-    body = (
-      <>
-        {L(12, 30, 70, 0.55, 7)}
-        {/* the infobox card on the right */}
-        <rect x={138} y={28} width={70} height={98} rx={5} class="pk-box" />
-        <rect x={145} y={35} width={56} height={6} rx={3} class="pk-acc" opacity={0.7} />
-        <rect x={151} y={47} width={44} height={36} rx={3} class="pk-img" />
-        {L(145, 91, 22)}{L(172, 91, 28, 0.35)}
-        {L(145, 101, 18)}{L(172, 101, 22, 0.35)}
-        {L(145, 111, 24)}{L(172, 111, 26, 0.35)}
-        {[44, 52, 60, 68].map((y, i) => L(12, y, [116, 108, 118, 80][i]))}
-        {L(12, 82, 54, 0.45, 5)}
-        <rect x={12} y={90} width={116} height={1} class="pk-line" opacity={0.25} />
-        {[98, 106, 114, 122].map((y, i) => L(12, y, [112, 118, 96, 104][i]))}
-      </>
-    );
-  } else if (kind === 'ach') {
-    // a short list: done ones faded with a tick, the one you missed lit up
-    const rows = [
-      { y: 30, done: true },
-      { y: 56, missed: true },
-      { y: 82, done: true },
-      { y: 108, done: false },
-    ];
-    body = (
-      <>
-        {rows.map((r) => (
-          <g opacity={r.done ? 0.4 : 1}>
-            {r.missed && <rect x={8} y={r.y - 4} width={204} height={26} rx={6} class="pk-hi" />}
-            <rect x={14} y={r.y} width={18} height={18} rx={4} class={r.missed ? 'pk-acc' : 'pk-img'} />
-            {L(40, r.y + 3, r.missed ? 88 : 74, r.missed ? 0.7 : 0.4, 5)}
-            {L(40, r.y + 12, r.missed ? 120 : 100, 0.22, 3)}
-            {r.done && <path d={`M190 ${r.y + 9} l4 4 l8 -8`} class="pk-tick" />}
-            {r.missed && <circle cx={196} cy={r.y + 9} r={4} class="pk-acc" />}
-          </g>
-        ))}
-      </>
-    );
-  } else if (kind === 'notes') {
-    body = (
-      <>
-        <rect x={12} y={28} width={196} height={98} rx={6} class="pk-box" />
-        {L(22, 38, 60, 0.55, 5)}
-        <circle cx={196} cy={40} r={3} class="pk-acc" />
-        {[54, 64, 74].map((y, i) => L(22, y, [150, 132, 160][i], 0.3))}
-        {L(22, 90, 84, 0.3)}
-        <rect x={110} y={86} width={2} height={11} class="pk-acc pk-caret" />
-        {L(22, 108, 40, 0.15)}
-      </>
-    );
-  } else {
-    body = (
-      <>
-        <rect x={12} y={30} width={38} height={10} rx={5} class="pk-acc" opacity={0.55} />
-        {L(56, 33, 34, 0.25)}
-        {L(12, 48, 120, 0.6, 7)}
-        {[66, 78, 90, 102, 114].map((y, i) => (
-          <>
-            <circle cx={16} cy={y + 2} r={2} class="pk-acc" opacity={0.8} />
-            {L(24, y, [150, 128, 168, 112, 140][i], 0.28)}
-          </>
-        ))}
-      </>
-    );
-  }
+  const L = (x: number, y: number, w: number, o = 0.25, h = 3) => <rect x={x} y={y} width={w} height={h} rx={h / 2} class="pk-line" opacity={o} />;
+  const part = (id: typeof kind) => (id === kind ? 'pk-on' : 'pk-off');
+  const panel = (id: typeof kind, x: number, y: number, w: number, h: number) => <rect x={x} y={y} width={w} height={h} rx={5} class={id === kind ? 'pk-hi' : 'pk-box'} />;
   return (
     <span class="feature-peek" aria-hidden="true">
-      <svg viewBox="0 0 220 140">
-        <rect x={0.5} y={0.5} width={219} height={139} rx={10} class="pk-frame" />
-        <circle cx={14} cy={12} r={3} class="pk-dot" />
-        <circle cx={24} cy={12} r={3} class="pk-dot" />
-        <circle cx={34} cy={12} r={3} class="pk-dot" />
-        <rect x={0} y={21} width={220} height={1} class="pk-line" opacity={0.2} />
-        {body}
+      <svg viewBox="0 0 240 168">
+        <rect x={0.5} y={0.5} width={239} height={167} rx={10} class="pk-frame" />
+        {[12, 21, 30].map((x) => <circle cx={x} cy={10} r={2.6} class="pk-dot" />)}
+        <rect x={0} y={18} width={240} height={1} class="pk-line" opacity={0.18} />
+        {/* the game's header: cover, the companion badge, title, two stat boxes */}
+        <g class="pk-off">
+          <rect x={10} y={25} width={22} height={31} rx={3} class="pk-cover" />
+          <rect x={38} y={26} width={30} height={7} rx={3.5} class="pk-acc" opacity={0.75} />
+          {L(38, 37, 62, 0.6, 6)}
+          <rect x={38} y={47} width={26} height={10} rx={2.5} class="pk-box" />
+          <rect x={67} y={47} width={26} height={10} rx={2.5} class="pk-box" />
+        </g>
+        {/* "where I left off": a bar across the page */}
+        <g class={part('notes')}>
+          {panel('notes', 10, 62, 220, 15)}
+          <rect x={15} y={66} width={7} height={7} rx={2} class="pk-acc" opacity={0.7} />
+          {L(26, 66, 34, 0.45, 2.5)}
+          {L(26, 71, kind === 'notes' ? 92 : 120, 0.3, 2.5)}
+          {kind === 'notes' && <rect x={120} y={69.5} width={1.6} height={6} class="pk-acc pk-caret" />}
+          <rect x={209} y={66} width={16} height={7} rx={3.5} class="pk-box" />
+        </g>
+        {/* the wiki panel: heading, search bar, article title, a picture and text */}
+        <g class={part('wiki')}>
+          {panel('wiki', 10, 81, 142, 79)}
+          <rect x={16} y={87} width={5} height={5} rx={1} class="pk-acc" opacity={0.7} />
+          {L(24, 88, 18, 0.4, 2.5)}
+          <rect x={124} y={86} width={22} height={7} rx={3.5} class="pk-box" />
+          <rect x={16} y={97} width={130} height={9} rx={4.5} class="pk-box" />
+          {L(16, 111, 52, 0.65, 5)}
+          <rect x={16} y={120} width={58} height={33} rx={3} class="pk-img" />
+          {[121, 127, 133, 139, 145, 151].map((y, i) => L(80, y, [62, 56, 64, 48, 60, 40][i]))}
+        </g>
+        {/* missed achievements: icon rows with a rarity pill; the one you still need is lit */}
+        <g class={part('ach')}>
+          {panel('ach', 156, 81, 74, 46)}
+          <rect x={162} y={87} width={5} height={5} rx={1} class="pk-acc" opacity={0.7} />
+          {L(170, 88, 34, 0.4, 2.5)}
+          {[97, 107, 117].map((y, i) => {
+            const lit = kind === 'ach' && i === 0;
+            return (
+              <g opacity={lit || kind !== 'ach' ? 1 : 0.5}>
+                {lit && <rect x={159} y={y - 2} width={68} height={10} rx={3} class="pk-row" />}
+                <rect x={162} y={y} width={6} height={6} rx={1.5} class={lit ? 'pk-acc' : 'pk-img'} />
+                {L(171, y + 0.5, [30, 24, 28][i], lit ? 0.7 : 0.35, 2.5)}
+                {L(171, y + 4, [38, 32, 36][i], 0.2, 1.6)}
+                <rect x={213} y={y + 1} width={11} height={5} rx={2.5} class={lit ? 'pk-acc' : 'pk-img'} opacity={lit ? 0.9 : 1} />
+              </g>
+            );
+          })}
+        </g>
+        {/* patch notes: a dated card with a few bullet lines */}
+        <g class={part('news')}>
+          {panel('news', 156, 131, 74, 29)}
+          <rect x={162} y={136} width={5} height={5} rx={1} class="pk-acc" opacity={0.7} />
+          {L(170, 137, 30, 0.4, 2.5)}
+          <rect x={162} y={145} width={14} height={5} rx={2.5} class="pk-acc" opacity={kind === 'news' ? 0.85 : 0.4} />
+          {L(180, 146, 42, 0.45, 2.5)}
+          {[153].map((y) => <><circle cx={164} cy={y + 1} r={1.3} class="pk-acc" />{L(168, y, 50, 0.28, 2)}</>)}
+        </g>
       </svg>
     </span>
   );
