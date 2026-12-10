@@ -13,7 +13,7 @@
  *   or two to open), stone caverns with richer ore, down to an underworld of ash, hellstone and lava
  * Calm on purpose: dim colours, slow movement, nothing flashes.
  */
-import { bit, clamp, drawGlow, rand, stepBits, type Bit, type Effect } from './kit';
+import { bit, clamp, drawGlow, pixelDisc, rand, stepBits, type Bit, type Effect } from './kit';
 
 const hash = (n: number) => {
   const s = Math.sin(n * 127.1) * 43758.5453;
@@ -23,17 +23,18 @@ const hash = (n: number) => {
 const B = 8; // art pixels per block
 
 // block kinds
-const AIR = 0, GRASS = 1, DIRT = 2, STONE = 3, COPPER = 4, GOLD = 5, GEM = 6, ASH = 7, HELL = 8;
-const HARD = [0, 2, 2, 3, 4, 4, 4, 2, 5];
-const NAME = ['', 'Dirt Block', 'Dirt Block', 'Stone Block', 'Copper Ore', 'Gold Ore', 'Amethyst', 'Ash Block', 'Hellstone'];
-const ITEM_KIND = [0, DIRT, DIRT, STONE, COPPER, GOLD, GEM, ASH, HELL];
+const AIR = 0, GRASS = 1, DIRT = 2, STONE = 3, COPPER = 4, GOLD = 5, GEM = 6, ASH = 7, HELL = 8, ASTRAL = 9;
+const HARD = [0, 2, 2, 3, 4, 4, 4, 2, 5, 5];
+const NAME = ['', 'Dirt Block', 'Dirt Block', 'Stone Block', 'Copper Ore', 'Gold Ore', 'Amethyst', 'Ash Block', 'Hellstone', 'Astral Ore'];
+const ITEM_KIND = [0, DIRT, DIRT, STONE, COPPER, GOLD, GEM, ASH, HELL, ASTRAL];
 /** how far down the world goes, in screens below the first one */
 const DEPTH_SCREENS = 2.4;
 
 const DIRT_C = { base: '#8f6446', dark: '#6b4a33', light: '#a8795a' };
 const STONE_C = { base: '#7a7a80', dark: '#5c5c63', light: '#94949b' };
 const ASH_C = { base: '#5a4f55', dark: '#40373d', light: '#72656c' };
-const ORE: Record<number, [string, string]> = { [COPPER]: ['#c8763a', '#f0a565'], [GOLD]: ['#d9b23e', '#fff0a0'], [GEM]: ['#9a62d8', '#e2c0ff'], [HELL]: ['#c8361a', '#ffa040'] };
+const ASTRAL_C = { base: '#3d2c62', dark: '#2a1d46', light: '#58428a' };
+const ORE: Record<number, [string, string]> = { [COPPER]: ['#c8763a', '#f0a565'], [GOLD]: ['#d9b23e', '#fff0a0'], [GEM]: ['#9a62d8', '#e2c0ff'], [HELL]: ['#c8361a', '#ffa040'], [ASTRAL]: ['#3fd8ff', '#ffa25a'] };
 
 const SLIME = [
   '.....XXXXXX.....',
@@ -54,7 +55,7 @@ function makeTile(kind: number, v: number): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = c.height = B;
   const g = c.getContext('2d')!;
-  const pal = kind >= ASH ? ASH_C : kind === STONE || kind >= COPPER ? STONE_C : DIRT_C;
+  const pal = kind === ASTRAL ? ASTRAL_C : kind >= ASH ? ASH_C : kind === STONE || kind >= COPPER ? STONE_C : DIRT_C;
   for (let y = 0; y < B; y++)
     for (let x = 0; x < B; x++) {
       const n = hash(kind * 97 + v * 13.7 + x * 7.1 + y * 31.3);
@@ -132,7 +133,19 @@ export default function sandbox(_colors: string[]): Effect {
   let surf: number[] = [];
   const dmg = new Map<string, { hits: number; at: number }>();
   let mined: { r: number; c: number; at: number }[] = [];
-  let trees: { c: number; hgt: number; r: number; branches: { y: number; side: number }[] }[] = [];
+  type Tree = { c: number; hgt: number; r: number; branches: { y: number; side: number }[] };
+  let trees: Tree[] = [];
+  // felling: hits on a trunk's foot, then the tree topples over (a sprite rotating round its foot) and grows back
+  const treeHits = new Map<Tree, number>();
+  let toppling: { img: HTMLCanvasElement; px: number; py: number; ox: number; oy: number; ang: number; av: number; dir: number; t: Tree; lie: number }[] = [];
+  let regrow: { t: Tree; at: number }[] = [];
+  // the secret: type "astrum" and an astral meteor crashes down; the infection spreads out from the crater
+  // (a nod to a well-known mod's Astral Infection). Type it again and the world is cleansed.
+  const CODE = 'astrum';
+  let typed = '';
+  let astral: { x: number; rad: number; want: number; meteor: { x: number; y: number; vx: number; vy: number; trail: { x: number; y: number }[] } | null } | null = null;
+  let quake = 0;
+  let motes: { x: number; y: number; vy: number; life: number; c: string }[] = [];
   let treeCols = new Set<number>();
   let torches: { x: number; y: number }[] = [];
   let tufts: { x: number; h: number; c: string; flower: string | null; bend: number }[] = [];
@@ -154,7 +167,7 @@ export default function sandbox(_colors: string[]): Effect {
   for (const k of [GRASS, DIRT, STONE, COPPER, GOLD, GEM]) tiles[k] = [0, 1, 2].map((v) => makeTile(k, v));
   const walls = { dirt: [0, 1].map((v) => makeWall('dirt', v)), stone: [0, 1].map((v) => makeWall('stone', v)), ash: [0, 1].map((v) => makeWall('ash', v)) };
   const wallFor = (r: number, c: number) => (orig[r][c] >= ASH ? walls.ash : orig[r][c] >= STONE ? walls.stone : walls.dirt)[(r + c) % 2];
-  for (const k of [ASH, HELL]) tiles[k] = [0, 1, 2].map((v) => makeTile(k, v));
+  for (const k of [ASH, HELL, ASTRAL]) tiles[k] = [0, 1, 2].map((v) => makeTile(k, v));
   const slimeSprite = sprite(SLIME, { X: '#1d4f8f', o: '#3f8fe8', O: '#2f6fc0', h: '#cfe8ff', e: '#0a1a33' });
 
   const solid = (r: number, c: number) => (grid[r]?.[c] ?? AIR) !== AIR;
@@ -237,19 +250,12 @@ export default function sandbox(_colors: string[]): Effect {
     const lumps = Array.from({ length: 5 }, (_, i) => ({ x: 2 + cw * (0.15 + i * 0.17) + rand(-2, 2), y: c.height * 0.62 - Math.sin((i / 4) * Math.PI) * c.height * 0.28, r: cw * (0.12 + Math.sin((i / 4) * Math.PI) * 0.1) }));
     const blob = (col: string, dy: number, k: number) => {
       g.fillStyle = col;
-      for (const l of lumps) {
-        g.beginPath();
-        g.arc(Math.round(l.x), Math.round(l.y + dy), l.r * k, 0, Math.PI * 2);
-        g.fill();
-      }
-      g.fillRect(lumps[0].x, c.height * 0.62 + dy, lumps[4].x - lumps[0].x, c.height * 0.2 * k);
+      for (const l of lumps) pixelDisc(g, l.x, l.y + dy, l.r * k);
+      g.fillRect(Math.round(lumps[0].x), Math.round(c.height * 0.62 + dy), Math.round(lumps[4].x - lumps[0].x), Math.round(c.height * 0.2 * k));
     };
     blob('#22325a', 1, 1);
     blob('#2c3e68', 0, 0.92);
     blob('#374a74', -1.5, 0.6);
-    const img = g.getImageData(0, 0, c.width, c.height);
-    for (let i = 3; i < img.data.length; i += 4) img.data[i] = img.data[i] > 120 ? 255 : 0;
-    g.putImageData(img, 0, 0);
     return c;
   }
 
@@ -333,6 +339,11 @@ export default function sandbox(_colors: string[]): Effect {
     orig = grid.map((row) => row.slice());
     dmg.clear();
     mined = [];
+    toppling = [];
+    regrow = [];
+    astral = null;
+    motes = [];
+    treeHits.clear();
     // trees and a torch on the surface, away from the edges
     trees = [];
     treeCols = new Set();
@@ -443,6 +454,26 @@ export default function sandbox(_colors: string[]): Effect {
           if (hot > 0) (g.fillStyle = `rgba(150,40,10,${0.22 * hot})`), g.fillRect(x, y, B, B);
         }
       }
+    for (const t of trees) drawTree(g, t, t.c * B + 2, surf[t.c] * B);
+    // torch posts
+    for (const o of torches) {
+      g.fillStyle = '#6e4a2c';
+      g.fillRect(o.x, o.y - 7, 1, 7);
+    }
+    // dusk over everything on the ground
+    // (lighter underground, where the cave lighting does the work)
+    const deepRow = Math.max(...surf) + 6;
+    if (r0 < deepRow) (g.fillStyle = 'rgba(14,22,48,.38)'), g.fillRect(0, r0 * B, lw, (Math.min(r1, deepRow - 1) - r0 + 1) * B);
+    // (and none over the lava: it should glow)
+    const lavaRow = rows - 7, d0 = Math.max(r0, deepRow), d1 = Math.min(r1, lavaRow - 1);
+    if (d1 >= d0) (g.fillStyle = 'rgba(14,22,48,.2)'), g.fillRect(0, d0 * B, lw, (d1 - d0 + 1) * B);
+    g.restore();
+    dirtyFrom = rows;
+    dirtyTo = -1;
+  }
+
+  /** One tree, its trunk's foot at (bx, by): drawn into the ground canvas, or into a sprite when it's felled. */
+  function drawTree(g: CanvasRenderingContext2D, t: Tree, bx: number, by: number) {
     // trees: a tall trunk with bark lines and flared roots, a few branches with leaf tufts, a big lobed crown
     const leaf = (cx: number, cy: number, rr: number, seed: number) => {
       for (let dy = -rr; dy <= rr; dy++)
@@ -455,8 +486,8 @@ export default function sandbox(_colors: string[]): Effect {
           g.fillRect(cx + dx, cy + dy, 1, 1);
         }
     };
-    for (const t of trees) {
-      const bx = t.c * B + 2, by = surf[t.c] * B, tw = 4;
+    {
+      const tw = 4;
       for (let y = by - t.hgt; y < by; y++) {
         for (let x = 0; x < tw; x++) {
           g.fillStyle = x === 0 ? '#3e2616' : x === tw - 1 ? '#6e4a2c' : (y + x * 3) % 7 === 0 ? '#4a2f1c' : '#5a3a22';
@@ -482,27 +513,51 @@ export default function sandbox(_colors: string[]): Effect {
       leaf(cx, cy, t.r, t.c);
       leaf(cx, cy - Math.round(t.r * 0.6), Math.round(t.r * 0.65), t.c * 7);
     }
-    // torch posts
-    for (const o of torches) {
-      g.fillStyle = '#6e4a2c';
-      g.fillRect(o.x, o.y - 7, 1, 7);
-    }
-    // dusk over everything on the ground
-    // (lighter underground, where the cave lighting does the work)
-    const deepRow = Math.max(...surf) + 6;
-    if (r0 < deepRow) (g.fillStyle = 'rgba(14,22,48,.38)'), g.fillRect(0, r0 * B, lw, (Math.min(r1, deepRow - 1) - r0 + 1) * B);
-    // (and none over the lava: it should glow)
-    const lavaRow = rows - 7, d0 = Math.max(r0, deepRow), d1 = Math.min(r1, lavaRow - 1);
-    if (d1 >= d0) (g.fillStyle = 'rgba(14,22,48,.2)'), g.fillRect(0, d0 * B, lw, (d1 - d0 + 1) * B);
-    g.restore();
-    dirtyFrom = rows;
-    dirtyTo = -1;
+  }
+
+  /** Take a tree out of the ground and set it toppling, away from the side it was chopped from. */
+  function fell(tr: Tree, dir: number, t: number) {
+    treeHits.delete(tr);
+    trees = trees.filter((q) => q !== tr);
+    treeCols.delete(tr.c);
+    const bx = tr.c * B + 2, by = surf[tr.c] * B;
+    const W = tr.r * 4 + 30, H = tr.hgt + tr.r * 2 + 12;
+    const img = document.createElement('canvas');
+    img.width = W;
+    img.height = H;
+    const ox = Math.round(W / 2) - 2, oy = H - 1;
+    const ig = img.getContext('2d')!;
+    drawTree(ig, tr, ox, oy);
+    // the same dusk the ground gets
+    ig.globalCompositeOperation = 'source-atop';
+    ig.fillStyle = 'rgba(14,22,48,.38)';
+    ig.fillRect(0, 0, W, H);
+    toppling.push({ img, px: bx + 2, py: by, ox: ox + 2, oy, ang: 0, av: 0.15, dir, t: tr, lie: 0 });
+    markDirty(Math.floor((by - H) / B) - 1, Math.ceil(by / B));
+    regrow.push({ t: tr, at: t + rand(40, 70) });
+  }
+
+  /** The meteor lands: a crater, astral ore round its rim, a quake, and the infection starts spreading. */
+  function crash(x: number) {
+    const c0 = clamp(Math.floor(x / B), 2, cols - 3), r0 = surf[c0];
+    for (let dc = -3; dc <= 3; dc++)
+      for (let dr = -1; dr <= 3; dr++) {
+        const r = r0 + dr, c = c0 + dc;
+        if (c < 0 || c >= cols || r < 0 || r >= rows) continue;
+        const d = Math.hypot(dc, dr * 1.3);
+        if (d < 2.4) grid[r][c] = AIR;
+        else if (d < 3.6 && grid[r][c] !== AIR) grid[r][c] = ASTRAL;
+      }
+    markDirty(r0 - 3, r0 + 5);
+    quake = 1;
+    for (let i = 0; i < 40; i++) bits.push(bit({ x, y: r0 * B, vx: rand(-2.2, 2.2), vy: rand(-3.2, -0.6), decay: rand(0.015, 0.03), r: 1, c: ['#3fd8ff', '#ffa25a', '#b06aff', '#ffffff'][i % 4] }));
+    dispatchEvent(new CustomEvent('samoilov:toast', { detail: { title: 'The Astral Infection has spread', body: 'Something fell from the stars…', icon: '✦' } }));
   }
 
   // ---------- digging ----------
 
   function chips(x: number, y: number, kind: number, n: number) {
-    const pal = kind === STONE || kind >= COPPER ? STONE_C : DIRT_C;
+    const pal = kind === ASTRAL ? ASTRAL_C : kind === STONE || kind >= COPPER ? STONE_C : DIRT_C;
     for (let i = 0; i < n; i++) {
       const c = ORE[kind] && Math.random() < 0.4 ? ORE[kind][0] : kind === GRASS && Math.random() < 0.5 ? '#4fae3a' : Math.random() < 0.5 ? pal.base : pal.dark;
       bits.push(bit({ x, y, vx: rand(-0.9, 0.9), vy: rand(-1.6, -0.4), decay: rand(0.025, 0.045), r: 1, c }));
@@ -529,7 +584,7 @@ export default function sandbox(_colors: string[]): Effect {
   }
 
   function collect(it: (typeof items)[number]) {
-    const name = it.star ? 'Fallen Star' : it.kind === -2 ? 'Gold Coin' : it.kind < 0 ? 'Gel' : NAME[it.kind];
+    const name = it.star ? 'Fallen Star' : it.kind === -2 ? 'Gold Coin' : it.kind === -3 ? 'Wood' : it.kind === -4 ? 'Acorn' : it.kind < 0 ? 'Gel' : NAME[it.kind];
     tally[name] = (tally[name] ?? 0) + 1;
     pops.push({ x: it.x * P, y: (it.y - 5) * P, text: tally[name] > 1 ? `${name} (${tally[name]})` : name, life: 1 });
     for (let i = 0; i < 5; i++) bits.push(bit({ x: it.x + 2, y: it.y + 2, vx: rand(-0.5, 0.5), vy: rand(-0.8, -0.1), decay: 0.05, r: 1, c: it.star ? '#fff0a0' : '#ffffff' }));
@@ -563,6 +618,20 @@ export default function sandbox(_colors: string[]): Effect {
       falling = [];
       slime = null;
     },
+    key(k) {
+      if (k.length !== 1) return;
+      typed = (typed + k).slice(-CODE.length);
+      if (typed !== CODE) return;
+      typed = '';
+      if (astral && astral.want > 0) {
+        astral.want = 0; // cleansed: it shrinks back
+        dispatchEvent(new CustomEvent('samoilov:toast', { detail: { title: 'The world is cleansed', body: 'The Astral Infection recedes.', icon: '✧' } }));
+        return;
+      }
+      const x = lw * rand(0.3, 0.7);
+      astral = { x, rad: 0, want: lw * 1.2, meteor: { x: x - 160, y: camY - 40, vx: 160 / 1.4, vy: 0, trail: [] } };
+      astral.meteor!.vy = (groundY(x) - (camY - 40)) / 1.4;
+    },
     click(x, y, f) {
       if (!lo) return;
       const ax = x / P, ay = y / P + camY;
@@ -573,6 +642,16 @@ export default function sandbox(_colors: string[]): Effect {
         const n = 3 + Math.floor(rand(0, 3));
         for (let i = 0; i < n; i++) items.push({ x: ch.c * B + 2, y: ch.r * B, vx: rand(-0.9, 0.9), vy: rand(-2.6, -1.6), kind: -2, star: false, age: 0, landed: false });
         for (let i = 0; i < 8; i++) bits.push(bit({ x: ch.c * B + 4, y: ch.r * B + 4, vx: rand(-0.8, 0.8), vy: rand(-1.6, -0.4), decay: 0.04, r: 1, c: '#fff0a0' }));
+        return;
+      }
+      // a tree's foot: chop it (five hits and it comes down)
+      for (const tr of trees) {
+        const bx = tr.c * B + 2, by = surf[tr.c] * B;
+        if (ax < bx - 3 || ax > bx + 7 || ay < by - 20 || ay > by + 1) continue;
+        const n = (treeHits.get(tr) ?? 0) + 1;
+        treeHits.set(tr, n);
+        for (let i = 0; i < 4; i++) bits.push(bit({ x: bx + 2, y: Math.min(ay, by - 2), vx: rand(-0.9, 0.9), vy: rand(-1.4, -0.3), decay: rand(0.03, 0.05), r: 1, c: Math.random() < 0.5 ? '#6e4a2c' : '#c89a64' }));
+        if (n >= 5) fell(tr, ax < bx + 2 ? 1 : -1, f.t);
         return;
       }
       // the slime?
@@ -640,6 +719,49 @@ export default function sandbox(_colors: string[]): Effect {
       // everything below lives in the world, so it moves with the view
       g.save();
       g.translate(0, -camY);
+      // felled trees: tip slowly, then faster, then crash down into wood
+      toppling = toppling.filter((f) => {
+        f.av += Math.sin(Math.abs(f.ang) + 0.08) * dt * 4.5;
+        f.ang += f.av * dt * f.dir;
+        const down = Math.abs(f.ang) >= Math.PI / 2 - 0.12;
+        if (down) f.lie += dt;
+        g.save();
+        g.translate(f.px, f.py);
+        g.rotate(down ? (Math.PI / 2 - 0.12) * f.dir : f.ang);
+        g.globalAlpha = clamp(1 - (f.lie - 0.35) / 0.3, 0, 1); // lies there a moment, then breaks up
+        g.drawImage(f.img, -f.ox, -f.oy);
+        g.restore();
+        if (!down || f.lie > 0.05) return f.lie < 0.65;
+        // crash: a spray of leaves and dust along where it fell, and logs to pick up
+        const len = f.t.hgt + f.t.r;
+        for (let i = 0; i < 26; i++) {
+          const d = rand(0.15, 1) * len;
+          bits.push(bit({ x: f.px + f.dir * d, y: f.py - 3, vx: rand(-0.8, 0.8), vy: rand(-1.8, -0.3), decay: rand(0.02, 0.04), r: 1, c: d > f.t.hgt * 0.8 ? (Math.random() < 0.5 ? '#3ec44c' : '#27a03c') : Math.random() < 0.5 ? '#6e4a2c' : 'rgba(200,170,120,.8)' }));
+        }
+        const logs = 3 + Math.floor(rand(0, 3));
+        for (let i = 0; i < logs; i++) {
+          const x = f.px + f.dir * (8 + (i / logs) * f.t.hgt * 0.9);
+          items.push({ x: x - 2, y: groundY(x) - 8, vx: rand(-0.3, 0.3), vy: rand(-1.8, -0.8), kind: -3, star: false, age: 0, landed: false });
+        }
+        if (Math.random() < 0.7) items.push({ x: f.px + f.dir * len - 2, y: groundY(f.px + f.dir * len) - 10, vx: 0, vy: -1.5, kind: -4, star: false, age: 0, landed: false });
+        return false;
+      });
+      // stumps, until a new tree grows where one was felled (if the spot is still clear)
+      for (const rg of regrow) {
+        const sx = rg.t.c * B + 4, sy = surf[rg.t.c] * B;
+        g.fillStyle = '#4a2f1c';
+        g.fillRect(sx - 2, sy - 3, 4, 3);
+        g.fillStyle = '#a87c4c';
+        g.fillRect(sx - 2, sy - 3, 4, 1);
+      }
+      regrow = regrow.filter((rg) => {
+        if (t < rg.at) return true;
+        if (toppling.some((f) => f.t === rg.t) || trees.some((q) => Math.abs(q.c - rg.t.c) < 4)) return false;
+        trees.push(rg.t);
+        treeCols.add(rg.t.c);
+        markDirty(Math.floor((surf[rg.t.c] * B - rg.t.hgt - rg.t.r * 2 - 12) / B) - 1, surf[rg.t.c]);
+        return false;
+      });
       // a block that was just hit wobbles; cracks show how close it is to breaking
       for (const [key, d] of dmg) {
         if (t - d.at > 5) {
@@ -825,6 +947,23 @@ export default function sandbox(_colors: string[]): Effect {
           g.fillRect(cx + (wide ? 0 : 1), cy, wide ? 3 : 1, 4);
           g.fillStyle = '#ffe07a';
           g.fillRect(cx + 1, cy + 1, 1, 1);
+        } else if (it.kind === -3) {
+          // a log of wood
+          const gx = Math.round(it.x), gy = Math.round(it.y) + bob + 1;
+          g.fillStyle = '#6e4a2c';
+          g.fillRect(gx, gy, 6, 3);
+          g.fillStyle = '#8a5e36';
+          g.fillRect(gx, gy, 6, 1);
+          g.fillStyle = '#c89a64';
+          g.fillRect(gx + 5, gy, 1, 3);
+        } else if (it.kind === -4) {
+          // an acorn
+          const gx = Math.round(it.x) + 1, gy = Math.round(it.y) + bob;
+          g.fillStyle = '#5a3a22';
+          g.fillRect(gx, gy, 4, 2);
+          g.fillStyle = '#b07a3c';
+          g.fillRect(gx, gy + 2, 4, 2);
+          g.fillRect(gx + 1, gy + 4, 2, 1);
         } else if (it.kind < 0) {
           // a blob of blue gel
           const gx = Math.round(it.x), gy = Math.round(it.y) + bob;
@@ -865,11 +1004,121 @@ export default function sandbox(_colors: string[]): Effect {
         fl.y = clamp(fl.y, lh * 0.3, groundY(fl.x) - 3);
       }
 
+      // the astral meteor: a streak of cyan and orange, then the crash
+      if (astral?.meteor) {
+        const mt = astral.meteor;
+        mt.x += mt.vx * dt;
+        mt.y += mt.vy * dt;
+        mt.trail.push({ x: mt.x, y: mt.y });
+        if (mt.trail.length > 26) mt.trail.shift();
+        mt.trail.forEach((p, i) => {
+          g.globalAlpha = i / mt.trail.length;
+          g.fillStyle = i % 3 === 0 ? '#ffa25a' : i % 3 === 1 ? '#3fd8ff' : '#b06aff';
+          g.fillRect(Math.round(p.x) - 1, Math.round(p.y) - 1, 2, 2);
+        });
+        g.globalAlpha = 1;
+        g.fillStyle = '#2a1d46';
+        g.fillRect(Math.round(mt.x) - 3, Math.round(mt.y) - 3, 6, 6);
+        g.fillStyle = '#3fd8ff';
+        g.fillRect(Math.round(mt.x) - 2, Math.round(mt.y) - 2, 2, 2);
+        g.fillStyle = '#ffa25a';
+        g.fillRect(Math.round(mt.x) + 1, Math.round(mt.y), 2, 2);
+        if (mt.y >= groundY(astral.x) - 2) {
+          astral.meteor = null;
+          crash(astral.x);
+        }
+      }
+      // motes drifting up out of the infected ground
+      if (astral && astral.rad > 4) {
+        if (Math.random() < 0.5) {
+          const x = astral.x + rand(-astral.rad, astral.rad);
+          if (x > 0 && x < lw) motes.push({ x, y: groundY(x) - 2, vy: rand(-14, -6), life: 1, c: Math.random() < 0.5 ? '#3fd8ff' : '#ffa25a' });
+        }
+      }
+      g.globalAlpha = 1;
+
       g.restore();
+
+      // the infection: everything within its reach turns astral violet (keeping its light and shade)
+      if (astral) {
+        astral.rad += (astral.want - astral.rad) * Math.min(1, dt * (astral.want ? 0.35 : 0.8)) + (astral.want ? dt * 6 : -dt * 6);
+        astral.rad = clamp(astral.rad, 0, lw * 1.3);
+        if (!astral.meteor && astral.rad > 1) {
+          const x0 = Math.max(0, astral.x - astral.rad), x1 = Math.min(lw, astral.x + astral.rad);
+          g.save();
+          g.globalCompositeOperation = 'color';
+          g.fillStyle = '#7a46d8';
+          g.globalAlpha = 0.72;
+          g.fillRect(x0, 0, x1 - x0, lh);
+          // a cyan sheen on the sky above
+          g.globalCompositeOperation = 'lighter';
+          const sk = g.createLinearGradient(0, 0, 0, lh * 0.6);
+          sk.addColorStop(0, 'rgba(40,80,120,.0)');
+          sk.addColorStop(1, 'rgba(90,30,120,.18)');
+          g.globalAlpha = 1;
+          g.fillStyle = sk;
+          g.fillRect(x0, 0, x1 - x0, lh * 0.6);
+          g.restore();
+          // astral ore and glowing specks in the infected ground stay bright over the tint
+          const firstR = Math.max(0, Math.floor(camY / B)), lastR = Math.min(rows - 1, Math.ceil((camY + lh) / B));
+          for (let c = Math.max(0, Math.floor(x0 / B)); c <= Math.min(cols - 1, Math.floor(x1 / B)); c++) {
+            // astral grass along the top: a violet cap with cyan tips
+            const sr = surf[c];
+            if (grid[sr]?.[c] === GRASS && sr >= firstR - 1 && sr <= lastR) {
+              const gy = sr * B - camY;
+              g.fillStyle = '#b25cff';
+              g.fillRect(c * B, gy, B, 2);
+              g.fillStyle = '#6a2fc0';
+              g.fillRect(c * B, gy + 2, B, 1);
+              g.fillStyle = '#5ff0ff';
+              for (let i = 0; i < 3; i++) g.fillRect(c * B + Math.floor(hash(c * 7 + i) * B), gy - (hash(c + i * 3) > 0.5 ? 1 : 0), 1, 1);
+            }
+            for (let r = Math.max(firstR, surf[c] + 1); r <= lastR; r++) {
+              const k = grid[r][c];
+              if (k === ASTRAL) g.drawImage(tiles[ASTRAL][(r + c) % 3], c * B, r * B - camY);
+              else if (k !== AIR && hash(r * 13.1 + c * 7.7) < 0.12) {
+                // glowing astral specks, twinkling
+                const tw = 0.4 + 0.6 * Math.max(0, Math.sin(t * 2 + r * 1.7 + c));
+                const sx = c * B + Math.floor(hash(r * 3 + c) * 5) + 1, sy = r * B - camY + Math.floor(hash(r + c * 5) * 5) + 1;
+                g.globalAlpha = tw;
+                g.fillStyle = hash(r + c * 3) < 0.5 ? '#3fd8ff' : '#ffa25a';
+                g.fillRect(sx, sy, 2, 2);
+                g.fillStyle = '#ffffff';
+                g.fillRect(sx, sy, 1, 1);
+                g.globalAlpha = 1;
+              }
+            }
+          }
+          // the leading edge flickers
+          g.fillStyle = '#b06aff';
+          for (const ex of [astral.x - astral.rad, astral.x + astral.rad]) {
+            if (ex < 0 || ex > lw) continue;
+            for (let i = 0; i < 3; i++) g.fillRect(Math.round(ex + rand(-2, 2)), Math.round(rand(0, lh)), 1, 2);
+          }
+        }
+        if (!astral.want && astral.rad <= 1) {
+          // cleansed: the crater's ore stays (it's real ore now)
+          astral = null;
+        }
+      }
+      g.save();
+      g.translate(0, -camY);
+      motes = motes.filter((mo) => {
+        mo.y += mo.vy * dt;
+        mo.x += Math.sin(t * 2 + mo.y * 0.1) * 0.15;
+        mo.life -= dt * 0.35;
+        g.globalAlpha = Math.max(0, mo.life);
+        g.fillStyle = mo.c;
+        g.fillRect(Math.round(mo.x), Math.round(mo.y), 1, 1);
+        return mo.life > 0;
+      });
+      g.globalAlpha = 1;
+      g.restore();
+      quake = Math.max(0, quake - dt * 1.8);
 
       // scale the art up with hard edges, then the soft lights on top at full resolution
       ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(lo, 0, 0, lw * P, lh * P);
+      ctx.drawImage(lo, Math.round((Math.random() - 0.5) * 10 * quake), Math.round((Math.random() - 0.5) * 8 * quake), lw * P, lh * P);
       ctx.save();
       ctx.translate(0, -camY * P);
       drawGlow(ctx, lw * 0.8 * P, lh * 0.17 * P + camY * P, 16 * P * 0.55, '#d8e4ff', 0.12);

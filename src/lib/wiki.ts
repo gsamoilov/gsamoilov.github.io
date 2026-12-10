@@ -87,6 +87,8 @@ export function wikiLicense(wiki: WikiEntry): Promise<WikiLicense | null> {
 const REMOVE = [
   '.mw-editsection', '.navbox', '.navbox-wrapper', '.noprint', '.metadata', '.mw-empty-elt', '.toc', '#toc',
   '.reference', '.mw-references-wrap', '.printfooter', '.catlinks', '.ambox', '.mbox', '.navigation-not-searchable',
+  // hidden on the wiki itself (countdowns, screen-reader-only bits, cookie notices)
+  '.visually-hidden', '.sr-only', '.embedvideo-privacyNotice', '.references-small:empty',
   'script', 'style', 'link', 'meta', 'iframe', 'form', 'input', 'button', 'audio', 'video', 'object', 'embed',
 ].join(',');
 
@@ -140,6 +142,26 @@ export function cleanArticleHtml(html: string, wiki: WikiEntry): string {
   });
 
   clean.querySelectorAll(REMOVE).forEach((el) => el.remove());
+
+  // embedded videos need the wiki's own script (and a consent click): show a plain link to the video instead
+  clean.querySelectorAll('.embedvideo, [data-mw-iframeconfig]').forEach((el) => {
+    let src = '';
+    try {
+      src = JSON.parse(el.getAttribute('data-mw-iframeconfig') || '{}').src || '';
+    } catch {
+      /* no config: just drop it */
+    }
+    const yt = src.match(/youtube(?:-nocookie)?\.com\/embed\/([\w-]{6,})/);
+    const href = yt ? `https://www.youtube.com/watch?v=${yt[1]}` : /^https:\/\//.test(src) ? src : '';
+    if (!href) return el.remove();
+    const a = document.createElement('a');
+    a.className = 'wk-video';
+    a.href = href;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.textContent = yt ? 'Watch the video on YouTube' : 'Watch the video';
+    el.replaceWith(a);
+  });
 
   clean.querySelectorAll('a[href]').forEach((a) => {
     const href = a.getAttribute('href')!;

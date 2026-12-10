@@ -70,6 +70,15 @@ function Article({ wiki, title, onNavigate }: { wiki: WikiEntry; title: string; 
 
   // intercept clicks on internal links so articles open inside the panel
   const onClick = (e: MouseEvent) => {
+    // infobox image tabs ("Journal" / "Idle"): show the picked one (the wiki's own script isn't here)
+    const tab = (e.target as HTMLElement).closest<HTMLElement>('.pi-tab-link[data-pi-tab]');
+    if (tab) {
+      const box = tab.closest('.pi-media-collection');
+      box?.querySelectorAll('.pi-tab-link, .pi-media-collection-tab-content').forEach((el) => el.classList.remove('current'));
+      tab.classList.add('current');
+      box?.querySelector(`[id="${CSS.escape(tab.dataset.piTab!)}"]`)?.classList.add('current');
+      return;
+    }
     const a = (e.target as HTMLElement).closest('a');
     if (!a) return;
     const t = a.getAttribute('data-wiki-title');

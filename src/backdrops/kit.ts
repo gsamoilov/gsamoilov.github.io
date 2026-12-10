@@ -41,6 +41,21 @@ export interface Effect {
 }
 
 export const rand = (a: number, b: number) => a + Math.random() * (b - a);
+/**
+ * A hard-edged filled circle made of 1-px rows (no anti-aliasing), for pixel art. Pixel art used to be drawn
+ * with arc() and then thresholded with getImageData, but Firefox's anti-fingerprinting scrambles canvas
+ * read-backs, which turned the clouds into noise; this never reads the canvas.
+ */
+export function pixelDisc(g: CanvasRenderingContext2D, cx: number, cy: number, r: number) {
+  cx = Math.round(cx);
+  cy = Math.round(cy);
+  const R = Math.max(0.5, r);
+  for (let dy = -Math.floor(R); dy <= Math.floor(R); dy++) {
+    const half = Math.floor(Math.sqrt(R * R - dy * dy));
+    g.fillRect(cx - half, cy + dy, half * 2 + 1, 1);
+  }
+}
+
 export const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(Math.random() * xs.length)];
 export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 export const dist = (ax: number, ay: number, bx: number, by: number) => Math.hypot(ax - bx, ay - by);

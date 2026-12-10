@@ -236,12 +236,91 @@
 .wiki-back { font-size: .85rem; color: var(--muted); font-weight: 600; margin: -6px 0 10px; padding: 4px 0; }
 .wiki-back:hover { color: var(--ink); }
 .wiki-title { font-size: clamp(1.3rem, 4vw, 1.7rem); letter-spacing: -.025em; margin-bottom: 10px; }
-/* infoboxes: float beside text on wide screens, full width on phones */
-.wiki-content .infobox, .wiki-content .portable-infobox, .wiki-content aside, .wiki-content .infobox-wrapper { float: none; width: 100% !important; max-width: 100%; margin: 0 0 1em; }
-@media (min-width: 1200px) { .wiki-content .infobox, .wiki-content .portable-infobox, .wiki-content .infobox-wrapper { float: right; width: 300px !important; margin: 0 0 1em 1.2em; } }
-.wiki-content .thumb, .wiki-content figure { margin: .8em 0; max-width: 100%; }
-.wiki-content .thumbcaption, .wiki-content figcaption { font-size: .8rem; color: var(--muted); }
+/* ---------- wiki articles: laid out like a wiki page (infobox card beside the text, centred media, tidy tables) ---------- */
+.wiki-article { container-type: inline-size; }
+.wiki-content { font-size: .97rem; line-height: 1.7; }
+.wiki-content p { max-width: 75ch; }
+/* the article sits one level down (inside .mw-parser-output), so give its blocks their own rhythm */
+.wiki-content .mw-parser-output > * + *, .wiki-content .tooltip-content > * + * { margin-top: .85em; }
+.wiki-content li > ul, .wiki-content li > ol { margin-top: .25em; }
 .wiki-content .mw-parser-output > :first-child { margin-top: 0; }
+.wiki-content .mw-parser-output::after { content: ''; display: block; clear: both; }
+/* headings start a new block beside the infobox, so their rule stops at it instead of running underneath */
+.wiki-content h2, .wiki-content h3, .wiki-content .mw-heading { overflow: hidden; }
+.wiki-content .mw-heading { margin-top: 1.5em; }
+.wiki-content .mw-heading > h2, .wiki-content .mw-heading > h3 { margin-top: 0; }
+.wiki-content h2 { font-size: 1.3rem; }
+/* the infobox: a card. Full width on narrow panels, floated right when the panel has room */
+.wiki-content .infobox, .wiki-content .portable-infobox, .wiki-content aside, .wiki-content .infobox-wrapper { float: none; width: auto !important; max-width: 100%; margin: 0 0 1.2em; }
+.wiki-content .portable-infobox, .wiki-content table.infobox { display: block; padding: 0 0 6px; border-radius: var(--rad-sm); background: rgba(var(--bg2-rgb), .7); border: 1px solid var(--bd); overflow: hidden; font-size: .86rem; line-height: 1.5; }
+@container (min-width: 620px) {
+  .wiki-content .infobox, .wiki-content .portable-infobox, .wiki-content .infobox-wrapper { float: right; clear: right; width: 290px !important; margin: 0 0 1.2em 1.6em; }
+  .wiki-content figure.mw-halign-right, .wiki-content .tright { float: right; clear: right; max-width: 45%; margin: .3em 0 1em 1.4em; }
+  .wiki-content figure.mw-halign-left, .wiki-content .tleft { float: left; max-width: 45%; margin: .3em 1.4em 1em 0; }
+}
+.wiki-content .portable-infobox > * + * { margin-top: 0; }
+.wiki-content .pi-title { margin: 0; padding: 12px 14px 10px; font-size: 1.1rem; text-align: center; color: var(--ink); border-bottom: 1px solid var(--bd); background: rgba(var(--acc-rgb), .08); }
+.wiki-content .pi-header { margin: 0; padding: 7px 14px; font-size: .72rem; text-transform: uppercase; letter-spacing: .12em; color: var(--muted); background: rgba(255,255,255,.035); border-top: 1px solid var(--bd); border-bottom: 1px solid var(--bd); }
+.wiki-content .pi-media, .wiki-content .pi-image { margin: 0; padding: 12px; text-align: center; }
+.wiki-content .pi-image img, .wiki-content .pi-image-thumbnail { max-height: 300px; width: auto; margin: 0 auto; display: block; }
+.wiki-content .pi-image figcaption, .wiki-content .pi-caption { margin-top: 6px; }
+.wiki-content .pi-media-collection-tabs { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; padding: 10px 10px 0; margin: 0; }
+.wiki-content .pi-media-collection-tabs li { margin: 0; padding: 3px 10px; border-radius: var(--pill); font-size: .76rem; font-weight: 600; color: var(--muted); cursor: pointer; border: 1px solid transparent; }
+.wiki-content .pi-media-collection-tabs li:hover { color: var(--ink); }
+.wiki-content .pi-media-collection-tabs li.current { color: var(--ink); border-color: var(--bd); background: rgba(255,255,255,.05); }
+.wiki-content .pi-media-collection-tab-content { display: none; }
+.wiki-content .pi-media-collection-tab-content.current { display: block; }
+.wiki-content .pi-data { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 2px 12px; padding: 7px 14px; border-top: 1px solid rgba(255,255,255,.05); }
+.wiki-content .pi-data-label { margin: 0; font-size: .8rem; font-weight: 700; color: var(--ink); }
+.wiki-content .pi-data-value { margin: 0; color: var(--ink-soft); overflow-wrap: anywhere; }
+.wiki-content .pi-data-value > * + * { margin-top: .2em; }
+.wiki-content .pi-group { border: 0; }
+.wiki-content .pi-horizontal-group { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: .82rem; }
+.wiki-content .portable-infobox .table-scroll { border: 0; border-radius: 0; }
+.wiki-content .pi-horizontal-group th, .wiki-content .pi-horizontal-group td { text-align: center; border-bottom: 0; padding: 5px 8px; background: none; }
+.wiki-content .pi-horizontal-group th { font-size: .74rem; color: var(--muted); }
+.wiki-content .pi-horizontal-group caption { font-size: .72rem; text-transform: uppercase; letter-spacing: .12em; color: var(--muted); padding: 7px; background: rgba(255,255,255,.035); border-top: 1px solid var(--bd); }
+/* images and figures: centred by default, captions quiet */
+.wiki-content .thumb, .wiki-content figure { margin: 1em auto; max-width: 100%; }
+.wiki-content figure:not(.mw-halign-left):not(.mw-halign-right) { text-align: center; }
+.wiki-content figure:not(.mw-halign-left):not(.mw-halign-right) img { margin-inline: auto; }
+.wiki-content figure.mw-halign-left { text-align: left; }
+.wiki-content .thumbcaption, .wiki-content figcaption { font-size: .8rem; color: var(--muted); margin-top: 4px; }
+.wiki-content figcaption:empty { display: none; }
+.wiki-content .navbar { display: flex; flex-wrap: wrap; gap: 6px; }
+.wiki-content .navbar-link { display: inline-flex; align-items: center; gap: 4px; padding: 3px 12px; border-radius: var(--pill); border: 1px solid var(--bd); font-size: .82rem; }
+.wiki-content .navbar-link a { border: 0; }
+.wiki-content .navbar-link .selflink { color: var(--ink); font-weight: 600; }
+/* galleries: a grid of tiles */
+.wiki-content .gallery { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; clear: both; }
+.wiki-content .gallerybox { margin: 0 !important; width: auto !important; display: grid; align-content: start; gap: 6px; padding: 8px; border-radius: var(--rad-sm); background: rgba(255,255,255,.03); border: 1px solid var(--bd); }
+.wiki-content .gallerybox .thumb { width: auto !important; height: auto !important; margin: 0; display: grid; place-items: center; }
+.wiki-content .gallerybox img { max-height: 140px; width: auto; }
+.wiki-content .gallerytext { font-size: .76rem; line-height: 1.4; color: var(--muted); text-align: center; }
+/* quotes, callouts, dividers */
+.wiki-content .game-quote, .wiki-content .quote { margin: 1.2em auto; max-width: 62ch; padding: 4px 18px; text-align: center; font-style: italic; color: var(--ink-soft); }
+.wiki-content .game-quote hr { width: 40%; margin: .8em auto; }
+.wiki-content .message-card, .wiki-content .notice, .wiki-content .hatnote, .wiki-content .dablink { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: var(--rad-sm); background: rgba(255,200,87,.06); border: 1px solid rgba(255,200,87,.25); font-size: .88rem; }
+.wiki-content .message-card > *, .wiki-content .message-card .image-container figure { margin: 0; }
+.wiki-content .message-card img { width: 20px; height: auto; flex: none; }
+.wiki-content .message-card .image-container { flex: none; font-size: 0; }
+.wiki-content .message-card p { margin: 0; }
+.wiki-content .hk-cp-header { display: flex; align-items: center; gap: 6px; margin-top: 1.4em; font-weight: 600; color: var(--ink); }
+.wiki-content hr.hk-divider, .wiki-content .gradient-divider { border: 0; height: 1px; margin: 1.6em 0; background: linear-gradient(90deg, transparent, var(--bd) 20%, var(--bd) 80%, transparent); }
+.wiki-content .wk-video { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: var(--pill); border: 1px solid var(--bd); background: rgba(255,255,255,.04); font-weight: 600; font-size: .86rem; }
+.wiki-content .wk-video::before { content: '▶'; font-size: .7rem; color: var(--acc-solid); }
+/* tables: words don't break mid-word, cells breathe, the table is centred when it's narrower than the panel */
+.wiki-content table { overflow-wrap: normal; word-break: normal; }
+.wiki-content .table-scroll { margin-inline: auto; width: fit-content; max-width: 100%; clear: both; }
+.wiki-content .portable-infobox .table-scroll { width: auto; }
+.wiki-content table img { max-width: none; }
+/* main pages are built from the wiki's own grid: stack it */
+.wiki-content .mp-grid, .wiki-content .grid { display: block; }
+.wiki-content .mainpage-section + .mainpage-section, .wiki-content .main-page-box + .main-page-box { margin-top: 1.4em; }
+.wiki-content .mainpage-banner { display: grid; gap: 8px; justify-items: center; text-align: center; }
+.wiki-content .mainpage-banner-caption { max-width: 62ch; color: var(--muted); }
+.wiki-content .mainpage-banner-caption > :first-child { color: var(--ink); font-weight: 700; font-size: 1.05rem; }
+.wiki-content .h-list ul, .wiki-content ul.h-list { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: center; }
 .wiki-attr { margin-top: 24px; padding-top: 12px; border-top: 1px solid var(--bd); font-size: .76rem; color: var(--faint); }
 .wiki-attr a { color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
 .wiki-hits { list-style: none; display: grid; gap: 6px; }
@@ -621,6 +700,8 @@
   .c-panel { display: block; }
   .companion-grid { grid-template-columns: minmax(0, 1fr) 360px; grid-template-areas: 'wiki ach' 'news news'; align-items: start; }
   .c-wiki { grid-area: wiki; } .c-ach { grid-area: ach; } .c-news { grid-area: news; }
+  /* the side column follows you down a long article, so the wiki isn't left alone beside an empty gap */
+  .companion-grid:not(.wide) .c-ach { position: sticky; top: calc(var(--nav-h) + 16px); }
   .c-ach-scroll { max-height: calc(100vh - var(--nav-h) - 150px); }
   .companion-grid.wide { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'wiki' 'ach' 'news'; }
   .companion-grid.wide .c-ach .ach-list { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
@@ -901,10 +982,12 @@ input[type='color'] { width: 44px; height: 32px; padding: 0; border: 1px solid v
 .hub-foot { position: relative; padding: 4px 12px; border-radius: 999px; background: rgba(var(--bg-rgb), .55); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 
 /* home hero: short feature chips instead of a paragraph */
-.hero-chips { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 4px 0 0; }
-.hero-chips li { display: inline-flex; align-items: center; gap: 7px; padding: 7px 13px; border-radius: var(--pill); font-size: .88rem; font-weight: 600; color: var(--ink-soft);
-  background: var(--card); border: 1px solid var(--bd); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
-.hero-chips li .ic { color: var(--acc-solid); width: 15px; height: 15px; }
+/* a plain line of text, dot-separated: they read as what you get, not as buttons to press */
+.hero-chips { list-style: none; display: flex; flex-wrap: wrap; align-items: center; row-gap: 6px; padding: 0; margin: 2px 0 0; }
+.hero-chips li { display: inline-flex; align-items: center; gap: 6px; font-size: .95rem; font-weight: 500; color: var(--ink-soft);
+  text-shadow: 0 1px 10px rgba(var(--bg-rgb), .9), 0 0 2px rgba(var(--bg-rgb), .6); }
+.hero-chips li + li::before { content: ''; width: 4px; height: 4px; border-radius: 50%; margin: 0 14px; background: var(--muted); opacity: .7; }
+.hero-chips li .ic { color: var(--acc-solid); width: 16px; height: 16px; opacity: .9; }
 
 /* theme menu on phones: a full-width panel under the top bar (it was cut off on the left) */
 @media (max-width: 640px) {

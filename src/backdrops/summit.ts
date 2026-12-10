@@ -11,7 +11,7 @@
  * - five strawberries (some on ledges, some flying on little wings), placed where the page doesn't cover
  *   them. Click all five and a golden one appears by the flag: catch it for a secret badge.
  */
-import { badgeEvent, bit, clamp, drawGlow, rand, stepBits, type Bit, type Effect, pageCovers } from './kit';
+import { badgeEvent, bit, clamp, drawGlow, pixelDisc, rand, stepBits, type Bit, type Effect, pageCovers } from './kit';
 
 /** pixel sprites: one character per pixel */
 // a small arrow (7×10 cells; each cell is still one big art pixel)
@@ -312,24 +312,17 @@ export default function summit(_colors: string[]): Effect {
     }
     const circle = (x: number, y: number, r: number) => {
       // also drawn one strip-width over on each side, so the strip wraps seamlessly
-      for (const ox of [0, -width, width]) {
-        g.beginPath();
-        g.arc(Math.round(x + ox), Math.round(y), r, 0, Math.PI * 2);
-        g.fill();
-      }
+      for (const ox of [0, -width, width]) pixelDisc(g, x + ox, y, r);
     };
     g.fillStyle = cols[2];
     for (const p of puffs) circle(p.x, p.y + 2, p.r);
-    g.fillRect(0, height * 0.62, width, height);
+    g.fillRect(0, Math.round(height * 0.62), width, height);
     g.fillStyle = cols[1];
     for (const p of puffs) circle(p.x, p.y, p.r * 0.94);
-    g.fillRect(0, height * 0.7, width, height);
+    g.fillRect(0, Math.round(height * 0.7), width, height);
     g.fillStyle = cols[0];
     for (const p of puffs) circle(p.x - p.r * 0.2, p.y - p.r * 0.25, p.r * 0.55);
-    // hard alpha: no soft edges, so it stays pixel art when scaled up
-    const img = g.getImageData(0, 0, width, height);
-    for (let i = 3; i < img.data.length; i += 4) img.data[i] = img.data[i] > 110 ? 255 : 0;
-    g.putImageData(img, 0, 0);
+    // every shape above is hard-edged (pixelDisc, whole-pixel rects), so it stays pixel art when scaled up
     return c;
   }
 

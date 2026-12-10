@@ -11,7 +11,9 @@
   .hero-inner { text-align: center; display: flex; flex-direction: column; align-items: center; }
   .hero-inner > * { width: 100%; }
   .hero-inner h1 { margin-inline: auto; }
-  .hero-chips { justify-content: center; }
+  .hero-chips { display: grid; grid-template-columns: auto auto; justify-content: center; column-gap: 22px; row-gap: 8px; }
+  .hero-chips li { font-size: .9rem; }
+  .hero-chips li + li::before { display: none; }
   .hero-cta { flex-direction: column; align-items: stretch; width: 100%; max-width: 420px; margin-inline: auto; }
   .hero-cta > *, .hero-cta .btn { width: 100%; justify-content: center; }
   .hero-inner .search { max-width: 420px; margin-inline: auto; text-align: left; }

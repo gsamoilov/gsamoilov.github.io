@@ -210,5 +210,6 @@ html.theme-peek .backdrop { opacity: 0 !important; transition: none !important; 
 [data-theme='terminal'] .hero h1 { font-size: clamp(2rem, 9.2vw, 4.4rem); letter-spacing: -.06em; }
 @media (min-width: 860px) { [data-theme='terminal'] .hero h1 { font-size: clamp(2.6rem, 5vw, 4.4rem); } }
 [data-theme='terminal'] .page-title { letter-spacing: -.04em; overflow-wrap: anywhere; }
-[data-theme='terminal'] .hero-chips li { font-size: .8rem; padding: 7px 10px; gap: 6px; letter-spacing: -.02em; }
+[data-theme='terminal'] .hero-chips li { font-size: .82rem; letter-spacing: -.02em; }
+[data-theme='terminal'] .hero-chips li + li::before { border-radius: 0; margin: 0 10px; }
 .backdrop-still { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: -1; pointer-events: none; background: var(--bg); }

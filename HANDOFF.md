@@ -470,3 +470,33 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
 - Cyberpunk: a big pale moon (painted once: haze, seas, craters, cyan/magenta rim light) behind the towers, a nod
   to Edgerunners. First rocket 12–25 s after load, then every 45–90 s: lifts off from behind the skyline, speeds
   up on a curve towards the moon (~14 s), flame + glow, contrail puffs that widen, drift and fade over 14 s.
+
+## Dec 10 round 12
+- Firefox pixel clouds: summit and overworld built their clouds with arc() + getImageData thresholding. Firefox's
+  canvas anti-fingerprinting can scramble getImageData, which gave the "glitched blobs". kit.ts `pixelDisc()` draws
+  a hard-edged pixel circle from fillRect rows, so no readback is needed. Looks the same in Chromium; no Firefox
+  in the test container, so it's unverified there.
+- Overworld trees: click the bottom of a trunk 5 times (wood chips each hit) and the tree topples away from the
+  side you hit. It's rendered to a sprite and rotated with gravity, lies for a moment, then breaks into leaves,
+  dust, 3–5 Wood and (70%) an Acorn. A stump marks the spot and the tree grows back after 40–70 s.
+- Overworld secret: type "astrum" (keyboard) and an astral meteor crashes down: a crater lined with Astral Ore,
+  a screen shake, and the Astral Infection spreads out from it. Everything in reach gets a violet 'color'-blend
+  tint, with violet grass caps, twinkling cyan/orange specks and rising motes drawn over the tint. Type it again
+  to cleanse it (it shrinks back; the crater's ore stays). A nod to Calamity's Astral biome; original art.
+- Home hero: the four feature chips are now a plain dot-separated line of text (icon + label, soft text shadow,
+  no pill/border). On phones it's a 2×2 grid without the dots.
+- Wiki articles (pages.css "wiki articles" block, wiki.ts, Wiki.tsx):
+  - portable infoboxes are a card (title bar, section headers, label/value grid, horizontal groups). They float
+    right at 290 px whenever the article is ≥620 px wide (a container query on .wiki-article, not the viewport),
+    and are full width otherwise. Infobox image tabs (Journal/Idle…) work: Wiki.tsx toggles `.current`.
+  - headings are BFCs, so their rule stops at the infobox; paragraphs inside .mw-parser-output get spacing.
+  - figures are centred unless the wiki floats them left/right; galleries are a grid of tiles; game quotes are
+    centred italics; message cards/hatnotes are callouts; the top variant navbar is a row of pills.
+  - tables no longer break words letter by letter (".rich" has overflow-wrap:anywhere; tables reset it) and
+    narrow tables are centred. Main-page grids are stacked; banners centred.
+  - embedded videos (they need the wiki's script plus a consent click) become a "Watch the video on YouTube" link;
+    `.visually-hidden` bits (e.g. the main page's DLC countdown) are removed.
+  - desktop: the achievements column is sticky beside the wiki, so a long article doesn't leave an empty gap.
+- Cyberpunk rocket: flies a 26 s quadratic curve from the rooftops that ends at the moon (no more overshooting),
+  shrinks from half size to a speck and fades out over the last 18%. Smaller, dimmer glow and flame, a thin faint
+  contrail. First launch 20–40 s after load, then every 70–140 s.

@@ -2,8 +2,8 @@
  * Cyberpunk: a digital city at night.
  * - three layers of spaced-out towers with flickering windows, vertical Japanese neon signs and animated
  *   billboard ads; parallax with the cursor
- * - a big pale moon behind the towers (a nod to a certain anime's dream of getting there); every minute or so a
- *   rocket lifts off from behind the skyline and climbs towards it, leaving a contrail that drifts and fades
+ * - a big pale moon behind the towers (a nod to a certain anime's dream of getting there); every minute or two a
+ *   rocket lifts off from behind the skyline and arcs up to it, shrinking into the distance
  * - slanted rain with splashes on the street
  * - busy sky traffic: flying cars (AVs) in lanes at different depths
  * - a holographic scanner follows the cursor and glitches the slices around it
@@ -45,7 +45,7 @@ export default function cyberpunk(colors: string[]): Effect {
   // the rocket: launched at t0 from x0; its contrail is a list of puffs
   let rocket: { t0: number; x0: number } | null = null;
   let nextLaunch = -1;
-  let trail: { x: number; y: number; t: number }[] = [];
+  let trail: { x: number; y: number; t: number; k: number }[] = [];
   let lastT = 0;
 
   /** the moon on its own canvas: soft neon haze, a pale disc, darker seas and a few craters */
@@ -103,61 +103,72 @@ export default function cyberpunk(colors: string[]): Effect {
     moon = c;
   };
 
-  /** where the rocket is, τ seconds after launch: speeding up, curving towards the moon */
+  /** The rocket's flight: FLIGHT seconds from the rooftops to the moon, along a curve that climbs straight up
+   *  first and then leans over towards the moon. It speeds up, shrinks with distance and fades out as it arrives,
+   *  so it ends at the moon instead of flying past it. */
+  const FLIGHT = 26;
   const rocketAt = (x0: number, tau: number) => {
-    const rise = 0.5 * h * 0.011 * tau * tau + h * 0.012 * tau; // ~14 s from the rooftops to out of sight
-    const toMoon = (moonAt.x - x0) / Math.max(1, h - moonAt.y);
-    return { x: x0 + toMoon * rise * Math.min(1, rise / h) * 0.8, y: h + 10 - rise, vx: toMoon * Math.min(1, rise / h) * 1.6 };
+    const u = Math.min(1, tau / FLIGHT);
+    const s = u * u * (1.4 - 0.4 * u); // eases in: slow lift-off, then quicker
+    const y0 = h + 10, y1 = moonAt.y + (h - moonAt.y) * 0.45;
+    const ex = moonAt.x, ey = moonAt.y + 4;
+    const a = 1 - s;
+    const x = a * a * x0 + 2 * a * s * x0 + s * s * ex;
+    const y = a * a * y0 + 2 * a * s * y1 + s * s * ey;
+    // the curve's direction, for the nose
+    const dx = 2 * s * (ex - x0), dy = 2 * a * (y1 - y0) + 2 * s * (ey - y1);
+    return { x, y, ang: Math.atan2(dx, -dy), size: 0.5 - 0.42 * s, fade: u > 0.82 ? Math.max(0, 1 - (u - 0.82) / 0.18) : 1, done: u >= 1 };
   };
 
   const drawRocket = (ctx: CanvasRenderingContext2D, t: number) => {
     const dt = Math.min(0.1, t - lastT);
     lastT = t;
-    if (nextLaunch < 0) nextLaunch = t + rand(12, 25);
-    if (!rocket && t >= nextLaunch) rocket = { t0: t, x0: w * (w > h ? rand(0.55, 0.68) : rand(0.25, 0.45)) };
-    // the contrail: puffs that widen, drift on the wind and fade
-    for (const p of trail) p.x += dt * 8;
-    trail = trail.filter((p) => t - p.t < 14);
+    if (nextLaunch < 0) nextLaunch = t + rand(20, 40);
+    if (!rocket && t >= nextLaunch) rocket = { t0: t, x0: w * (w > h ? rand(0.6, 0.7) : rand(0.3, 0.45)) };
+    // the contrail: a thin, faint line of puffs that widen a little, drift on the wind and fade
+    for (const p of trail) p.x += dt * 5;
+    trail = trail.filter((p) => t - p.t < 10);
+    ctx.fillStyle = '#d6cfe6';
     for (const p of trail) {
       const age = t - p.t;
-      ctx.globalAlpha = Math.max(0, 0.1 * (1 - age / 14) * Math.min(1, age * 2));
-      ctx.fillStyle = '#d6cfe6';
+      ctx.globalAlpha = Math.max(0, 0.06 * p.k * (1 - age / 10) * Math.min(1, age * 2));
       ctx.beginPath();
-      ctx.arc(p.x, p.y, 3 + age * 3.2, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, (1 + age * 1.3) * p.k + 0.6, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.globalAlpha = 1;
     if (!rocket) return;
-    const tau = t - rocket.t0;
-    const p = rocketAt(rocket.x0, tau);
-    if (p.y < -60) {
+    const p = rocketAt(rocket.x0, t - rocket.t0);
+    if (p.done) {
       rocket = null;
-      nextLaunch = t + rand(45, 90);
+      nextLaunch = t + rand(70, 140);
       return;
     }
-    if (!trail.length || Math.hypot(trail[trail.length - 1].x - p.x, trail[trail.length - 1].y - p.y) > 9) trail.push({ x: p.x, y: p.y + 14, t });
-    const ang = Math.atan2(p.vx, 1);
+    const last = trail[trail.length - 1];
+    if (!last || Math.hypot(last.x - p.x, last.y - p.y) > 6 * p.size + 2) trail.push({ x: p.x - Math.sin(p.ang) * 10 * p.size, y: p.y + Math.cos(p.ang) * 10 * p.size, t, k: p.size * 2 * p.fade });
     ctx.save();
+    ctx.globalAlpha = p.fade;
     ctx.translate(p.x, p.y);
-    ctx.rotate(ang);
-    // flame: flickering, long and hot, with a glow lighting up the sky round it
+    ctx.rotate(p.ang);
+    ctx.scale(p.size, p.size);
+    // flame: a short flicker with a small, soft glow (it's far away)
     const fl = 1 + Math.sin(t * 40) * 0.15 + Math.random() * 0.15;
-    const glow = ctx.createRadialGradient(0, 18, 2, 0, 18, 60);
-    glow.addColorStop(0, 'rgba(255,200,120,.45)');
+    const glow = ctx.createRadialGradient(0, 14, 1, 0, 14, 26);
+    glow.addColorStop(0, 'rgba(255,200,120,.3)');
     glow.addColorStop(1, 'rgba(255,120,60,0)');
     ctx.fillStyle = glow;
-    ctx.fillRect(-60, -42, 120, 120);
-    const flame = ctx.createLinearGradient(0, 8, 0, 8 + 34 * fl);
+    ctx.fillRect(-26, -12, 52, 52);
+    const flame = ctx.createLinearGradient(0, 8, 0, 8 + 22 * fl);
     flame.addColorStop(0, '#ffffff');
     flame.addColorStop(0.3, '#ffe08a');
     flame.addColorStop(1, 'rgba(255,80,40,0)');
     ctx.fillStyle = flame;
     ctx.beginPath();
-    ctx.moveTo(-3.5, 8);
-    ctx.quadraticCurveTo(0, 8 + 40 * fl, 3.5, 8);
+    ctx.moveTo(-3, 8);
+    ctx.quadraticCurveTo(0, 8 + 26 * fl, 3, 8);
     ctx.fill();
     // the body: a slim rocket with fins and a dark band
-    ctx.fillStyle = '#e8e4f0';
+    ctx.fillStyle = '#cfc9dc';
     ctx.beginPath();
     ctx.moveTo(0, -16);
     ctx.quadraticCurveTo(4, -10, 4, -2);
