@@ -363,18 +363,25 @@ export function crystalGeometry(shape: CrystalLook['shape']): THREE.BufferGeomet
   }
   if (shape === 'bulb') {
     // a round light bulb, tilted: big globe, short neck, ridged screw base
-    const pts: [number, number][] = [[0, -1.72], [0.2, -1.7], [0.32, -1.6], [0.4, -1.52], [0.34, -1.44], [0.4, -1.36], [0.34, -1.28], [0.4, -1.2], [0.42, -1.08],
-      [0.48, -0.95]];
+    // the screw: three wide crests with deep, short-sloped grooves between them, so they survive big pixels
+    const pts: [number, number][] = [[0, -1.72], [0.2, -1.7], [0.3, -1.62], [0.31, -1.58], [0.42, -1.56], [0.42, -1.46], [0.31, -1.44], [0.31, -1.4],
+      [0.42, -1.38], [0.42, -1.28], [0.31, -1.26], [0.31, -1.22], [0.42, -1.2], [0.42, -1.1], [0.44, -1.04], [0.48, -0.95]];
     for (let i = 0; i <= 14; i++) {
       // globe: circle of radius 1.05 around (0, 0.1), from just above the neck to the top
       const a = -Math.PI / 2 + 0.47 + (i / 14) * (Math.PI - 0.47);
       pts.push([Math.max(0, Math.cos(a) * 1.05), 0.1 + Math.sin(a) * 1.05]);
     }
-    const g = new THREE.LatheGeometry(pts.map(([a, b]) => new THREE.Vector2(a, b)), 16);
-    // its own colours: a warm glowing globe and a purple screw base (the material is white for this shape)
+    // non-indexed so every face gets one flat colour: a warm glowing globe, a purple screw base with light crests
+    // and dark grooves (the material is white for this shape)
+    const g = new THREE.LatheGeometry(pts.map(([a, b]) => new THREE.Vector2(a, b)), 16).toNonIndexed();
     const pos = g.attributes.position, col = new Float32Array(pos.count * 3);
-    const glass = new THREE.Color(0xffe27a), metal = new THREE.Color(0x8a5ad0);
-    for (let i = 0; i < pos.count; i++) (pos.getY(i) < -0.92 ? metal : glass).toArray(col, i * 3);
+    const glass = new THREE.Color(0xffe27a), crest = new THREE.Color(0x8a52d8), groove = new THREE.Color(0x12052a);
+    for (let f = 0; f < pos.count; f += 3) {
+      let y = 0, r = 0;
+      for (let k = f; k < f + 3; k++) (y += pos.getY(k) / 3), (r += Math.hypot(pos.getX(k), pos.getZ(k)) / 3);
+      const c = y > -0.98 ? glass : r > 0.405 ? crest : groove;
+      for (let k = f; k < f + 3; k++) c.toArray(col, k * 3);
+    }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     g.rotateZ(-0.45);
     return g;
@@ -691,6 +698,7 @@ export function mountSaveCrystal(el: HTMLElement, onTap: () => void, look: Cryst
     const coreMat = new THREE.MeshBasicMaterial({ color: coreColor.clone(), transparent: !!look.wire, opacity: look.wire ? 0.8 : 1, wireframe: !!look.wire });
     // the bulb's core is a curly filament; everything else has a little diamond
     const core = new THREE.Mesh(look.shape === 'bulb' ? new THREE.TorusKnotGeometry(0.24, 0.035, 64, 6, 2, 5) : new THREE.OctahedronGeometry(0.32, 0), coreMat);
+    if (look.shape === 'bulb') { core.renderOrder = 10; coreMat.depthTest = false; } // the filament always shows through the glass
     core.scale.y = look.shape === 'icicle' ? 2 : look.shape === 'bulb' ? 1 : 1.5;
     s.root.add(core);
     core.visible = look.shape !== 'emblem' && look.shape !== 'omega' && look.shape !== 'stone'; // the emblem's body is its own centre; the Ω is open

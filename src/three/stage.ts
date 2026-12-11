@@ -87,7 +87,7 @@ const FX: Record<Fx, string> = {
     float k = blk;
     vec2 c = cellAt();
     vec4 s = tap(c);
-    a = step(0.35, s.a);
+    a = s.a < 0.35 ? 0.0 : s.a > 0.72 ? 1.0 : 0.7; // solid, or see-through glass (the bulb), no in-between
     col = floor(disp(un(s)) * 6.0 + 0.5) / 6.0; // a small palette, no dithering (it read as a checkerboard)
     float nb = max(max(tap(c + vec2(k, 0.0)).a, tap(c - vec2(k, 0.0)).a), max(tap(c + vec2(0.0, k)).a, tap(c - vec2(0.0, k)).a));
     if (a < 0.5 && nb > 0.35) { col = vec3(0.06, 0.05, 0.09); a = 1.0; }`,
@@ -271,8 +271,7 @@ function fxPass(kind: Fx, color: number) {
       if (kind === 'pixel' || kind === 'bits') {
         // the same pixel size as the background, on the same grid (it scrolls with the page, the grid doesn't)
         const bk = themeById(document.documentElement.dataset.theme ?? null).backdrop.kind;
-        // Phosphor's round, smooth bulb read as chunkier than its scene at the same size: half (2×2 per scene pixel)
-        const css = artPixel(bk, innerWidth, innerHeight) / (bk === 'phosphor' ? 2 : 1);
+        const css = artPixel(bk, innerWidth, innerHeight);
         const r = renderer.domElement.getBoundingClientRect();
         mat.uniforms.blk.value = Math.max(1, css * pr);
         mat.uniforms.org.value.set(-r.left * pr, r.bottom * pr);

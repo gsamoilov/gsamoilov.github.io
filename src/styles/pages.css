@@ -53,6 +53,7 @@
 .pk-row { fill: rgba(var(--acc-rgb), .16); }
 .pk-off { opacity: .38; }
 .pk-on .pk-hi { filter: drop-shadow(0 0 4px rgba(var(--acc-rgb), .45)); }
+.pk-solid { fill: var(--bg-2); }
 .pk-caret { animation: pk-blink 1s steps(1) infinite; }
 @keyframes pk-blink { 50% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .feature-peek { transition: none; } .pk-caret { animation: none; } }
@@ -420,6 +421,7 @@
 /* ---------- phase 5: profile, friends, prices ---------- */
 .profile-section { display: grid; gap: 10px; }
 .section-title { display: flex; align-items: center; gap: 8px; font-size: .8rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.section-title .small { margin-top: 0; font-size: inherit; } /* a count beside the title: same line, same size */
 .card.pad { padding: 16px; display: grid; gap: 10px; }
 .stats-card { padding: 16px; display: grid; gap: 14px; }
 .stats-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -720,7 +722,8 @@
 .platform-picker button:disabled { opacity: .5; cursor: not-allowed; }
 .game-tabs { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); }
 
-.companion-grid { display: grid; gap: 16px; margin-top: 16px; grid-template-columns: minmax(0, 1fr); }
+.companion-grid, .c-top { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.companion-grid { margin-top: 16px; }
 .c-panel { display: none; min-width: 0; padding: 16px; border-radius: var(--rad); background: var(--card); border: 1px solid var(--bd); }
 .c-panel.is-active { display: block; animation: fadein .25s var(--ease); }
 .c-ach-scroll { max-height: 70vh; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding-right: 4px; }
@@ -728,12 +731,11 @@
 .wide-btn:hover, .wide-btn[aria-pressed='true'] { color: var(--ink); border-color: var(--acc-solid); }
 @media (min-width: 1000px) {
   .c-panel { display: block; }
-  .companion-grid { grid-template-columns: minmax(0, 1fr) 360px; grid-template-areas: 'wiki ach' 'news news'; align-items: start; }
-  .c-wiki { grid-area: wiki; } .c-ach { grid-area: ach; } .c-news { grid-area: news; }
+  .c-top { grid-template-columns: minmax(0, 1fr) 360px; align-items: start; }
   /* the side column follows you down a long article, so the wiki isn't left alone beside an empty gap */
   .companion-grid:not(.wide) .c-ach { position: sticky; top: calc(var(--nav-h) + 16px); }
   .c-ach-scroll { max-height: calc(100vh - var(--nav-h) - 150px); }
-  .companion-grid.wide { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'wiki' 'ach' 'news'; }
+  .companion-grid.wide .c-top { grid-template-columns: minmax(0, 1fr); }
   .companion-grid.wide .c-ach .ach-list { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
   .companion-grid.wide .c-ach-scroll { max-height: 560px; }
   .wide-btn { display: inline-block; }

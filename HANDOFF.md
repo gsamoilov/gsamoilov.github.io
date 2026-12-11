@@ -670,3 +670,16 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
     which doesn't exist, so the whole `font` was void and the tip took the h1 size. It's `var(--font)` now.
   - Editor Theme tab: a header card in the chosen theme's colours (icon, name, blurb), then labelled tiles
     (`.pt-*`) like the main theme menu, with a check badge on the picked one. Pale themes get dark text.
+
+## Round 20
+- Home "what you get" previews: patch notes now span the bottom (like the real page); the notes preview shows the
+  floating notes card you type in (bottom right) as well as the strip.
+- Game page: wiki + achievements sit in their own `.c-top` box, so the sticky achievements panel stops at the end of
+  the wiki instead of sliding over the patch notes (Fandom-wiki games made the wiki long enough to show it).
+- Profile: `.section-title .small` drops the shared `.small` margin-top, so "Games played (86)" sits on one line.
+- OneShot bulb: pixels back to the background's art pixel size; the `pixel` filter now keeps see-through glass
+  (alpha < .72 → .7, ≥ .72 solid), bulb glass opacity .65, filament drawn on top (depthTest off). Screw base reshaped
+  into 3 stepped crests and coloured per face (non-indexed lathe): light crests, dark grooves.
+- Trials (not in the repo): square image corners comparison.
+- Dead code spotted, not removed: old `.game-grid` / `.panel` layout CSS (pages.css ~98–120), unused classes
+  (theme-item/now/swatch/text, igdb-grid/side, chip-plat, friends-here, hero-credit, home-top, lede, page-settings).

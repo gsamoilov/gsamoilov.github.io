@@ -115,7 +115,7 @@ export const THEMES: Theme[] = [
   },
   {
     id: 'lightbulb', name: 'Phosphor', blurb: 'A pixel hill at night. Craters, a tower of light, one warm bulb', swatch: ['#0a0612', '#7a6cf0', '#ffd77a'], metaColor: '#0a0612',
-    crystal: { shape: 'bulb', shards: 'sphere', body: 0xffe27a, emissive: 0x8a6812, core: '#fffbe8', edge: 0xffffff, light: 0xffd77a, opacity: 0.88, fx: 'pixel' },
+    crystal: { shape: 'bulb', shards: 'sphere', body: 0xffe27a, emissive: 0x8a6812, core: '#fffbe8', edge: 0xffffff, light: 0xffd77a, opacity: 0.65, fx: 'pixel' },
     die: { body: 0x221a5c, edge: 0xa99cff, num: '#ffd77a' },
     backdrop: { kind: 'phosphor', colors: ['#b9b2ff', '#6a5cd8', '#ffd77a'] },
   },

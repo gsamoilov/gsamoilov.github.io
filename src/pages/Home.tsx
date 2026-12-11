@@ -10,13 +10,10 @@ import { LuckyD20 } from '../components/LuckyD20';
 import { IconArrow, IconBook, IconNote, IconTrophy, IconNews, IconEye, IconEyeOff } from '../components/Icons';
 
 /**
- * A tiny static preview of each feature, shown when you hover (or tap) its card: a little app window drawn in
- * lines and blocks, no text. The colours come from the theme (accent, ink, borders).
- */
-/**
  * A tiny, static sketch of the companion page (lines and boxes, no text), with the part a feature card talks about
- * lit up and the rest dimmed: the same layout as the real page (game header, "where I left off" bar, the wiki
- * beside missed achievements and patch notes), so the hover shows where that feature lives.
+ * lit up and the rest dimmed: the same layout as the real page (game header, "where I left off" bar, the wiki beside
+ * missed achievements, patch notes under everything, and for notes the card you type in), so the hover shows where
+ * that feature lives. The colours come from the theme.
  */
 function FeaturePeek({ kind }: { kind: 'wiki' | 'ach' | 'notes' | 'news' }) {
   const L = (x: number, y: number, w: number, o = 0.25, h = 3) => <rect x={x} y={y} width={w} height={h} rx={h / 2} class="pk-line" opacity={o} />;
@@ -36,29 +33,28 @@ function FeaturePeek({ kind }: { kind: 'wiki' | 'ach' | 'notes' | 'news' }) {
           <rect x={38} y={47} width={26} height={10} rx={2.5} class="pk-box" />
           <rect x={67} y={47} width={26} height={10} rx={2.5} class="pk-box" />
         </g>
-        {/* "where I left off": a bar across the page */}
+        {/* "where I left off": the bar under the header shows your note's first lines */}
         <g class={part('notes')}>
           {panel('notes', 10, 62, 220, 15)}
           <rect x={15} y={66} width={7} height={7} rx={2} class="pk-acc" opacity={0.7} />
           {L(26, 66, 34, 0.45, 2.5)}
-          {L(26, 71, kind === 'notes' ? 92 : 120, 0.3, 2.5)}
-          {kind === 'notes' && <rect x={120} y={69.5} width={1.6} height={6} class="pk-acc pk-caret" />}
+          {L(26, 71, 120, 0.3, 2.5)}
           <rect x={209} y={66} width={16} height={7} rx={3.5} class="pk-box" />
         </g>
         {/* the wiki panel: heading, search bar, article title, a picture and text */}
         <g class={part('wiki')}>
-          {panel('wiki', 10, 81, 142, 79)}
+          {panel('wiki', 10, 81, 142, 52)}
           <rect x={16} y={87} width={5} height={5} rx={1} class="pk-acc" opacity={0.7} />
           {L(24, 88, 18, 0.4, 2.5)}
           <rect x={124} y={86} width={22} height={7} rx={3.5} class="pk-box" />
-          <rect x={16} y={97} width={130} height={9} rx={4.5} class="pk-box" />
-          {L(16, 111, 52, 0.65, 5)}
-          <rect x={16} y={120} width={58} height={33} rx={3} class="pk-img" />
-          {[121, 127, 133, 139, 145, 151].map((y, i) => L(80, y, [62, 56, 64, 48, 60, 40][i]))}
+          <rect x={16} y={97} width={130} height={8} rx={4} class="pk-box" />
+          {L(16, 109, 52, 0.65, 4)}
+          <rect x={16} y={116} width={34} height={12} rx={2} class="pk-img" />
+          {[117, 122, 127].map((y, i) => L(55, y, [86, 78, 60][i], 0.25, 2.5))}
         </g>
         {/* missed achievements: icon rows with a rarity pill; the one you still need is lit */}
         <g class={part('ach')}>
-          {panel('ach', 156, 81, 74, 46)}
+          {panel('ach', 156, 81, 74, 52)}
           <rect x={162} y={87} width={5} height={5} rx={1} class="pk-acc" opacity={0.7} />
           {L(170, 88, 34, 0.4, 2.5)}
           {[97, 107, 117].map((y, i) => {
@@ -74,15 +70,30 @@ function FeaturePeek({ kind }: { kind: 'wiki' | 'ach' | 'notes' | 'news' }) {
             );
           })}
         </g>
-        {/* patch notes: a dated card with a few bullet lines */}
+        {/* patch notes: across the page, under everything: a dated card with a few bullet lines */}
         <g class={part('news')}>
-          {panel('news', 156, 131, 74, 29)}
-          <rect x={162} y={136} width={5} height={5} rx={1} class="pk-acc" opacity={0.7} />
-          {L(170, 137, 30, 0.4, 2.5)}
-          <rect x={162} y={145} width={14} height={5} rx={2.5} class="pk-acc" opacity={kind === 'news' ? 0.85 : 0.4} />
-          {L(180, 146, 42, 0.45, 2.5)}
-          {[153].map((y) => <><circle cx={164} cy={y + 1} r={1.3} class="pk-acc" />{L(168, y, 50, 0.28, 2)}</>)}
+          {panel('news', 10, 137, 220, 24)}
+          <rect x={16} y={142} width={5} height={5} rx={1} class="pk-acc" opacity={0.7} />
+          {L(24, 143, 40, 0.4, 2.5)}
+          <rect x={16} y={151} width={14} height={5} rx={2.5} class="pk-acc" opacity={kind === 'news' ? 0.85 : 0.4} />
+          {L(34, 152, 60, 0.45, 2.5)}
+          {[110, 168].map((x) => <><circle cx={x} cy={153} r={1.3} class="pk-acc" />{L(x + 4, 152, 46, 0.28, 2)}</>)}
         </g>
+        {/* where you type it: the notes card that pops up from the Notes button, bottom right */}
+        {kind === 'notes' && (
+          <g class="pk-on">
+            <rect x={138} y={84} width={94} height={60} rx={6} class="pk-solid" />
+            <rect x={138} y={84} width={94} height={60} rx={6} class="pk-hi" />
+            <rect x={144} y={90} width={5} height={5} rx={1} class="pk-acc" opacity={0.8} />
+            {L(152, 91, 34, 0.55, 2.5)}
+            <rect x={206} y={89} width={12} height={6} rx={3} class="pk-box" />
+            <rect x={144} y={100} width={82} height={38} rx={3} class="pk-box" />
+            {L(149, 105, 60, 0.45, 2.5)}
+            {L(149, 111, 44, 0.45, 2.5)}
+            <rect x={194} y={109.5} width={1.6} height={6} class="pk-acc pk-caret" />
+            <rect x={198} y={149} width={32} height={12} rx={6} class="pk-acc" />
+          </g>
+        )}
       </svg>
     </span>
   );

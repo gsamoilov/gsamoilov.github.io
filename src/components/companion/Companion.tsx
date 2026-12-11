@@ -149,6 +149,8 @@ export function CompanionLayout(props: {
       </div>
 
       <div class={`wrap companion-grid ${wide ? 'wide' : ''}`}>
+        {/* wiki + achievements in their own box, so the sticky achievements stop at the wiki's end, above the patch notes */}
+        <div class="c-top">
         <section class={`c-panel c-wiki ${show('wiki')}`} aria-label="Wiki">
           <div class="panel-head">
             <IconBook class="ic" />
@@ -164,6 +166,7 @@ export function CompanionLayout(props: {
           <div class="panel-head"><IconTrophy class="ic" /><h2>Missed {word}</h2></div>
           <div class="c-ach-scroll">{props.achievements}</div>
         </section>
+        </div>
 
         {props.news && (
           <section class={`c-panel c-news ${show('news')}`} aria-label="Patch notes">
