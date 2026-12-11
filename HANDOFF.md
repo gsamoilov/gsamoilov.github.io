@@ -635,3 +635,5 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
   wrapped lines line up with the first line's text.
 - Restored the `[data-theme='underground']` colour block in themes.css. Commit e859940 (Catnap) deleted it by
   accident, so Underground had been showing Crimson's red UI.
+- Undercity `ink` again: the inside is now one flat see-through fill (alpha 0.5, rising to 0.72 near the rim,
+  pale blue-white), so the emblem's inner parts no longer show through. Outline unchanged.

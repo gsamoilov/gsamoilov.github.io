@@ -167,27 +167,24 @@ const FX: Record<Fx, string> = {
     for (int i = 0; i < 4; i++) amax = max(amax, tap(p + vec2(i == 0 ? o : i == 1 ? -o : 0.0, i == 2 ? o : i == 3 ? -o : 0.0)).a);
     if (s.a < 0.5 && amax > 0.5) { col = vec3(0.24, 0.06, 0.18); a = 1.0; }`,
   // one merged silhouette: coverage is blurred and cut off, so the orbiting bits flow into the main shape as they
-  // pass (like ink drops joining); the inside stays see-through, with a pale outline that boils
+  // pass (like ink drops joining); one shared see-through inside, with a pale outline that boils
   ink: `
     float bt = floor(time * 6.0);
     vec2 p = gl_FragCoord.xy + vec2(hash(floor(gl_FragCoord.xy / (6.0 * pr)) + bt) - 0.5, hash(floor(gl_FragCoord.yx / (6.0 * pr)) + bt) - 0.5) * 1.4 * pr;
     float r = 7.0 * pr, cov = 0.0;
-    vec4 sum = vec4(0.0);
     for (int i = 0; i < 12; i++) {
       float an = float(i) * 0.5236;
-      vec4 q = tap(p + vec2(cos(an), sin(an)) * r);
-      cov += q.a;
-      sum += q;
+      cov += tap(p + vec2(cos(an), sin(an)) * r).a;
     }
     vec4 s = tap(p);
     cov = cov / 12.0 * 0.6 + s.a * 0.4;
     float m = smoothstep(0.3, 0.36, cov);
-    // see-through as before (the emblem's own colour and alpha), with the gaps between it and the orbiting bits
-    // filled by the blurred neighbours, so it all reads as one shape
-    vec3 own = s.a > 0.02 ? disp(un(s)) : disp(sum.rgb / max(sum.a, 0.001));
-    col = mix(own, vec3(0.18, 0.24, 0.38), 0.2);
-    a = m * max(s.a, min(sum.a / 12.0 + 0.25, 0.6));
-    if (cov > 0.3 && cov < 0.42) { col = vec3(0.93, 0.96, 1.0); a = max(a, 0.9); }`,
+    // one shared inside: a single see-through fill (no inner parts show), a little brighter towards the rim like
+    // a glow, and the pale boiling outline round the whole silhouette
+    float rim = 1.0 - smoothstep(0.42, 0.95, cov);
+    col = mix(vec3(0.78, 0.86, 1.0), vec3(0.95, 0.97, 1.0), rim);
+    a = m * mix(0.5, 0.72, rim);
+    if (cov > 0.3 && cov < 0.42) { col = vec3(0.96, 0.98, 1.0); a = m * 0.95; }`,
   // underwater: a slow ripple and moving caustic light
   water: `
     vec2 u = gl_FragCoord.xy / pr;
