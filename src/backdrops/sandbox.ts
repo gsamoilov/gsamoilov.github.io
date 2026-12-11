@@ -101,6 +101,19 @@ function makeWall(kind: 'dirt' | 'stone' | 'ash', v: number): HTMLCanvasElement 
   return c;
 }
 
+/** The code's letters for the sky hint (5×7, drawn 3× so strokes are 3 art px), and a little keyboard. */
+const big = (rows: string[], k: number) => rows.flatMap((r) => Array(k).fill([...r].map((ch) => ch.repeat(k)).join('')));
+const HINT_INK = { '#': '#d8f4ff' };
+const GLYPHS = [
+  ['.###.', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
+  ['.####', '#....', '#....', '.###.', '....#', '....#', '####.'],
+  ['#####', '..#..', '..#..', '..#..', '..#..', '..#..', '..#..'],
+  ['####.', '#...#', '#...#', '####.', '#.#..', '#..#.', '#...#'],
+  ['#...#', '#...#', '#...#', '#...#', '#...#', '#...#', '.###.'],
+  ['#...#', '##.##', '#.#.#', '#.#.#', '#...#', '#...#', '#...#'],
+].map((g) => sprite(big(g, 3), HINT_INK));
+const KEYBOARD = sprite(big(['#############', '#...........#', '#.#.#.#.#.#.#', '#...........#', '#.#.#.#.#.#.#', '#...........#', '#..#######..#', '#...........#', '#############'], 2), HINT_INK);
+
 function sprite(rows: string[], colors: Record<string, string>): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = rows[0].length;
@@ -114,7 +127,9 @@ function sprite(rows: string[], colors: Record<string, string>): HTMLCanvasEleme
   return c;
 }
 
-export default function sandbox(_colors: string[]): Effect {
+export default function sandbox(colors: string[]): Effect {
+  // the Astral Infection theme: the same world, already infected for good (typing the code doesn't cleanse it)
+  const forever = colors.at(-1) === 'astral';
   let w = 0, h = 0, P = 4, lw = 0, lh = 0;
   let wh = 0; // the whole world's height in art px (lh plus the depths)
   let camY = 0; // how far the view has sunk, in art px (follows the page scroll)
@@ -145,6 +160,8 @@ export default function sandbox(_colors: string[]): Effect {
   let typed = '';
   let astral: { x: number; rad: number; want: number; spires: { x: number; h: number; w: number; lean: number }[]; meteor: { x: number; y: number; vx: number; vy: number; trail: { x: number; y: number }[] } | null } | null = null;
   let quake = 0;
+  let hint: { img: HTMLCanvasElement; x: number; y: number; a: number; ph: number }[] | null = null;
+  let nextHint = 8;
   let motes: { x: number; y: number; vy: number; life: number; c: string }[] = [];
   let treeCols = new Set<number>();
   let torches: { x: number; y: number }[] = [];
@@ -402,7 +419,7 @@ export default function sandbox(_colors: string[]): Effect {
     mined = [];
     toppling = [];
     regrow = [];
-    if (astral) dispatchEvent(new CustomEvent('samoilov:astral', { detail: false }));
+    if (astral && !forever) dispatchEvent(new CustomEvent('samoilov:astral', { detail: false }));
     astral = null;
     motes = [];
     treeHits.clear();
@@ -586,6 +603,15 @@ export default function sandbox(_colors: string[]): Effect {
 
   /** The meteor lands: a crater, astral ore round its rim, a quake, and the infection starts spreading. */
   function crash(x: number) {
+    const r0 = crater(x);
+    quake = 1;
+    for (let i = 0; i < 40; i++) bits.push(bit({ x, y: r0 * B, vx: rand(-2.2, 2.2), vy: rand(-3.2, -0.6), decay: rand(0.015, 0.03), r: 1, c: ['#3fd8ff', '#ffa25a', '#9a92b4', '#ffffff'][i % 4] }));
+    dispatchEvent(new CustomEvent('samoilov:astral', { detail: true })); // the save point's pylon turns astral too
+    dispatchEvent(new CustomEvent('samoilov:toast', { detail: { title: 'The Astral Infection has spread', body: 'Something fell from the stars…', icon: '✦' } }));
+  }
+
+  /** The hole the meteor leaves, ringed with astral ore. Returns the surface row there. */
+  function crater(x: number) {
     const c0 = clamp(Math.floor(x / B), 2, cols - 3), r0 = surf[c0];
     for (let dc = -3; dc <= 3; dc++)
       for (let dr = -1; dr <= 3; dr++) {
@@ -596,10 +622,14 @@ export default function sandbox(_colors: string[]): Effect {
         else if (d < 3.6 && grid[r][c] !== AIR) grid[r][c] = ASTRAL;
       }
     markDirty(r0 - 3, r0 + 5);
-    quake = 1;
-    for (let i = 0; i < 40; i++) bits.push(bit({ x, y: r0 * B, vx: rand(-2.2, 2.2), vy: rand(-3.2, -0.6), decay: rand(0.015, 0.03), r: 1, c: ['#3fd8ff', '#ffa25a', '#9a92b4', '#ffffff'][i % 4] }));
-    dispatchEvent(new CustomEvent('samoilov:astral', { detail: true })); // the save point's pylon turns astral too
-    dispatchEvent(new CustomEvent('samoilov:toast', { detail: { title: 'The Astral Infection has spread', body: 'Something fell from the stars…', icon: '✦' } }));
+    return r0;
+  }
+
+  /** The meteor's landing spot and the monoliths that rise round it. */
+  function infection(x: number, meteor: boolean): NonNullable<typeof astral> {
+    // dark astral monoliths, cracked with orange, rise round the crater as the infection reaches them
+    const spires = Array.from({ length: w < 700 ? 4 : 7 }, (_, i) => ({ x: Math.round(x + (i % 2 ? 1 : -1) * rand(14, lw * 0.4)), h: Math.round(rand(28, 58)), w: Math.round(rand(9, 14)), lean: rand(-0.1, 0.1) }));
+    return { x, rad: meteor ? 0 : lw * 1.3, want: lw * 1.2, spires, meteor: meteor ? { x: x - 160, y: camY - 40, vx: 160 / 1.4, vy: (groundY(x) - (camY - 40)) / 1.4, trail: [] } : null };
   }
 
   // ---------- digging ----------
@@ -664,23 +694,24 @@ export default function sandbox(_colors: string[]): Effect {
       items = [];
       falling = [];
       slime = null;
+      if (forever) {
+        astral = infection(lw * rand(0.3, 0.7), false);
+        crater(astral.x);
+      }
     },
     key(k) {
       if (k.length !== 1) return;
       typed = (typed + k).slice(-CODE.length);
       if (typed !== CODE) return;
       typed = '';
+      if (forever) return;
       if (astral && astral.want > 0) {
         astral.want = 0; // cleansed: it shrinks back
         dispatchEvent(new CustomEvent('samoilov:astral', { detail: false }));
         dispatchEvent(new CustomEvent('samoilov:toast', { detail: { title: 'The world is cleansed', body: 'The Astral Infection recedes.', icon: '✧' } }));
         return;
       }
-      const x = lw * rand(0.3, 0.7);
-      // dark astral monoliths, cracked with orange, rise round the crater as the infection reaches them
-      const spires = Array.from({ length: w < 700 ? 4 : 7 }, (_, i) => ({ x: Math.round(x + (i % 2 ? 1 : -1) * rand(14, lw * 0.4)), h: Math.round(rand(28, 58)), w: Math.round(rand(9, 14)), lean: rand(-0.1, 0.1) }));
-      astral = { x, rad: 0, want: lw * 1.2, spires, meteor: { x: x - 160, y: camY - 40, vx: 160 / 1.4, vy: 0, trail: [] } };
-      astral.meteor!.vy = (groundY(x) - (camY - 40)) / 1.4;
+      astral = infection(lw * rand(0.3, 0.7), true);
     },
     click(x, y, f) {
       if (!lo) return;
@@ -727,7 +758,7 @@ export default function sandbox(_colors: string[]): Effect {
         fl.vy = (groundY(ax) - 3 + 6) / steps;
       }
     },
-    frame({ ctx, t, dt, mouse: m }) {
+    frame({ ctx, t, dt, mouse: m, home }) {
       if (!lo || !sky) return;
       if (dirtyTo >= dirtyFrom) paintGround(dirtyFrom, dirtyTo);
       // the view sinks with the page: about one to one, a little faster or slower so the bottom of the page
@@ -764,6 +795,25 @@ export default function sandbox(_colors: string[]): Effect {
         cl.x += dt * cl.v;
         if (cl.x > lw + 4) cl.x = -cl.img.width - 4;
         g.drawImage(cl.img, Math.round(cl.x), Math.round(cl.y));
+      }
+      // the hint: now and then, faint letters spelling the code drift across the sky behind a little keyboard
+      if (home && !astral && !forever && !hint && t > nextHint) {
+        const gap = Math.max(34, lw * 0.13);
+        hint = GLYPHS.map((img, i) => ({ img, x: -24 - (GLYPHS.length - 1 - i) * gap, y: lh * rand(0.1, 0.34), a: rand(-0.4, 0.4), ph: rand(0, 9) }));
+        hint.unshift({ img: KEYBOARD, x: hint[0].x - gap, y: lh * 0.22, a: 0, ph: 0 });
+      }
+      if (hint) {
+        const v = Math.max(20, lw / 25);
+        for (const l of hint) {
+          l.x += dt * v;
+          g.save();
+          g.globalAlpha = 0.24;
+          g.translate(Math.round(l.x), Math.round(l.y + Math.sin(t * 0.7 + l.ph) * 3));
+          g.rotate(l.a + Math.sin(t * 0.5 + l.ph) * 0.06);
+          g.drawImage(l.img, -l.img.width >> 1, -l.img.height >> 1);
+          g.restore();
+        }
+        if (hint[0].x > lw + 30 || astral) (hint = null), (nextHint = t + 45);
       }
       // hills, shifting a touch with the cursor
       // the nearer the layer, the further it slides (up to 54 art px of its 60 px margin)

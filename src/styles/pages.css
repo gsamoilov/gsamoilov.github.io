@@ -1343,3 +1343,19 @@ body.gui-off .gui-toggle:hover { opacity: 1; }
 body.gui-off .topnav, body.gui-off .tabbar, body.gui-off main, body.gui-off .footer, body.gui-off .toasts, body.gui-off .theme-nudge { visibility: hidden; }
 body.gui-off .backdrop { opacity: 1 !important; }
 body.gui-off:not(.scene-scrolls) { overflow: hidden; }
+
+/* pixel-art save point icons (16×16): shown at whole multiples so every pixel is the same size */
+svg.pix.pix { width: 32px; height: 32px; position: relative; left: 50%; top: 50%; transform: translate(-50%, -50%); overflow: visible; }
+.theme-overlay .theme-tile-ic svg.pix, .theme-tile > svg.pix { width: 48px; height: 48px; }
+@media (max-width: 640px) { .theme-overlay .theme-tile-ic svg.pix { width: 32px; height: 32px; } }
+
+/* theme takes picked from their base theme's tile (Overworld → Astral Infection) */
+.theme-drop-scrim { position: fixed; inset: 0; z-index: 91; }
+.theme-drop { position: fixed; z-index: 92; display: grid; gap: 2px; padding: 6px; border-radius: 12px; background: var(--pop-bg, #111); border: 1px solid var(--bd); box-shadow: 0 12px 32px rgba(0,0,0,.45); }
+.theme-drop-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; text-align: left; font-weight: 600; }
+.theme-drop-item:hover, .theme-drop-item:focus-visible { background: var(--card-hi); }
+.theme-drop-item[aria-checked='true'] { box-shadow: inset 0 0 0 1px rgba(var(--acc-rgb), .6); }
+.theme-drop-item .theme-tile-secret { position: static; margin-left: auto; }
+.theme-drop-ic { width: 32px; height: 32px; flex: none; display: block; }
+.theme-drop-ic svg { width: 100%; height: 100%; display: block; }
+.theme-tile-caret { opacity: .6; font-size: .8em; }

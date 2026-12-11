@@ -592,3 +592,32 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
   - hollow ink (pale boiling outline); aliensea water (ripple + caustics); crimson haze (heat shimmer + glow).
 - Ragnarök, Void, Frostfell and the realm hub have no filter. Each filter adds one full-screen pass per frame on
   the crystal's canvas only. It's not measured on phones yet.
+
+## Dec 11 round 16: filter fixes, pixel icons, Astral Infection theme
+- Filters (three/stage.ts):
+  - crimson has no filter again (it's the main theme; the `haze` shader is still defined but unused);
+  - pixel: no dither (that was the checkerboard), 4 px blocks, flat 6-level colour, dark outline;
+  - bits: solid fills (no dots), black outline; sepia: warmer, brighter, lighter vignette;
+  - cel: only the plum outline (the colour bands looked bad on the low-poly sakura);
+  - ink: the emblem and its shards are blurred into one merged white silhouette with a pale outline.
+- Pixel-art icons (crystalIcon.ts):
+  - `PIXEL_ROWS` and `PIXEL_PAL` are hand-drawn 16×16 sprites: summit heart, underground star, overworld pylon
+    (astral palette too) and phosphor bulb. `crystalSvg` returns them for those shapes (top bar, theme menu,
+    profile editor).
+  - CSS `svg.pix` shows them at whole multiples only (32px, or 48px in the big theme tiles), so every pixel is
+    the same size.
+  - Every favicon is pixel art. Themes without a sprite get their vector gem cut down to 16×16 at runtime
+    (`pixelate`: a cell is filled when over half covered, with an outline). PNG favicons are drawn at 4× with
+    smoothing off.
+- Astral Infection secret theme (`id: 'astral'`, `variantOf: 'overworld'`):
+  - It unlocks the first time the infection spreads (a listener in theme.ts, with a toast).
+  - `menuThemes()` skips variants. Clicking the Overworld tile, once a variant is unlocked, opens a small
+    dropdown (Overworld / Astral Infection) that sits outside the scrolling menu.
+  - The sandbox starts fully infected when its colours end in `'astral'`. Typing the code doesn't cleanse it.
+  - It uses the overworld's touch icon and manifest. It's not offered in the profile editor or on the /go hub
+    (the server lists and DB constraint don't know it).
+- Hint: every ~45 s (first after 8 s), on the home page only and while not infected, faint 3×-scaled pixel
+  letters A S T R U M drift across the Overworld sky. Each is tilted differently, at a different height, behind
+  a little pixel keyboard.
+- Phones: typing "astrum" into any search box on the home page triggers it (lib/backdrop.ts `onInput`), then
+  clears the box.

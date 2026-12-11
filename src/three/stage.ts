@@ -80,27 +80,27 @@ const FX: Record<Fx, string> = {
     vec2 f = fract(gl_FragCoord.xy / cell);
     a = clamp(texture2D(tGlyphs, vec2((idx + f.x) / n, f.y)).a * 1.4, 0.0, 1.0) * clamp(s.a * 1.6, 0.0, 1.0);
     col = color * (0.75 + 0.45 * l) + vec3(0.3) * l * l;`,
-  // chunky pixels, a small palette with ordered dithering, and a dark outline: a sprite in a pixel-art world
+  // chunky pixels, a small palette and a dark outline: a sprite in a pixel-art world
   pixel: `
     float k = floor(4.0 * pr + 0.5);
     vec2 cc = floor(gl_FragCoord.xy / k), c = cc * k + k * 0.5;
     vec4 s = tap(c);
     a = step(0.35, s.a);
-    float d = (mod(cc.x + 2.0 * cc.y, 4.0) / 4.0 - 0.375) * 0.5; // a gentle 2x2 ordered dither
-    col = floor(disp(un(s)) * 5.0 + 0.5 + d) / 5.0;
+    col = floor(disp(un(s)) * 6.0 + 0.5) / 6.0; // a small palette, no dithering (it read as a checkerboard)
     float nb = max(max(tap(c + vec2(k, 0.0)).a, tap(c - vec2(k, 0.0)).a), max(tap(c + vec2(0.0, k)).a, tap(c - vec2(0.0, k)).a));
     if (a < 0.5 && nb > 0.35) { col = vec3(0.06, 0.05, 0.09); a = 1.0; }`,
-  // 1-bit: black body, white (or yellow, where it's colourful) pixels, dithered
+  // retro 2-tone: solid fills (yellow where it's colourful, else white), a darker tone for the shaded side,
+  // and a black outline round the silhouette
   bits: `
     float k = floor(3.0 * pr + 0.5);
-    vec2 cc = floor(gl_FragCoord.xy / k);
-    vec4 s = tap(cc * k + k * 0.5);
-    a = step(0.35, s.a);
+    vec2 c = floor(gl_FragCoord.xy / k) * k + k * 0.5;
+    vec4 s = tap(c);
+    a = step(0.3, s.a);
     vec3 rgb = disp(un(s));
     float mx = max(rgb.r, max(rgb.g, rgb.b)), sat = mx - min(rgb.r, min(rgb.g, rgb.b));
-    float b4 = mod(cc.x, 2.0) * 2.0 + mod(cc.y, 2.0); // 2x2 Bayer
-    float th = (mod(b4 * 3.0, 4.0) + 0.5) / 4.0;
-    col = mx > th ? (sat > 0.3 ? vec3(1.0, 0.85, 0.2) : vec3(1.0)) : vec3(0.0);`,
+    col = sat > 0.25 ? (mx > 0.55 ? vec3(1.0, 0.85, 0.2) : vec3(0.85, 0.55, 0.08)) : (mx > 0.55 ? vec3(1.0) : vec3(0.6));
+    float nb = max(max(tap(c + vec2(k, 0.0)).a, tap(c - vec2(k, 0.0)).a), max(tap(c + vec2(0.0, k)).a, tap(c - vec2(0.0, k)).a));
+    if (a < 0.5 && nb > 0.3) { col = vec3(0.0); a = 1.0; }`,
   // VHS: colour smeared sideways, a slow tracking wobble with the odd glitchy band, scanlines, noise
   vhs: `
     float y = gl_FragCoord.y / pr;
@@ -122,16 +122,19 @@ const FX: Record<Fx, string> = {
     a = max(r.a, max(g.a, b.a));
     col = disp(vec3(r.r, g.g, b.b) / max(a, 0.001));
     col *= 0.9 + 0.1 * step(0.5, fract(gl_FragCoord.y / (3.0 * pr)));`,
-  // an old photograph: sepia, film grain, a flicker, a vignette, the odd scratch
+  // an old photograph: a warm sepia wash, light grain, a flicker, a vignette, the odd scratch
   sepia: `
     vec4 s = tap(gl_FragCoord.xy);
     a = s.a;
-    float l = luma(disp(un(s)));
-    col = mix(vec3(0.18, 0.11, 0.05), vec3(1.0, 0.9, 0.68), l) * 1.08;
-    col += (hash(floor(gl_FragCoord.xy / pr) + floor(time * 24.0)) - 0.5) * 0.14;
+    vec3 rgb = disp(un(s));
+    float l = luma(rgb);
+    // half old-photo tone, half its own colour (full sepia made the gold star dull and sandy)
+    col = mix(rgb, mix(vec3(0.2, 0.12, 0.05), vec3(1.0, 0.9, 0.7), l), 0.4);
+    col = (col - 0.5) * 1.15 + 0.55;
+    col += (hash(floor(gl_FragCoord.xy / pr) + floor(time * 24.0)) - 0.5) * 0.05;
     col *= 0.95 + 0.05 * hash(vec2(floor(time * 12.0), 1.0));
     vec2 v = gl_FragCoord.xy / res - 0.5;
-    col *= 1.0 - dot(v, v) * 1.6;
+    col *= 1.0 - dot(v, v) * 0.9;
     float sx = hash(vec2(floor(time * 5.0), 2.0)) * res.x;
     if (hash(vec2(floor(time * 5.0), 9.0)) > 0.6 && abs(gl_FragCoord.x - sx) < pr) col = mix(col, vec3(1.0, 0.95, 0.85), 0.5);`,
   // screentone: mid-tones become a grid of dots (bigger where darker); real ink lines stay solid
@@ -144,38 +147,36 @@ const FX: Record<Fx, string> = {
     float dist = length(fract(q) - 0.5);
     bool ink = l < 0.22 || dist < sqrt(max(0.0, 0.92 - l)) * 0.62;
     col = ink ? vec3(0.11, 0.1, 0.086) : vec3(0.953, 0.933, 0.894);`,
-  // cel shading: the colour kept but its brightness in three flat bands, a white glint, and a dark ink outline
+  // anime line art: the colours as they are, a dark plum ink line round the silhouette only (flat bands lit up every
+  // facet of the low-poly sakura)
   cel: `
     vec2 p = gl_FragCoord.xy;
     vec4 s = tap(p);
     a = s.a;
-    vec3 rgb = disp(un(s));
-    float l = max(rgb.r, max(rgb.g, rgb.b));
-    col = rgb / max(l, 0.001) * (l > 0.72 ? 1.0 : l > 0.42 ? 0.74 : 0.48);
-    if (l > 0.94) col = vec3(1.0);
-    float o = 1.6 * pr, lc = luma(un(s)), e = 0.0, amax = 0.0;
-    for (int i = 0; i < 4; i++) {
-      vec2 dd = vec2(i == 0 ? o : i == 1 ? -o : 0.0, i == 2 ? o : i == 3 ? -o : 0.0);
-      vec4 q = tap(p + dd);
-      amax = max(amax, q.a);
-      e = max(e, abs(q.a - s.a) + abs(luma(un(q)) - lc) * q.a * s.a * 1.5);
-    }
-    if (e > 0.4) { col = vec3(0.16, 0.05, 0.14); a = max(a, amax); }`,
-  // a pale, boiling hand-drawn outline round a darker, bluer body
+    col = disp(un(s));
+    float o = 1.6 * pr, amax = 0.0;
+    for (int i = 0; i < 4; i++) amax = max(amax, tap(p + vec2(i == 0 ? o : i == 1 ? -o : 0.0, i == 2 ? o : i == 3 ? -o : 0.0)).a);
+    if (s.a < 0.5 && amax > 0.5) { col = vec3(0.24, 0.06, 0.18); a = 1.0; }`,
+  // one merged, flat silhouette: coverage is blurred and cut off, so the orbiting bits flow into the main shape
+  // as they pass (like ink drops joining), filled with one soft colour, with a pale outline that boils
   ink: `
     float bt = floor(time * 6.0);
-    vec2 p = gl_FragCoord.xy + vec2(hash(floor(gl_FragCoord.xy / (6.0 * pr)) + bt) - 0.5, hash(floor(gl_FragCoord.yx / (6.0 * pr)) + bt) - 0.5) * 1.6 * pr;
-    vec4 s = tap(p);
-    a = s.a;
-    col = mix(disp(un(s)), vec3(0.18, 0.24, 0.38), 0.2);
-    float o = 2.0 * pr, amax = s.a, amin = s.a;
-    for (int i = 0; i < 4; i++) {
-      vec2 dd = vec2(i == 0 ? o : i == 1 ? -o : 0.0, i == 2 ? o : i == 3 ? -o : 0.0);
-      float qa = tap(p + dd).a;
-      amax = max(amax, qa);
-      amin = min(amin, qa);
+    vec2 p = gl_FragCoord.xy + vec2(hash(floor(gl_FragCoord.xy / (6.0 * pr)) + bt) - 0.5, hash(floor(gl_FragCoord.yx / (6.0 * pr)) + bt) - 0.5) * 1.4 * pr;
+    float r = 7.0 * pr, cov = 0.0;
+    vec4 sum = vec4(0.0);
+    for (int i = 0; i < 12; i++) {
+      float an = float(i) * 0.5236;
+      vec4 q = tap(p + vec2(cos(an), sin(an)) * r);
+      cov += q.a;
+      sum += q;
     }
-    if (amax - amin > 0.45) { col = vec3(0.93, 0.96, 1.0); a = max(a, amax); }`,
+    vec4 s = tap(p);
+    cov = cov / 12.0 * 0.6 + s.a * 0.4;
+    vec3 body = disp((sum.rgb + s.rgb * 4.0) / max(sum.a + s.a * 4.0, 0.001));
+    float lum = luma(body);
+    col = mix(vec3(0.62, 0.7, 0.86), vec3(0.96, 0.98, 1.0), smoothstep(0.3, 0.9, lum));
+    a = smoothstep(0.3, 0.36, cov);
+    if (cov > 0.3 && cov < 0.42) col = vec3(1.0);`,
   // underwater: a slow ripple and moving caustic light
   water: `
     vec2 u = gl_FragCoord.xy / pr;

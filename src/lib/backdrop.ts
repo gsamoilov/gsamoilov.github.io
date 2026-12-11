@@ -198,6 +198,16 @@ export function startBackdrop(canvas: HTMLCanvasElement, kind: BackdropKind, col
     effect?.key?.(e.key.toLowerCase());
   };
   addEventListener('keydown', onKey);
+  // phones have no keyboard to type a scene's code on: typing it into a search box on the home page counts too
+  const onInput = (e: Event) => {
+    const el = e.target as HTMLInputElement;
+    if (el.type !== 'search' || !effect?.key || !onHome() || el.value.trim().toLowerCase() !== 'astrum') return;
+    for (const k of 'astrum') effect.key(k);
+    el.value = '';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.blur();
+  };
+  document.addEventListener('input', onInput);
   document.addEventListener('pointerleave', onLeave);
   // the Terraria scene's secret recolours the site's accents while it lasts
   const onAstral = (e: Event) => document.documentElement.classList.toggle('astral', !!(e as CustomEvent<boolean>).detail);
@@ -217,6 +227,7 @@ export function startBackdrop(canvas: HTMLCanvasElement, kind: BackdropKind, col
     removeEventListener('touchmove', onTouchMove);
     removeEventListener('pointerup', onUp);
     removeEventListener('keydown', onKey);
+    document.removeEventListener('input', onInput);
     document.removeEventListener('pointerleave', onLeave);
     ctx.clearRect(0, 0, w, h);
   };

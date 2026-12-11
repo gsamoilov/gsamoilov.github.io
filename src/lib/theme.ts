@@ -35,6 +35,8 @@ export interface Theme {
   hubOnly?: boolean;
   /** hidden from the theme menu until unlocked (Terminal: the Konami code; Sunlit Realm: visit /go signed in) */
   secret?: boolean;
+  /** a take on another theme: picked from that theme's tile (a small dropdown), not a tile of its own */
+  variantOf?: string;
   name: string;
   blurb: string;
   swatch: [string, string, string];
@@ -47,7 +49,7 @@ export interface Theme {
 export const THEMES: Theme[] = [
   {
     id: 'crimson', name: 'Crimson', blurb: 'Maroon. Embers, spark trails, hold to swirl', swatch: ['#0b0406', '#a11d3b', '#d9445f'], metaColor: '#0b0406',
-    crystal: { shape: 'octa', shards: 'octa', body: 0x9e1730, emissive: 0x3a0010, core: '#ffc2cc', edge: 0xffb0bf, light: 0xd9445f, opacity: 0.93, fx: 'haze' },
+    crystal: { shape: 'octa', shards: 'octa', body: 0x9e1730, emissive: 0x3a0010, core: '#ffc2cc', edge: 0xffb0bf, light: 0xd9445f, opacity: 0.93},
     die: { body: 0x5c0f22, edge: 0xd9445f, num: '#ffd6de' },
     backdrop: { kind: 'embers', colors: ['#ff7a90', '#d9445f', '#a11d3b'] },
   },
@@ -136,6 +138,12 @@ export const THEMES: Theme[] = [
     backdrop: { kind: 'sandbox', colors: ['#6fcf4a', '#e8c04a', '#7fb8ff'] },
   },
   {
+    id: 'astral', name: 'Astral Infection', variantOf: 'overworld', secret: true, blurb: 'The pixel world after the meteor. Grey-mauve ground, cyan veins, dark monoliths', swatch: ['#141224', '#ff9a45', '#5fe8ff'], metaColor: '#0d1822',
+    crystal: ASTRAL_PYLON,
+    die: { body: 0x1c1a2c, edge: 0x5fe8ff, num: '#ffb35a' },
+    backdrop: { kind: 'sandbox', colors: ['#ff9a45', '#5fe8ff', 'astral'] },
+  },
+  {
     id: 'frostfell', name: 'Frostfell', blurb: 'Snowy peaks under the northern lights, a dragon on the wind. Click to shout', swatch: ['#0c1213', '#5ee0b4', '#e3d3ad'], metaColor: '#0c1213',
     crystal: { shape: 'stone', shards: 'tetra', body: 0x5d6866, emissive: 0x0a1a16, core: '#6ff0c4', edge: 0x2a3634, light: 0x5ee0b4, opacity: 1 },
     die: { body: 0x1a2422, edge: 0x5ee0b4, num: '#e3d3ad' },
@@ -182,7 +190,15 @@ export function unlockTheme(id: string): boolean {
   return true;
 }
 /** Themes you can pick: not the /go-only ones, and secret ones only once unlocked. */
-export const menuThemes = () => THEMES.filter((t) => !t.hubOnly && (!t.secret || unlocked.has(t.id)));
+export const menuThemes = () => THEMES.filter((t) => !t.hubOnly && !t.variantOf && (!t.secret || unlocked.has(t.id)));
+/** Unlocked takes on a theme (Overworld → Astral Infection). */
+export const variantsOf = (id: string) => THEMES.filter((t) => t.variantOf === id && unlocked.has(t.id));
+// the first time the infection spreads on the Overworld, Astral Infection becomes a theme you can keep
+if (typeof window !== 'undefined')
+  addEventListener('samoilov:astral', (e) => {
+    if ((e as CustomEvent<boolean>).detail && unlockTheme('astral'))
+      setTimeout(() => dispatchEvent(new CustomEvent('samoilov:toast', { detail: { title: 'Secret theme unlocked: Astral Infection', body: 'Pick it from the Overworld tile in the theme menu.', icon: '✦' } })), 2500);
+  });
 export function useMenuThemes(): Theme[] {
   const [, bump] = useState(0);
   useEffect(() => {
@@ -199,8 +215,8 @@ export function applyTheme(t: Theme) {
   void import('./crystalIcon').then((m) => m.setFavicon(t));
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t.metaColor);
   // "Add to home screen" copies the icon at that moment: point it at this theme's gem
-  document.querySelector('link[rel="apple-touch-icon"]')?.setAttribute('href', `/images/touch/${t.id}-180.png`);
-  document.querySelector('link[rel="manifest"]')?.setAttribute('href', `/manifests/${t.id}.webmanifest`);
+  document.querySelector('link[rel="apple-touch-icon"]')?.setAttribute('href', `/images/touch/${t.variantOf ?? t.id}-180.png`);
+  document.querySelector('link[rel="manifest"]')?.setAttribute('href', `/manifests/${t.variantOf ?? t.id}.webmanifest`);
   // Safari doesn't repaint gradient text (background-clip: text) when the colour variables change:
   // nudge every gradient headline so it picks up the new theme's colours
   requestAnimationFrame(() =>
