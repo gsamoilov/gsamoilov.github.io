@@ -33,11 +33,16 @@ export interface Stage {
   /** how fast it's turning right now, in radians per second (dragging included) */
   spin: number;
   /** swap the model without a new WebGL context (theme changes) */
-  rebuild(build: (s: Stage) => StageHooks, opts?: { rim?: number; z?: number; ascii?: boolean }): void;
+  rebuild(build: (s: Stage) => StageHooks, opts?: { rim?: number; z?: number; fx?: Fx }): void;
   dispose(): void;
 }
 
-// ---------- ASCII mode: the scene is drawn to a texture, then each cell of the screen becomes a character ----------
+// ---------- filters: the scene is drawn to a texture, then a full-screen shader redraws it in a theme's style ----------
+/** ascii (terminal), pixel (pixel-art themes), bits (1-bit retro), vhs, glitch (RGB split + tears), sepia (old
+ *  photo), halftone (screentone), cel (cel shading + ink outline), ink (pale wobbly outline), water (ripples +
+ *  caustics), haze (heat shimmer) */
+export type Fx = 'ascii' | 'pixel' | 'bits' | 'vhs' | 'glitch' | 'sepia' | 'halftone' | 'cel' | 'ink' | 'water' | 'haze';
+
 const RAMP = " .,:;-=+*cox%#&@";
 
 function glyphAtlas(): THREE.CanvasTexture {
@@ -57,14 +62,149 @@ function glyphAtlas(): THREE.CanvasTexture {
   return tex;
 }
 
-function asciiPass(color: number) {
+// Each body sets `col` (display colour) and `a` (coverage) for this pixel. Helpers: tap(px) samples the scene
+// (premultiplied, linear) at a pixel position, un() unpremultiplies, disp() tone-maps to display colour.
+// `pr` is the pixel ratio, so sizes are in CSS px.
+const FX: Record<Fx, string> = {
+  ascii: `
+    vec2 c = floor(gl_FragCoord.xy / cell);
+    vec4 s = vec4(0.0); // average a few samples across the cell
+    for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++) s += tap(c * cell + cell * vec2(0.25 + 0.5 * float(i), 0.25 + 0.5 * float(j)));
+    s *= 0.25;
+    if (s.a < 0.04) discard;
+    vec3 rgb = un(s);
+    float l = pow(clamp(max(rgb.r, max(rgb.g, rgb.b)) * 1.3, 0.0, 1.0), 0.75);
+    l = clamp(l + (hash(c + floor(time * 8.0)) - 0.5) * 0.06, 0.0, 1.0); // a faint per-cell flicker, like an old terminal
+    float idx = floor(l * (n - 1.0) + 0.5);
+    if (idx < 0.5) discard;
+    vec2 f = fract(gl_FragCoord.xy / cell);
+    a = clamp(texture2D(tGlyphs, vec2((idx + f.x) / n, f.y)).a * 1.4, 0.0, 1.0) * clamp(s.a * 1.6, 0.0, 1.0);
+    col = color * (0.75 + 0.45 * l) + vec3(0.3) * l * l;`,
+  // chunky pixels, a small palette with ordered dithering, and a dark outline: a sprite in a pixel-art world
+  pixel: `
+    float k = floor(4.0 * pr + 0.5);
+    vec2 cc = floor(gl_FragCoord.xy / k), c = cc * k + k * 0.5;
+    vec4 s = tap(c);
+    a = step(0.35, s.a);
+    float d = (mod(cc.x + 2.0 * cc.y, 4.0) / 4.0 - 0.375) * 0.5; // a gentle 2x2 ordered dither
+    col = floor(disp(un(s)) * 5.0 + 0.5 + d) / 5.0;
+    float nb = max(max(tap(c + vec2(k, 0.0)).a, tap(c - vec2(k, 0.0)).a), max(tap(c + vec2(0.0, k)).a, tap(c - vec2(0.0, k)).a));
+    if (a < 0.5 && nb > 0.35) { col = vec3(0.06, 0.05, 0.09); a = 1.0; }`,
+  // 1-bit: black body, white (or yellow, where it's colourful) pixels, dithered
+  bits: `
+    float k = floor(3.0 * pr + 0.5);
+    vec2 cc = floor(gl_FragCoord.xy / k);
+    vec4 s = tap(cc * k + k * 0.5);
+    a = step(0.35, s.a);
+    vec3 rgb = disp(un(s));
+    float mx = max(rgb.r, max(rgb.g, rgb.b)), sat = mx - min(rgb.r, min(rgb.g, rgb.b));
+    float b4 = mod(cc.x, 2.0) * 2.0 + mod(cc.y, 2.0); // 2x2 Bayer
+    float th = (mod(b4 * 3.0, 4.0) + 0.5) / 4.0;
+    col = mx > th ? (sat > 0.3 ? vec3(1.0, 0.85, 0.2) : vec3(1.0)) : vec3(0.0);`,
+  // VHS: colour smeared sideways, a slow tracking wobble with the odd glitchy band, scanlines, noise
+  vhs: `
+    float y = gl_FragCoord.y / pr;
+    float band = step(0.94, hash(vec2(floor(time * 3.0), 7.0))) * step(abs(y - mod(time * 90.0, res.y / pr)), 10.0);
+    vec2 p = gl_FragCoord.xy + vec2((sin(y * 0.03 + time * 2.0) * 1.2 + band * 7.0) * pr, 0.0);
+    vec4 r = tap(p + vec2(2.5 * pr, 0.0)), g = (tap(p) * 2.0 + tap(p + vec2(1.5 * pr, 0.0)) + tap(p - vec2(1.5 * pr, 0.0))) * 0.25, b = tap(p - vec2(2.5 * pr, 0.0));
+    a = max(r.a, max(g.a, b.a));
+    col = disp(vec3(r.r, g.g, b.b) / max(a, 0.001));
+    col *= 0.84 + 0.16 * sin(y * 3.14159);
+    col += (hash(gl_FragCoord.xy + time) - 0.5) * 0.07;`,
+  // cyberpunk glitch: a constant slight RGB split; now and then bursts of torn rows and a wide split
+  glitch: `
+    float burst = step(0.88, hash(vec2(floor(time * 4.0), 3.0)));
+    float row = floor(gl_FragCoord.y / (12.0 * pr)), ft = floor(time * 24.0);
+    float shift = burst * step(0.6, hash(vec2(row, ft))) * (hash(vec2(row, ft + 1.0)) - 0.5) * 36.0 * pr;
+    vec2 p = gl_FragCoord.xy + vec2(shift, 0.0);
+    float sp = (1.2 + burst * 5.0) * pr;
+    vec4 r = tap(p + vec2(sp, 0.0)), g = tap(p), b = tap(p - vec2(sp, 0.0));
+    a = max(r.a, max(g.a, b.a));
+    col = disp(vec3(r.r, g.g, b.b) / max(a, 0.001));
+    col *= 0.9 + 0.1 * step(0.5, fract(gl_FragCoord.y / (3.0 * pr)));`,
+  // an old photograph: sepia, film grain, a flicker, a vignette, the odd scratch
+  sepia: `
+    vec4 s = tap(gl_FragCoord.xy);
+    a = s.a;
+    float l = luma(disp(un(s)));
+    col = mix(vec3(0.18, 0.11, 0.05), vec3(1.0, 0.9, 0.68), l) * 1.08;
+    col += (hash(floor(gl_FragCoord.xy / pr) + floor(time * 24.0)) - 0.5) * 0.14;
+    col *= 0.95 + 0.05 * hash(vec2(floor(time * 12.0), 1.0));
+    vec2 v = gl_FragCoord.xy / res - 0.5;
+    col *= 1.0 - dot(v, v) * 1.6;
+    float sx = hash(vec2(floor(time * 5.0), 2.0)) * res.x;
+    if (hash(vec2(floor(time * 5.0), 9.0)) > 0.6 && abs(gl_FragCoord.x - sx) < pr) col = mix(col, vec3(1.0, 0.95, 0.85), 0.5);`,
+  // screentone: mid-tones become a grid of dots (bigger where darker); real ink lines stay solid
+  halftone: `
+    vec4 s = tap(gl_FragCoord.xy);
+    a = s.a;
+    float l = luma(disp(un(s)));
+    float k = 5.0 * pr;
+    vec2 q = mat2(0.7071, -0.7071, 0.7071, 0.7071) * gl_FragCoord.xy / k;
+    float dist = length(fract(q) - 0.5);
+    bool ink = l < 0.22 || dist < sqrt(max(0.0, 0.92 - l)) * 0.62;
+    col = ink ? vec3(0.11, 0.1, 0.086) : vec3(0.953, 0.933, 0.894);`,
+  // cel shading: the colour kept but its brightness in three flat bands, a white glint, and a dark ink outline
+  cel: `
+    vec2 p = gl_FragCoord.xy;
+    vec4 s = tap(p);
+    a = s.a;
+    vec3 rgb = disp(un(s));
+    float l = max(rgb.r, max(rgb.g, rgb.b));
+    col = rgb / max(l, 0.001) * (l > 0.72 ? 1.0 : l > 0.42 ? 0.74 : 0.48);
+    if (l > 0.94) col = vec3(1.0);
+    float o = 1.6 * pr, lc = luma(un(s)), e = 0.0, amax = 0.0;
+    for (int i = 0; i < 4; i++) {
+      vec2 dd = vec2(i == 0 ? o : i == 1 ? -o : 0.0, i == 2 ? o : i == 3 ? -o : 0.0);
+      vec4 q = tap(p + dd);
+      amax = max(amax, q.a);
+      e = max(e, abs(q.a - s.a) + abs(luma(un(q)) - lc) * q.a * s.a * 1.5);
+    }
+    if (e > 0.4) { col = vec3(0.16, 0.05, 0.14); a = max(a, amax); }`,
+  // a pale, boiling hand-drawn outline round a darker, bluer body
+  ink: `
+    float bt = floor(time * 6.0);
+    vec2 p = gl_FragCoord.xy + vec2(hash(floor(gl_FragCoord.xy / (6.0 * pr)) + bt) - 0.5, hash(floor(gl_FragCoord.yx / (6.0 * pr)) + bt) - 0.5) * 1.6 * pr;
+    vec4 s = tap(p);
+    a = s.a;
+    col = mix(disp(un(s)), vec3(0.18, 0.24, 0.38), 0.2);
+    float o = 2.0 * pr, amax = s.a, amin = s.a;
+    for (int i = 0; i < 4; i++) {
+      vec2 dd = vec2(i == 0 ? o : i == 1 ? -o : 0.0, i == 2 ? o : i == 3 ? -o : 0.0);
+      float qa = tap(p + dd).a;
+      amax = max(amax, qa);
+      amin = min(amin, qa);
+    }
+    if (amax - amin > 0.45) { col = vec3(0.93, 0.96, 1.0); a = max(a, amax); }`,
+  // underwater: a slow ripple and moving caustic light
+  water: `
+    vec2 u = gl_FragCoord.xy / pr;
+    vec4 s = tap(gl_FragCoord.xy + vec2(sin(u.y * 0.06 + time * 1.8), cos(u.x * 0.05 + time * 1.5)) * 2.5 * pr);
+    a = s.a;
+    float c = sin(u.x * 0.08 + time * 1.2) + sin(u.y * 0.1 - time * 1.4) + sin((u.x + u.y) * 0.06 + time * 0.9);
+    col = disp(un(s)) * vec3(0.9, 1.0, 1.0) + vec3(0.7, 1.0, 0.95) * pow(clamp(1.0 - abs(c) * 0.7, 0.0, 1.0), 5.0) * 0.4;`,
+  // heat haze: the air shimmers, more and more towards the top, with a faint warm glow just above
+  haze: `
+    vec2 u = gl_FragCoord.xy / pr;
+    float k = 0.4 + 0.8 * gl_FragCoord.y / res.y;
+    vec2 p = gl_FragCoord.xy + vec2(sin(u.y * 0.12 - time * 6.0 + sin(u.x * 0.05) * 2.0) * 1.8, cos(u.x * 0.1 + time * 4.0) * 0.8) * k * pr;
+    vec4 s = tap(p);
+    a = s.a;
+    col = disp(un(s));
+    float glow = (tap(p - vec2(0.0, 8.0 * pr)).a + tap(p - vec2(0.0, 16.0 * pr)).a) * 0.18 * (1.0 - s.a);
+    col = mix(col, vec3(1.0, 0.45, 0.25), glow / max(a + glow, 0.001));
+    a = max(a, glow);`,
+};
+
+function fxPass(kind: Fx, color: number) {
   const mat = new THREE.ShaderMaterial({
     transparent: true,
     depthTest: false,
     uniforms: {
       tScene: { value: null },
-      tGlyphs: { value: glyphAtlas() },
+      tGlyphs: { value: kind === 'ascii' ? glyphAtlas() : null },
       res: { value: new THREE.Vector2(1, 1) },
+      pr: { value: 1 },
       cell: { value: new THREE.Vector2(8, 13) },
       n: { value: RAMP.length },
       color: { value: new THREE.Color(color) },
@@ -73,27 +213,24 @@ function asciiPass(color: number) {
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: `
       uniform sampler2D tScene; uniform sampler2D tGlyphs;
-      uniform vec2 res; uniform vec2 cell; uniform float n; uniform vec3 color; uniform float time;
+      uniform vec2 res; uniform float pr; uniform vec2 cell; uniform float n; uniform vec3 color; uniform float time;
+      vec4 tap(vec2 px) { return texture2D(tScene, px / res); }
+      vec3 un(vec4 s) { return s.rgb / max(s.a, 0.001); }
+      float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+      // the scene texture skipped tone mapping and colour conversion (three only does those on screen), so do them here
+      vec3 disp(vec3 c) {
+        #ifdef TONE_MAPPING
+          c = toneMapping(c);
+        #endif
+        return linearToOutputTexel(vec4(c, 1.0)).rgb;
+      }
       void main() {
-        vec2 c = floor(gl_FragCoord.xy / cell);
-        // average a few samples across the cell
-        vec4 s = vec4(0.0);
-        for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++)
-          s += texture2D(tScene, (c * cell + cell * vec2(0.25 + 0.5 * float(i), 0.25 + 0.5 * float(j))) / res);
-        s *= 0.25;
-        if (s.a < 0.04) discard;
-        vec3 rgb = s.rgb / max(s.a, 0.001);
-        float l = pow(clamp(max(rgb.r, max(rgb.g, rgb.b)) * 1.3, 0.0, 1.0), 0.75);
-        // a faint flicker, cell by cell, like an old terminal
-        float fl = fract(sin(dot(c, vec2(12.9898, 78.233)) + floor(time * 8.0)) * 43758.5453);
-        l = clamp(l + (fl - 0.5) * 0.06, 0.0, 1.0);
-        float idx = floor(l * (n - 1.0) + 0.5);
-        if (idx < 0.5) discard;
-        vec2 f = fract(gl_FragCoord.xy / cell);
-        float g = texture2D(tGlyphs, vec2((idx + f.x) / n, f.y)).a;
-        float a = clamp(g * 1.4, 0.0, 1.0) * clamp(s.a * 1.6, 0.0, 1.0);
-        vec3 col = color * (0.75 + 0.45 * l) + vec3(0.3) * l * l;
-        gl_FragColor = vec4(col * a, a);
+        vec3 col = vec3(0.0); float a = 0.0;
+        ${FX[kind]}
+        a = clamp(a, 0.0, 1.0);
+        if (a < 0.003) discard;
+        gl_FragColor = vec4(clamp(col, 0.0, 1.0) * a, a);
       }`,
   });
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat);
@@ -103,11 +240,13 @@ function asciiPass(color: number) {
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const target = new THREE.WebGLRenderTarget(1, 1);
   return {
+    kind,
     render(renderer: THREE.WebGLRenderer, src: THREE.Scene, camera: THREE.Camera, t: number) {
       const size = renderer.getDrawingBufferSize(new THREE.Vector2());
       if (target.width !== size.x || target.height !== size.y) target.setSize(size.x, size.y);
       const pr = renderer.getPixelRatio();
       mat.uniforms.res.value.copy(size);
+      mat.uniforms.pr.value = pr;
       mat.uniforms.cell.value.set(Math.round(7 * pr), Math.round(12 * pr));
       mat.uniforms.time.value = t;
       renderer.setRenderTarget(target);
@@ -123,7 +262,7 @@ function asciiPass(color: number) {
     },
     dispose() {
       target.dispose();
-      mat.uniforms.tGlyphs.value.dispose();
+      mat.uniforms.tGlyphs.value?.dispose();
       mat.dispose();
       quad.geometry.dispose();
     },
@@ -133,7 +272,7 @@ function asciiPass(color: number) {
 export function createStage(
   el: HTMLElement,
   build: (s: Stage) => StageHooks,
-  opts: { idleSpin?: number; damping?: number; fov?: number; z?: number; /** bigger area that starts a drag (defaults to el) */ dragEl?: HTMLElement; /** rim light colour */ rim?: number; /** draw it as ASCII characters (in the rim colour) */ ascii?: boolean; /** seconds after the last touch before easing back upright */ realignAfter?: number } = {},
+  opts: { idleSpin?: number; damping?: number; fov?: number; z?: number; /** bigger area that starts a drag (defaults to el) */ dragEl?: HTMLElement; /** rim light colour */ rim?: number; /** redraw it through a style filter (ascii uses the rim colour) */ fx?: Fx; /** seconds after the last touch before easing back upright */ realignAfter?: number } = {},
 ): Stage {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
   // phones have 3× screens; 1.5× is sharp enough for a glowing gem and draws far fewer pixels
@@ -161,13 +300,13 @@ export function createStage(
 
   const root = new THREE.Group();
   scene.add(root);
-  let ascii: ReturnType<typeof asciiPass> | null = null;
-  const setAscii = (on: boolean, color: number) => {
-    if (on && !ascii) ascii = asciiPass(color);
-    if (!on && ascii) (ascii.dispose(), (ascii = null));
-    ascii?.setColor(color);
+  let filter: ReturnType<typeof fxPass> | null = null;
+  const setFx = (kind: Fx | undefined, color: number) => {
+    if (filter && filter.kind !== kind) (filter.dispose(), (filter = null));
+    if (kind && !filter) filter = fxPass(kind, color);
+    filter?.setColor(color);
   };
-  setAscii(!!opts.ascii, opts.rim ?? EMBER);
+  setFx(opts.fx, opts.rim ?? EMBER);
 
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const stage: Stage = {
@@ -205,7 +344,7 @@ export function createStage(
     }
     if (o.rim !== undefined) rim.color.set(o.rim);
     if (o.z !== undefined) camera.position.z = o.z;
-    setAscii(!!o.ascii, o.rim ?? rim.color.getHex());
+    setFx(o.fx, o.rim ?? rim.color.getHex());
     hooks = next(stage);
   };
 
@@ -318,7 +457,7 @@ export function createStage(
     prevQ.copy(root.quaternion);
     stage.spin = stage.spin * 0.8 + (turned / Math.max(dt, 0.001)) * 0.2;
     hooks.tick?.(t, dt, stage);
-    if (ascii) ascii.render(renderer, scene, camera, t);
+    if (filter) filter.render(renderer, scene, camera, t);
     else renderer.render(scene, camera);
   });
 
@@ -331,7 +470,7 @@ export function createStage(
     window.removeEventListener('pointerup', onUp);
     window.removeEventListener('pointercancel', onUp);
     disposeTree(scene);
-    ascii?.dispose();
+    filter?.dispose();
     env.dispose();
     renderer.dispose();
     renderer.domElement.remove();

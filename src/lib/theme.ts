@@ -1,5 +1,6 @@
 /** Themes: colours (themes.css), the save point's look, the D20, and the animated background. */
 import { useEffect, useState } from 'preact/hooks';
+import type { Fx } from '../three/stage';
 
 export type BackdropKind = 'embers' | 'space' | 'rain' | 'western' | 'summit' | 'cyberpunk' | 'anime' | 'manga' | 'realm' | 'ruins' | 'norse' | 'hollow' | 'coast' | 'subsea' | 'phosphor' | 'sandbox' | 'tundra';
 export type CrystalShape = 'octa' | 'hex' | 'geode' | 'icicle' | 'cube' | 'star' | 'omega' | 'emblem' | 'ring' | 'wanted' | 'cluster' | 'bulb' | 'leaf' | 'sheriff' | 'heart' | 'sakura' | 'diamond' | 'dodeca' | 'paw' | 'pillar' | 'pylon' | 'stone';
@@ -18,15 +19,15 @@ export interface CrystalLook {
   wire?: boolean;
   /** hand-drawn look: flat paper tones, ink outline, wobbly "boiling" pencil lines (manga) */
   sketch?: boolean;
-  /** drawn as ASCII characters (terminal) */
-  ascii?: boolean;
+  /** redrawn through a style filter (ASCII for the terminal, pixels for pixel-art themes…); see three/stage.ts */
+  fx?: Fx;
   /** the overworld pylon taken over by the astral infection (the "astrum" secret): violet metal stand, glowing veins */
   astral?: boolean;
 }
 
 /** What the overworld pylon looks like while the astral infection is out. */
 // steel-lavender crystal with an orange core and cyan edges: the Astral Infection's colours
-export const ASTRAL_PYLON: CrystalLook = { shape: 'pylon', shards: 'cube', body: 0x8290b8, emissive: 0x1c2640, core: '#ffa94d', edge: 0x6ff3ff, light: 0x5ff0ff, opacity: 0.9, astral: true };
+export const ASTRAL_PYLON: CrystalLook = { shape: 'pylon', shards: 'cube', body: 0x8290b8, emissive: 0x1c2640, core: '#ffa94d', edge: 0x6ff3ff, light: 0x5ff0ff, opacity: 0.9, astral: true, fx: 'pixel' };
 
 export interface Theme {
   id: string;
@@ -46,13 +47,13 @@ export interface Theme {
 export const THEMES: Theme[] = [
   {
     id: 'crimson', name: 'Crimson', blurb: 'Maroon. Embers, spark trails, hold to swirl', swatch: ['#0b0406', '#a11d3b', '#d9445f'], metaColor: '#0b0406',
-    crystal: { shape: 'octa', shards: 'octa', body: 0x9e1730, emissive: 0x3a0010, core: '#ffc2cc', edge: 0xffb0bf, light: 0xd9445f, opacity: 0.93 },
+    crystal: { shape: 'octa', shards: 'octa', body: 0x9e1730, emissive: 0x3a0010, core: '#ffc2cc', edge: 0xffb0bf, light: 0xd9445f, opacity: 0.93, fx: 'haze' },
     die: { body: 0x5c0f22, edge: 0xd9445f, num: '#ffd6de' },
     backdrop: { kind: 'embers', colors: ['#ff7a90', '#d9445f', '#a11d3b'] },
   },
   {
     id: 'aliensea', name: 'Alien Sea', blurb: 'Sunny alien shallows. Coral, bubbles, little big-eyed fish', swatch: ['#06384a', '#2fc4cf', '#ffcf6a'], metaColor: '#06384a',
-    crystal: { shape: 'cluster', shards: 'sphere', body: 0x2bd4c4, emissive: 0x053a40, core: '#ffe08a', edge: 0xbffcf4, light: 0x2fc4cf, opacity: 0.85 },
+    crystal: { shape: 'cluster', shards: 'sphere', body: 0x2bd4c4, emissive: 0x053a40, core: '#ffe08a', edge: 0xbffcf4, light: 0x2fc4cf, opacity: 0.85, fx: 'water' },
     die: { body: 0x0b4a5c, edge: 0x2fc4cf, num: '#ffe08a' },
     backdrop: { kind: 'subsea', colors: ['#2fc4cf', '#7ff6ff', '#ff7aa8'] },
   },
@@ -64,31 +65,31 @@ export const THEMES: Theme[] = [
   },
   {
     id: 'western', name: 'Western', blurb: 'Golden fields at sundown. Tumbleweeds, bottles on a fence, a six-shooter', swatch: ['#160b04', '#e8782a', '#ffc14a'], metaColor: '#160b04',
-    crystal: { shape: 'sheriff', shards: 'tetra', body: 0xe3a23a, emissive: 0x3a1a00, core: '#fff0c2', edge: 0xffe2a0, light: 0xff9a3c, opacity: 0.95 },
+    crystal: { shape: 'sheriff', shards: 'tetra', body: 0xe3a23a, emissive: 0x3a1a00, core: '#fff0c2', edge: 0xffe2a0, light: 0xff9a3c, opacity: 0.95, fx: 'sepia' },
     die: { body: 0x5a2a10, edge: 0xffa040, num: '#ffe9c4' },
     backdrop: { kind: 'western', colors: ['#ffc14a', '#e8782a', '#b5441b'] },
   },
   {
     id: 'cyberpunk', name: 'Cyberpunk', blurb: 'Neon city. Rain, flying cars, glitches', swatch: ['#07060d', '#00f0ff', '#f5e400'], metaColor: '#07060d',
-    crystal: { shape: 'cube', shards: 'cube', body: 0xf5e400, emissive: 0x2a2600, core: '#00f0ff', edge: 0x00f0ff, light: 0x00f0ff, opacity: 0.7 },
+    crystal: { shape: 'cube', shards: 'cube', body: 0xf5e400, emissive: 0x2a2600, core: '#00f0ff', edge: 0x00f0ff, light: 0x00f0ff, opacity: 0.7, fx: 'glitch' },
     die: { body: 0x14142e, edge: 0x00f0ff, num: '#f5e400' },
     backdrop: { kind: 'cyberpunk', colors: ['#f5e400', '#00f0ff', '#ff2a6d'] },
   },
   {
     id: 'anime', name: 'Anime', blurb: 'Sakura dusk. Petals, rim-lit clouds, a little train', swatch: ['#0e0a1f', '#b69cff', '#ff8fb7'], metaColor: '#0e0a1f',
-    crystal: { shape: 'sakura', shards: 'octa', body: 0xe8669a, emissive: 0x3a0a22, core: '#fff4c2', edge: 0xffe0ee, light: 0xff8fb7, opacity: 0.9 },
+    crystal: { shape: 'sakura', shards: 'octa', body: 0xe8669a, emissive: 0x3a0a22, core: '#fff4c2', edge: 0xffe0ee, light: 0xff8fb7, opacity: 0.9, fx: 'cel' },
     die: { body: 0x2a1f4a, edge: 0xff8fb7, num: '#ffe0ee' },
     backdrop: { kind: 'anime', colors: ['#ffa6c9', '#ffe3ee', '#fff4c2'] },
   },
   {
     id: 'manga', name: 'Manga', blurb: 'Ink on paper. Screentone, line art, sound effects', swatch: ['#ece6da', '#6b645a', '#1d1a16'], metaColor: '#ece6da',
-    crystal: { shape: 'diamond', shards: 'octa', body: 0xf3eee4, emissive: 0x000000, core: '#1d1a16', edge: 0x1d1a16, light: 0xffffff, opacity: 1, sketch: true },
+    crystal: { shape: 'diamond', shards: 'octa', body: 0xf3eee4, emissive: 0x000000, core: '#1d1a16', edge: 0x1d1a16, light: 0xffffff, opacity: 1, sketch: true, fx: 'halftone' },
     die: { body: 0xf3eee4, edge: 0x1d1a16, num: '#1d1a16' },
     backdrop: { kind: 'manga', colors: ['#1d1a16'] },
   },
   {
     id: 'underground', name: 'Underground', blurb: 'Purple ruins. Vines, red leaves, a glowing save star', swatch: ['#160a22', '#5d3383', '#ffd84a'], metaColor: '#160a22',
-    crystal: { shape: 'star', shards: 'sphere', body: 0xffd84a, emissive: 0x8a6400, core: '#fff7c8', edge: 0xfff3a6, light: 0xffd84a, opacity: 1 },
+    crystal: { shape: 'star', shards: 'sphere', body: 0xffd84a, emissive: 0x8a6400, core: '#fff7c8', edge: 0xfff3a6, light: 0xffd84a, opacity: 1, fx: 'bits' },
     die: { body: 0x2f1745, edge: 0xffd84a, num: '#fff3a6' },
     backdrop: { kind: 'ruins', colors: ['#ffd84a', '#5d3383'] },
   },
@@ -100,19 +101,19 @@ export const THEMES: Theme[] = [
   },
   {
     id: 'hollow', name: 'Undercity', blurb: 'A rainy city deep underground. Lanterns, glowing bugs, a bench', swatch: ['#060a16', '#9ad7ff', '#e6ecf5'], metaColor: '#060a16',
-    crystal: { shape: 'emblem', shards: 'sphere', body: 0xf4f8ff, emissive: 0x3a4a66, core: '#9ad7ff', edge: 0xffffff, light: 0x9ad7ff, opacity: 0.85 },
+    crystal: { shape: 'emblem', shards: 'sphere', body: 0xf4f8ff, emissive: 0x3a4a66, core: '#9ad7ff', edge: 0xffffff, light: 0x9ad7ff, opacity: 0.85, fx: 'ink' },
     die: { body: 0x101c31, edge: 0xe6ecf5, num: '#e6ecf5' },
     backdrop: { kind: 'hollow', colors: ['#9ad7ff', '#eef4ff'] },
   },
   {
     id: 'neoncoast', name: 'Afterglow', blurb: 'Sunset beach city. Palms, a coast road, six stars', swatch: ['#2a0f4a', '#ff8a3d', '#ff4f9a'], metaColor: '#2a0f4a',
-    crystal: { shape: 'wanted', shards: 'octa', body: 0xff4f9a, emissive: 0x40102a, core: '#ffd08a', edge: 0x3fe0d0, light: 0xff7a59, opacity: 0.9 },
+    crystal: { shape: 'wanted', shards: 'octa', body: 0xff4f9a, emissive: 0x40102a, core: '#ffd08a', edge: 0x3fe0d0, light: 0xff7a59, opacity: 0.9, fx: 'vhs' },
     die: { body: 0x2a0f4a, edge: 0xff4f9a, num: '#ffd08a' },
     backdrop: { kind: 'coast', colors: ['#ff4f9a', '#ff8a3d', '#3fe0d0'] },
   },
   {
     id: 'lightbulb', name: 'Phosphor', blurb: 'A pixel hill at night. Craters, a tower of light, one warm bulb', swatch: ['#0a0612', '#7a6cf0', '#ffd77a'], metaColor: '#0a0612',
-    crystal: { shape: 'bulb', shards: 'sphere', body: 0xffe27a, emissive: 0x8a6812, core: '#fffbe8', edge: 0xffffff, light: 0xffd77a, opacity: 0.88 },
+    crystal: { shape: 'bulb', shards: 'sphere', body: 0xffe27a, emissive: 0x8a6812, core: '#fffbe8', edge: 0xffffff, light: 0xffd77a, opacity: 0.88, fx: 'pixel' },
     die: { body: 0x221a5c, edge: 0xa99cff, num: '#ffd77a' },
     backdrop: { kind: 'phosphor', colors: ['#b9b2ff', '#6a5cd8', '#ffd77a'] },
   },
@@ -124,13 +125,13 @@ export const THEMES: Theme[] = [
   },
   {
     id: 'summit', name: 'Summit', blurb: 'A pixel mountain at sunset. A cloud sea, a campfire cove, strawberries, and a shadow that follows you', swatch: ['#150818', '#c23a6e', '#ff8fb3'], metaColor: '#1a1233',
-    crystal: { shape: 'heart', shards: 'octa', body: 0xd6336c, emissive: 0x3a0820, core: '#ffd1e3', edge: 0xffb3cf, light: 0xff5c96, opacity: 0.8 },
+    crystal: { shape: 'heart', shards: 'octa', body: 0xd6336c, emissive: 0x3a0820, core: '#ffd1e3', edge: 0xffb3cf, light: 0xff5c96, opacity: 0.8, fx: 'pixel' },
     die: { body: 0x2c1036, edge: 0xff5c96, num: '#ffd1e3' },
     backdrop: { kind: 'summit', colors: ['#ff5c96', '#a14fd0', '#ffd1e3'] },
   },
   {
     id: 'overworld', name: 'Overworld', blurb: 'A pixel world at dusk. Dig up blocks, catch a falling star, a slime hops by', swatch: ['#0d1822', '#5fbf3a', '#b8f06a'], metaColor: '#0d1822',
-    crystal: { shape: 'pylon', shards: 'cube', body: 0x2fc455, emissive: 0x0d6a26, core: '#d8ffb0', edge: 0xc8ff8a, light: 0x6fcf4a, opacity: 0.88 },
+    crystal: { shape: 'pylon', shards: 'cube', body: 0x2fc455, emissive: 0x0d6a26, core: '#d8ffb0', edge: 0xc8ff8a, light: 0x6fcf4a, opacity: 0.88, fx: 'pixel' },
     die: { body: 0x1a2a1c, edge: 0x6fcf4a, num: '#d8ffb0' },
     backdrop: { kind: 'sandbox', colors: ['#6fcf4a', '#e8c04a', '#7fb8ff'] },
   },
@@ -142,7 +143,7 @@ export const THEMES: Theme[] = [
   },
   {
     id: 'terminal', name: 'Terminal', secret: true, blurb: 'Green on black. Code rain, hidden messages', swatch: ['#020a04', '#1fcf5f', '#47ff86'], metaColor: '#020a04',
-    crystal: { shape: 'dodeca', shards: 'cube', body: 0x3fb46a, emissive: 0x05200f, core: '#47ff86', edge: 0x47ff86, light: 0x47ff86, opacity: 0.95, ascii: true },
+    crystal: { shape: 'dodeca', shards: 'cube', body: 0x3fb46a, emissive: 0x05200f, core: '#47ff86', edge: 0x47ff86, light: 0x47ff86, opacity: 0.95, fx: 'ascii' },
     die: { body: 0x021a0a, edge: 0x47ff86, num: '#47ff86' },
     backdrop: { kind: 'rain', colors: ['#47ff86', '#1fcf5f'] },
   },

@@ -577,3 +577,18 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
   - a cold rim light along the outer edges. It leans out further now (46 instead of 34), so the face shows.
 - Home "What you get" previews are a mini companion page (header, "where I left off" bar, wiki panel, missed
   achievements, patch notes). The feature's own part is lit with an accent outline and the rest is dimmed.
+
+## Dec 11 round 15: save point filters
+- three/stage.ts: the old ASCII pass is now a general filter pass (`fxPass`). The scene renders into a render
+  target, then one full-screen shader redraws it in a style. Each style is a GLSL body in `FX` that sets `col`
+  (display colour) and `a` (coverage). The shared helpers are `tap()` (sample the scene),
+  `un()` (unpremultiply), `luma()`, `hash()`, `pr` (pixel ratio, so sizes are in CSS px) and `disp()`.
+  `disp()` applies three's tone mapping and sRGB output, which three skips when it draws into a render target.
+- `CrystalLook.ascii` became `CrystalLook.fx` (type `Fx`). Per theme:
+  - terminal ascii; summit / overworld (and the astral pylon) / phosphor pixel (4 px blocks, 5-level palette,
+    gentle dither, dark outline); underground bits (1-bit, yellow where colourful);
+  - neoncoast vhs; cyberpunk glitch (slight RGB split, torn-row bursts); western sepia (grain, vignette,
+    scratches); manga halftone (on top of the sketch look); anime cel (3 bands + plum ink outline);
+  - hollow ink (pale boiling outline); aliensea water (ripple + caustics); crimson haze (heat shimmer + glow).
+- Ragnarök, Void, Frostfell and the realm hub have no filter. Each filter adds one full-screen pass per frame on
+  the crystal's canvas only. It's not measured on phones yet.

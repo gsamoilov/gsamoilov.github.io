@@ -809,13 +809,13 @@ export function mountSaveCrystal(el: HTMLElement, onTap: () => void, look: Cryst
     };
   };
 
-  const stage = createStage(el, build(look), { idleSpin: 0.35, z: zFor(look), rim: look.light, realignAfter: 2.5, ascii: look.ascii });
+  const stage = createStage(el, build(look), { idleSpin: 0.35, z: zFor(look), rim: look.light, realignAfter: 2.5, fx: look.fx });
   return {
     stage,
     setActive: (on) => (active = on),
     setLook(l) {
       el.classList.remove('is-glitching');
-      stage.rebuild(build(l), { rim: l.light, z: zFor(l), ascii: !!l.ascii });
+      stage.rebuild(build(l), { rim: l.light, z: zFor(l), fx: l.fx });
     },
   };
 }
