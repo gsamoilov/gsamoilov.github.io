@@ -210,6 +210,7 @@ html.astral[data-theme='overworld'], [data-theme='astral'] {
   --hero-a: #2f1745; --pop-bg: #0e0616; --tint: #4a2668;
   --good: #8fe388; --warn: #ffd84a; --bad: #ff5a5a;
   --rad: 4px; --rad-sm: 2px; --bw: 2px;
+}
 
 [data-theme='cyberpunk'] {
   --bg: #07060d; --bg-rgb: 7, 6, 13;
