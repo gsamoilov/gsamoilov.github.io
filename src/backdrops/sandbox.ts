@@ -13,7 +13,7 @@
  *   or two to open), stone caverns with richer ore, down to an underworld of ash, hellstone and lava
  * Calm on purpose: dim colours, slow movement, nothing flashes.
  */
-import { bit, clamp, drawGlow, pixelDisc, rand, stepBits, type Bit, type Effect } from './kit';
+import { artPixel, bit, clamp, drawGlow, pixelDisc, rand, stepBits, type Bit, type Effect } from './kit';
 
 const hash = (n: number) => {
   const s = Math.sin(n * 127.1) * 43758.5453;
@@ -675,7 +675,7 @@ export default function sandbox(colors: string[]): Effect {
       w = nw;
       h = nh;
       // two screen px per art px (three on big screens): tiles end up about 16 px, like a 2D sandbox game
-      P = w > 2200 ? 3 : 2;
+      P = artPixel('sandbox', w, h);
       lw = Math.ceil(w / P);
       lh = Math.ceil(h / P);
       lo = document.createElement('canvas');

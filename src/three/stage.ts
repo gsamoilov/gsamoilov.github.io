@@ -4,6 +4,8 @@
  */
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { artPixel } from '../backdrops/kit';
+import { themeById } from '../lib/theme';
 
 export const RED = 0xe2323f;
 export const DEEP = 0x8e1124;
@@ -41,7 +43,7 @@ export interface Stage {
 /** ascii (terminal), pixel (pixel-art themes), bits (1-bit retro), vhs, glitch (RGB split + tears), sepia (old
  *  photo), halftone (screentone), cel (cel shading + ink outline), ink (pale wobbly outline), water (ripples +
  *  caustics), haze (heat shimmer) */
-export type Fx = 'ascii' | 'pixel' | 'fine' | 'bits' | 'vhs' | 'glitch' | 'sepia' | 'halftone' | 'cel' | 'ink' | 'water' | 'haze';
+export type Fx = 'ascii' | 'pixel' | 'bits' | 'vhs' | 'glitch' | 'sepia' | 'halftone' | 'cel' | 'ink' | 'water' | 'haze';
 
 const RAMP = " .,:;-=+*cox%#&@";
 
@@ -82,17 +84,8 @@ const FX: Record<Fx, string> = {
     col = color * (0.75 + 0.45 * l) + vec3(0.3) * l * l;`,
   // chunky pixels, a small palette and a dark outline: a sprite in a pixel-art world
   pixel: `
-    float k = floor(4.0 * pr + 0.5);
-    vec2 cc = floor(gl_FragCoord.xy / k), c = cc * k + k * 0.5;
-    vec4 s = tap(c);
-    a = step(0.35, s.a);
-    col = floor(disp(un(s)) * 6.0 + 0.5) / 6.0; // a small palette, no dithering (it read as a checkerboard)
-    float nb = max(max(tap(c + vec2(k, 0.0)).a, tap(c - vec2(k, 0.0)).a), max(tap(c + vec2(0.0, k)).a, tap(c - vec2(0.0, k)).a));
-    if (a < 0.5 && nb > 0.35) { col = vec3(0.06, 0.05, 0.09); a = 1.0; }`,
-  // the same at 2 px blocks, the Overworld's own pixel size: barely pixelated
-  fine: `
-    float k = max(1.0, floor(2.0 * pr + 0.5));
-    vec2 cc = floor(gl_FragCoord.xy / k), c = cc * k + k * 0.5;
+    float k = blk;
+    vec2 c = cellAt();
     vec4 s = tap(c);
     a = step(0.35, s.a);
     col = floor(disp(un(s)) * 6.0 + 0.5) / 6.0; // a small palette, no dithering (it read as a checkerboard)
@@ -101,8 +94,8 @@ const FX: Record<Fx, string> = {
   // retro 2-tone: solid fills (yellow where it's colourful, else white), a darker tone for the shaded side,
   // and a black outline round the silhouette
   bits: `
-    float k = floor(3.0 * pr + 0.5);
-    vec2 c = floor(gl_FragCoord.xy / k) * k + k * 0.5;
+    float k = blk;
+    vec2 c = cellAt();
     vec4 s = tap(c);
     a = step(0.3, s.a);
     vec3 rgb = disp(un(s));
@@ -179,12 +172,20 @@ const FX: Record<Fx, string> = {
     vec4 s = tap(p);
     cov = cov / 12.0 * 0.6 + s.a * 0.4;
     float m = smoothstep(0.3, 0.36, cov);
-    // one shared inside: a single see-through fill (no inner parts show), a little brighter towards the rim like
-    // a glow, and the pale boiling outline round the whole silhouette
-    float rim = 1.0 - smoothstep(0.42, 0.95, cov);
-    col = mix(vec3(0.78, 0.86, 1.0), vec3(0.95, 0.97, 1.0), rim);
-    a = m * mix(0.5, 0.72, rim);
-    if (cov > 0.3 && cov < 0.42) { col = vec3(0.96, 0.98, 1.0); a = m * 0.95; }`,
+    // one shared inside: a light, mostly solid fill, shaded from the emblem's own light and shade (its stripes and
+    // highlights) but not see-through, so the parts behind don't show; a pale boiling outline round it all
+    float l = s.a > 0.02 ? luma(disp(un(s))) : 0.75;
+    col = mix(vec3(0.55, 0.66, 0.84), vec3(0.9, 0.95, 1.0), smoothstep(0.35, 0.8, l));
+    col = mix(col, vec3(1.0), smoothstep(0.8, 1.0, l));
+    // ink lines where the emblem's shading changes (its stripes, wing edges), like hand-drawn line art
+    float o = 1.5 * pr, e = 0.0;
+    for (int i = 0; i < 4; i++) {
+      vec4 q = tap(gl_FragCoord.xy + vec2(i == 0 ? o : i == 1 ? -o : 0.0, i == 2 ? o : i == 3 ? -o : 0.0));
+      e = max(e, abs(luma(disp(un(q))) * step(0.02, q.a) - l * step(0.02, s.a)));
+    }
+    if (s.a > 0.02) col = mix(col, vec3(0.32, 0.4, 0.58), smoothstep(0.06, 0.16, e));
+    a = m * 0.88;
+    if (cov > 0.3 && cov < 0.42) { col = vec3(0.96, 0.98, 1.0); a = m; }`,
   // underwater: a slow ripple and moving caustic light
   water: `
     vec2 u = gl_FragCoord.xy / pr;
@@ -218,11 +219,17 @@ function fxPass(kind: Fx, color: number) {
       n: { value: RAMP.length },
       color: { value: new THREE.Color(color) },
       time: { value: 0 },
+      blk: { value: 4 },
+      org: { value: new THREE.Vector2() },
     },
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: `
       uniform sampler2D tScene; uniform sampler2D tGlyphs;
       uniform vec2 res; uniform float pr; uniform vec2 cell; uniform float n; uniform vec3 color; uniform float time;
+      uniform float blk; uniform vec2 org;
+      // centre of this fragment's art pixel, on the background's grid (org: where the viewport's top-left corner
+      // is, in this canvas's device px, y up)
+      vec2 cellAt() { vec2 q = floor((vec2(gl_FragCoord.x - org.x, org.y - gl_FragCoord.y)) / blk) * blk + blk * 0.5; return vec2(q.x + org.x, org.y - q.y); }
       vec4 tap(vec2 px) { return texture2D(tScene, px / res); }
       vec3 un(vec4 s) { return s.rgb / max(s.a, 0.001); }
       float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
@@ -258,6 +265,13 @@ function fxPass(kind: Fx, color: number) {
       mat.uniforms.pr.value = pr;
       mat.uniforms.cell.value.set(Math.round(7 * pr), Math.round(12 * pr));
       mat.uniforms.time.value = t;
+      if (kind === 'pixel' || kind === 'bits') {
+        // the same pixel size as the background, on the same grid (it scrolls with the page, the grid doesn't)
+        const css = artPixel(themeById(document.documentElement.dataset.theme ?? null).backdrop.kind, innerWidth, innerHeight);
+        const r = renderer.domElement.getBoundingClientRect();
+        mat.uniforms.blk.value = Math.max(1, css * pr);
+        mat.uniforms.org.value.set(-r.left * pr, r.bottom * pr);
+      }
       renderer.setRenderTarget(target);
       renderer.setClearColor(0x000000, 0);
       renderer.clear();

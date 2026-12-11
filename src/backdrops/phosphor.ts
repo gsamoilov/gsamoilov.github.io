@@ -8,7 +8,7 @@
  * - square specks float up; near the cursor they drift towards it
  * - click: a pixel ring of light runs out across the ground, lighting every speck it touches
  */
-import { rand, type Effect } from './kit';
+import { artPixel, rand, type Effect } from './kit';
 
 export default function phosphor(colors: string[]): Effect {
   const [glowCol, deep] = colors;
@@ -24,7 +24,7 @@ export default function phosphor(colors: string[]): Effect {
   const crest = (x: number) => Math.round(H * 0.72 - Math.cos((x / W - 0.62) * 2.4) * H * 0.1 + Math.sin(x * 0.05) * 1.5);
 
   const build = () => {
-    S = w < 700 ? 3 : 4;
+    S = artPixel('phosphor', w, h);
     W = Math.ceil(w / S);
     H = Math.ceil(h / S);
     low = document.createElement('canvas');

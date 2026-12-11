@@ -4,9 +4,9 @@
  * - a pile of red leaves on the floor, more drifting down slowly; dust motes floating up in the light
  * - click: a burst of little four-point sparkles and a typed-out text box with a quiet line
  */
-import { pick, rand, type Effect } from './kit';
+import { artPixel, pick, rand, type Effect } from './kit';
 
-const PX = 3; // size of one "pixel"
+const PX = artPixel('ruins', 0, 0); // size of one "pixel"
 const LINES = [
   '* The ruins are quiet tonight.',
   '* Dust drifts through a crack in the ceiling.',

@@ -1,5 +1,14 @@
 /** Shared pieces for the animated theme backgrounds. */
 
+/** Screen px per art pixel in the pixel-art backgrounds (w, h: the viewport in CSS px). The save point's pixel
+ *  filter reads this too, so its pixels are exactly the background's size. */
+export function artPixel(kind: string, w: number, h: number): number {
+  if (kind === 'summit') return Math.min(6, Math.max(3, Math.round(Math.min(w, h * 1.3) / 230)));
+  if (kind === 'phosphor') return w < 700 ? 3 : 4;
+  if (kind === 'sandbox') return w > 2200 ? 3 : 2;
+  return 3; // ruins
+}
+
 export interface Mouse {
   x: number;
   y: number;

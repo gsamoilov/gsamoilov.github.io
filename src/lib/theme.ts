@@ -27,7 +27,7 @@ export interface CrystalLook {
 
 /** What the overworld pylon looks like while the astral infection is out. */
 // steel-lavender crystal with an orange core and cyan edges: the Astral Infection's colours
-export const ASTRAL_PYLON: CrystalLook = { shape: 'pylon', shards: 'cube', body: 0x8290b8, emissive: 0x1c2640, core: '#ffa94d', edge: 0x6ff3ff, light: 0x5ff0ff, opacity: 0.9, astral: true, fx: 'fine' };
+export const ASTRAL_PYLON: CrystalLook = { shape: 'pylon', shards: 'cube', body: 0x8290b8, emissive: 0x1c2640, core: '#ffa94d', edge: 0x6ff3ff, light: 0x5ff0ff, opacity: 0.9, astral: true, fx: 'pixel' };
 
 export interface Theme {
   id: string;
@@ -115,7 +115,7 @@ export const THEMES: Theme[] = [
   },
   {
     id: 'lightbulb', name: 'Phosphor', blurb: 'A pixel hill at night. Craters, a tower of light, one warm bulb', swatch: ['#0a0612', '#7a6cf0', '#ffd77a'], metaColor: '#0a0612',
-    crystal: { shape: 'bulb', shards: 'sphere', body: 0xffe27a, emissive: 0x8a6812, core: '#fffbe8', edge: 0xffffff, light: 0xffd77a, opacity: 0.88 },
+    crystal: { shape: 'bulb', shards: 'sphere', body: 0xffe27a, emissive: 0x8a6812, core: '#fffbe8', edge: 0xffffff, light: 0xffd77a, opacity: 0.88, fx: 'pixel' },
     die: { body: 0x221a5c, edge: 0xa99cff, num: '#ffd77a' },
     backdrop: { kind: 'phosphor', colors: ['#b9b2ff', '#6a5cd8', '#ffd77a'] },
   },
@@ -133,7 +133,7 @@ export const THEMES: Theme[] = [
   },
   {
     id: 'overworld', name: 'Overworld', blurb: 'A pixel world at dusk. Dig up blocks, catch a falling star, a slime hops by', swatch: ['#0d1822', '#5fbf3a', '#b8f06a'], metaColor: '#0d1822',
-    crystal: { shape: 'pylon', shards: 'cube', body: 0x2fc455, emissive: 0x0d6a26, core: '#d8ffb0', edge: 0xc8ff8a, light: 0x6fcf4a, opacity: 0.88, fx: 'fine' },
+    crystal: { shape: 'pylon', shards: 'cube', body: 0x2fc455, emissive: 0x0d6a26, core: '#d8ffb0', edge: 0xc8ff8a, light: 0x6fcf4a, opacity: 0.88, fx: 'pixel' },
     die: { body: 0x1a2a1c, edge: 0x6fcf4a, num: '#d8ffb0' },
     backdrop: { kind: 'sandbox', colors: ['#6fcf4a', '#e8c04a', '#7fb8ff'] },
   },

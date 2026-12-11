@@ -11,7 +11,7 @@
  * - five strawberries (some on ledges, some flying on little wings), placed where the page doesn't cover
  *   them. Click all five and a golden one appears by the flag: catch it for a secret badge.
  */
-import { badgeEvent, bit, clamp, drawGlow, pixelDisc, rand, stepBits, type Bit, type Effect, pageCovers } from './kit';
+import { artPixel, badgeEvent, bit, clamp, drawGlow, pixelDisc, rand, stepBits, type Bit, type Effect, pageCovers } from './kit';
 
 /** pixel sprites: one character per pixel */
 // a small arrow (7×10 cells; each cell is still one big art pixel)
@@ -495,7 +495,7 @@ export default function summit(_colors: string[]): Effect {
     resize(nw, nh) {
       w = nw;
       h = nh;
-      P = clamp(Math.round(Math.min(w, h * 1.3) / 230), 3, 6);
+      P = artPixel('summit', w, h);
       lw = Math.ceil(w / P);
       lh = Math.ceil(h / P);
       lo = document.createElement('canvas');

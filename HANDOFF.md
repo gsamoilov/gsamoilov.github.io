@@ -637,3 +637,15 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
   accident, so Underground had been showing Crimson's red UI.
 - Undercity `ink` again: the inside is now one flat see-through fill (alpha 0.5, rising to 0.72 near the rim,
   pale blue-white), so the emblem's inner parts no longer show through. Outline unchanged.
+
+## Dec 11 round 18: pixel sizes, Undercity detail
+- `artPixel(kind, w, h)` (backdrops/kit.ts) is the single source of each pixel-art background's art-pixel size
+  in CSS px. Summit is 3–6 depending on the viewport, Phosphor 3/4, Overworld 2 (3 on screens over 2200px),
+  Underground 3. Those backdrops now call it.
+- The `pixel` and `bits` filters use that size (uniform `blk`) for the current `data-theme`'s backdrop. They
+  also snap to the background's grid (uniform `org` = the viewport corner in canvas px, from the canvas rect
+  each frame), so the save point's pixels line up with the scene's. The `fine` filter is gone. Phosphor has
+  `pixel` again.
+- Undercity `ink`: a light, mostly solid fill (alpha 0.88), shaded from the emblem's own brightness, with navy
+  ink lines where the shading changes (stripes, wing edges). Still one merged silhouette with the pale boiling
+  outline.
