@@ -649,3 +649,14 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
 - Undercity `ink`: a light, mostly solid fill (alpha 0.88), shaded from the emblem's own brightness, with navy
   ink lines where the shading changes (stripes, wing edges). Still one merged silhouette with the pale boiling
   outline.
+
+## Dec 11 round 19
+- Filter pass bug: the fx shader writes premultiplied colour, but the material blended it as straight alpha, so
+  every partly transparent pixel got its alpha applied twice (darker and thinner than written). Fixed with
+  `premultipliedAlpha: true` on the fx material. Every filter's translucent parts now look as their shader says.
+- Undercity `ink`: interior alpha 0.62 (rim 0.9), pale blue-white shaded by the emblem's brightness. The detail
+  lines now compare samples at the same jittered point; before, they compared against unjittered neighbours, so
+  faint lines covered the whole body and greyed it.
+- Alien Sea cluster: the five crystals spread wider, and the geometry is centred (`g.center()`) and scaled 1.2×.
+- Phosphor's save point uses half the scene's pixel size (2×2 per scene pixel, still on its grid). At full size
+  the smooth bulb read as chunkier than the scene.

@@ -172,19 +172,20 @@ const FX: Record<Fx, string> = {
     vec4 s = tap(p);
     cov = cov / 12.0 * 0.6 + s.a * 0.4;
     float m = smoothstep(0.3, 0.36, cov);
-    // one shared inside: a light, mostly solid fill, shaded from the emblem's own light and shade (its stripes and
-    // highlights) but not see-through, so the parts behind don't show; a pale boiling outline round it all
-    float l = s.a > 0.02 ? luma(disp(un(s))) : 0.75;
-    col = mix(vec3(0.55, 0.66, 0.84), vec3(0.9, 0.95, 1.0), smoothstep(0.35, 0.8, l));
-    col = mix(col, vec3(1.0), smoothstep(0.8, 1.0, l));
+    // one shared inside: one even alpha over the whole silhouette (so the parts behind don't show through each
+    // other), the emblem's own light and shade lifted towards pale blue-white (the gaps between it and the orbiting
+    // bits get that pale fill, so it all reads as one shape), ink lines for its details, a pale boiling outline
+    vec3 own = disp(un(s));
+    float l = s.a > 0.02 ? luma(own) : 0.75;
+    col = s.a > 0.02 ? mix(vec3(0.9, 0.95, 1.0), vec3(1.0), smoothstep(0.3, 0.75, l)) : vec3(0.94, 0.97, 1.0);
     // ink lines where the emblem's shading changes (its stripes, wing edges), like hand-drawn line art
     float o = 1.5 * pr, e = 0.0;
     for (int i = 0; i < 4; i++) {
-      vec4 q = tap(gl_FragCoord.xy + vec2(i == 0 ? o : i == 1 ? -o : 0.0, i == 2 ? o : i == 3 ? -o : 0.0));
+      vec4 q = tap(p + vec2(i == 0 ? o : i == 1 ? -o : 0.0, i == 2 ? o : i == 3 ? -o : 0.0));
       e = max(e, abs(luma(disp(un(q))) * step(0.02, q.a) - l * step(0.02, s.a)));
     }
     if (s.a > 0.02) col = mix(col, vec3(0.32, 0.4, 0.58), smoothstep(0.06, 0.16, e));
-    a = m * 0.88;
+    a = m * mix(0.9, 0.62, smoothstep(0.42, 0.6, cov)); // a brighter rim, a lighter see-through middle
     if (cov > 0.3 && cov < 0.42) { col = vec3(0.96, 0.98, 1.0); a = m; }`,
   // underwater: a slow ripple and moving caustic light
   water: `
@@ -209,6 +210,8 @@ const FX: Record<Fx, string> = {
 function fxPass(kind: Fx, color: number) {
   const mat = new THREE.ShaderMaterial({
     transparent: true,
+    // the shader writes premultiplied colour (col * a): blend it as such, or alpha gets applied twice (darker, thinner)
+    premultipliedAlpha: true,
     depthTest: false,
     uniforms: {
       tScene: { value: null },
@@ -267,7 +270,9 @@ function fxPass(kind: Fx, color: number) {
       mat.uniforms.time.value = t;
       if (kind === 'pixel' || kind === 'bits') {
         // the same pixel size as the background, on the same grid (it scrolls with the page, the grid doesn't)
-        const css = artPixel(themeById(document.documentElement.dataset.theme ?? null).backdrop.kind, innerWidth, innerHeight);
+        const bk = themeById(document.documentElement.dataset.theme ?? null).backdrop.kind;
+        // Phosphor's round, smooth bulb read as chunkier than its scene at the same size: half (2×2 per scene pixel)
+        const css = artPixel(bk, innerWidth, innerHeight) / (bk === 'phosphor' ? 2 : 1);
         const r = renderer.domElement.getBoundingClientRect();
         mat.uniforms.blk.value = Math.max(1, css * pr);
         mat.uniforms.org.value.set(-r.left * pr, r.bottom * pr);

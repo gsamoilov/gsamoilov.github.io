@@ -355,7 +355,11 @@ export function crystalGeometry(shape: CrystalLook['shape']): THREE.BufferGeomet
       g.translate(Math.sin(-rz) * len * 0.35, y + Math.cos(rz) * len * 0.35, Math.sin(rx) * len * 0.35);
       return g;
     };
-    return mergeGeometries([one(0.34, 2.4, 0, 0, -0.5), one(0.24, 1.6, 0.3, 0.55, -0.6), one(0.22, 1.5, -0.35, -0.5, -0.6), one(0.18, 1.1, 0.6, -0.15, -0.7), one(0.17, 1.0, -0.5, 0.25, -0.75)])!;
+    const g = mergeGeometries([one(0.4, 2.5, 0, 0, -0.5), one(0.3, 1.75, 0.25, 0.72, -0.6), one(0.28, 1.65, -0.3, -0.7, -0.6), one(0.22, 1.2, 0.65, -0.25, -0.7), one(0.21, 1.1, -0.55, 0.32, -0.75)])!;
+    // centred on its own middle (so it spins in place and sits in the middle of the frame), a bit bigger
+    g.center();
+    g.scale(1.2, 1.2, 1.2);
+    return g;
   }
   if (shape === 'bulb') {
     // a round light bulb, tilted: big globe, short neck, ridged screw base
