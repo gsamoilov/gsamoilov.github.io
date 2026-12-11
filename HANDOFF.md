@@ -621,3 +621,15 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
   a little pixel keyboard.
 - Phones: typing "astrum" into any search box on the home page triggers it (lib/backdrop.ts `onInput`), then
   clears the box.
+
+## Dec 11 round 17: feedback on round 16
+- The pixel-art icons and favicons are reverted: crystalIcon.ts is back to the round-15 vector icons and the
+  `svg.pix` CSS is gone. Astral Infection uses the vector pylon.
+- Phosphor (OneShot) has no save point filter now.
+- Overworld and the astral pylon use the new `fine` filter: the pixel filter at 2 px blocks, which is the
+  backdrop's own art pixel size, so it's barely pixelated. Summit keeps 4 px `pixel`.
+- Undercity `ink`: still one merged silhouette (blurred coverage, cut off). Inside it keeps the emblem's own
+  colour and alpha (see-through, like round 15), the gaps are filled at up to 0.6 alpha, and the pale boiling
+  outline stays.
+- Underground text box (ruins.ts): a hanging indent like the game's boxes. The `*` sits in the margin, and
+  wrapped lines line up with the first line's text.

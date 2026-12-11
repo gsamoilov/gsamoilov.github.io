@@ -52,62 +52,6 @@ const PATHS: Partial<Record<CrystalShape, string>> = {
 };
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 
-/** Hand-drawn 16×16 sprites for the pixel-art themes ('.' = empty). Drawn as whole cells only, so every pixel is the
- *  same size; the CSS shows them at whole multiples (16/32/48px), never stretched. */
-const PIXEL_ROWS: Record<'heart' | 'star' | 'pylon' | 'bulb', string[]> = {
-  heart: [
-    '................', '..XXXX....XXXX..', '.XhhooX..XooooX.', 'XhwhoooXXooooodX', 'XhhooooooooooodX', 'XhoooooooooooddX',
-    'XooooooooooooddX', '.XooooooooooddX.', '..XooooooooddX..', '...XooooooddX...', '....XooooddX....', '.....XooddX.....',
-    '......XodX......', '.......XX.......', '................', '................',
-  ],
-  star: [
-    '.......XX.......', '.......XX.......', '......XhyX......', '......XhyX......', '.....XhhyyX.....', '....XhhhyyyX....',
-    '..XXhhhhyyyyXX..', 'XXhhhhhwwyyyyyXX', 'XXyyyyywwdddddXX', '..XXyyyyddddXX..', '....XyyydddX....', '.....XyyddX.....',
-    '......XydX......', '......XydX......', '.......XX.......', '.......XX.......',
-  ],
-  pylon: [
-    '.......XX.......', '......XhgX......', '.....XhhggX.....', '....XhhggkkX....', '....XhgccgkX....', '....XhgccgkX....',
-    '....XhggggkX....', '.D...XhggkX...D.', 'Ds....XgkX....sD', 'Ds.....XX.....sD', 'Ds............sD', '.Ds...RRRR...sD.',
-    '..DsSSSSSSSSsD..', '..DSSSSSSSSSSD..', '.DTTTTTTTTTTTTD.', '.DDDDDDDDDDDDDD.',
-  ],
-  bulb: [
-    '................', '.....XXXXXX.....', '....XWyyyyyX....', '...XWWyyyyyyX...', '..XWWyyccyyyyX..', '..XWyycccccyyX..',
-    '..XyyccWcWccyX..', '..XyycWccWccyX..', '...XyycWWcyX....', '....XyyWWyX.....', '.....XyWWyX.....', '.....PPPPPP.....',
-    '.....pPPPPp.....', '.....PPPPPP.....', '......pppp......', '................',
-  ],
-};
-const STONE = { D: '#2a2e36', s: '#8a919c', S: '#6d7480', T: '#4a505c' };
-const PIXEL_PAL = {
-  heart: { X: '#5a0f30', o: '#d6336c', h: '#ff8fb3', w: '#ffe3ee', d: '#a3214f' },
-  star: { X: '#7a5200', y: '#ffd84a', h: '#fff7c8', w: '#ffffff', d: '#d9a520' },
-  pylon: { X: '#0d4a1c', g: '#2fc455', h: '#c8ff8a', k: '#1e8a3a', c: '#eaffd0', R: '#6fcf4a', ...STONE },
-  astral: { X: '#1c2640', g: '#8290b8', h: '#c8d2f0', k: '#5a6488', c: '#ffa94d', R: '#5ff0ff', D: '#1a1926', s: '#9a94b4', S: '#45435a', T: '#2b2a3a' },
-  bulb: { X: '#6a5214', W: '#ffffff', y: '#ffe27a', c: '#fffbe8', P: '#b79cff', p: '#7a4fc4' },
-} as Record<string, Record<string, string>>;
-
-/** Pixel sprite for themes whose save point is pixel art, else null. */
-function pixelSvg(t: Theme): string | null {
-  const c = t.crystal;
-  const key = c.astral ? 'astral' : c.shape;
-  const rows = PIXEL_ROWS[(c.astral ? 'pylon' : c.shape) as keyof typeof PIXEL_ROWS];
-  if (!rows) return null;
-  return gridSvg(rows.map((r) => [...r].map((ch) => PIXEL_PAL[key][ch] ?? '')));
-}
-
-/** A grid of colours ('' = empty) as an SVG of 1×1 cells, merged into runs along each row. */
-function gridSvg(g: string[][]): string {
-  let out = '';
-  g.forEach((row, y) => {
-    for (let x = 0; x < row.length;) {
-      let w = 1;
-      while (row[x] && row[x + w] === row[x]) w++;
-      if (row[x]) out += `<rect x="${x}" y="${y}" width="${w}" height="1" fill="${row[x]}"/>`;
-      x += w;
-    }
-  });
-  return `<svg class="pix" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${g[0].length} ${g.length}" shape-rendering="crispEdges">${out}</svg>`;
-}
-
 /**
  * Cube on its corner, drawn with the same recipe as the other crystals: flat body colour, thin outline in the
  * edge colour, one light facet (top) at 20%, one shaded facet (right), the small diamond core, no inner lines.
@@ -122,8 +66,6 @@ function cubeSvg(t: Theme, glow: string): string {
 }
 
 export function crystalSvg(t: Theme, opts: { glow?: boolean } = {}): string {
-  const px = pixelSvg(t);
-  if (px) return px;
   const c = t.crystal;
   const glowDefs = opts.glow ? `<defs><radialGradient id="g"><stop offset="0" stop-color="${hex(c.light)}" stop-opacity=".5"/><stop offset="1" stop-color="${hex(c.light)}" stop-opacity="0"/></radialGradient></defs><circle cx="32" cy="32" r="31" fill="url(#g)"/>` : '';
   if (c.shape === 'cube') return cubeSvg(t, glowDefs);
@@ -230,40 +172,7 @@ export function crystalSvg(t: Theme, opts: { glow?: boolean } = {}): string {
 }
 
 export function setFavicon(t: Theme) {
-  // every favicon is pixel art: pixel themes use their sprite, the rest are the vector gem cut down to a 16×16 grid
-  const px = pixelSvg(t);
-  if (px) return showFavicon(px);
-  const img = new Image();
-  img.onload = () => showFavicon(gridSvg(pixelate(img, t)));
-  img.src = 'data:image/svg+xml,' + encodeURIComponent(crystalSvg(t).replace('<svg ', '<svg width="64" height="64" '));
-}
-
-/** 16×16 cells from a 64px render: a cell is filled when over half covered, with its average colour; empty cells
- *  touching a filled one become a dark outline so the shape reads at favicon size. */
-function pixelate(img: HTMLImageElement, t: Theme): string[][] {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const ctx = c.getContext('2d')!;
-  ctx.drawImage(img, 0, 0, 64, 64);
-  const d = ctx.getImageData(0, 0, 64, 64).data;
-  const g: string[][] = [];
-  for (let y = 0; y < 16; y++) {
-    g.push([]);
-    for (let x = 0; x < 16; x++) {
-      let r = 0, gr = 0, b = 0, a = 0;
-      for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
-        const k = ((y * 4 + j) * 64 + x * 4 + i) * 4, al = d[k + 3];
-        r += d[k] * al; gr += d[k + 1] * al; b += d[k + 2] * al; a += al;
-      }
-      g[y].push(a > 16 * 128 ? '#' + [r, gr, b].map((v) => Math.round(v / a).toString(16).padStart(2, '0')).join('') : '');
-    }
-  }
-  const e = t.crystal.edge, ink = hex(((e >> 16 & 255) * 0.3) << 16 | ((e >> 8 & 255) * 0.3) << 8 | (e & 255) * 0.3);
-  return g.map((row, y) => row.map((v, x) => v || ([[0, 1], [0, -1], [1, 0], [-1, 0]].some(([i, j]) => g[y + j]?.[x + i]) ? ink : '')));
-}
-
-function showFavicon(svg: string) {
-  const url = 'data:image/svg+xml,' + encodeURIComponent(svg);
+  const url = 'data:image/svg+xml,' + encodeURIComponent(crystalSvg(t, { glow: true }));
   let link = document.querySelector<HTMLLinkElement>('link[rel="icon"][type="image/svg+xml"]');
   if (!link) {
     link = document.createElement('link');
@@ -272,18 +181,16 @@ function showFavicon(svg: string) {
     document.head.appendChild(link);
   }
   link.href = url;
-  // browsers that prefer PNG favicons (Safari) get the same sprite at 4× (a whole multiple, so pixels stay square)
+  // browsers that prefer PNG favicons (Safari) get the same themed gem, drawn to a canvas
   const img = new Image();
   img.onload = () => {
     const c = document.createElement('canvas');
     c.width = c.height = 64;
-    const ctx = c.getContext('2d')!;
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(img, 0, 0, 64, 64);
+    c.getContext('2d')!.drawImage(img, 0, 0, 64, 64);
     const png = c.toDataURL('image/png');
     document.querySelectorAll<HTMLLinkElement>('link[rel="icon"][type="image/png"]').forEach((l) => (l.href = png));
   };
-  img.src = 'data:image/svg+xml,' + encodeURIComponent(svg.replace('<svg ', '<svg width="64" height="64" '));
+  img.src = url;
 }
 
 /** A round, tilted light bulb: big glowing globe, white rim, a curly filament, a purple screw base. */

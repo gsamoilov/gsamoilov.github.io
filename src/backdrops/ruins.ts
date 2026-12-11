@@ -196,11 +196,13 @@ export default function ruins(colors: string[]): Effect {
         if (box.shown >= box.text.length) box.life -= 0.008;
         const bw = Math.min(360, w - 24);
         ctx.font = '16px ui-monospace, "Courier New", monospace';
+        // like the game's boxes: the "*" hangs in the margin and wrapped lines line up with the first line's text
+        const ind = ctx.measureText('* ').width, body = box.text.replace(/^\* /, '');
         const lines: string[] = [];
         let line = '';
-        for (const word of box.text.split(' ')) {
+        for (const word of body.split(' ')) {
           const next = line ? `${line} ${word}` : word;
-          if (ctx.measureText(next).width > bw - 28 && line) {
+          if (ctx.measureText(next).width > bw - 28 - ind && line) {
             lines.push(line);
             line = word;
           } else line = next;
@@ -214,10 +216,11 @@ export default function ruins(colors: string[]): Effect {
         ctx.lineWidth = PX;
         ctx.strokeRect(box.x + 1.5, box.y + 1.5, bw - 3, bh - 3);
         ctx.fillStyle = '#fff';
-        let left = Math.floor(box.shown);
+        if (box.shown >= 1) ctx.fillText('*', box.x + 14, box.y + 30);
+        let left = Math.floor(box.shown) - (box.text.length - body.length);
         lines.forEach((l, i) => {
           if (left <= 0) return;
-          ctx.fillText(l.slice(0, left), box!.x + 14, box!.y + 30 + i * 22);
+          ctx.fillText(l.slice(0, left), box!.x + 14 + ind, box!.y + 30 + i * 22);
           left -= l.length + 1;
         });
         ctx.globalAlpha = 1;

@@ -41,7 +41,7 @@ export interface Stage {
 /** ascii (terminal), pixel (pixel-art themes), bits (1-bit retro), vhs, glitch (RGB split + tears), sepia (old
  *  photo), halftone (screentone), cel (cel shading + ink outline), ink (pale wobbly outline), water (ripples +
  *  caustics), haze (heat shimmer) */
-export type Fx = 'ascii' | 'pixel' | 'bits' | 'vhs' | 'glitch' | 'sepia' | 'halftone' | 'cel' | 'ink' | 'water' | 'haze';
+export type Fx = 'ascii' | 'pixel' | 'fine' | 'bits' | 'vhs' | 'glitch' | 'sepia' | 'halftone' | 'cel' | 'ink' | 'water' | 'haze';
 
 const RAMP = " .,:;-=+*cox%#&@";
 
@@ -83,6 +83,15 @@ const FX: Record<Fx, string> = {
   // chunky pixels, a small palette and a dark outline: a sprite in a pixel-art world
   pixel: `
     float k = floor(4.0 * pr + 0.5);
+    vec2 cc = floor(gl_FragCoord.xy / k), c = cc * k + k * 0.5;
+    vec4 s = tap(c);
+    a = step(0.35, s.a);
+    col = floor(disp(un(s)) * 6.0 + 0.5) / 6.0; // a small palette, no dithering (it read as a checkerboard)
+    float nb = max(max(tap(c + vec2(k, 0.0)).a, tap(c - vec2(k, 0.0)).a), max(tap(c + vec2(0.0, k)).a, tap(c - vec2(0.0, k)).a));
+    if (a < 0.5 && nb > 0.35) { col = vec3(0.06, 0.05, 0.09); a = 1.0; }`,
+  // the same at 2 px blocks, the Overworld's own pixel size: barely pixelated
+  fine: `
+    float k = max(1.0, floor(2.0 * pr + 0.5));
     vec2 cc = floor(gl_FragCoord.xy / k), c = cc * k + k * 0.5;
     vec4 s = tap(c);
     a = step(0.35, s.a);
@@ -157,8 +166,8 @@ const FX: Record<Fx, string> = {
     float o = 1.6 * pr, amax = 0.0;
     for (int i = 0; i < 4; i++) amax = max(amax, tap(p + vec2(i == 0 ? o : i == 1 ? -o : 0.0, i == 2 ? o : i == 3 ? -o : 0.0)).a);
     if (s.a < 0.5 && amax > 0.5) { col = vec3(0.24, 0.06, 0.18); a = 1.0; }`,
-  // one merged, flat silhouette: coverage is blurred and cut off, so the orbiting bits flow into the main shape
-  // as they pass (like ink drops joining), filled with one soft colour, with a pale outline that boils
+  // one merged silhouette: coverage is blurred and cut off, so the orbiting bits flow into the main shape as they
+  // pass (like ink drops joining); the inside stays see-through, with a pale outline that boils
   ink: `
     float bt = floor(time * 6.0);
     vec2 p = gl_FragCoord.xy + vec2(hash(floor(gl_FragCoord.xy / (6.0 * pr)) + bt) - 0.5, hash(floor(gl_FragCoord.yx / (6.0 * pr)) + bt) - 0.5) * 1.4 * pr;
@@ -172,11 +181,13 @@ const FX: Record<Fx, string> = {
     }
     vec4 s = tap(p);
     cov = cov / 12.0 * 0.6 + s.a * 0.4;
-    vec3 body = disp((sum.rgb + s.rgb * 4.0) / max(sum.a + s.a * 4.0, 0.001));
-    float lum = luma(body);
-    col = mix(vec3(0.62, 0.7, 0.86), vec3(0.96, 0.98, 1.0), smoothstep(0.3, 0.9, lum));
-    a = smoothstep(0.3, 0.36, cov);
-    if (cov > 0.3 && cov < 0.42) col = vec3(1.0);`,
+    float m = smoothstep(0.3, 0.36, cov);
+    // see-through as before (the emblem's own colour and alpha), with the gaps between it and the orbiting bits
+    // filled by the blurred neighbours, so it all reads as one shape
+    vec3 own = s.a > 0.02 ? disp(un(s)) : disp(sum.rgb / max(sum.a, 0.001));
+    col = mix(own, vec3(0.18, 0.24, 0.38), 0.2);
+    a = m * max(s.a, min(sum.a / 12.0 + 0.25, 0.6));
+    if (cov > 0.3 && cov < 0.42) { col = vec3(0.93, 0.96, 1.0); a = max(a, 0.9); }`,
   // underwater: a slow ripple and moving caustic light
   water: `
     vec2 u = gl_FragCoord.xy / pr;
