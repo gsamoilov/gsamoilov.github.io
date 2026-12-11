@@ -127,6 +127,8 @@ export function ProfileEditor({ me, userId, onClose }: { me: Profile; userId: st
   const themes = menuThemes();
   const themeId = me.page_theme ?? 'crimson';
   const current = themes.find((t) => t.id === themeId) ?? themes[0];
+  // a pale theme (Manga) needs dark text on its own colours
+  const lightBg = (hex: string) => { const n = parseInt(hex.slice(1), 16); return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 150; };
   const unused = SHOWCASES.filter((s) => !layout.includes(s.id));
 
   /** What you set up inside a showcase (Steam: you edit a showcase where it sits). */
@@ -251,17 +253,25 @@ export function ProfileEditor({ me, userId, onClose }: { me: Profile; userId: st
 
         {tab === 'theme' && (
           <div class="ed-pane" role="tabpanel">
-            <div class="theme-grid" role="radiogroup" aria-label="Theme for your public page">
+            {/* what visitors see: the chosen theme in its own colours, then every theme to pick from */}
+            <div class="pt-now" style={{ background: `radial-gradient(120% 140% at 0% 0%, ${current.swatch[1]}55, ${current.swatch[0]} 70%)`, color: lightBg(current.swatch[0]) ? '#1d1a16' : '#fff' }}>
+              <span class="pt-now-ic" aria-hidden="true" dangerouslySetInnerHTML={{ __html: crystalSvg(current, { glow: true }) }} />
+              <span class="pt-now-txt">
+                <span class="pt-now-label">Your page's theme</span>
+                <b>{current.name}</b>
+                <span class="pt-now-blurb">{current.blurb}</span>
+              </span>
+            </div>
+            <div class="pt-grid" role="radiogroup" aria-label="Theme for your public page">
               {themes.map((t) => (
-                <button role="radio" aria-checked={t.id === themeId} aria-label={t.name} title={t.name} class="theme-tile" style={{ background: t.swatch[0] }}
-                  onClick={() => updateMySettings({ page_theme: t.id })} dangerouslySetInnerHTML={{ __html: crystalSvg(t) }} />
+                <button role="radio" aria-checked={t.id === themeId} class="pt-tile" onClick={() => updateMySettings({ page_theme: t.id })}
+                  style={{ background: `radial-gradient(circle at 50% 30%, ${t.swatch[1]}40, ${t.swatch[0]} 72%)` }}>
+                  <span class="pt-ic" aria-hidden="true" dangerouslySetInnerHTML={{ __html: crystalSvg(t) }} />
+                  <span class="pt-name">{t.name}</span>
+                </button>
               ))}
             </div>
-            <div class="theme-now">
-              <b>{current.name}</b>
-              <span class="muted small">{current.blurb}</span>
-              <span class="muted small">Your page switches to it as soon as you pick one.</span>
-            </div>
+            <p class="muted small">Visitors see your page in this theme. It changes as soon as you pick one; your own site theme stays as it is.</p>
           </div>
         )}
 

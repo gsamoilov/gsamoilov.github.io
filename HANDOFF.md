@@ -660,3 +660,13 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
 - Alien Sea cluster: the five crystals spread wider, and the geometry is centred (`g.center()`) and scaled 1.2×.
 - Phosphor's save point uses half the scene's pixel size (2×2 per scene pixel, still on its grid). At full size
   the smooth bulb read as chunkier than the scene.
+- Overworld scrolling: `DEPTH_SCREENS` was 2.4, so on taller pages the scene ran at half the page's speed
+  (ratio clamped at 0.5). The world is now fitted to the page (up to 12 screens, refitted when the height drifts
+  by more than one block), and the view also moves by fractions of an art pixel (`camFrac`, one spare row in
+  `lo`), so the scene moves exactly with the page instead of in 2px steps.
+- Profile:
+  - `.profile-page` is up to 1600px wide (`--maxw`), so the poster grids fill more columns on big screens.
+  - The staff crown is redrawn (outlined, a base band, jewels). Its tooltip rule used `var(--font-body, inherit)`,
+    which doesn't exist, so the whole `font` was void and the tip took the h1 size. It's `var(--font)` now.
+  - Editor Theme tab: a header card in the chosen theme's colours (icon, name, blurb), then labelled tiles
+    (`.pt-*`) like the main theme menu, with a check badge on the picked one. Pale themes get dark text.

@@ -28,7 +28,7 @@ const HARD = [0, 2, 2, 3, 4, 4, 4, 2, 5, 5];
 const NAME = ['', 'Dirt Block', 'Dirt Block', 'Stone Block', 'Copper Ore', 'Gold Ore', 'Amethyst', 'Ash Block', 'Hellstone', 'Astral Ore'];
 const ITEM_KIND = [0, DIRT, DIRT, STONE, COPPER, GOLD, GEM, ASH, HELL, ASTRAL];
 /** how far down the world goes, in screens below the first one */
-const DEPTH_SCREENS = 2.4;
+const DEPTH_SCREENS = 12; // the world is as deep as the page (up to this many screens), so it scrolls with it
 
 const DIRT_C = { base: '#8f6446', dark: '#6b4a33', light: '#a8795a' };
 const STONE_C = { base: '#7a7a80', dark: '#5c5c63', light: '#94949b' };
@@ -132,7 +132,8 @@ export default function sandbox(colors: string[]): Effect {
   const forever = colors.at(-1) === 'astral';
   let w = 0, h = 0, P = 4, lw = 0, lh = 0;
   let wh = 0; // the whole world's height in art px (lh plus the depths)
-  let camY = 0; // how far the view has sunk, in art px (follows the page scroll)
+  let camY = 0; // how far the view has sunk, in whole art px (follows the page scroll)
+  let camFrac = 0; // and the fraction of an art px past that, so the scene glides with the page instead of stepping
   let scrollMax = 0, scrollCheck = 0, wantDeep = 0;
   let uw = 0; // first row of the underworld
   let lava: boolean[][] = [];
@@ -680,7 +681,7 @@ export default function sandbox(colors: string[]): Effect {
       lh = Math.ceil(h / P);
       lo = document.createElement('canvas');
       lo.width = lw;
-      lo.height = lh;
+      lo.height = lh + 1; // one spare row: the view slides by part of an art px
       paintSky();
       buildWorld();
       hills = [
@@ -768,14 +769,16 @@ export default function sandbox(colors: string[]): Effect {
         scrollCheck = 30;
         // the page got taller or shorter (another page, content loading in): once it settles, fit the depths to it
         const want = fitDeep();
-        if (Math.abs(want - (wh - lh)) > 6 * B) {
+        if (Math.abs(want - (wh - lh)) > B) {
           if (Math.abs(want - wantDeep) < B) setDepth(want);
           wantDeep = want;
         }
       }
+      // one to one with the page (the depth is fitted to it), only off when the page is shorter than the caves
       const deepest = (wh - lh) * P;
-      camY = Math.round((Math.max(0, scrollY) * clamp(deepest / scrollMax, 0.5, 1.6)) / P);
-      camY = clamp(camY, 0, wh - lh);
+      const camF = clamp((Math.max(0, scrollY) * Math.min(deepest / scrollMax, 1.6)) / P, 0, wh - lh - 1);
+      camY = Math.floor(camF);
+      camFrac = camF - camY;
       const g = lo.getContext('2d')!;
       g.imageSmoothingEnabled = false;
       const mx = m.active ? m.x / P : -999, my = m.active ? m.y / P + camY : -999;
@@ -821,7 +824,7 @@ export default function sandbox(colors: string[]): Effect {
       parY += ((m.active ? m.ny * 2 : 0) - parY) * (1 - Math.exp(-dt * 3.5));
       hills.forEach((layer, i) => g.drawImage(layer, Math.round(-60 - par * (14 + i * 20)), Math.round(-camY * (0.8 + i * 0.07) - parY * (2 + i * 3))));
 
-      g.drawImage(ground!, 0, camY, lw, lh, 0, 0, lw, lh);
+      g.drawImage(ground!, 0, camY, lw, lh + 1, 0, 0, lw, lh + 1);
       // everything below lives in the world, so it moves with the view
       g.save();
       g.translate(0, -camY);
@@ -1271,9 +1274,9 @@ export default function sandbox(colors: string[]): Effect {
 
       // scale the art up with hard edges, then the soft lights on top at full resolution
       ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(lo, Math.round((Math.random() - 0.5) * 10 * quake), Math.round((Math.random() - 0.5) * 8 * quake), lw * P, lh * P);
+      ctx.drawImage(lo, Math.round((Math.random() - 0.5) * 10 * quake), Math.round((Math.random() - 0.5) * 8 * quake - camFrac * P), lw * P, (lh + 1) * P);
       ctx.save();
-      ctx.translate(0, -camY * P);
+      ctx.translate(0, -(camY + camFrac) * P);
       drawGlow(ctx, lw * 0.8 * P, lh * 0.17 * P + camY * P, 16 * P * 0.55, '#d8e4ff', 0.12);
       for (const o of torches) if (o.y > top - 20 && o.y - 30 < bottom) drawGlow(ctx, (o.x + 0.5) * P, (o.y - 10) * P, (o.y > (surf[0] + 6) * B ? 18 : 8) * P * (1 + Math.sin(t * 9 + o.x) * 0.05), '#ffb347', o.y > (surf[0] + 6) * B ? 0.3 : 0.22);
       // underground, the cursor carries a little light of its own

@@ -1069,11 +1069,11 @@ input[type='color'] { width: 44px; height: 32px; padding: 0; border: 1px solid v
 /* staff mark next to a name, with a small label on hover/focus */
 .pp-name { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .staff-mark { position: relative; display: inline-grid; place-items: center; width: 1.05em; height: 1.05em; cursor: default; outline: none; }
-.staff-mark svg { width: 100%; height: 100%; filter: drop-shadow(0 2px 6px rgba(0,0,0,.35)); }
+.staff-mark svg { width: 100%; height: 100%; filter: drop-shadow(0 1px 4px rgba(242,199,92,.35)); }
 .staff-mark.owner { color: #f2c75c; }
 .staff-mark.mod { color: #7fb7ff; }
 .staff-mark::after { content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translate(-50%, 4px); white-space: nowrap;
-  font: 700 .72rem/1 var(--font-body, inherit); letter-spacing: .04em; padding: 6px 9px; border-radius: 8px; background: var(--pop-bg); color: var(--ink);
+  font: 700 .72rem/1 var(--font); text-transform: none; /* (a missing font variable here used to void the rule: the tip took the name's size) */ letter-spacing: .04em; padding: 6px 9px; border-radius: 8px; background: var(--pop-bg); color: var(--ink);
   border: 1px solid var(--bd); opacity: 0; pointer-events: none; transition: opacity .15s, transform .15s; }
 .staff-mark:hover::after, .staff-mark:focus-visible::after { opacity: 1; transform: translate(-50%, 0); }
 /* achievements box */
@@ -1354,3 +1354,24 @@ body.gui-off:not(.scene-scrolls) { overflow: hidden; }
 .theme-drop-ic { width: 28px; height: 28px; flex: none; display: block; }
 .theme-drop-ic svg { width: 100%; height: 100%; display: block; }
 .theme-tile-caret { opacity: .6; font-size: .8em; }
+
+/* profiles use the full page width on big screens (poster grids fill in more columns) */
+.profile-page { --maxw: 1600px; }
+
+/* profile editor, Theme tab: the chosen theme in its colours, then labelled tiles */
+.pt-now { display: flex; align-items: center; gap: 16px; padding: 16px 18px; border-radius: var(--rad-sm); border: 1px solid rgba(255,255,255,.14); }
+.pt-now-ic { width: 64px; height: 64px; flex: none; display: block; }
+.pt-now-ic svg { width: 100%; height: 100%; display: block; }
+.pt-now-txt { display: grid; gap: 2px; min-width: 0; }
+.pt-now-label { font-size: .7rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; opacity: .7; }
+.pt-now-txt b { font-family: var(--font-head); font-size: 1.15rem; }
+.pt-now-blurb { font-size: .84rem; opacity: .8; }
+.pt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.pt-tile { position: relative; display: grid; justify-items: center; gap: 8px; padding: 14px 6px 10px; border-radius: var(--rad-sm); border: 1px solid rgba(255,255,255,.12); transition: transform .12s, border-color .12s; }
+.pt-tile:hover { transform: translateY(-2px); border-color: rgba(255,255,255,.35); }
+.pt-tile[aria-checked='true'] { border-color: var(--acc-solid); box-shadow: 0 0 0 1px var(--acc-solid) inset; }
+.pt-tile[aria-checked='true']::after { content: '✓'; position: absolute; top: 6px; right: 7px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center;
+  font: 800 .7rem/1 var(--font); background: var(--acc-solid); color: var(--accink); }
+.pt-ic { width: 40px; height: 40px; display: block; }
+.pt-ic svg { width: 100%; height: 100%; display: block; }
+.pt-name { font-size: .76rem; font-weight: 700; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.6); line-height: 1.15; text-align: center; }

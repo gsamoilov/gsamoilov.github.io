@@ -18,7 +18,13 @@ function StaffMark({ role }: { role: 'owner' | 'mod' }) {
   return (
     <span class={`staff-mark ${role}`} tabIndex={0} aria-label={label} data-tip={label}>
       {role === 'owner' ? (
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4.5 3.5L12 4l4.5 7.5L21 8l-2 11H5L3 8z" fill="currentColor" /><circle cx="12" cy="4" r="1.6" fill="currentColor" /><circle cx="3" cy="8" r="1.4" fill="currentColor" /><circle cx="21" cy="8" r="1.4" fill="currentColor" /></svg>
+        // a drawn crown: gold outline with a soft fill, a band across the base, three jewels on the points
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4.2 17.2 3 8.4l5.1 4.1L12 5.6l3.9 6.9 5.1-4.1-1.2 8.8z" fill="currentColor" fill-opacity=".22" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+          <path d="M4.6 19.6h14.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+          <circle cx="12" cy="4.4" r="1.5" fill="currentColor" /><circle cx="2.9" cy="7.6" r="1.25" fill="currentColor" /><circle cx="21.1" cy="7.6" r="1.25" fill="currentColor" />
+          <circle cx="12" cy="13.6" r="1.3" fill="currentColor" />
+        </svg>
       ) : (
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.3-8 11-4.6-1.7-8-6-8-11V5l8-3z" fill="currentColor" /><path d="M8.5 12l2.5 2.5 4.5-5" fill="none" stroke="var(--bg)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
       )}
