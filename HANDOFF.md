@@ -715,3 +715,13 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
 - Speed: the 3D save point was the main cost (hiding it took Overworld from 37 to 60 fps in a software-GL browser).
   Now: no MSAA when a style filter is on (the filter redraws everything), the pixel/bits/ink filters read a half-size
   copy of the scene, and while it only idles (no touch for 1.5 s, no flick) it draws every other frame.
+
+## Round 24
+- Overworld (sandbox.ts, not the astral-forever theme): a small wandering eye flies over now and then (only while the
+  view is up top). 3 clicks and it flees; 7 before it gets away and it stops, spins, and grows a mouth mid-spin
+  (`eyeSprite(m)` morphs iris → toothy maw, 6 pre-built frames). Phase 2 hovers (eyeing the cursor) and dashes about
+  the sky; 10 more hits and it bursts, drops coins and shows a toast.
+- Afterglow (coast.ts): click the car → six flashing stars over it, it speeds up, three police cruisers chase it.
+  Click the boat → stars, two police boats and a helicopter that hangs over it with a searchlight. Car/boat drawing
+  pulled into `drawCar` / `drawBoat` (police variants) plus `drawHeli`, `drawWanted`.
+  Note: the boat often sits behind the home hero, where clicks go to the page, not the backdrop.

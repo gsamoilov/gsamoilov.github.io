@@ -3,9 +3,10 @@
  * - a big low sun melting into the ocean, its reflection broken up by the waves
  * - a neon skyline along the shore, palm silhouettes swaying in the foreground, gulls overhead
  * - a convertible drives the coast road now and then; a speedboat crosses leaving a white wake
- * - click: six "wanted" stars pop up in an arc and fade
+ * - click: six "wanted" stars pop up in an arc and fade. Click the car and it gets six stars of its own and
+ *   floors it with police cars after it; click the boat and police boats and a helicopter give chase
  */
-import { rand, type Effect } from './kit';
+import { drawGlow, rand, type Effect } from './kit';
 
 const hash = (n: number) => {
   const s = Math.sin(n * 127.1) * 43758.5453;
@@ -18,9 +19,12 @@ export default function coast(colors: string[]): Effect {
   let sky: HTMLCanvasElement | null = null;
   let palms: { x: number; hgt: number; lean: number; seed: number }[] = [];
   let skyline: { x: number; w: number; h: number; neon: string; seed: number }[] = [];
-  let car: { x: number; dir: number } | null = null;
+  let car: { x: number; dir: number; wanted: boolean } | null = null;
   let nextCar = rand(4, 9);
-  let boat: { x: number; dir: number } | null = null;
+  let boat: { x: number; dir: number; wanted: boolean } | null = null;
+  // the police: cruisers on the road, boats on the water, a helicopter over them (lane: offset from the road's
+  // middle, or from the boat's line on the water)
+  let cops: { kind: 'car' | 'boat' | 'heli'; x: number; lane: number; dir: number; v: number }[] = [];
   let nextBoat = rand(10, 20);
   let gulls: { x: number; y: number; vx: number; flap: number }[] = [];
   let stars: { x: number; y: number; life: number; delay: number }[] = [];
@@ -143,6 +147,159 @@ export default function coast(colors: string[]): Effect {
     ctx.closePath();
   };
 
+  /** A low convertible (or a police cruiser, with a light bar) at x on line y, facing dir. */
+  const drawCar = (ctx: CanvasRenderingContext2D, x: number, y: number, dir: number, cop: boolean, t: number) => {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(dir, 1);
+    const beam = ctx.createLinearGradient(30, 0, 120, 0);
+    beam.addColorStop(0, 'rgba(255,245,210,0.5)');
+    beam.addColorStop(1, 'rgba(255,245,210,0)');
+    ctx.fillStyle = beam;
+    ctx.beginPath();
+    ctx.moveTo(30, -6);
+    ctx.lineTo(120, -14);
+    ctx.lineTo(120, 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = cop ? '#101634' : teal;
+    ctx.beginPath();
+    ctx.moveTo(-32, -2);
+    ctx.lineTo(-30, -12);
+    ctx.lineTo(18, -13);
+    ctx.lineTo(32, -7);
+    ctx.lineTo(32, -1);
+    ctx.closePath();
+    ctx.fill();
+    if (cop) {
+      ctx.fillStyle = '#e8ecf8';
+      ctx.fillRect(-12, -11, 22, 8); // the door panel
+      ctx.fillStyle = '#0b0614';
+      ctx.fillRect(-14, -19, 26, 6); // the cabin roof
+      const on = Math.floor(t * 8) % 2;
+      ctx.fillStyle = on ? '#ff2a4a' : '#5a1020';
+      ctx.fillRect(-8, -22, 7, 3);
+      ctx.fillStyle = on ? '#2a3a7a' : '#3a8cff';
+      ctx.fillRect(-1, -22, 7, 3);
+    } else {
+      ctx.strokeStyle = 'rgba(220,245,255,0.8)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(4, -13);
+      ctx.lineTo(10, -21);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#0b0614';
+    for (const wx of [-20, 20]) {
+      ctx.beginPath();
+      ctx.arc(wx, 0, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#ff3b6b';
+    ctx.fillRect(-33, -10, 3, 4);
+    ctx.restore();
+    if (cop) drawGlow(ctx, x - dir * 4 + (Math.floor(t * 8) % 2 ? -4 : 4) * dir, y - 20, 5, Math.floor(t * 8) % 2 ? '#ff2a4a' : '#3a8cff', 0.6);
+    ctx.globalAlpha = 1;
+  };
+
+  /** A speedboat with its wake (a police boat is dark, with a flashing light). */
+  const drawBoat = (ctx: CanvasRenderingContext2D, x: number, y: number, dir: number, cop: boolean, t: number) => {
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(x - dir * 12, y + 2);
+    ctx.lineTo(x - dir * 140, y - 4);
+    ctx.moveTo(x - dir * 12, y + 2);
+    ctx.lineTo(x - dir * 140, y + 9);
+    ctx.stroke();
+    ctx.fillStyle = cop ? '#101634' : '#f4f0ff';
+    ctx.beginPath();
+    ctx.moveTo(x - dir * 14, y - 4);
+    ctx.lineTo(x + dir * 16, y - 2);
+    ctx.lineTo(x - dir * 12, y + 3);
+    ctx.closePath();
+    ctx.fill();
+    if (cop) {
+      ctx.fillStyle = '#e8ecf8';
+      ctx.fillRect(x - 5, y - 9, 8, 5); // the wheelhouse
+      const on = Math.floor(t * 8) % 2;
+      drawGlow(ctx, x - 1, y - 11, 3.5, on ? '#ff2a4a' : '#3a8cff', 0.7);
+      ctx.globalAlpha = 1;
+    }
+  };
+
+  /** The police helicopter, its searchlight on (tx, ty) when there's something to light. */
+  const drawHeli = (ctx: CanvasRenderingContext2D, x: number, y: number, dir: number, t: number, tx: number | null, ty: number) => {
+    if (tx !== null) {
+      const lg = ctx.createLinearGradient(x, y, tx, ty);
+      lg.addColorStop(0, 'rgba(255,250,220,0.35)');
+      lg.addColorStop(1, 'rgba(255,250,220,0.08)');
+      ctx.fillStyle = lg;
+      ctx.beginPath();
+      ctx.moveTo(x + dir * 6, y + 5);
+      ctx.lineTo(tx - 34, ty + 4);
+      ctx.lineTo(tx + 34, ty + 4);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(dir, 1);
+    ctx.fillStyle = '#120820';
+    ctx.strokeStyle = '#120820';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 17, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-12, -1);
+    ctx.lineTo(-40, -4); // tail boom
+    ctx.stroke();
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-12, 12);
+    ctx.lineTo(14, 12); // skids
+    ctx.moveTo(-6, 7);
+    ctx.lineTo(-6, 12);
+    ctx.moveTo(8, 7);
+    ctx.lineTo(8, 12);
+    ctx.moveTo(0, -8);
+    ctx.lineTo(0, -12);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(160,200,255,0.55)';
+    ctx.beginPath();
+    ctx.ellipse(8, -1, 7, 4, 0, -Math.PI / 2, Math.PI / 2);
+    ctx.fill();
+    // the rotors: a blur, shimmering
+    const span = 38 * (0.75 + Math.abs(Math.sin(t * 31)) * 0.25);
+    ctx.strokeStyle = 'rgba(18,8,32,0.8)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-span, -12);
+    ctx.lineTo(span, -12);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(-40, -4, 6 * Math.abs(Math.sin(t * 27)) + 1, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+    if (Math.floor(t * 2) % 2) drawGlow(ctx, x - dir * 40, y - 4, 2.5, '#ff2a4a', 0.8);
+    ctx.globalAlpha = 1;
+  };
+
+  /** Six small stars over a wanted vehicle, flashing. */
+  const drawWanted = (ctx: CanvasRenderingContext2D, x: number, y: number, t: number) => {
+    ctx.globalAlpha = Math.floor(t * 3) % 2 ? 1 : 0.55;
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#1a0624';
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 6; i++) {
+      drawStar(ctx, x + (i - 2.5) * 13, y, 5.5);
+      ctx.stroke();
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  };
+
   return {
     resize(nw, nh) {
       w = nw;
@@ -164,6 +321,19 @@ export default function coast(colors: string[]): Effect {
       gulls = Array.from({ length: 3 }, () => ({ x: rand(0, w), y: rand(h * 0.12, h * 0.35), vx: rand(0.4, 0.8), flap: rand(0, 6) }));
     },
     click(x, y) {
+      const ry = roadY(), by = horizon() + (h - horizon()) * 0.28;
+      if (car && !car.wanted && Math.abs(x - car.x) < 45 && Math.abs(y - (ry + (h - ry) / 2)) < 26) {
+        car.wanted = true;
+        const from = car.dir > 0 ? -90 : w + 90;
+        cops.push({ kind: 'car', x: from, lane: 0, dir: car.dir, v: 6.4 }, { kind: 'car', x: from - car.dir * 120, lane: (h - ry) * 0.24, dir: car.dir, v: 6.8 }, { kind: 'car', x: from - car.dir * 260, lane: 0, dir: car.dir, v: 6.2 });
+        return;
+      }
+      if (boat && !boat.wanted && Math.abs(x - boat.x) < 40 && Math.abs(y - by) < 24) {
+        boat.wanted = true;
+        const from = boat.dir > 0 ? -80 : w + 80;
+        cops.push({ kind: 'boat', x: from, lane: -6, dir: boat.dir, v: 4.6 }, { kind: 'boat', x: from - boat.dir * 110, lane: 10, dir: boat.dir, v: 4.9 }, { kind: 'heli', x: from - boat.dir * 60, lane: -h * 0.2, dir: boat.dir, v: 4.4 });
+        return;
+      }
       // the six stars, in a small arc above the spot
       for (let i = 0; i < 6; i++) stars.push({ x: x + (i - 2.5) * 28, y: y - 30 + Math.abs(i - 2.5) * 5, life: 1.4, delay: i * 0.08 });
     },
@@ -213,29 +383,18 @@ export default function coast(colors: string[]): Effect {
       nextBoat -= 1 / 60;
       if (!boat && nextBoat <= 0) {
         const dir = Math.random() < 0.5 ? 1 : -1;
-        boat = { x: dir > 0 ? -60 : w + 60, dir };
+        boat = { x: dir > 0 ? -60 : w + 60, dir, wanted: false };
         nextBoat = rand(18, 32);
       }
+      const by = hy + (h - hy) * 0.28;
+      for (const c of cops) if (c.kind === 'boat' && c.lane < 0) (c.x += c.dir * c.v), drawBoat(ctx, c.x, by + c.lane, c.dir, true, t);
       if (boat) {
-        boat.x += boat.dir * 2.2;
-        const by = hy + (h - hy) * 0.28;
-        ctx.strokeStyle = 'rgba(255,255,255,0.5)';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.moveTo(boat.x - boat.dir * 12, by + 2);
-        ctx.lineTo(boat.x - boat.dir * 140, by - 4);
-        ctx.moveTo(boat.x - boat.dir * 12, by + 2);
-        ctx.lineTo(boat.x - boat.dir * 140, by + 9);
-        ctx.stroke();
-        ctx.fillStyle = '#f4f0ff';
-        ctx.beginPath();
-        ctx.moveTo(boat.x - boat.dir * 14, by - 4);
-        ctx.lineTo(boat.x + boat.dir * 16, by - 2);
-        ctx.lineTo(boat.x - boat.dir * 12, by + 3);
-        ctx.closePath();
-        ctx.fill();
+        boat.x += boat.dir * (boat.wanted ? 4.2 : 2.2);
+        drawBoat(ctx, boat.x, by, boat.dir, false, t);
+        if (boat.wanted) drawWanted(ctx, boat.x, by - 22, t);
         if (boat.x < -200 || boat.x > w + 200) boat = null;
       }
+      for (const c of cops) if (c.kind === 'boat' && c.lane >= 0) (c.x += c.dir * c.v), drawBoat(ctx, c.x, by + c.lane, c.dir, true, t);
       // gulls
       ctx.strokeStyle = '#2a0f3a';
       ctx.lineWidth = 1.6;
@@ -267,52 +426,26 @@ export default function coast(colors: string[]): Effect {
       nextCar -= 1 / 60;
       if (!car && nextCar <= 0) {
         const dir = Math.random() < 0.5 ? 1 : -1;
-        car = { x: dir > 0 ? -80 : w + 80, dir };
+        car = { x: dir > 0 ? -80 : w + 80, dir, wanted: false };
         nextCar = rand(8, 16);
       }
+      const cy = ry + (h - ry) * 0.5;
+      for (const c of cops) if (c.kind === 'car' && c.lane < 0.5) (c.x += c.dir * c.v), drawCar(ctx, c.x, cy + c.lane, c.dir, true, t);
       if (car) {
-        car.x += car.dir * 3;
-        const cy = ry + (h - ry) * 0.5;
-        ctx.save();
-        ctx.translate(car.x, cy);
-        ctx.scale(car.dir, 1);
-        // a low convertible: body, windshield, headlight beam, taillight
-        const beam = ctx.createLinearGradient(30, 0, 120, 0);
-        beam.addColorStop(0, 'rgba(255,245,210,0.5)');
-        beam.addColorStop(1, 'rgba(255,245,210,0)');
-        ctx.fillStyle = beam;
-        ctx.beginPath();
-        ctx.moveTo(30, -6);
-        ctx.lineTo(120, -14);
-        ctx.lineTo(120, 4);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = teal;
-        ctx.beginPath();
-        ctx.moveTo(-32, -2);
-        ctx.lineTo(-30, -12);
-        ctx.lineTo(18, -13);
-        ctx.lineTo(32, -7);
-        ctx.lineTo(32, -1);
-        ctx.closePath();
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(220,245,255,0.8)';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(4, -13);
-        ctx.lineTo(10, -21);
-        ctx.stroke();
-        ctx.fillStyle = '#0b0614';
-        for (const wx of [-20, 20]) {
-          ctx.beginPath();
-          ctx.arc(wx, 0, 5, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.fillStyle = '#ff3b6b';
-        ctx.fillRect(-33, -10, 3, 4);
-        ctx.restore();
+        car.x += car.dir * (car.wanted ? 5.6 : 3);
+        drawCar(ctx, car.x, cy, car.dir, false, t);
+        if (car.wanted) drawWanted(ctx, car.x, cy - 34, t);
         if (car.x < -200 || car.x > w + 200) car = null;
       }
+      for (const c of cops) if (c.kind === 'car' && c.lane >= 0.5) (c.x += c.dir * c.v), drawCar(ctx, c.x, cy + c.lane, c.dir, true, t);
+      // the helicopter hangs over the boat while there's one to chase, then carries on
+      for (const c of cops) {
+        if (c.kind !== 'heli') continue;
+        if (boat?.wanted) c.x += (boat.x - c.dir * 30 - c.x) * 0.03 + c.dir * 1.5;
+        else c.x += c.dir * c.v;
+        drawHeli(ctx, c.x, by + c.lane + Math.sin(t * 1.7) * 4, c.dir, t, boat?.wanted ? boat.x : null, by);
+      }
+      cops = cops.filter((c) => c.x > -400 && c.x < w + 400);
       // palms in front of everything
       for (const p of palms) drawPalm(ctx, p.x, h, p.hgt, p.lean, t, p.seed);
 

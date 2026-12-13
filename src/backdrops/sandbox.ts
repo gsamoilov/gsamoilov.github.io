@@ -9,6 +9,8 @@
  * - click a block to dig it (a few hits for stone and ore); it drops a little block that floats to your cursor.
  *   Dug holes grow back after a while. Click the sky and a star falls to the ground for you to pick up.
  * - now and then a slime hops across; click it and it pops
+ * - now and then a wandering eye flies over: a few clicks scare it off; keep clicking and it spins, grows a
+ *   mouth and dashes about until it's beaten (a few coins)
  * - the world goes deep: scroll the page and the view sinks with it, through dirt and caves (torch-lit, a chest
  *   or two to open), stone caverns with richer ore, down to an underworld of ash, hellstone and lava
  * Calm on purpose: dim colours, slow movement, nothing flashes.
@@ -127,6 +129,54 @@ function sprite(rows: string[], colors: Record<string, string>): HTMLCanvasEleme
   return c;
 }
 
+/**
+ * The wandering eye, facing right: a veiny eyeball trailing tendrils. m (0 → 1) swaps the iris for a toothy
+ * mouth (its second phase); wig is the tendrils' wiggle frame.
+ */
+function eyeSprite(m: number, wig: number): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = 30;
+  c.height = 18;
+  const g = c.getContext('2d')!;
+  const cx = 19, cy = 9;
+  g.fillStyle = '#7a1c22';
+  for (let k = 0; k < 4; k++) {
+    const y0 = cy - 4.5 + k * 3;
+    for (let i = 0; i < 9; i++) g.fillRect(cx - 5 - i, Math.round(y0 + Math.sin(i * 0.8 + k * 1.7 + wig * Math.PI) * 1.2 + (y0 - cy) * i * 0.07), 1, 1);
+  }
+  g.fillStyle = '#b8a998';
+  pixelDisc(g, cx, cy, 6.5);
+  g.fillStyle = '#e9e1d3';
+  pixelDisc(g, cx - 0.5, cy - 1, 5.5);
+  g.fillStyle = '#fff';
+  g.fillRect(cx - 3, cy - 4, 2, 1);
+  g.fillStyle = '#b8323a';
+  for (const [x, y] of [[-5, -2], [-4, -2], [-3, -3], [-5, -1], [-5, 1], [-4, 2], [-3, 2], [-2, 3]]) g.fillRect(cx + x, cy + y, 1, 1);
+  const ir = 3.2 * (1 - m);
+  if (ir > 0.6) {
+    g.fillStyle = '#5f8f2e';
+    pixelDisc(g, cx + 3, cy, ir);
+    g.fillStyle = '#0d0a0a';
+    pixelDisc(g, cx + 3.6, cy, ir * 0.45);
+  }
+  // the mouth: a wedge of jaw opening forwards, lipped, with teeth along both edges
+  for (let x = 1; x <= 8 && m > 0; x++) {
+    const hh = Math.round(x * 0.75 * m);
+    if (hh < 1) continue;
+    g.fillStyle = '#b8a998';
+    g.fillRect(cx + x, cy - hh - 1, 1, hh * 2 + 3);
+    g.fillStyle = '#3b070c';
+    g.fillRect(cx + x, cy - hh, 1, hh * 2 + 1);
+    if (m > 0.4 && x % 2 === 0) {
+      const tl = x % 4 === 0 && m > 0.8 ? 2 : 1;
+      g.fillStyle = '#f3ecd8';
+      g.fillRect(cx + x, cy - hh, 1, tl);
+      g.fillRect(cx + x, cy + hh - tl + 1, 1, tl);
+    }
+  }
+  return c;
+}
+
 export default function sandbox(colors: string[]): Effect {
   // the Astral Infection theme: the same world, already infected for good (typing the code doesn't cleanse it)
   const forever = colors.at(-1) === 'astral';
@@ -179,6 +229,10 @@ export default function sandbox(colors: string[]): Effect {
   let par = 0, parY = 0; // smoothed parallax
   let slime: { x: number; y: number; vx: number; vy: number; dir: number; air: boolean; wait: number; squash: number } | null = null;
   let nextSlime = rand(12, 25);
+  // the wandering eye: flies across the sky now and then. A few clicks and it flees; keep at it and it spins,
+  // grows a mouth (its second phase) and dashes about until it's beaten
+  let eye: { x: number; y: number; vx: number; vy: number; kx: number; ky: number; ang: number; hits: number; flee: boolean; spin: number; phase: number; m: number; hurt: number; mode: number; tx: number; ty: number; y0: number } | null = null;
+  let nextEye = rand(20, 40);
   let shakeBlock: { r: number; c: number; until: number } | null = null;
 
   const tiles: Record<number, HTMLCanvasElement[]> = {};
@@ -186,6 +240,7 @@ export default function sandbox(colors: string[]): Effect {
   const walls = { dirt: [0, 1].map((v) => makeWall('dirt', v)), stone: [0, 1].map((v) => makeWall('stone', v)), ash: [0, 1].map((v) => makeWall('ash', v)) };
   const wallFor = (r: number, c: number) => (orig[r][c] >= ASH ? walls.ash : orig[r][c] >= STONE ? walls.stone : walls.dirt)[(r + c) % 2];
   for (const k of [ASH, HELL, ASTRAL]) tiles[k] = [0, 1, 2].map((v) => makeTile(k, v));
+  const eyeSprites = [0, 1, 2, 3, 4, 5].map((i) => [0, 1].map((wg) => eyeSprite(i / 5, wg)));
   const slimeSprite = sprite(SLIME, { X: '#1d4f8f', o: '#3f8fe8', O: '#2f6fc0', h: '#cfe8ff', e: '#0a1a33' });
 
   const solid = (r: number, c: number) => (grid[r]?.[c] ?? AIR) !== AIR;
@@ -717,6 +772,30 @@ export default function sandbox(colors: string[]): Effect {
     click(x, y, f) {
       if (!lo) return;
       const ax = x / P, ay = y / P + camY;
+      // the eye: flinch; three hits and it flees, seven and it turns, ten more and it's beaten
+      if (eye && eye.spin === 0 && Math.hypot(ax - eye.x, ay - eye.y) < 11) {
+        const e = eye;
+        e.hits++;
+        e.hurt = 0.12;
+        const d = Math.hypot(e.x - ax, e.y - ay) || 1;
+        e.kx = ((e.x - ax) / d) * 40;
+        e.ky = ((e.y - ay) / d) * 40;
+        pops.push({ x: e.x * P, y: (e.y - 8) * P, text: String(Math.round(rand(11, 24))), life: 1 });
+        for (let i = 0; i < 6; i++) bits.push(bit({ x: e.x, y: e.y, vx: rand(-1.2, 1.2), vy: rand(-1.6, 0), decay: rand(0.03, 0.05), r: 1, c: Math.random() < 0.5 ? '#b8323a' : '#e9e1d3' }));
+        if (e.phase === 1 && e.hits >= 3 && !e.flee) {
+          e.flee = true;
+          e.vx = Math.sign(e.x - ax || 1) * 30;
+        }
+        if (e.phase === 1 && e.hits >= 7) e.spin = 0.001;
+        if (e.phase === 2 && e.hits >= 10) {
+          for (let i = 0; i < 40; i++) bits.push(bit({ x: e.x + rand(-5, 5), y: e.y + rand(-5, 5), vx: rand(-2.2, 2.2), vy: rand(-3, 0.5), decay: rand(0.015, 0.03), r: 1, c: ['#b8323a', '#e9e1d3', '#7a1c22', '#f3ecd8'][i % 4] }));
+          for (let i = 0; i < 6; i++) items.push({ x: e.x, y: e.y, vx: rand(-1.2, 1.2), vy: rand(-2.4, -1), kind: -2, star: false, age: 0, landed: false });
+          dispatchEvent(new CustomEvent('samoilov:toast', { detail: { title: 'The Wandering Eye has been defeated!', body: 'It dropped a few coins.', icon: '👁' } }));
+          eye = null;
+          nextEye = rand(90, 180);
+        }
+        return;
+      }
       // a chest? it opens and spills coins
       for (const ch of chests) {
         if (ch.open >= 0 || ax < ch.c * B - 1 || ax > ch.c * B + 9 || ay < (ch.r + 1) * B - 9 || ay > (ch.r + 1) * B) continue;
@@ -988,6 +1067,83 @@ export default function sandbox(colors: string[]): Effect {
         g.drawImage(slimeSprite, Math.round(s.x - sw / 2), Math.round(s.y - shh), sw, shh);
         g.globalAlpha = 1;
         if (s.x < -20 || s.x > lw + 20) (slime = null), (nextSlime = rand(30, 60));
+      }
+
+      // the wandering eye (only while the view is up in the sky, and not in the infected-for-good world)
+      nextEye -= dt;
+      if (!eye && nextEye <= 0 && !forever && camY < lh * 0.3) {
+        const dir = Math.random() < 0.5 ? 1 : -1;
+        const y0 = lh * rand(0.12, 0.3);
+        eye = { x: dir > 0 ? -16 : lw + 16, y: y0, vx: dir * rand(20, 26), vy: 0, kx: 0, ky: 0, ang: dir > 0 ? 0 : Math.PI, hits: 0, flee: false, spin: 0, phase: 1, m: 0, hurt: 0, mode: 0, tx: 0, ty: 0, y0 };
+      }
+      if (eye) {
+        const e = eye;
+        let face: number | null = null;
+        if (e.spin > 0) {
+          // the turn: it stops, spins up and down again, and the iris becomes a mouth while it's a blur
+          e.spin += dt;
+          const k = clamp(e.spin / 1.6, 0, 1);
+          e.ang += Math.sin(Math.PI * k) * 26 * dt;
+          e.m = clamp((k - 0.25) / 0.5, 0, 1);
+          e.m = e.m * e.m * (3 - 2 * e.m);
+          if (Math.random() < 0.3) bits.push(bit({ x: e.x, y: e.y, vx: rand(-1.5, 1.5), vy: rand(-1.5, 0.5), decay: 0.04, r: 1, c: '#b8323a' }));
+          if (k >= 1) Object.assign(e, { spin: 0, phase: 2, hits: 0, mode: 0.6, tx: e.x, ty: e.y, vx: 0, vy: 0 });
+        } else if (e.phase === 1) {
+          if (e.flee) (e.vx += Math.sign(e.vx) * 50 * dt), (e.vy -= 18 * dt);
+          else e.vy = Math.cos(t * 1.4) * 8.4; // a slow bob
+          e.x += e.vx * dt;
+          e.y += e.vy * dt;
+          face = Math.atan2(e.vy, e.vx);
+          if (e.x < -30 || e.x > lw + 30 || e.y < -30) (eye = null), (nextEye = rand(60, 120));
+        } else {
+          // hover a moment (eyeing the cursor), then dash across to somewhere else in the sky
+          e.mode -= dt;
+          if (e.mode <= 0) {
+            const dash = e.vx === 0 && e.vy === 0;
+            if (dash) {
+              e.tx = clamp(e.x + (e.x < lw / 2 ? 1 : -1) * rand(lw * 0.3, lw * 0.6), 20, lw - 20);
+              e.ty = lh * rand(0.1, 0.38);
+              const d = Math.hypot(e.tx - e.x, e.ty - e.y) || 1;
+              e.vx = ((e.tx - e.x) / d) * 110;
+              e.vy = ((e.ty - e.y) / d) * 110;
+              e.mode = d / 110;
+            } else (e.vx = 0), (e.vy = 0), (e.mode = rand(0.9, 1.5));
+          }
+          if (e.vx || e.vy) {
+            e.x += e.vx * dt;
+            e.y += e.vy * dt;
+            face = Math.atan2(e.vy, e.vx);
+          } else {
+            e.y += Math.cos(t * 2.2) * 3 * dt;
+            face = mx > -999 ? Math.atan2(my - e.y, mx - e.x) : null;
+          }
+        }
+        if (eye) {
+          e.x += e.kx * dt;
+          e.y += e.ky * dt;
+          e.kx *= Math.exp(-dt * 6);
+          e.ky *= Math.exp(-dt * 6);
+          if (e.phase === 2) (e.x = clamp(e.x, 10, lw - 10)), (e.y = clamp(e.y, 8, lh * 0.45));
+          if (face !== null) {
+            let da = face - e.ang;
+            da = Math.atan2(Math.sin(da), Math.cos(da));
+            e.ang += da * Math.min(1, dt * 8);
+          }
+          e.hurt = Math.max(0, e.hurt - dt);
+          const img = eyeSprites[Math.round(e.m * 5)][Math.floor(t * 6) % 2];
+          g.save();
+          g.translate(Math.round(e.x), Math.round(e.y));
+          g.rotate(e.ang);
+          // flipped when it heads left, so it never flies upside down
+          if (Math.cos(e.ang) < 0) g.scale(1, -1);
+          g.drawImage(img, -19, -9);
+          if (e.hurt > 0) {
+            g.globalCompositeOperation = 'lighter';
+            g.globalAlpha = 0.6;
+            g.drawImage(img, -19, -9);
+          }
+          g.restore();
+        }
       }
 
       // falling stars and their trails
