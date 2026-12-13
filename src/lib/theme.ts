@@ -1,6 +1,7 @@
 /** Themes: colours (themes.css), the save point's look, the D20, and the animated background. */
 import { useEffect, useState } from 'preact/hooks';
 import type { Fx } from '../three/stage';
+import { setFavicon } from './crystalIcon';
 
 export type BackdropKind = 'embers' | 'space' | 'rain' | 'western' | 'summit' | 'cyberpunk' | 'anime' | 'manga' | 'realm' | 'ruins' | 'norse' | 'hollow' | 'coast' | 'subsea' | 'phosphor' | 'sandbox' | 'tundra';
 export type CrystalShape = 'octa' | 'hex' | 'geode' | 'icicle' | 'cube' | 'star' | 'omega' | 'emblem' | 'ring' | 'wanted' | 'cluster' | 'bulb' | 'leaf' | 'sheriff' | 'heart' | 'sakura' | 'diamond' | 'dodeca' | 'paw' | 'pillar' | 'pylon' | 'stone';
@@ -212,7 +213,7 @@ const listeners = new Set<(t: Theme) => void>();
 
 export function applyTheme(t: Theme) {
   document.documentElement.dataset.theme = t.id;
-  void import('./crystalIcon').then((m) => m.setFavicon(t));
+  setFavicon(t);
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t.metaColor);
   // "Add to home screen" copies the icon at that moment: point it at this theme's gem
   document.querySelector('link[rel="apple-touch-icon"]')?.setAttribute('href', `/images/touch/${t.variantOf ?? t.id}-180.png`);

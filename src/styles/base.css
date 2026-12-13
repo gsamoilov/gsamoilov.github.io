@@ -5,6 +5,7 @@
   --blur: blur(18px) saturate(160%);
   --rad: 16px;
   --rad-sm: 10px;
+  --rad-xs: calc(var(--rad-sm) * .6); /* thumbnails, small chips; follows each theme's --rad-sm */
   --pill: 99px;
   --sh: 0 10px 40px rgba(0, 0, 0, 0.5);
   --font: 'Space Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -61,7 +62,7 @@ button {
 :focus-visible {
   outline: 2px solid var(--acc-solid);
   outline-offset: 2px;
-  border-radius: 6px;
+  border-radius: var(--rad-xs);
 }
 ::selection {
   background: rgba(var(--acc-rgb), 0.3);
@@ -429,7 +430,7 @@ main {
   background: linear-gradient(90deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.04));
   background-size: 200% 100%;
   animation: shimmer 1.4s infinite linear;
-  border-radius: 8px;
+  border-radius: var(--rad-xs);
 }
 @keyframes shimmer {
   to {

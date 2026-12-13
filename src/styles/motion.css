@@ -25,7 +25,7 @@
   @supports (animation-timeline: view()) {
     /* Containers that hold frosted cards only slide (no fade): a parent with a fading opacity is a "backdrop root",
        and the cards inside would stop blurring the background until the fade ended. Single cards also fade. */
-    .home-rest .section, .shelf, .profile-section, .panel.is-active > * {
+    .home-rest .section, .shelf, .profile-section {
       animation: flow-move linear backwards;
       animation-timeline: view();
       animation-range: entry 0% entry 55%;
@@ -56,5 +56,4 @@
   .poster img:not(.loaded) { transform: scale(1.04); }
 
   /* tabs and panels inside a page */
-  .panel.is-active { animation: page-rise .45s var(--flow) backwards; }
 }

@@ -22,7 +22,7 @@ export function TopNav() {
   const { path } = useLocation();
   const theme = useTheme();
   return (
-    <header class="topnav">
+    <header class={`topnav ${path.startsWith('/profile') || path.startsWith('/u/') ? 'wide' : ''}`}>
       <div class="wrap">
         <a class="brand" href="/">
           <span class="brand-mark" aria-hidden="true" dangerouslySetInnerHTML={{ __html: crystalSvg(theme) }} />
@@ -35,7 +35,7 @@ export function TopNav() {
         </nav>
         <div class="spacer" />
         <NavSearch />
-        <ThemeSwitcher />
+        <ThemeSwitcher nudge={path === '/'} />
         <AccountChip />
       </div>
     </header>

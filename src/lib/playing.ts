@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { supabase } from './supabase';
 import { useAuth } from './auth';
+import { getGame } from '../platform/steamClient';
 
 /** Games the user marked as "Playing". One shared list so the toggle, home strip and Playing tab stay in sync. */
 export type GamePlatform = 'steam' | 'psn' | 'xbox' | 'igdb';
@@ -49,7 +50,6 @@ async function load(userId: string) {
 async function repairNames(userId: string) {
   const missing = state.games.filter((g) => g.platform === 'steam' && !g.game_name.trim());
   if (!missing.length || !supabase) return;
-  const { getGame } = await import('../platform/steamClient');
   for (const g of missing) {
     try {
       const name = (await getGame(Number(g.game_id))).name;

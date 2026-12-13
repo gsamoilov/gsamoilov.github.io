@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { useLocation } from 'preact-iso';
 import { supabase } from '../lib/supabase';
 
@@ -22,12 +22,21 @@ export function Announcement() {
     return () => removeEventListener('samoilov:announcement', load);
   }, []);
   const { path } = useLocation();
-  if (path === '/go' || path.startsWith('/go/')) return null;
-  if (!a?.announcement || closed === a.updated_at) return null;
-  const link = a.announcement_link;
+  const shown = !!a?.announcement && closed !== a.updated_at && path !== '/go' && !path.startsWith('/go/');
+  // where the banner ends on the page (--announce-bottom), so things placed under the top bar can sit below it
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = box.current, root = document.documentElement.style;
+    if (!shown || !el) return;
+    const ro = new ResizeObserver(() => root.setProperty('--announce-bottom', `${el.getBoundingClientRect().bottom + scrollY}px`));
+    ro.observe(el);
+    return () => (ro.disconnect(), root.removeProperty('--announce-bottom'));
+  }, [shown]);
+  if (!shown) return null;
+  const link = a!.announcement_link;
   return (
     // the outer .wrap lines it up with the page; padding on the same element would widen it past the content
-    <div class="wrap">
+    <div class="wrap" ref={box}>
       <div class={`announce ${a.announcement_level === 'warn' ? 'announce-warn' : ''}`} role="status">
         <span class="announce-ic" aria-hidden="true">{a.announcement_level === 'warn' ? '⚠' : '📣'}</span>
         <p>

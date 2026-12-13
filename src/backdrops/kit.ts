@@ -101,37 +101,6 @@ export function stepBits(bits: Bit[], gravity = 0, drag = 0.99): Bit[] {
   return bits.filter((b) => b.life > 0);
 }
 
-/**
- * A tree that sways when the pointer brushes past it, springs back, and reports how hard it was shaken
- * (so the effect can shed snow/leaves).
- */
-export class Swayer {
-  angle = 0;
-  vel = 0;
-  constructor(public x: number, public baseY: number, public height: number, public width: number, public seed = Math.random() * 100) {}
-  /** returns the shake impulse this frame (0 if untouched) */
-  update(m: Mouse, t: number): number {
-    let hit = 0;
-    if (m.active && Math.abs(m.x - this.x) < this.width * 0.6 && m.y > this.baseY - this.height && m.y < this.baseY) {
-      // a light rustle, not a swing: small push, stiff spring, heavy damping
-      const push = clamp(m.vx * 0.0012, -0.012, 0.012);
-      if (Math.abs(push) > 0.0012) {
-        this.vel += push;
-        // reported 4× so shedding (snow/leaves) stays as generous as before
-        hit = Math.abs(push) * 4;
-      }
-    }
-    // gentle idle breeze + spring back
-    const breeze = Math.sin(t * 0.9 + this.seed) * 0.004;
-    this.vel += (-this.angle * 0.09) + breeze * 0.03;
-    this.vel *= 0.85;
-    this.angle += this.vel;
-    return hit;
-  }
-}
-
-/** Fade-in alpha for scenery layers so busy art stays behind the content. */
-export const SCENERY_ALPHA = 0.85;
 
 /** Tell the app something badge-worthy happened (it decides whether that earns a badge). */
 export const badgeEvent = (id: string) => dispatchEvent(new CustomEvent('samoilov:badge', { detail: id }));

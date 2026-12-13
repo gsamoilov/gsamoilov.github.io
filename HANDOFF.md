@@ -683,3 +683,17 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
 - Trials (not in the repo): square image corners comparison.
 - Dead code spotted, not removed: old `.game-grid` / `.panel` layout CSS (pages.css ~98–120), unused classes
   (theme-item/now/swatch/text, igdb-grid/side, chip-plat, friends-here, hero-credit, home-top, lede, page-settings).
+
+## Round 21: cleanup + consistency
+- Phones: slimmer bars (`--nav-h` 52, `--tab-h` 54 under 860px), smaller raised Playing button and icons.
+- Corners: every hard-coded px radius now uses the theme tokens (`--rad`, `--rad-sm`, new `--rad-xs` =
+  `--rad-sm` × .6, `--pill`), so square-cornered themes stay square everywhere. Link-hub button shapes (user choice)
+  and tiny bars are left as they were.
+- Headings: `.section-title` (profile sections) now matches the home/browse section headings (head font, same
+  size, accent icon). Panel labels inside cards stay small uppercase.
+- Top bar is 1600px wide on profile pages (`.topnav.wide`), matching `.profile-page`.
+- "Check out other themes!" bubble: home page only (`ThemeSwitcher nudge`), and hidden while an announcement shows.
+- Announcement publishes `--announce-bottom`; the phone eye button (`.gui-toggle`) sits under it instead of on it.
+- Deleted: old `.game-grid`/`.panel` layout CSS, ~15 unused classes, `Swayer`, `SCENERY_ALPHA`, `IconBolt`,
+  `RED`/`DEEP`, `PlatformAdapter`. `crystalIcon` and `steamClient` are imported normally (the dynamic imports did
+  nothing: both were already in the main bundle).

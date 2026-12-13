@@ -7,8 +7,6 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { artPixel } from '../backdrops/kit';
 import { themeById } from '../lib/theme';
 
-export const RED = 0xe2323f;
-export const DEEP = 0x8e1124;
 export const EMBER = 0xff5a4e;
 
 export interface StageHooks {

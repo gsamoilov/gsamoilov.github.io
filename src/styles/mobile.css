@@ -49,7 +49,7 @@
   .browse-page .poster-grid { grid-template-columns: 1fr; gap: 6px; counter-reset: rank; }
   .browse-page .hit-card { display: grid; grid-template-columns: 58px minmax(0, 1fr); grid-template-areas: 'p name' 'p meta'; column-gap: 14px; align-items: center; padding: 8px; border-radius: var(--rad-sm); background: var(--card); border: 1px solid var(--bd); }
   .browse-page .hit-card > a, .browse-page .hit-card > div:not(.poster) { display: contents; }
-  .browse-page .hit-card .poster { grid-area: p; border-radius: 8px; }
+  .browse-page .hit-card .poster { grid-area: p; border-radius: var(--rad-xs); }
   .browse-page .hit-card .poster .badge { top: auto; bottom: 3px; left: 3px; transform: scale(.8); transform-origin: bottom left; }
   .browse-page .hit-card .poster .fallback { font-size: .6rem; }
   .browse-page .hit-card .poster-caption { grid-area: name; align-self: end; margin: 0; font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -77,7 +77,7 @@
 .np-ed-list .picker-cover { width: 40px; }
 .np-ed-list .picker-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .np-ed-btns { display: flex; gap: 4px; }
-.np-ed-btns button { width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--bd); color: var(--ink-soft); font-size: 1rem; }
+.np-ed-btns button { width: 36px; height: 36px; border-radius: var(--rad-sm); border: 1px solid var(--bd); color: var(--ink-soft); font-size: 1rem; }
 .np-ed-btns button:disabled { opacity: .3; }
 .np-ed-btns .np-ed-x { color: var(--bad); }
 
@@ -91,3 +91,12 @@
 }
 @media (max-width: 380px) { .topnav .brand small { display: none; } }
 @media (max-width: 330px) { .topnav .brand > span:last-child { display: none; } }
+
+/* phones: slimmer top and bottom bars, so more of the page shows */
+@media (max-width: 859px) {
+  :root { --nav-h: 52px; --tab-h: 54px; }
+  .brand-mark { width: 26px; height: 26px; }
+  .tabbar a svg { width: 22px; height: 22px; }
+  .tabbar .tab-main span { width: 46px; height: 46px; margin-top: -14px; }
+  .tab-avatar { width: 26px; height: 26px; }
+}

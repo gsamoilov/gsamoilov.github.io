@@ -54,14 +54,3 @@ export interface Friend {
   inGame?: GameRef;
   visibility: 'public' | 'private';
 }
-
-export interface PlatformAdapter {
-  id: PlatformId;
-  label: string;
-  art(gameId: string): GameArt;
-  currentPlayers(gameId: string): Promise<number | null>;
-  playerStats(gameId: string): Promise<PlayerGameStats | null>;
-  achievements(gameId: string): Promise<Achievement[]>;
-  news(gameId: string, count?: number): Promise<NewsItem[]>;
-  friendsInGame(gameId: string): Promise<Friend[]>;
-}

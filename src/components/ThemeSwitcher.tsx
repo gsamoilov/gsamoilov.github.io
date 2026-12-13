@@ -28,7 +28,8 @@ const PEEK_MS = 280;
  * finger on it) previews its colours without the animated background, and clicking picks it. Stays open so you
  * can try a few.
  */
-export function ThemeSwitcher() {
+/** `nudge`: show the "Check out other themes!" bubble (home page only, so it never covers a page you are using). */
+export function ThemeSwitcher({ nudge }: { nudge: boolean }) {
   const current = useTheme();
   const themes = useMenuThemes();
   const [open, setOpen] = useState(false);
@@ -110,7 +111,7 @@ export function ThemeSwitcher() {
         <span class="theme-ico" aria-hidden="true" dangerouslySetInnerHTML={{ __html: crystalSvg(current, { glow: true }) }} />
       </button>
       {/* on the default theme, a nudge pointing at this button; gone as soon as another theme is picked */}
-      {!open && current.id === THEMES[0].id && (
+      {nudge && !open && current.id === THEMES[0].id && (
         <button type="button" class="theme-nudge" onClick={() => setOpen(true)}>
           Check out other themes!
         </button>
