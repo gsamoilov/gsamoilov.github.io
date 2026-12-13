@@ -256,7 +256,7 @@ export function PublicProfilePage() {
           </h1>
           <div class="stat-row-inline">
             {p.consoles.map((c) => (
-              <span class={`pill ${c.verified ? '' : 'pill-warn'}`} title={c.verified ? undefined : 'Linked by gamertag, without proof'}>
+              <span class={`pill ${c.verified ? '' : 'pill-warn'}`}>
                 {c.platform === 'psn' ? 'PlayStation' : 'Xbox'}: {c.handle}{c.verified ? '' : ' (unverified)'}
               </span>
             ))}

@@ -129,7 +129,7 @@ export function CompanionLayout(props: {
           {(['pc', 'psn', 'xbox'] as CompanionPlatform[]).map((p) => {
             const a = props.available[p];
             return (
-              <button role="tab" aria-selected={props.platform === p} disabled={!a.ok} title={a.ok ? undefined : a.why} onClick={() => props.setPlatform(p)}>
+              <button role="tab" aria-selected={props.platform === p} disabled={!a.ok} onClick={() => props.setPlatform(p)}>
                 {LABEL[p]}
                 {!a.ok && a.why && <small>{a.why}</small>}
               </button>
@@ -155,7 +155,7 @@ export function CompanionLayout(props: {
           <div class="panel-head">
             <IconBook class="ic" />
             <h2>Wiki</h2>
-            <button class="wide-btn" onClick={() => setWide(!wide)} aria-pressed={wide} title={wide ? 'Put achievements back beside the wiki' : 'Give the wiki the full width'}>
+            <button class="wide-btn" onClick={() => setWide(!wide)} aria-pressed={wide}>
               {wide ? '⇤ Side by side' : '⇔ Wide wiki'}
             </button>
           </div>

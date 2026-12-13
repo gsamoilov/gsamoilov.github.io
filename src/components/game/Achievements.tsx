@@ -29,7 +29,7 @@ function Row({ a }: { a: MyAchievement }) {
           </>
         )}
       </div>
-      {pct !== undefined && <span class={`ach-pct ${rarity}`} title={`${pct.toFixed(1)}% of players have this`}>{pct < 1 ? pct.toFixed(1) : Math.round(pct)}%</span>}
+      {pct !== undefined && <span class={`ach-pct ${rarity}`}>{pct < 1 ? pct.toFixed(1) : Math.round(pct)}%</span>}
     </li>
   );
 }

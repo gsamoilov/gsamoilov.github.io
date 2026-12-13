@@ -130,7 +130,7 @@ export function LinkedAccounts({ userId }: { userId: string }) {
               {acc && (
                 <>
                   <span class="pill pill-good">{acc.handle}</span>
-                  {acc.verified === false && <span class="pill pill-warn" title="Linked by gamertag, without proof that it's yours">unverified</span>}
+                  {acc.verified === false && <span class="pill pill-warn">unverified</span>}
                   <button class="btn btn-ghost btn-sm" onClick={() => unlink(userId, p)}>Unlink</button>
                 </>
               )}

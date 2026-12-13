@@ -73,7 +73,7 @@ export const badgeExplain = (e: ChartEntry, kind: 'popular' | 'trending') =>
 function ChartBadge({ e, kind }: { e: ChartEntry; kind: 'popular' | 'trending' }) {
   const label = badgeExplain(e, kind);
   const text = kind === 'trending' ? (e.change === null ? 'NEW' : `▲ ${e.change}`) : `#${e.rank}`;
-  return <span class={`pill ${kind === 'trending' ? 'pill-good' : ''}`} title={label} aria-label={label}>{text}</span>;
+  return <span class={`pill ${kind === 'trending' ? 'pill-good' : ''}`} aria-label={label}>{text}</span>;
 }
 
 /** /trending and /popular — Steam's weekly most-played chart, two views. */
@@ -141,7 +141,7 @@ export function ComingSoonRow() {
           ? list.data.map((g) => (
               <div class="hit-card soon-card">
                 <Poster appid={0} src={g.cover} name={g.name} href={g.appid ? `/game/${g.appid}` : `/g/${g.igdbId}`}
-                  badge={<span class="pill" title={new Date(g.releaseAt).toDateString()}>{untilText(g.releaseAt)}</span>} />
+                  badge={<span class="pill">{untilText(g.releaseAt)}</span>} />
                 <span class="hit-meta">{new Date(g.releaseAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}{g.platforms.length ? ` · ${g.platforms.slice(0, 3).join(' · ')}` : ''}</span>
               </div>
             ))
@@ -211,7 +211,7 @@ export function IgdbCompanionPage() {
               <IconPlay class="ic" /> {on ? 'Playing' : 'Mark as Playing'}
             </button>
           ) : (
-            <button class="btn btn-ghost btn-sm" aria-disabled="true" title="Sign in to mark games as Playing"><IconPlay class="ic" /> Mark as Playing</button>
+            <button class="btn btn-ghost btn-sm" aria-disabled="true"><IconPlay class="ic" /> Mark as Playing</button>
           )}
           <a class="btn btn-ghost btn-sm" href={`/g/${id}`}>Game info</a>
         </>

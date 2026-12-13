@@ -697,3 +697,9 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
 - Deleted: old `.game-grid`/`.panel` layout CSS, ~15 unused classes, `Swayer`, `SCENERY_ALPHA`, `IconBolt`,
   `RED`/`DEEP`, `PlatformAdapter`. `crystalIcon` and `steamClient` are imported normally (the dynamic imports did
   nothing: both were already in the main bundle).
+
+## Round 22
+- Removed every native hover tooltip (`title=` on elements: save point hint, Steam button, stats, pills, editor
+  buttons…). Where a title was a button's only name it became `aria-label` (link-hub ↑ ↓ ✕, staff chart bars).
+  Kept: iframe `title` (accessibility), component `title` props, and the designed pop-ups (ⓘ stat tips, badge tips,
+  staff crown).

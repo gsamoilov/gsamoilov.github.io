@@ -98,7 +98,6 @@ export function PriceWatch({ userId }: { userId: string }) {
             <button
               class="watch-remove"
               aria-label={`Stop watching ${g.game_name}`}
-              title="Stop watching"
               onClick={() => setWatched(userId, Number(g.game_id), g.game_name, false)}
             >
               ✕

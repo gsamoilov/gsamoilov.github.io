@@ -110,7 +110,7 @@ const nick = (a: string) => a.charAt(0).toUpperCase() + a.slice(1);
 
 function Who({ p, sub, alias }: { p: StaffPerson | null; sub?: string; alias?: string }) {
   if (!p) return (
-    <span class="staff-who muted" title={alias ? 'Signed-out sender. Same address → same nickname.' : undefined}>
+    <span class="staff-who muted">
       {alias ? <span class="staff-alias">{nick(alias)}</span> : 'Anonymous'}{sub ? ` · ${sub}` : ''}
     </span>
   );
@@ -120,7 +120,7 @@ function Who({ p, sub, alias }: { p: StaffPerson | null; sub?: string; alias?: s
       <span class="staff-who-name">{p.name}</span>
       {p.role !== 'user' && <span class="staff-role">{ROLE_MARK[p.role]}</span>}
       {sub && <span class="muted"> · {sub}</span>}
-      {alias && <span class="staff-alias muted" title="This sender's nickname. Same account → same nickname.">{nick(alias)}</span>}
+      {alias && <span class="staff-alias muted">{nick(alias)}</span>}
     </a>
   );
 }
@@ -157,7 +157,7 @@ function Overview({ d, myRole, onChanged, goTab }: { d: StaffOverview; myRole: '
         <h2 class="sub-head">Sign-ups · last 30 days <span class="staff-dim">· {month} total</span></h2>
         <div class="staff-bars" role="img" aria-label={`${month} sign-ups in the last 30 days`}>
           {d.signups.map((s) => (
-            <span class="staff-bar" title={`${s.day}: ${s.n}`} style={{ height: `${Math.max(3, (s.n / max) * 100)}%`, opacity: s.n ? 1 : 0.25 }} />
+            <span class="staff-bar" aria-label={`${s.day}: ${s.n}`} role="img" style={{ height: `${Math.max(3, (s.n / max) * 100)}%`, opacity: s.n ? 1 : 0.25 }} />
           ))}
         </div>
         <div class="staff-bars-axis muted"><span>{d.signups[0]?.day.slice(5)}</span><span>today</span></div>
@@ -422,7 +422,7 @@ function FeedbackCard({ f, myRole, apply }: { f: FeedbackItem; myRole: 'mod' | '
       <div class="staff-fb-head">
         <span class="pill">{KIND_MARK[f.kind]}</span>
         <Who p={f.from} sub={!f.from && f.contact ? f.contact : undefined} alias={f.alias} />
-        <span class="muted small staff-fb-when" title={new Date(f.at).toLocaleString()}>{ago(f.at)}</span>
+        <span class="muted small staff-fb-when">{ago(f.at)}</span>
         {f.ip !== undefined && <SenderInfo f={f} />}
       </div>
       <p class="staff-fb-msg">{f.message}</p>

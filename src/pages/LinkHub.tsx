@@ -168,9 +168,9 @@ export function HubEditor({ hub, onChange, onSaved, onClose, steamAvatar = '' }:
           <li>
             <div class="ed-inline">
               <input class="text-input" placeholder="Name (e.g. Instagram)" maxLength={60} value={l.label} onInput={(e) => setLink(i, { label: (e.target as HTMLInputElement).value })} />
-              <button class="picker-x" title="Move up" disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
-              <button class="picker-x" title="Move down" disabled={i === hub.links.length - 1} onClick={() => move(i, 1)}>↓</button>
-              <button class="picker-x" title="Remove" onClick={() => set({ links: hub.links.filter((_, j) => j !== i) })}>✕</button>
+              <button class="picker-x" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
+              <button class="picker-x" aria-label="Move down" disabled={i === hub.links.length - 1} onClick={() => move(i, 1)}>↓</button>
+              <button class="picker-x" aria-label="Remove" onClick={() => set({ links: hub.links.filter((_, j) => j !== i) })}>✕</button>
             </div>
             <input class="text-input" placeholder="https://instagram.com/you" value={l.url} onInput={(e) => setLink(i, { url: (e.target as HTMLInputElement).value })} />
             <div class="ed-inline">

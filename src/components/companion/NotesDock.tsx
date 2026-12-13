@@ -78,7 +78,7 @@ export function NotesDock({ gameId, platform, userId }: { gameId: number | strin
         <div class="notes-card" role="dialog" aria-label="Where I left off">
           <div class="notes-card-head">
             <b><IconNote class="ic" /> Where I left off</b>
-            <button class={`pin-btn ${pinned ? 'on' : ''}`} onClick={togglePin} aria-pressed={pinned} title={pinned ? 'Unpin (closes when you click elsewhere)' : 'Pin (stays open while you use the page)'}>
+            <button class={`pin-btn ${pinned ? 'on' : ''}`} onClick={togglePin} aria-pressed={pinned}>
               📌 {pinned ? 'Pinned' : 'Pin'}
             </button>
             <button class="picker-x" aria-label="Close notes" onClick={() => setOpen(false)}>✕</button>

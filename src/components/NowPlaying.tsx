@@ -186,7 +186,7 @@ export function NowPlaying() {
     <section class="now-playing" aria-label="Now playing">
       <div class="np-head">
         <span class="eyebrow"><span class="dot live" /> Now playing</span>
-        <button class="np-edit" aria-label="Edit your Playing list" title="Reorder, remove or add games" onClick={() => setEditing(true)}>
+        <button class="np-edit" aria-label="Edit your Playing list" onClick={() => setEditing(true)}>
           <IconPencil class="ic" />
         </button>
         {games.length > 1 && (

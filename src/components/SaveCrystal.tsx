@@ -110,7 +110,7 @@ export function SaveCrystal() {
   const hint = games.length > 1 ? `Tap to continue (${games.length} saved games)` : games.length === 1 ? `Tap to continue ${games[0].game_name || 'your game'}` : 'Drag to spin';
   return (
     <>
-      <div class={`crystal ${active ? 'is-active' : ''}`} ref={el} role="img" aria-label={`Save point. ${hint}`} title={hint}>
+      <div class={`crystal ${active ? 'is-active' : ''}`} ref={el} role="img" aria-label={`Save point. ${hint}`}>
         <span class="crystal-aura" aria-hidden="true" />
         <span class={`crystal-hint ${games.length ? 'is-cta' : ''}`}>{hint}</span>
       </div>

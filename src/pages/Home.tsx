@@ -185,7 +185,7 @@ function GuiToggle() {
   }, [off]);
   useEffect(() => () => document.body.classList.remove('gui-off'), []);
   return createPortal(
-    <button type="button" class="gui-toggle" aria-pressed={off} aria-label={off ? 'Show the page again' : 'Hide the page to admire the theme'} title={off ? 'Show the page (Esc)' : 'Hide the page and admire the theme'} onClick={() => setOff(!off)}>
+    <button type="button" class="gui-toggle" aria-pressed={off} aria-label={off ? 'Show the page again' : 'Hide the page to admire the theme'} onClick={() => setOff(!off)}>
       {off ? <IconEyeOff class="ic" /> : <IconEye class="ic" />}
     </button>,
     document.body,

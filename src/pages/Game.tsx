@@ -20,7 +20,7 @@ export function PlayingToggle({ appid, name, userId }: { appid: number; name: st
   const [busy, setBusy] = useState(false);
   if (!userId) {
     return (
-      <button class="btn btn-ghost btn-sm" aria-disabled="true" title="Sign in to mark games as Playing">
+      <button class="btn btn-ghost btn-sm" aria-disabled="true">
         <IconPlay class="ic" /> Mark as Playing
       </button>
     );
@@ -111,12 +111,12 @@ export function Game() {
           <div role="tooltip" id="playtime-tip" class="tip">{playtimeTip}</div>
         </div>
       ) : (
-        <div class="stat" title="Your total playtime">
+        <div class="stat">
           <b>{stats?.playtimeKnown ? formatPlaytime(stats.playtimeMinutes) : dash}</b>
           <span>{playtimeLabel}</span>
         </div>
       )}
-      <div class="stat" title={stats ? `${stats.achievementsEarned} of ${stats.achievementsTotal} achievements` : ''}>
+      <div class="stat">
         <b>{pct !== null ? `${pct}%` : dash}</b>
         <span>{stats ? `${stats.achievementsEarned}/${stats.achievementsTotal} achievements` : 'complete'}</span>
       </div>

@@ -14,7 +14,7 @@ function Card({ g, onRemove, removeLabel }: { g: ShelfGame; onRemove?: () => voi
     <div class="hit-card shelf-card">
       <Poster appid={g.platform === 'steam' ? Number(g.id) : 0} src={g.platform === 'steam' ? undefined : g.cover} name={g.name} href={href(g)} />
       <span class="hit-meta">{[PLATFORM_NAME[g.platform], g.minutes ? formatPlaytime(g.minutes) : ''].filter(Boolean).join(' · ') || 'Added by hand'}</span>
-      {onRemove && <button class="shelf-x" aria-label={`${removeLabel} ${g.name}`} title={removeLabel} onClick={onRemove}>✕</button>}
+      {onRemove && <button class="shelf-x" aria-label={`${removeLabel} ${g.name}`} onClick={onRemove}>✕</button>}
     </div>
   );
 }

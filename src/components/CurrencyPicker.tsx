@@ -4,7 +4,7 @@ import { CURRENCIES, currencyName, POPULAR, setCurrency, useCurrency } from '../
 export function CurrencyPicker() {
   const c = useCurrency();
   return (
-    <label class="currency-pick" title="Show prices in">
+    <label class="currency-pick">
       <span class="sr-only">Show prices in</span>
       <select value={c} onChange={(e) => setCurrency((e.target as HTMLSelectElement).value)}>
         <optgroup label="Popular">

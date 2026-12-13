@@ -194,7 +194,7 @@ export function ProfileEditor({ me, userId, onClose }: { me: Profile; userId: st
                     {achList.map((a) => {
                       const on = picks.some((p) => p.appid === achGame.appid && p.apiname === a.id);
                       return (
-                        <button class={`ed-ach ${on ? 'on' : ''}`} aria-pressed={on} title={`${a.name}${a.description ? `: ${a.description}` : ''}`} onClick={() => togglePick(a)} disabled={!on && picks.length >= 6}>
+                        <button class={`ed-ach ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => togglePick(a)} disabled={!on && picks.length >= 6}>
                           {a.icon ? <img src={a.icon} alt="" width={40} height={40} loading="lazy" /> : <span class="ach-icon" />}
                           <span>{a.name}</span>
                         </button>

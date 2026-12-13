@@ -31,7 +31,7 @@ export function PlatformBadges({ platforms }: { platforms: string[] }) {
   return (
     <p class="plat-row" aria-label={`Platforms: ${groups.map((g) => g.label).join(', ')}`}>
       {groups.map((g) => (
-        <span class="plat" title={g.items.join(', ')}>
+        <span class="plat">
           <PlatformIcon family={g.family} />
           {g.label}
         </span>

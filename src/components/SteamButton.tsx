@@ -11,7 +11,6 @@ export function SteamButton({ small }: { small?: boolean }) {
       type="button"
       class={`btn btn-steam ${small ? 'btn-sm' : ''}`}
       aria-disabled={!enabled}
-      title={enabled ? 'Sign in through Steam' : 'Steam sign-in is not configured yet'}
       onClick={() => enabled && signInWithSteam()}
     >
       <IconSteam />
