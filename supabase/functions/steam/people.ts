@@ -1,6 +1,7 @@
 /** Public profile pages (samoilov.org/u/<steamid>) and finding people by Steam name. */
 import type { adminClient } from '../_shared/clients.ts';
-import { HttpError, recent } from './logic.ts';
+import { cached } from '../_shared/steamApi.ts';
+import { api, getJson, HttpError, MIN, recent } from './logic.ts';
 import { profileStats, type ProfileStats } from './profile.ts';
 import { badgesFor } from './profileEdit.ts';
 import { secretInfo, type SecretBadge } from './secretBadges.ts';
@@ -29,7 +30,8 @@ export interface PublicProfile extends Person {
   theme: string;
   profileUrl: string;
   stats: ProfileStats | null;
-  recent: { appid: number; name: string; minutes2Weeks: number }[];
+  /** lastPlayed: ISO time, '' when Steam doesn't say (a Family Library game) */
+  recent: { appid: number; name: string; minutes2Weeks: number; lastPlayed: string }[];
   consoles: { platform: 'psn' | 'xbox'; handle: string; verified: boolean }[];
   /** PlayStation / Xbox games played in the last 2 weeks (from their linked accounts, if public) */
   consoleRecent: { platform: 'psn' | 'xbox'; name: string; image: string; device: string; lastPlayed: string; minutes: number | null }[];
@@ -75,6 +77,8 @@ export async function publicProfile(db: Db, key: string, viewerRole: 'user' | 'm
     quiet(psnLibrary(db, p.id)),
     quiet(xboxLibrary(db, p.id)),
   ]);
+  const rec6 = (rec as any[]).slice(0, 6);
+  const dates = await lastPlayed(db, steamid, rec6.map((g) => g.appid)).catch(() => ({} as Record<number, string>));
   return {
     steamid, name: p.persona_name, avatar: p.avatar_url, profileUrl: p.profile_url, theme: p.page_theme,
     handle: p.handle ?? null, bio: p.bio ?? '', favorites: p.favorite_games ?? [], showcaseMode: p.showcase_mode ?? 'rarest', showcase: p.showcase ?? [],
@@ -85,11 +89,25 @@ export async function publicProfile(db: Db, key: string, viewerRole: 'user' | 'm
     hidden: !visible,
     modHidden: !!p.mod_hidden,
     stats,
-    recent: (rec as any[]).slice(0, 6).map((g) => ({ appid: g.appid, name: g.name, minutes2Weeks: g.minutes2Weeks })),
+    recent: rec6.map((g) => ({ appid: g.appid, name: g.name, minutes2Weeks: g.minutes2Weeks, lastPlayed: dates[g.appid] ?? '' })),
     consoles: ((links.data ?? []) as any[]).map((l) => ({ platform: l.platform, handle: l.handle, verified: l.verified !== false })),
     consoleRecent: [...recentFromLibrary('psn', psn), ...recentFromLibrary('xbox', xbox)]
       .sort((a, b) => b.lastPlayed.localeCompare(a.lastPlayed)).slice(0, 6),
   };
+}
+
+/** When each of these games was last played (Steam's recent list has no dates; the owned list does). */
+async function lastPlayed(db: Db, steamid: string, appids: number[]): Promise<Record<number, string>> {
+  if (!appids.length) return {};
+  return cached(db, `lastplayed:${steamid}:${appids.join(',')}`, 10 * MIN, async () => {
+    const params: Record<string, string | number> = { steamid, include_played_free_games: 1, include_free_sub: 1 };
+    appids.forEach((a, i) => (params[`appids_filter[${i}]`] = a));
+    const { status, body } = await getJson(api('IPlayerService/GetOwnedGames/v1/', params, true));
+    if (status !== 200) return {};
+    const out: Record<number, string> = {};
+    for (const g of (body?.response?.games ?? []) as any[]) if (g.rtime_last_played) out[Number(g.appid)] = new Date(g.rtime_last_played * 1000).toISOString();
+    return out;
+  });
 }
 
 /** The user behind a public page address (SteamID or custom link), only if their page is public. */

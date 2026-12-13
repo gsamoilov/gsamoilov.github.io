@@ -168,7 +168,7 @@ export function ThemeSwitcher({ nudge }: { nudge: boolean }) {
                   }}
                 >
                   <span class="theme-tile-ic" aria-hidden="true" dangerouslySetInnerHTML={{ __html: crystalSvg(face) }} />
-                  <span class="theme-tile-name">{t.name}{variants.length > 0 && <span class="theme-tile-caret" aria-hidden="true"> ▾</span>}</span>
+                  <span class="theme-tile-name">{face.name}{variants.length > 0 && <span class="theme-tile-caret" aria-hidden="true"> ▾</span>}</span>
                   {face.secret && <span class="theme-tile-secret">secret</span>}
                 </button>
                 );

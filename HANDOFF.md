@@ -725,3 +725,22 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
   Click the boat → stars, two police boats and a helicopter that hangs over it with a searchlight. Car/boat drawing
   pulled into `drawCar` / `drawBoat` (police variants) plus `drawHeli`, `drawWanted`.
   Note: the boat often sits behind the home hero, where clicks go to the page, not the backdrop.
+
+## Round 25
+- Frostfell save point: matte rock (`stoneMaterial`, no glossy clear-coat), chipped outline, two snow drifts, runes
+  painted teal and glowing (vertex colours with g > r feed the emissive in `onBeforeCompile`). New fx `frost` in
+  stage.ts: cold grade, teal glow bleeding round the gem/runes (8 taps), snow on upward edges, rare ice glints.
+- Theme menu 15 → 10 tiles via `variantOf` (dropdown on the tile): Crimson▸Void, Western▸Afterglow, Anime▸Manga,
+  Undercity▸Underground, Ragnarök▸Frostfell, Cyberpunk▸Terminal (secret), Overworld▸Astral (secret).
+  `variantsOf` now lists non-secret variants always; the profile page-theme list uses `pickableThemes()`
+  (variants included); LinkHub hides only secret variants. The tile shows the picked variant's name.
+- Wandering eye ~40% slower (flight, flee, dashes, knockback); longer hovers in phase 2.
+- Afterglow: wanted stars are the click's six stars at half size, popping in one by one. Perf: palms are pre-drawn
+  per palm and swayed by rotation (was ~2,100 curves/frame), sun + glow baked into the sky.
+- Profiles: `Capsule` (Poster.tsx) wide cards (Steam header art; cover over its own blur for console/manual
+  games) in `.capsule-grid` (--n columns = clamp(count, 3, 5); 2 on phones) for Favorites, Playing lately and
+  the Wishlist. Playing lately mixes Steam + console sorted by last played: the function now adds `lastPlayed` to
+  Steam recents (GetOwnedGames with appids_filter, cached 10 min; '' for Family Library games, sorted last).
+  Poster captions on profile pages are brighter with a dark halo; playtime hours get an accent glow.
+- Trials (scratchpad, not committed): font-trial.html (body font swapped live on a snapshot of the site),
+  less-smooth-trial.html (Smooth / Crisp / Square / Corners only / Motion only).

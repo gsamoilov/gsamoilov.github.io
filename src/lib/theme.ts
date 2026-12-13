@@ -36,7 +36,7 @@ export interface Theme {
   hubOnly?: boolean;
   /** hidden from the theme menu until unlocked (Terminal: the Konami code; Sunlit Realm: visit /go signed in) */
   secret?: boolean;
-  /** a take on another theme: picked from that theme's tile (a small dropdown), not a tile of its own */
+  /** grouped under another theme's tile (a small dropdown there) instead of a tile of its own, to keep the menu short */
   variantOf?: string;
   name: string;
   blurb: string;
@@ -61,7 +61,7 @@ export const THEMES: Theme[] = [
     backdrop: { kind: 'subsea', colors: ['#2fc4cf', '#7ff6ff', '#ff7aa8'] },
   },
   {
-    id: 'void', name: 'Void', blurb: 'Deep space. Constellations, supernovas, a UFO', swatch: ['#07040f', '#8a5cf6', '#c9a6ff'], metaColor: '#07040f',
+    id: 'void', name: 'Void', variantOf: 'crimson', blurb: 'Deep space. Constellations, supernovas, a UFO', swatch: ['#07040f', '#8a5cf6', '#c9a6ff'], metaColor: '#07040f',
     crystal: { shape: 'geode', shards: 'cube', body: 0x7b45e6, emissive: 0x1e0a4a, core: '#efe2ff', edge: 0xd9c2ff, light: 0xb18cff, opacity: 0.9 },
     die: { body: 0x2a1770, edge: 0xb18cff, num: '#f0e6ff' },
     backdrop: { kind: 'space', colors: ['#ffffff', '#d9c2ff', '#8a5cf6'] },
@@ -85,13 +85,13 @@ export const THEMES: Theme[] = [
     backdrop: { kind: 'anime', colors: ['#ffa6c9', '#ffe3ee', '#fff4c2'] },
   },
   {
-    id: 'manga', name: 'Manga', blurb: 'Ink on paper. Screentone, line art, sound effects', swatch: ['#ece6da', '#6b645a', '#1d1a16'], metaColor: '#ece6da',
+    id: 'manga', name: 'Manga', variantOf: 'anime', blurb: 'Ink on paper. Screentone, line art, sound effects', swatch: ['#ece6da', '#6b645a', '#1d1a16'], metaColor: '#ece6da',
     crystal: { shape: 'diamond', shards: 'octa', body: 0xf3eee4, emissive: 0x000000, core: '#1d1a16', edge: 0x1d1a16, light: 0xffffff, opacity: 1, sketch: true, fx: 'halftone' },
     die: { body: 0xf3eee4, edge: 0x1d1a16, num: '#1d1a16' },
     backdrop: { kind: 'manga', colors: ['#1d1a16'] },
   },
   {
-    id: 'underground', name: 'Underground', blurb: 'Purple ruins. Vines, red leaves, a glowing save star', swatch: ['#160a22', '#5d3383', '#ffd84a'], metaColor: '#160a22',
+    id: 'underground', name: 'Underground', variantOf: 'hollow', blurb: 'Purple ruins. Vines, red leaves, a glowing save star', swatch: ['#160a22', '#5d3383', '#ffd84a'], metaColor: '#160a22',
     crystal: { shape: 'star', shards: 'sphere', body: 0xffd84a, emissive: 0x8a6400, core: '#fff7c8', edge: 0xfff3a6, light: 0xffd84a, opacity: 1, fx: 'bits' },
     die: { body: 0x2f1745, edge: 0xffd84a, num: '#fff3a6' },
     backdrop: { kind: 'ruins', colors: ['#ffd84a', '#5d3383'] },
@@ -109,7 +109,7 @@ export const THEMES: Theme[] = [
     backdrop: { kind: 'hollow', colors: ['#9ad7ff', '#eef4ff'] },
   },
   {
-    id: 'neoncoast', name: 'Afterglow', blurb: 'Sunset beach city. Palms, a coast road, six stars', swatch: ['#2a0f4a', '#ff8a3d', '#ff4f9a'], metaColor: '#2a0f4a',
+    id: 'neoncoast', name: 'Afterglow', variantOf: 'western', blurb: 'Sunset beach city. Palms, a coast road, six stars', swatch: ['#2a0f4a', '#ff8a3d', '#ff4f9a'], metaColor: '#2a0f4a',
     crystal: { shape: 'wanted', shards: 'octa', body: 0xff4f9a, emissive: 0x40102a, core: '#ffd08a', edge: 0x3fe0d0, light: 0xff7a59, opacity: 0.9, fx: 'vhs' },
     die: { body: 0x2a0f4a, edge: 0xff4f9a, num: '#ffd08a' },
     backdrop: { kind: 'coast', colors: ['#ff4f9a', '#ff8a3d', '#3fe0d0'] },
@@ -145,13 +145,13 @@ export const THEMES: Theme[] = [
     backdrop: { kind: 'sandbox', colors: ['#ff9a45', '#5fe8ff', 'astral'] },
   },
   {
-    id: 'frostfell', name: 'Frostfell', blurb: 'Snowy peaks under the northern lights, a dragon on the wind. Click to shout', swatch: ['#0c1213', '#5ee0b4', '#e3d3ad'], metaColor: '#0c1213',
-    crystal: { shape: 'stone', shards: 'tetra', body: 0x5d6866, emissive: 0x0a1a16, core: '#6ff0c4', edge: 0x2a3634, light: 0x5ee0b4, opacity: 1 },
+    id: 'frostfell', name: 'Frostfell', variantOf: 'ragnarok', blurb: 'Snowy peaks under the northern lights, a dragon on the wind. Click to shout', swatch: ['#0c1213', '#5ee0b4', '#e3d3ad'], metaColor: '#0c1213',
+    crystal: { shape: 'stone', shards: 'tetra', body: 0x5d6866, emissive: 0x0a1a16, core: '#6ff0c4', edge: 0x2a3634, light: 0x5ee0b4, opacity: 1, fx: 'frost' },
     die: { body: 0x1a2422, edge: 0x5ee0b4, num: '#e3d3ad' },
     backdrop: { kind: 'tundra', colors: ['#5ee0b4', '#e3d3ad'] },
   },
   {
-    id: 'terminal', name: 'Terminal', secret: true, blurb: 'Green on black. Code rain, hidden messages', swatch: ['#020a04', '#1fcf5f', '#47ff86'], metaColor: '#020a04',
+    id: 'terminal', name: 'Terminal', variantOf: 'cyberpunk', secret: true, blurb: 'Green on black. Code rain, hidden messages', swatch: ['#020a04', '#1fcf5f', '#47ff86'], metaColor: '#020a04',
     crystal: { shape: 'dodeca', shards: 'cube', body: 0x3fb46a, emissive: 0x05200f, core: '#47ff86', edge: 0x47ff86, light: 0x47ff86, opacity: 0.95, fx: 'ascii' },
     die: { body: 0x021a0a, edge: 0x47ff86, num: '#47ff86' },
     backdrop: { kind: 'rain', colors: ['#47ff86', '#1fcf5f'] },
@@ -192,8 +192,10 @@ export function unlockTheme(id: string): boolean {
 }
 /** Themes you can pick: not the /go-only ones, and secret ones only once unlocked. */
 export const menuThemes = () => THEMES.filter((t) => !t.hubOnly && !t.variantOf && (!t.secret || unlocked.has(t.id)));
-/** Unlocked takes on a theme (Overworld → Astral Infection). */
-export const variantsOf = (id: string) => THEMES.filter((t) => t.variantOf === id && unlocked.has(t.id));
+/** The themes grouped under a tile (secret ones once unlocked). */
+export const variantsOf = (id: string) => THEMES.filter((t) => t.variantOf === id && (!t.secret || unlocked.has(t.id)));
+/** Every theme you can pick, grouped ones included (the profile's page theme list). */
+export const pickableThemes = () => THEMES.filter((t) => !t.hubOnly && (!t.secret || unlocked.has(t.id)));
 // the first time the infection spreads on the Overworld, Astral Infection becomes a theme you can keep
 if (typeof window !== 'undefined')
   addEventListener('samoilov:astral', (e) => {

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { supabase } from '../lib/supabase';
 import { formatPlaytime } from '../lib/useAsync';
 import { getShelf, type SearchHit, type Shelf as ShelfData, type ShelfGame } from '../platform/steamClient';
-import { Poster } from './Poster';
+import { Capsule, Poster } from './Poster';
 import { GamePicker } from './ProfileEditor';
 import { IconClock, IconPlay, IconSteam, IconTrophy } from './Icons';
 import { PlatformIcon } from './PlatformBadges';
@@ -170,8 +170,14 @@ export function Shelves({ userId, publicId, part }: { userId?: string; publicId?
         <h2 class="section-title"><IconTrophy class="ic" /> Wishlist</h2>
         <p class="muted small shelf-sub">Games {editable ? 'you want' : 'they want'} to play</p>
         {data.quest.length ? (
-          <div class="poster-grid recent-grid">
-            {data.quest.map((g) => <Card g={g} onRemove={editable ? () => remove('quest', g) : undefined} removeLabel="Remove" />)}
+          // wide cards that fill the row, like the favourites
+          <div class="capsule-grid" style={{ '--n': Math.min(Math.max(data.quest.length, 3), 5) }}>
+            {data.quest.map((g) => (
+              <div class="shelf-card">
+                <Capsule appid={g.platform === 'steam' ? Number(g.id) : 0} src={g.platform === 'steam' ? undefined : g.cover} name={g.name} href={href(g)} badge={<PlatMark platform={g.platform} />} />
+                {editable && <button class="shelf-x" aria-label={`Remove ${g.name}`} onClick={() => remove('quest', g)}>✕</button>}
+              </div>
+            ))}
           </div>
         ) : (
           <p class="muted small">{editable ? 'Your wishlist is empty. Add the games you want to play next.' : 'Nothing on the wishlist yet.'}</p>

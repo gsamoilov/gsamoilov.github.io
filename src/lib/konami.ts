@@ -23,7 +23,7 @@ function unlocked() {
   setTheme('terminal');
   dispatchEvent(new CustomEvent('samoilov:toast', {
     detail: first
-      ? { title: 'Secret theme unlocked: Terminal', body: 'It stays in your theme menu from now on.', icon: '▮' }
+      ? { title: 'Secret theme unlocked: Terminal', body: 'Pick it from the Cyberpunk tile in the theme menu.', icon: '▮' }
       : { title: 'Terminal', body: 'You already know the code.', icon: '▮' },
   }));
   dispatchEvent(new CustomEvent('samoilov:badge', { detail: 'konami' }));

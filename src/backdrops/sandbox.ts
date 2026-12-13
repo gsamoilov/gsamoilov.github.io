@@ -778,13 +778,13 @@ export default function sandbox(colors: string[]): Effect {
         e.hits++;
         e.hurt = 0.12;
         const d = Math.hypot(e.x - ax, e.y - ay) || 1;
-        e.kx = ((e.x - ax) / d) * 40;
-        e.ky = ((e.y - ay) / d) * 40;
+        e.kx = ((e.x - ax) / d) * 25;
+        e.ky = ((e.y - ay) / d) * 25;
         pops.push({ x: e.x * P, y: (e.y - 8) * P, text: String(Math.round(rand(11, 24))), life: 1 });
         for (let i = 0; i < 6; i++) bits.push(bit({ x: e.x, y: e.y, vx: rand(-1.2, 1.2), vy: rand(-1.6, 0), decay: rand(0.03, 0.05), r: 1, c: Math.random() < 0.5 ? '#b8323a' : '#e9e1d3' }));
         if (e.phase === 1 && e.hits >= 3 && !e.flee) {
           e.flee = true;
-          e.vx = Math.sign(e.x - ax || 1) * 30;
+          e.vx = Math.sign(e.x - ax || 1) * 18;
         }
         if (e.phase === 1 && e.hits >= 7) e.spin = 0.001;
         if (e.phase === 2 && e.hits >= 10) {
@@ -1074,7 +1074,7 @@ export default function sandbox(colors: string[]): Effect {
       if (!eye && nextEye <= 0 && !forever && camY < lh * 0.3) {
         const dir = Math.random() < 0.5 ? 1 : -1;
         const y0 = lh * rand(0.12, 0.3);
-        eye = { x: dir > 0 ? -16 : lw + 16, y: y0, vx: dir * rand(20, 26), vy: 0, kx: 0, ky: 0, ang: dir > 0 ? 0 : Math.PI, hits: 0, flee: false, spin: 0, phase: 1, m: 0, hurt: 0, mode: 0, tx: 0, ty: 0, y0 };
+        eye = { x: dir > 0 ? -16 : lw + 16, y: y0, vx: dir * rand(12, 16), vy: 0, kx: 0, ky: 0, ang: dir > 0 ? 0 : Math.PI, hits: 0, flee: false, spin: 0, phase: 1, m: 0, hurt: 0, mode: 0, tx: 0, ty: 0, y0 };
       }
       if (eye) {
         const e = eye;
@@ -1089,7 +1089,7 @@ export default function sandbox(colors: string[]): Effect {
           if (Math.random() < 0.3) bits.push(bit({ x: e.x, y: e.y, vx: rand(-1.5, 1.5), vy: rand(-1.5, 0.5), decay: 0.04, r: 1, c: '#b8323a' }));
           if (k >= 1) Object.assign(e, { spin: 0, phase: 2, hits: 0, mode: 0.6, tx: e.x, ty: e.y, vx: 0, vy: 0 });
         } else if (e.phase === 1) {
-          if (e.flee) (e.vx += Math.sign(e.vx) * 50 * dt), (e.vy -= 18 * dt);
+          if (e.flee) (e.vx += Math.sign(e.vx) * 30 * dt), (e.vy -= 10 * dt);
           else e.vy = Math.cos(t * 1.4) * 8.4; // a slow bob
           e.x += e.vx * dt;
           e.y += e.vy * dt;
@@ -1104,10 +1104,10 @@ export default function sandbox(colors: string[]): Effect {
               e.tx = clamp(e.x + (e.x < lw / 2 ? 1 : -1) * rand(lw * 0.3, lw * 0.6), 20, lw - 20);
               e.ty = lh * rand(0.1, 0.38);
               const d = Math.hypot(e.tx - e.x, e.ty - e.y) || 1;
-              e.vx = ((e.tx - e.x) / d) * 110;
-              e.vy = ((e.ty - e.y) / d) * 110;
-              e.mode = d / 110;
-            } else (e.vx = 0), (e.vy = 0), (e.mode = rand(0.9, 1.5));
+              e.vx = ((e.tx - e.x) / d) * 65;
+              e.vy = ((e.ty - e.y) / d) * 65;
+              e.mode = d / 65;
+            } else (e.vx = 0), (e.vy = 0), (e.mode = rand(1.4, 2.2));
           }
           if (e.vx || e.vy) {
             e.x += e.vx * dt;

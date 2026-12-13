@@ -17,11 +17,11 @@ export default function coast(colors: string[]): Effect {
   const [pink, orange, teal] = colors;
   let w = 0, h = 0;
   let sky: HTMLCanvasElement | null = null;
-  let palms: { x: number; hgt: number; lean: number; seed: number }[] = [];
+  let palms: { x: number; hgt: number; lean: number; seed: number; img: HTMLCanvasElement; ox: number; oy: number }[] = [];
   let skyline: { x: number; w: number; h: number; neon: string; seed: number }[] = [];
-  let car: { x: number; dir: number; wanted: boolean } | null = null;
+  let car: { x: number; dir: number; wanted: number } | null = null;
   let nextCar = rand(4, 9);
-  let boat: { x: number; dir: number; wanted: boolean } | null = null;
+  let boat: { x: number; dir: number; wanted: number } | null = null;
   // the police: cruisers on the road, boats on the water, a helicopter over them (lane: offset from the road's
   // middle, or from the boat's line on the water)
   let cops: { kind: 'car' | 'boat' | 'heli'; x: number; lane: number; dir: number; v: number }[] = [];
@@ -55,7 +55,21 @@ export default function coast(colors: string[]): Effect {
       g.ellipse(cx, cy, cw, 9, 0, 0, Math.PI * 2);
       g.fill();
     }
-    // ocean
+    // the sun, half set, with a glow
+    const sr = Math.min(w, h) * 0.16, sx = w * (h > w ? 0.5 : 0.6), sy = horizon() + sr * 0.15; // clear of the headline
+    const glow = g.createRadialGradient(sx, sy, sr * 0.6, sx, sy, sr * 3);
+    glow.addColorStop(0, 'rgba(255,190,120,0.45)');
+    glow.addColorStop(1, 'rgba(255,120,150,0)');
+    g.fillStyle = glow;
+    g.fillRect(0, 0, w, horizon());
+    const sunG = g.createLinearGradient(0, sy - sr, 0, sy + sr);
+    sunG.addColorStop(0, '#fff1b0');
+    sunG.addColorStop(1, orange);
+    g.fillStyle = sunG;
+    g.beginPath();
+    g.arc(sx, sy, sr, 0, Math.PI * 2);
+    g.fill();
+    // ocean (over the sun's lower half)
     const og = g.createLinearGradient(0, horizon(), 0, h);
     og.addColorStop(0, '#3b1d6e');
     og.addColorStop(0.5, '#1f2a6b');
@@ -286,18 +300,18 @@ export default function coast(colors: string[]): Effect {
     ctx.globalAlpha = 1;
   };
 
-  /** Six small stars over a wanted vehicle, flashing. */
-  const drawWanted = (ctx: CanvasRenderingContext2D, x: number, y: number, t: number) => {
-    ctx.globalAlpha = Math.floor(t * 3) % 2 ? 1 : 0.55;
+  /** The click's six stars at half size, popping in one by one over a wanted vehicle (since: when it got them). */
+  const drawWanted = (ctx: CanvasRenderingContext2D, x: number, y: number, since: number) => {
     ctx.fillStyle = '#ffffff';
     ctx.strokeStyle = '#1a0624';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 1.5;
     for (let i = 0; i < 6; i++) {
-      drawStar(ctx, x + (i - 2.5) * 13, y, 5.5);
+      const pop = Math.min(1, Math.max(0, (since - i * 0.08) * 6));
+      if (!pop) continue;
+      drawStar(ctx, x + (i - 2.5) * 14, y + Math.abs(i - 2.5) * 2.5, 5.5 * pop);
       ctx.stroke();
       ctx.fill();
     }
-    ctx.globalAlpha = 1;
   };
 
   return {
@@ -310,7 +324,19 @@ export default function coast(colors: string[]): Effect {
         { x: w * 0.04, hgt: h * 0.5, lean: 0.15 }, { x: w * 0.14, hgt: h * 0.36, lean: -0.05 },
         { x: w * 0.95, hgt: h * 0.46, lean: -0.16 }, { x: w * 0.86, hgt: h * 0.3, lean: 0.05 },
         ...(p ? [] : [{ x: w * 0.24, hgt: h * 0.22, lean: 0.08 }, { x: w * 0.77, hgt: h * 0.24, lean: -0.06 }]),
-      ].map((q) => ({ ...q, seed: rand(0, 10) }));
+      ].map((q) => {
+        // each palm drawn once (its fronds are a couple of thousand curves), then just swayed from its foot
+        const seed = rand(0, 10), k = Math.min(devicePixelRatio || 1, 1.5);
+        const W = q.hgt * (1.5 + Math.abs(q.lean)), H = q.hgt * 1.3;
+        const ox = W / 2 + (q.lean * q.hgt) / 2, oy = H - 2;
+        const img = document.createElement('canvas');
+        img.width = Math.ceil(W * k);
+        img.height = Math.ceil(H * k);
+        const g = img.getContext('2d')!;
+        g.scale(k, k);
+        drawPalm(g, ox, oy, q.hgt, q.lean, 0, seed);
+        return { ...q, seed, img, ox, oy };
+      });
       skyline = [];
       let x = w * (h > w ? 0.62 : 0.72);
       while (x < w * 0.99) {
@@ -323,13 +349,13 @@ export default function coast(colors: string[]): Effect {
     click(x, y) {
       const ry = roadY(), by = horizon() + (h - horizon()) * 0.28;
       if (car && !car.wanted && Math.abs(x - car.x) < 45 && Math.abs(y - (ry + (h - ry) / 2)) < 26) {
-        car.wanted = true;
+        car.wanted = performance.now();
         const from = car.dir > 0 ? -90 : w + 90;
         cops.push({ kind: 'car', x: from, lane: 0, dir: car.dir, v: 6.4 }, { kind: 'car', x: from - car.dir * 120, lane: (h - ry) * 0.24, dir: car.dir, v: 6.8 }, { kind: 'car', x: from - car.dir * 260, lane: 0, dir: car.dir, v: 6.2 });
         return;
       }
       if (boat && !boat.wanted && Math.abs(x - boat.x) < 40 && Math.abs(y - by) < 24) {
-        boat.wanted = true;
+        boat.wanted = performance.now();
         const from = boat.dir > 0 ? -80 : w + 80;
         cops.push({ kind: 'boat', x: from, lane: -6, dir: boat.dir, v: 4.6 }, { kind: 'boat', x: from - boat.dir * 110, lane: 10, dir: boat.dir, v: 4.9 }, { kind: 'heli', x: from - boat.dir * 60, lane: -h * 0.2, dir: boat.dir, v: 4.4 });
         return;
@@ -340,25 +366,7 @@ export default function coast(colors: string[]): Effect {
     frame({ ctx, t }) {
       if (sky) ctx.drawImage(sky, 0, 0);
       const hy = horizon();
-      // the sun, half set, with a glow
-      const sr = Math.min(w, h) * 0.16, sx = w * (h > w ? 0.5 : 0.6), sy = hy + sr * 0.15; // clear of the headline
-      const glow = ctx.createRadialGradient(sx, sy, sr * 0.6, sx, sy, sr * 3);
-      glow.addColorStop(0, 'rgba(255,190,120,0.45)');
-      glow.addColorStop(1, 'rgba(255,120,150,0)');
-      ctx.fillStyle = glow;
-      ctx.fillRect(0, 0, w, hy);
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(0, 0, w, hy);
-      ctx.clip();
-      const sg = ctx.createLinearGradient(0, sy - sr, 0, sy + sr);
-      sg.addColorStop(0, '#fff1b0');
-      sg.addColorStop(1, orange);
-      ctx.fillStyle = sg;
-      ctx.beginPath();
-      ctx.arc(sx, sy, sr, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      const sr = Math.min(w, h) * 0.16, sx = w * (h > w ? 0.5 : 0.6); // the sun (baked into the sky)
       // the skyline on the right shore: dark towers with neon edges and windows
       for (const b of skyline) {
         ctx.fillStyle = '#1d0b33';
@@ -383,7 +391,7 @@ export default function coast(colors: string[]): Effect {
       nextBoat -= 1 / 60;
       if (!boat && nextBoat <= 0) {
         const dir = Math.random() < 0.5 ? 1 : -1;
-        boat = { x: dir > 0 ? -60 : w + 60, dir, wanted: false };
+        boat = { x: dir > 0 ? -60 : w + 60, dir, wanted: 0 };
         nextBoat = rand(18, 32);
       }
       const by = hy + (h - hy) * 0.28;
@@ -391,7 +399,7 @@ export default function coast(colors: string[]): Effect {
       if (boat) {
         boat.x += boat.dir * (boat.wanted ? 4.2 : 2.2);
         drawBoat(ctx, boat.x, by, boat.dir, false, t);
-        if (boat.wanted) drawWanted(ctx, boat.x, by - 22, t);
+        if (boat.wanted) drawWanted(ctx, boat.x, by - 24, (performance.now() - boat.wanted) / 1000);
         if (boat.x < -200 || boat.x > w + 200) boat = null;
       }
       for (const c of cops) if (c.kind === 'boat' && c.lane >= 0) (c.x += c.dir * c.v), drawBoat(ctx, c.x, by + c.lane, c.dir, true, t);
@@ -426,7 +434,7 @@ export default function coast(colors: string[]): Effect {
       nextCar -= 1 / 60;
       if (!car && nextCar <= 0) {
         const dir = Math.random() < 0.5 ? 1 : -1;
-        car = { x: dir > 0 ? -80 : w + 80, dir, wanted: false };
+        car = { x: dir > 0 ? -80 : w + 80, dir, wanted: 0 };
         nextCar = rand(8, 16);
       }
       const cy = ry + (h - ry) * 0.5;
@@ -434,7 +442,7 @@ export default function coast(colors: string[]): Effect {
       if (car) {
         car.x += car.dir * (car.wanted ? 5.6 : 3);
         drawCar(ctx, car.x, cy, car.dir, false, t);
-        if (car.wanted) drawWanted(ctx, car.x, cy - 34, t);
+        if (car.wanted) drawWanted(ctx, car.x, cy - 36, (performance.now() - car.wanted) / 1000);
         if (car.x < -200 || car.x > w + 200) car = null;
       }
       for (const c of cops) if (c.kind === 'car' && c.lane >= 0.5) (c.x += c.dir * c.v), drawCar(ctx, c.x, cy + c.lane, c.dir, true, t);
@@ -447,7 +455,13 @@ export default function coast(colors: string[]): Effect {
       }
       cops = cops.filter((c) => c.x > -400 && c.x < w + 400);
       // palms in front of everything
-      for (const p of palms) drawPalm(ctx, p.x, h, p.hgt, p.lean, t, p.seed);
+      for (const p of palms) {
+        ctx.save();
+        ctx.translate(p.x, h);
+        ctx.rotate(Math.sin(t * 0.9 + p.seed) * 0.012);
+        ctx.drawImage(p.img, -p.ox, -p.oy, p.img.width / Math.min(devicePixelRatio || 1, 1.5), p.img.height / Math.min(devicePixelRatio || 1, 1.5));
+        ctx.restore();
+      }
 
       // wanted stars
       for (let i = stars.length - 1; i >= 0; i--) {

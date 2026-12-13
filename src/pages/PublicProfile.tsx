@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { useRoute } from 'preact-iso';
 import { IconClock, IconTrophy, IconUser, IconPlay } from '../components/Icons';
-import { Poster } from '../components/Poster';
+import { Capsule } from '../components/Poster';
 import { AchievementList, StatNumbers, TopGames } from './Profile';
 import { readLayout, type ShowcaseId } from '../lib/profileLayout';
 import { useAuth } from '../lib/auth';
@@ -158,35 +158,34 @@ function Showcase({ id, p, mine, staff, privateNote }: { id: ShowcaseId; p: Publ
       return p.favorites.length > 0 ? (
         <section class="profile-section">
           <h2 class="section-title"><IconTrophy class="ic" /> Favorite games</h2>
-          <div class="poster-grid recent-grid">
+          <div class="capsule-grid" style={{ '--n': Math.min(Math.max(p.favorites.length, 3), 5) }}>
             {p.favorites.map((f) => (
-              <div class="hit-card">
-                <Poster appid={f.platform === 'steam' ? Number(f.id) : 0} src={f.platform === 'steam' ? undefined : f.cover} name={f.name} href={f.platform === 'steam' ? `/game/${f.id}` : `/g/${f.id}`} />
-              </div>
+              <Capsule appid={f.platform === 'steam' ? Number(f.id) : 0} src={f.platform === 'steam' ? undefined : f.cover} name={f.name} href={f.platform === 'steam' ? `/game/${f.id}` : `/g/${f.id}`} />
             ))}
           </div>
         </section>
       ) : null;
-    case 'recent':
-      return p.recent.length + p.consoleRecent.length > 0 ? (
+    case 'recent': {
+      // Steam and console games together, the most recently played first
+      const list = [
+        ...p.recent.map((g) => ({ at: g.lastPlayed ?? '', el: (
+          <Capsule appid={g.appid} name={g.name} href={`/game/${g.appid}`} badge={<PlatMark platform="steam" />}>
+            <PlayTime minutes={g.minutes2Weeks} note="2 wks" />
+          </Capsule>
+        ) })),
+        ...p.consoleRecent.map((g) => ({ at: g.lastPlayed, el: (
+          <Capsule appid={0} src={g.image} name={g.name} href={`/search?q=${encodeURIComponent(g.name)}`} badge={<PlatMark platform={g.platform} />}>
+            <PlayTime minutes={g.minutes} note="total" />
+          </Capsule>
+        ) })),
+      ].sort((a, b) => b.at.localeCompare(a.at));
+      return list.length > 0 ? (
         <section class="profile-section">
           <h2 class="section-title"><IconPlay class="ic" /> Playing lately</h2>
-          <div class="poster-grid recent-grid">
-            {p.recent.map((g) => (
-              <div class="hit-card">
-                <Poster appid={g.appid} name={g.name} href={`/game/${g.appid}`} badge={<PlatMark platform="steam" />} />
-                <PlayTime minutes={g.minutes2Weeks} note="2 wks" />
-              </div>
-            ))}
-            {p.consoleRecent.map((g) => (
-              <div class="hit-card">
-                <Poster appid={0} src={g.image} name={g.name} href={`/search?q=${encodeURIComponent(g.name)}`} badge={<PlatMark platform={g.platform} />} />
-                <PlayTime minutes={g.minutes} note="total" />
-              </div>
-            ))}
-          </div>
+          <div class="capsule-grid" style={{ '--n': Math.min(Math.max(list.length, 3), 5) }}>{list.map((x) => x.el)}</div>
         </section>
       ) : null;
+    }
     case 'played':
       return <Shelves publicId={p.handle || p.steamid} part="played" />;
     case 'wishlist':

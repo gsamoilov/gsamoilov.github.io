@@ -53,8 +53,8 @@ export function Poster({ appid, name, tint = ['#1a1f2e', '#0a0c12'], href, capti
  * A Steam picture (hero banner or small capsule) that tries Steam's hashed path when the plain URL 404s,
  * then shows `fallback` (or nothing) if neither exists.
  */
-export function SteamImg({ appid, kind, fallback = null, ...img }: { appid: number; kind: 'hero' | 'capsule'; fallback?: ComponentChildren } & Record<string, unknown>) {
-  const plain = kind === 'hero' ? steamArt(appid).hero : `https://cdn.akamai.steamstatic.com/steam/apps/${appid}/capsule_184x69.jpg`;
+export function SteamImg({ appid, kind, fallback = null, ...img }: { appid: number; kind: 'hero' | 'capsule' | 'header'; fallback?: ComponentChildren } & Record<string, unknown>) {
+  const plain = kind === 'capsule' ? `https://cdn.akamai.steamstatic.com/steam/apps/${appid}/capsule_184x69.jpg` : steamArt(appid)[kind];
   const [url, setUrl] = useState<string | null>(plain);
   const [tried, setTried] = useState(false);
   if (!url) return <>{fallback}</>;
@@ -64,4 +64,32 @@ export function SteamImg({ appid, kind, fallback = null, ...img }: { appid: numb
     getSteamArt(appid).then((a) => setUrl(a?.[kind] ?? null), () => setUrl(null));
   };
   return <img {...img} src={url} onError={onError} />;
+}
+
+/**
+ * A wide game card for showcases that fill their row (favourites, playing lately): Steam's landscape header art,
+ * or for a cover-only game (consoles, added by hand) the cover over a blurred copy of itself. Title and whatever
+ * is passed (playtime) underneath.
+ */
+export function Capsule({ appid, src, name, href, badge, children }: { appid: number; src?: string; name: string; href: string; badge?: ComponentChildren; children?: ComponentChildren }) {
+  const fb = <span class="cap-fallback">{name}</span>;
+  return (
+    <a class="capsule" href={href} aria-label={name}>
+      <div class="cap-art">
+        {src === undefined && appid > 0 ? (
+          <SteamImg appid={appid} kind="header" alt="" loading="lazy" decoding="async" fallback={fb} />
+        ) : src ? (
+          <>
+            <img class="cap-blur" src={src} alt="" loading="lazy" decoding="async" />
+            <img class="cap-cover" src={src} alt="" loading="lazy" decoding="async" />
+          </>
+        ) : fb}
+        {badge && <div class="badge">{badge}</div>}
+      </div>
+      <div class="cap-info">
+        <span class="cap-title">{name}</span>
+        {children}
+      </div>
+    </a>
+  );
 }

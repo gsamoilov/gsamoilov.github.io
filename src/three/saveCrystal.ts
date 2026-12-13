@@ -113,9 +113,19 @@ export function crystalGeometry(shape: CrystalLook['shape']): THREE.BufferGeomet
     return g;
   };
   if (shape === 'stone') {
-    // a standing stone: a rough tapered monolith, a glowing gem set through it, runes cut down both faces
+    // a standing stone: a rough tapered monolith, a glowing gem set through it, glowing runes cut down both faces,
+    // snow on its crown
     const o = new THREE.Shape();
-    const outline: [number, number][] = [[-0.62, -1.7], [0.6, -1.7], [0.56, -0.6], [0.5, 0.6], [0.4, 1.25], [0.18, 1.62], [-0.08, 1.72], [-0.34, 1.5], [-0.48, 1.0], [-0.55, 0.0]];
+    const rough: [number, number][] = [[-0.62, -1.7], [0.6, -1.7], [0.56, -0.6], [0.5, 0.6], [0.4, 1.25], [0.18, 1.62], [-0.08, 1.72], [-0.34, 1.5], [-0.48, 1.0], [-0.55, 0.0]];
+    // the edges chipped: each side split in three, the new points nudged in or out a little
+    const outline: [number, number][] = [];
+    rough.forEach(([x0, y0], i) => {
+      const [x1, y1] = rough[(i + 1) % rough.length];
+      for (let k = 0; k < 3; k++) {
+        const u = k / 3, j = k && i ? Math.sin(i * 12.9 + k * 7.3) * 0.045 : 0;
+        outline.push([x0 + (x1 - x0) * u + j, y0 + (y1 - y0) * u + j * 0.6]);
+      }
+    });
     o.moveTo(...outline[0]);
     for (const p of outline.slice(1)) o.lineTo(...p);
     o.closePath();
@@ -161,7 +171,21 @@ export function crystalGeometry(shape: CrystalLook['shape']): THREE.BufferGeomet
       geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
       return geo;
     };
-    const g = mergeGeometries([paint(slab, new THREE.Color(0x5d6866)), paint(gem, new THREE.Color(0x6ff0c4)), ...strokes.map((st) => paint(st, new THREE.Color(0x1c2423)))])!;
+    // snow: two lumpy drifts, one on the crown, one on the left shoulder
+    const snow = [[0.03, 1.66, 0.34, -0.25], [-0.4, 1.3, 0.2, 0.5]].map(([x, y, r, tilt], n) => {
+      const d = new THREE.IcosahedronGeometry(r, 1).toNonIndexed();
+      d.deleteAttribute('uv');
+      d.deleteAttribute('normal');
+      const pos = d.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < pos.count; i++) {
+        const k = 1 + Math.sin(pos.getX(i) * 31 + pos.getZ(i) * 17 + n) * 0.08;
+        pos.setXYZ(i, pos.getX(i) * k, Math.max(pos.getY(i), -r * 0.3) * 0.45, pos.getZ(i) * k * (0.62 / (r * 2)) * 1.1);
+      }
+      d.rotateZ(tilt);
+      d.translate(x, y, 0);
+      return d;
+    });
+    const g = mergeGeometries([paint(slab, new THREE.Color(0x5d6866)), paint(gem, new THREE.Color(0x6ff0c4)), ...snow.map((d) => paint(d, new THREE.Color(0xeef4f8))), ...strokes.map((st) => paint(st, new THREE.Color(0x5ee0b4)))])!;
     g.computeBoundingBox();
     const bb = g.boundingBox!;
     g.translate(0, -(bb.min.y + bb.max.y) / 2, 0);
@@ -646,6 +670,14 @@ function astralBase(look: CrystalLook): { group: THREE.Group; ring: THREE.Mesh; 
 export function mountSaveCrystal(el: HTMLElement, onTap: () => void, look: CrystalLook): CrystalControls {
   let active = false;
   let flash = 0;
+  /** Matte rock (not the gems' glossy coat); whatever is painted teal (the gem, the runes) glows. */
+  const stoneMaterial = () => {
+    const m = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.92, metalness: 0, flatShading: true });
+    m.onBeforeCompile = (sh) => {
+      sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vColor.rgb * smoothstep(0.3, 0.6, vColor.g - vColor.r) * 0.9;');
+    };
+    return m;
+  };
   const zFor = (l: CrystalLook) => (l.shape === 'pylon' ? 8.6 : l.shape === 'stone' ? 7.8 : l.shape === 'icicle' ? 7 : 6.4);
 
   const build = (look: CrystalLook) => (s: Stage) => {
@@ -658,10 +690,12 @@ export function mountSaveCrystal(el: HTMLElement, onTap: () => void, look: Cryst
       geo,
       look.sketch
         ? new THREE.MeshToonMaterial({ color: look.body, gradientMap: toonRamp(), map: hatchTexture(), polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 })
-        : new THREE.MeshPhysicalMaterial({
-          color: geo.attributes.color ? 0xffffff : look.body, vertexColors: !!geo.attributes.color, emissive: look.emissive, roughness: 0.08, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.05,
-          flatShading: true, transparent: true, opacity: look.opacity,
-        }),
+        : look.shape === 'stone'
+          ? stoneMaterial()
+          : new THREE.MeshPhysicalMaterial({
+            color: geo.attributes.color ? 0xffffff : look.body, vertexColors: !!geo.attributes.color, emissive: look.emissive, roughness: 0.08, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.05,
+            flatShading: true, transparent: true, opacity: look.opacity,
+          }),
     );
     s.root.add(gem);
     const edgeMat = new THREE.LineBasicMaterial({ color: look.edge, transparent: true, opacity: look.wire ? 1 : 0.35 });

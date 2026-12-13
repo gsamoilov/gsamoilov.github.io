@@ -123,7 +123,8 @@ export interface PublicProfile extends Person {
   theme: string;
   profileUrl: string;
   stats: ProfileStats | null;
-  recent: { appid: number; name: string; minutes2Weeks: number }[];
+  /** lastPlayed: ISO time, '' when unknown (and from older servers) */
+  recent: { appid: number; name: string; minutes2Weeks: number; lastPlayed?: string }[];
   consoles: { platform: 'psn' | 'xbox'; handle: string; verified: boolean }[];
 }
 export const getPublicProfile = (id: string) => callSteam<PublicProfile>('public-profile', { id });

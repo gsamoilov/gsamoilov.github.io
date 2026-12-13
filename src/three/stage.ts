@@ -40,8 +40,8 @@ export interface Stage {
 // ---------- filters: the scene is drawn to a texture, then a full-screen shader redraws it in a theme's style ----------
 /** ascii (terminal), pixel (pixel-art themes), bits (1-bit retro), vhs, glitch (RGB split + tears), sepia (old
  *  photo), halftone (screentone), cel (cel shading + ink outline), ink (pale wobbly outline), water (ripples +
- *  caustics), haze (heat shimmer) */
-export type Fx = 'ascii' | 'pixel' | 'bits' | 'vhs' | 'glitch' | 'sepia' | 'halftone' | 'cel' | 'ink' | 'water' | 'haze';
+ *  caustics), haze (heat shimmer), frost (cold grade, glowing runes, snow on the upper edges) */
+export type Fx = 'ascii' | 'pixel' | 'bits' | 'vhs' | 'glitch' | 'sepia' | 'halftone' | 'cel' | 'ink' | 'water' | 'haze' | 'frost';
 
 const RAMP = " .,:;-=+*cox%#&@";
 
@@ -203,6 +203,32 @@ const FX: Record<Fx, string> = {
     float glow = (tap(p - vec2(0.0, 8.0 * pr)).a + tap(p - vec2(0.0, 16.0 * pr)).a) * 0.18 * (1.0 - s.a);
     col = mix(col, vec3(1.0, 0.45, 0.25), glow / max(a + glow, 0.001));
     a = max(a, glow);`,
+  // frost: a cold, slightly crushed grade; teal light (the gem, the runes) bleeds out round itself; snow settles on
+  // every upward edge; now and then a glint of ice
+  frost: `
+    vec2 p = gl_FragCoord.xy;
+    vec4 s = tap(p);
+    a = s.a;
+    col = disp(un(s));
+    float l = luma(col);
+    col = mix(col, vec3(l) * vec3(0.85, 0.95, 1.06), 0.4);
+    col = (col - 0.5) * 1.15 + 0.48;
+    float ga = 0.0;
+    for (int i = 0; i < 8; i++) {
+      float an = float(i) * 0.7854 + 0.39;
+      vec4 q = tap(p + vec2(cos(an), sin(an)) * 6.0 * pr);
+      vec3 c = un(q);
+      ga += smoothstep(0.45, 0.75, (c.g - c.r) / max(c.g, 0.01)) * smoothstep(0.04, 0.2, c.g) * q.a;
+    }
+    ga /= 8.0;
+    vec3 teal = vec3(0.4, 1.0, 0.8);
+    col = s.a > 0.02 ? col + teal * ga * 0.6 : teal;
+    a = max(a, ga * 0.55);
+    float up = tap(p + vec2(0.0, (1.5 + 2.5 * hash(vec2(floor(p.x / (4.0 * pr)), 4.0))) * pr)).a;
+    if (s.a > 0.5 && up < 0.4) col = mix(col, vec3(0.93, 0.97, 1.0), 0.9);
+    vec2 cl = floor(p / (3.0 * pr));
+    float h = hash(cl);
+    if (s.a > 0.5 && h > 0.992) col += vec3(0.8, 0.95, 1.0) * pow(max(0.0, sin(time * 2.0 + h * 900.0)), 8.0);`,
 };
 
 function fxPass(kind: Fx, color: number) {
