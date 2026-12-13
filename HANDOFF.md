@@ -703,3 +703,15 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
   buttons…). Where a title was a button's only name it became `aria-label` (link-hub ↑ ↓ ✕, staff chart bars).
   Kept: iframe `title` (accessibility), component `title` props, and the designed pop-ups (ⓘ stat tips, badge tips,
   staff crown).
+
+## Round 23
+- Profile: one "Games" section (Shelf.tsx). "By platform" splits it into Steam / PlayStation / Xbox / Added by hand,
+  each with its count and total hours; on your own page the PlayStation and Xbox groups hold the link / unlink
+  (`ConsoleAccount` in Consoles.tsx; the old "PlayStation & Xbox" section and `LinkedAccounts` are gone).
+  `GameGrid` keeps the two-rows-then-"+N more" collapse per grid.
+- Game tiles (profile + public "Playing lately"): the platform is a mark on the cover's corner (`PlatMark`), playtime
+  is big and bold under the title (`PlayTime`); no more "PC · " text.
+- D20 is reversed: a 20 is the biggest climber, a 1 the 20th.
+- Speed: the 3D save point was the main cost (hiding it took Overworld from 37 to 60 fps in a software-GL browser).
+  Now: no MSAA when a style filter is on (the filter redraws everything), the pixel/bits/ink filters read a half-size
+  copy of the scene, and while it only idles (no touch for 1.5 s, no flick) it draws every other frame.

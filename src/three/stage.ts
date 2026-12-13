@@ -260,7 +260,10 @@ function fxPass(kind: Fx, color: number) {
     kind,
     render(renderer: THREE.WebGLRenderer, src: THREE.Scene, camera: THREE.Camera, t: number) {
       const size = renderer.getDrawingBufferSize(new THREE.Vector2());
-      if (target.width !== size.x || target.height !== size.y) target.setSize(size.x, size.y);
+      // the pixel filters read one sample per big pixel and ink blurs anyway: a half-size copy is plenty (4× fewer pixels)
+      const div = kind === 'pixel' || kind === 'bits' || kind === 'ink' ? 2 : 1;
+      const tw = Math.ceil(size.x / div), th = Math.ceil(size.y / div);
+      if (target.width !== tw || target.height !== th) target.setSize(tw, th);
       const pr = renderer.getPixelRatio();
       mat.uniforms.res.value.copy(size);
       mat.uniforms.pr.value = pr;
@@ -299,7 +302,8 @@ export function createStage(
   build: (s: Stage) => StageHooks,
   opts: { idleSpin?: number; damping?: number; fov?: number; z?: number; /** bigger area that starts a drag (defaults to el) */ dragEl?: HTMLElement; /** rim light colour */ rim?: number; /** redraw it through a style filter (ascii uses the rim colour) */ fx?: Fx; /** seconds after the last touch before easing back upright */ realignAfter?: number } = {},
 ): Stage {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
+  // a style filter redraws the whole image from its own copy, so smoothing the edges here would be wasted work
+  const renderer = new THREE.WebGLRenderer({ antialias: !opts.fx, alpha: true, powerPreference: 'low-power' });
   // phones have 3× screens; 1.5× is sharp enough for a glowing gem and draws far fewer pixels
   renderer.setPixelRatio(Math.min(devicePixelRatio, matchMedia('(hover: none)').matches ? 1.5 : 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -456,9 +460,12 @@ export function createStage(
   const upright = new THREE.Quaternion();
   const prevQ = new THREE.Quaternion();
   const clock = new THREE.Clock();
+  let frame = 0;
   renderer.setAnimationLoop(() => {
-    const dt = Math.min(clock.getDelta(), 0.05);
     if (!visible || document.hidden) return;
+    // just turning slowly on its own: 30 frames a second looks the same and halves the work (full rate while touched or spinning)
+    if (!stage.dragging && stage.vel.x === 0 && stage.vel.y === 0 && performance.now() - lastTouch > 1500 && frame++ % 2) return;
+    const dt = Math.min(clock.getDelta(), 0.05);
     // on the home page the hero stays pinned (so it still "intersects") after it has faded out under the page
     if (pinned && scrollY > innerHeight * 0.45) return;
     const t = clock.elapsedTime;

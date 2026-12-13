@@ -4,16 +4,35 @@ import { formatPlaytime } from '../lib/useAsync';
 import { getShelf, type SearchHit, type Shelf as ShelfData, type ShelfGame } from '../platform/steamClient';
 import { Poster } from './Poster';
 import { GamePicker } from './ProfileEditor';
-import { IconPlay, IconTrophy } from './Icons';
+import { IconClock, IconPlay, IconSteam, IconTrophy } from './Icons';
+import { PlatformIcon } from './PlatformBadges';
+import { ConsoleAccount } from './Consoles';
 
 const href = (g: ShelfGame) => (g.platform === 'steam' ? `/game/${g.id}` : g.platform === 'igdb' ? `/g/${g.id}` : `/search?q=${encodeURIComponent(g.name)}`);
-const PLATFORM_NAME = { steam: 'PC', igdb: '', psn: 'PlayStation', xbox: 'Xbox' } as const;
+type Plat = ShelfGame['platform'];
+const PLAT_NAME: Record<Plat, string> = { steam: 'Steam', igdb: 'Added by hand', psn: 'PlayStation', xbox: 'Xbox' };
+
+/** The platform as a small mark on the cover's corner (instead of a "PC ·" / "PlayStation ·" label). */
+export function PlatMark({ platform }: { platform: Plat }) {
+  if (platform === 'igdb') return null;
+  return (
+    <span class="plat-mark" role="img" aria-label={PLAT_NAME[platform]}>
+      {platform === 'steam' ? <IconSteam /> : <PlatformIcon family={platform === 'psn' ? 'playstation' : 'xbox'} />}
+    </span>
+  );
+}
+
+/** Playtime, big and bold under the title; `note` is a small suffix ("last 2 weeks"). */
+export function PlayTime({ minutes, note }: { minutes: number | null | undefined; note?: string }) {
+  if (!minutes) return null;
+  return <span class="play-time"><IconClock class="ic" /><b>{formatPlaytime(minutes)}</b>{note && <small>{note}</small>}</span>;
+}
 
 function Card({ g, onRemove, removeLabel }: { g: ShelfGame; onRemove?: () => void; removeLabel?: string }) {
   return (
     <div class="hit-card shelf-card">
-      <Poster appid={g.platform === 'steam' ? Number(g.id) : 0} src={g.platform === 'steam' ? undefined : g.cover} name={g.name} href={href(g)} />
-      <span class="hit-meta">{[PLATFORM_NAME[g.platform], g.minutes ? formatPlaytime(g.minutes) : ''].filter(Boolean).join(' · ') || 'Added by hand'}</span>
+      <Poster appid={g.platform === 'steam' ? Number(g.id) : 0} src={g.platform === 'steam' ? undefined : g.cover} name={g.name} href={href(g)} badge={<PlatMark platform={g.platform} />} />
+      {g.minutes ? <PlayTime minutes={g.minutes} /> : g.platform === 'igdb' && <span class="hit-meta">Added by hand</span>}
       {onRemove && <button class="shelf-x" aria-label={`${removeLabel} ${g.name}`} onClick={onRemove}>✕</button>}
     </div>
   );
@@ -46,21 +65,43 @@ function useColumns(ref: { current: HTMLElement | null }) {
   return cols;
 }
 
+/** A poster grid that shows two whole rows, the last tile being "+N more", until you open it. */
+function GameGrid({ games, card }: { games: ShelfGame[]; card: (g: ShelfGame) => preact.JSX.Element }) {
+  const [all, setAll] = useState(false);
+  const grid = useRef<HTMLDivElement>(null);
+  const cols = useColumns(grid);
+  // collapsed: two whole rows (a half-filled row looked like the list was cut off)
+  const fits = cols * 2;
+  const collapsed = !all && games.length > fits;
+  const shown = collapsed ? games.slice(0, fits - 1) : games;
+  return (
+    <>
+      <div class="poster-grid recent-grid" ref={grid}>
+        {shown.map(card)}
+        {collapsed && (
+          <button class="shelf-more" onClick={() => setAll(true)}>
+            <b>+{games.length - shown.length}</b>
+            <span>more games</span>
+          </button>
+        )}
+      </div>
+      {games.length > fits && <div class="profile-actions"><button class="btn btn-ghost btn-sm" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${games.length}`}</button></div>}
+    </>
+  );
+}
+
 /**
- * Profile shelves: "Games played" (automatic from Steam/PlayStation/Xbox, plus games you add, minus ones you
+ * Profile shelves: "Games" (automatic from Steam/PlayStation/Xbox, all together or by platform, plus games you add, minus ones you
  * hide) and the "Wishlist" (games you want to play). Editable on your own profile; read-only on public pages.
  */
 export function Shelves({ userId, publicId, part }: { userId?: string; publicId?: string; part?: 'played' | 'quest' }) {
   const editable = !!userId && !publicId;
   const [data, setData] = useState<ShelfData | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [all, setAll] = useState(false);
   const [adding, setAdding] = useState<'played' | 'quest' | null>(null);
-  const [plat, setPlat] = useState<'all' | 'pc' | 'psn' | 'xbox'>('all');
+  const [split, setSplit] = useState(false);
   const load = (fresh = false) => fetchShelf(publicId, fresh).then(setData, (e: Error) => setErr(e.message));
   useEffect(() => void load(), [publicId, userId]);
-  const grid = useRef<HTMLDivElement>(null);
-  const cols = useColumns(grid);
 
   const write = async (fn: () => PromiseLike<{ error: unknown }>) => {
     if (!supabase) return;
@@ -82,42 +123,46 @@ export function Shelves({ userId, publicId, part }: { userId?: string; publicId?
 
   if (err && !data) return <p class="muted small">{err}</p>;
   if (!data) return <div class="poster-grid recent-grid">{[0, 1, 2, 3, 4].map(() => <div class="poster skel" />)}</div>;
-  const inPlat = (g: ShelfGame) => plat === 'all' || (plat === 'pc' ? g.platform === 'steam' || g.platform === 'igdb' : g.platform === plat);
-  const filtered = data.played.filter(inPlat);
-  // collapsed: two whole rows, the last tile being "+N more" (a half-filled row looked like the list was cut off)
-  const fits = cols * 2;
-  const collapsed = !all && filtered.length > fits;
-  const played = collapsed ? filtered.slice(0, fits - 1) : filtered;
-  const counts = { all: data.played.length, pc: data.played.filter((g) => g.platform === 'steam' || g.platform === 'igdb').length, psn: data.played.filter((g) => g.platform === 'psn').length, xbox: data.played.filter((g) => g.platform === 'xbox').length };
+  const card = (g: ShelfGame) => <Card g={g} onRemove={editable ? () => remove('played', g) : undefined} removeLabel={g.source === 'auto' ? 'Hide' : 'Remove'} />;
+  const groups = ([['steam', 'Steam'], ['psn', 'PlayStation'], ['xbox', 'Xbox'], ['igdb', 'Added by hand']] as const)
+    .map(([k, name]) => ({ k, name, games: data.played.filter((g) => g.platform === k) }))
+    // your own page lists PlayStation and Xbox even when empty, so you can link them there
+    .filter((x) => x.games.length > 0 || (editable && (x.k === 'psn' || x.k === 'xbox')));
   return (
     <>
       {part !== 'quest' && <section class="profile-section">
-        <h2 class="section-title"><IconPlay class="ic" /> Games played <span class="muted small">({data.played.length})</span></h2>
-        {(counts.psn > 0 || counts.xbox > 0) && (
-          <div class="seg shelf-filter" role="radiogroup" aria-label="Platform">
-            {(['all', 'pc', 'psn', 'xbox'] as const).filter((k) => counts[k] > 0).map((k) => (
-              <button role="radio" aria-checked={plat === k} onClick={() => setPlat(k)}>{{ all: 'All', pc: 'PC', psn: 'PlayStation', xbox: 'Xbox' }[k]} {counts[k]}</button>
-            ))}
-          </div>
-        )}
-        {filtered.length ? (
-          <div class="poster-grid recent-grid" ref={grid}>
-            {played.map((g) => <Card g={g} onRemove={editable ? () => remove('played', g) : undefined} removeLabel={g.source === 'auto' ? 'Hide' : 'Remove'} />)}
-            {collapsed && (
-              <button class="shelf-more" onClick={() => setAll(true)}>
-                <b>+{filtered.length - played.length}</b>
-                <span>more games</span>
-              </button>
-            )}
-          </div>
-        ) : (
-          <p class="muted small">{editable ? 'Nothing yet. Games you play on Steam (and linked PlayStation/Xbox) show up here, or add some below.' : 'No games to show.'}</p>
-        )}
-        <div class="profile-actions">
-          {filtered.length > fits && <button class="btn btn-ghost btn-sm" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${filtered.length}`}</button>}
-          {editable && <button class="btn btn-ghost btn-sm" onClick={() => setAdding(adding === 'played' ? null : 'played')}>+ Add a game I've played</button>}
-          {editable && data.hiddenCount > 0 && <button class="btn btn-ghost btn-sm" onClick={unhideAll}>Show {data.hiddenCount} hidden</button>}
+        <div class="games-head">
+          <h2 class="section-title"><IconPlay class="ic" /> Games <span class="muted small">({data.played.length})</span></h2>
+          {groups.length > 1 && (
+            <button class="btn btn-ghost btn-sm games-split" aria-expanded={split} onClick={() => setSplit(!split)}>
+              {split ? 'All together' : <>By platform <span class="games-split-ics" aria-hidden="true"><IconSteam /><PlatformIcon family="playstation" /><PlatformIcon family="xbox" /></span></>}
+            </button>
+          )}
         </div>
+        {!split ? (
+          data.played.length ? <GameGrid games={data.played} card={card} /> : <p class="muted small">{editable ? 'Nothing yet. Games you play on Steam (and linked PlayStation/Xbox) show up here, or add some below.' : 'No games to show.'}</p>
+        ) : (
+          groups.map((x) => (
+            <div class="plat-group">
+              <h3 class="plat-head">
+                {x.k !== 'igdb' && <PlatMark platform={x.k} />}
+                {x.name}
+                <span class="muted small">
+                  {x.games.length} {x.games.length === 1 ? 'game' : 'games'}
+                  {(() => { const m = x.games.reduce((t, g) => t + (g.minutes ?? 0), 0); return m ? ` · ${formatPlaytime(m)}` : ''; })()}
+                </span>
+              </h3>
+              {editable && (x.k === 'psn' || x.k === 'xbox') && <ConsoleAccount platform={x.k} userId={userId!} hasGames={x.games.length > 0} onChange={() => load(true)} />}
+              {x.games.length > 0 && <GameGrid games={x.games} card={card} />}
+            </div>
+          ))
+        )}
+        {(editable) && (
+          <div class="profile-actions">
+            <button class="btn btn-ghost btn-sm" onClick={() => setAdding(adding === 'played' ? null : 'played')}>+ Add a game I've played</button>
+            {data.hiddenCount > 0 && <button class="btn btn-ghost btn-sm" onClick={unhideAll}>Show {data.hiddenCount} hidden</button>}
+          </div>
+        )}
         {adding === 'played' && <GamePicker label="Search for a game you've played…" onPick={(h) => add('played', h)} />}
       </section>}
 

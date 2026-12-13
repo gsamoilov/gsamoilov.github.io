@@ -4,7 +4,6 @@ import { IconClock, IconEye, IconPencil, IconSteam, IconTag, IconTrophy, IconUse
 import { FriendsPlaying, SiteFriends } from '../components/Friends';
 import { PriceWatch } from '../components/Price';
 import { CurrencyPicker } from '../components/CurrencyPicker';
-import { LinkedAccounts } from '../components/Consoles';
 import { signOut, useAuth } from '../lib/auth';
 import { ProfileEditor } from '../components/ProfileEditor';
 import { Shelves } from '../components/Shelf';
@@ -168,11 +167,6 @@ export function Profile() {
       </div>
 
       {editing && profile && <ProfileEditor me={profile} userId={userId} onClose={() => setEditing(false)} />}
-
-      <section class="profile-section">
-        <h2 class="section-title"><IconUser class="ic" /> PlayStation &amp; Xbox</h2>
-        <LinkedAccounts userId={userId} />
-      </section>
 
       <Shelves userId={userId} />
 

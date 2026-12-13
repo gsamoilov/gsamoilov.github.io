@@ -32,7 +32,7 @@ export function LuckyD20() {
             } catch {
               /* show the number without a game */
             }
-            setState({ kind: 'result', n, game: list.length ? list[(n - 1) % list.length] : null });
+            setState({ kind: 'result', n, game: list.length ? list[(20 - n) % list.length] /* reversed: a 20 is the biggest climber, a 1 the 20th */ : null });
           },
           () => setState({ kind: 'rolling' }),
           card.current ?? undefined,
@@ -66,7 +66,7 @@ export function LuckyD20() {
         {state.kind === 'ready' && (
           <p class="muted">
             Flick the die (anywhere in this box works), or tap Roll. The number it lands on picks a game from what's <b>trending on Steam right now</b>.
-            Roll a 3 and you get the 3rd biggest climber this week.
+            Roll a 20 and you get the biggest climber this week; the lower the roll, the further down the list.
           </p>
         )}
         {state.kind === 'rolling' && <p class="muted" aria-live="polite">Rolling…</p>}

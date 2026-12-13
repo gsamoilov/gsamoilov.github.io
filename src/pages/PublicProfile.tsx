@@ -6,10 +6,10 @@ import { AchievementList, StatNumbers, TopGames } from './Profile';
 import { readLayout, type ShowcaseId } from '../lib/profileLayout';
 import { useAuth } from '../lib/auth';
 import { previewTheme } from '../lib/theme';
-import { formatPlaytime, useAsync, useTitle } from '../lib/useAsync';
+import { useAsync, useTitle } from '../lib/useAsync';
 import { callSteam, getPublicProfile, type PublicProfile } from '../platform/steamClient';
 import { badgeInfo, BADGES, SECRET_BADGE_IDS, type BadgeInfo } from '../lib/badges';
-import { Shelves } from '../components/Shelf';
+import { Shelves, PlatMark, PlayTime } from '../components/Shelf';
 import { ModPanel } from '../components/ModPanel';
 
 /** Crown (owner) or shield (moderator) next to someone's name, with a label on hover/focus. */
@@ -174,14 +174,14 @@ function Showcase({ id, p, mine, staff, privateNote }: { id: ShowcaseId; p: Publ
           <div class="poster-grid recent-grid">
             {p.recent.map((g) => (
               <div class="hit-card">
-                <Poster appid={g.appid} name={g.name} href={`/game/${g.appid}`} />
-                <span class="hit-meta">PC · {formatPlaytime(g.minutes2Weeks)} in the last 2 weeks</span>
+                <Poster appid={g.appid} name={g.name} href={`/game/${g.appid}`} badge={<PlatMark platform="steam" />} />
+                <PlayTime minutes={g.minutes2Weeks} note="2 wks" />
               </div>
             ))}
             {p.consoleRecent.map((g) => (
               <div class="hit-card">
-                <Poster appid={0} src={g.image} name={g.name} href={`/search?q=${encodeURIComponent(g.name)}`} />
-                <span class="hit-meta">{g.device}{g.minutes ? ` · ${formatPlaytime(g.minutes)} total` : ''}</span>
+                <Poster appid={0} src={g.image} name={g.name} href={`/search?q=${encodeURIComponent(g.name)}`} badge={<PlatMark platform={g.platform} />} />
+                <PlayTime minutes={g.minutes} note="total" />
               </div>
             ))}
           </div>

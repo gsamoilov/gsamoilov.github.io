@@ -458,16 +458,12 @@
 .poster .badge .pill { height: 22px; padding: 0 8px; font-size: .72rem; font-weight: 700; background: rgba(var(--bg-rgb),.8); backdrop-filter: blur(6px); }
 
 /* ---------- phase 6: PlayStation / Xbox ---------- */
-.linked-grid { display: grid; gap: 10px; }
-@media (min-width: 860px) { .linked-grid { grid-template-columns: 1fr 1fr; } .linked-grid > p { grid-column: 1 / -1; } }
 .linked-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .linked-head .btn { margin-left: auto; }
 .link-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .link-form .btn { height: 38px; min-height: 38px; padding-inline: 14px; }
 .link-form .btn:disabled { opacity: .55; }
 .link-form p { flex-basis: 100%; margin: 2px 0 0; }
-.linked-card { display: grid; align-content: start; gap: 12px; }
-.linked-card .linked-head b { font-family: var(--font-head); font-size: 1.02rem; }
 .text-input { flex: 1; min-width: 160px; height: 38px; padding: 0 12px; border-radius: var(--rad-sm); background: rgba(0,0,0,.3); border: 1px solid var(--bd); font-size: 1rem; outline: 0; }
 .text-input:focus { border-color: rgba(var(--acc-rgb),.5); }
 .form-err { width: 100%; color: var(--bad); font-size: .85rem; }
@@ -968,7 +964,6 @@ body:has(.announce) .theme-nudge { display: none; } /* never on top of an announ
 .fact, .chip { -webkit-backdrop-filter: blur(7px) saturate(1.1); backdrop-filter: blur(7px) saturate(1.1); }
 @media (hover: none) { .about-main, .fact, .chip { -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); } }
 .shelf-sub { margin: -6px 0 10px; }
-.shelf-filter { margin: 0 0 12px; flex-wrap: wrap; }
 
 /* staff badges + moderation panel */
 .mod-panel { margin: 12px 0 0; border-color: rgba(233,196,106,.55); display: grid; gap: 10px; }
@@ -1112,7 +1107,6 @@ input[type='color'] { width: 44px; height: 32px; padding: 0; border: 1px solid v
   /* forms: input and button stacked, full width */
   .link-form { display: grid; grid-template-columns: 1fr; }
   .link-form .btn { justify-content: center; min-height: 42px; }
-  .linked-grid { gap: 10px; }
   /* stats: 2×2, tidy numbers */
   .stats-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
   .big-stat b { font-size: 1.5rem; }
@@ -1122,7 +1116,6 @@ input[type='color'] { width: 44px; height: 32px; padding: 0; border: 1px solid v
   /* bigger tap targets for small buttons */
   .btn-sm { min-height: 38px; }
   /* shelf filter fits on one line */
-  .shelf-filter button { padding: 6px 10px; font-size: .78rem; }
 }
 
 /* /go: dragging toys never selects text; the editor's fields still work normally */
@@ -1338,3 +1331,23 @@ body.gui-off:not(.scene-scrolls) { overflow: hidden; }
 .pt-ic { width: 40px; height: 40px; display: block; }
 .pt-ic svg { width: 100%; height: 100%; display: block; }
 .pt-name { font-size: .76rem; font-weight: 700; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.6); line-height: 1.15; text-align: center; }
+
+/* profile games: platform mark on the cover, playtime big under the title, one "Games" section with a by-platform view */
+.plat-mark { display: grid; place-items: center; width: 24px; height: 24px; border-radius: var(--rad-xs); background: rgba(var(--bg-rgb), .78);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); color: var(--ink); box-shadow: 0 0 0 1px rgba(255,255,255,.12); }
+.plat-mark svg { width: 14px; height: 14px; }
+.play-time { display: flex; align-items: baseline; gap: 5px; min-width: 0; color: var(--ink); white-space: nowrap; }
+.play-time .ic { width: 13px; height: 13px; align-self: center; color: var(--acc-solid); flex: none; }
+.play-time b { font-family: var(--font-num); font-size: 1.02rem; font-weight: 600; letter-spacing: -0.02em; }
+.play-time small { font-size: .72rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.games-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.profile-page .games-head .section-title { margin-bottom: 0; }
+.games-split-ics { display: inline-flex; gap: 4px; margin-left: 2px; opacity: .8; }
+.games-split-ics svg { width: 14px; height: 14px; }
+.plat-group { display: grid; gap: 10px; padding: 14px 0; border-top: 1px solid var(--bd); }
+.plat-group:first-of-type { border-top: 0; padding-top: 4px; }
+.plat-head { display: flex; align-items: center; gap: 10px; font: 600 1.02rem var(--font-head); }
+.plat-head .plat-mark { width: 28px; height: 28px; }
+.plat-head .muted.small { margin: 0; font-family: var(--font); font-weight: 500; }
+.console-account { display: grid; gap: 8px; }
+.console-account .linked-head .btn { margin-left: 0; }

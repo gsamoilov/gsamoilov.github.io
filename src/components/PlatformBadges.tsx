@@ -1,7 +1,7 @@
 import { groupPlatforms, type Family } from '../lib/platforms';
 
 /** Small single-colour platform marks (simplified, drawn to sit next to text at 14–16px). */
-function PlatformIcon({ family }: { family: Family }) {
+export function PlatformIcon({ family }: { family: Family }) {
   const common = { viewBox: '0 0 24 24', width: 15, height: 15, 'aria-hidden': true as const, class: 'plat-ic' };
   switch (family) {
     case 'windows':

@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { formatPlaytime, useAsync } from '../lib/useAsync';
 import {
   findConsoleGame,
@@ -115,33 +115,30 @@ function LibrarySummary({ platform, userId }: { platform: ConsolePlatform; userI
   );
 }
 
-/** Profile: link / unlink PlayStation and Xbox. */
-export function LinkedAccounts({ userId }: { userId: string }) {
+/**
+ * Profile → Games → By platform: the PlayStation / Xbox account line. Not linked: the link form. Linked: the
+ * handle and Unlink (plus the library summary when no games came through, which explains privacy settings).
+ * `onChange` runs after a link or unlink, so the games list can refresh.
+ */
+export function ConsoleAccount({ platform, userId, hasGames, onChange }: { platform: ConsolePlatform; userId: string; hasGames: boolean; onChange: () => void }) {
   const linked = useLinked();
-  if (linked.status !== 'ok') return <div class="skel" style={{ height: '80px' }} />;
+  const acc = linked.status === 'ok' ? linked.get(platform) : null;
+  const was = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (linked.status !== 'ok') return;
+    if (was.current !== null && was.current !== !!acc) onChange();
+    was.current = !!acc;
+  }, [linked.status, !!acc]);
+  if (linked.status !== 'ok') return <div class="skel" style={{ height: '40px' }} />;
+  if (!acc) return <LinkFlow platform={platform} userId={userId} />;
   return (
-    <div class="linked-grid">
-      {(['psn', 'xbox'] as ConsolePlatform[]).map((p) => {
-        const acc = linked.get(p);
-        return (
-          <div class="card pad linked-card">
-            <div class="linked-head">
-              <b>{PLATFORM_LABEL[p]}</b>
-              {acc && (
-                <>
-                  <span class="pill pill-good">{acc.handle}</span>
-                  {acc.verified === false && <span class="pill pill-warn">unverified</span>}
-                  <button class="btn btn-ghost btn-sm" onClick={() => unlink(userId, p)}>Unlink</button>
-                </>
-              )}
-            </div>
-            {acc ? <LibrarySummary platform={p} userId={userId} /> : <LinkFlow platform={p} userId={userId} />}
-          </div>
-        );
-      })}
-      <p class="muted small">
-        We only read what your privacy settings allow everyone to see. {PRIVACY_HELP.psn}
-      </p>
+    <div class="console-account">
+      <div class="linked-head">
+        <span class="pill pill-good">{acc.handle}</span>
+        {acc.verified === false && <span class="pill pill-warn">unverified</span>}
+        <button class="btn btn-ghost btn-sm" onClick={() => unlink(userId, platform)}>Unlink</button>
+      </div>
+      {!hasGames && <LibrarySummary platform={platform} userId={userId} />}
     </div>
   );
 }
