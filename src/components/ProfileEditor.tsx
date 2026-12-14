@@ -4,6 +4,7 @@ import { menuThemes } from '../lib/theme';
 import { moveShowcase, readLayout, SHOWCASES, showcaseInfo, type ShowcaseId } from '../lib/profileLayout';
 import { crystalSvg } from '../lib/crystalIcon';
 import { checkHandle, getMyStats, saveProfile, searchGames, type FavoriteGame, type MyAchievement, type SearchHit } from '../platform/steamClient';
+import { IconTrophy } from './Icons';
 
 /** Search box + results with an action button; used for favorites and for picking a game's achievements. */
 export function GamePicker({ steamOnly, label, onPick }: { steamOnly?: boolean; label: string; onPick: (h: SearchHit) => void }) {
@@ -57,7 +58,12 @@ export function ProfileEditor({ me, userId, onClose }: { me: Profile; userId: st
   const [picks, setPicks] = useState<{ appid: number; apiname: string; name: string; icon: string; game: string }[]>(
     (me.showcase ?? []).map((s) => ({ appid: s.appid, apiname: s.apiname, name: s.name, icon: s.icon, game: s.game })),
   );
-  const [layout, setLayout] = useState<ShowcaseId[]>(() => readLayout(me.layout));
+  // site badges live inside the bio box now: 'badges' in the layout is just its on/off switch, kept at the end
+  const [layout, setLayoutRaw] = useState<ShowcaseId[]>(() => { const l = readLayout(me.layout); return l.includes('badges') ? [...l.filter((x) => x !== 'badges'), 'badges'] : l; });
+  const badgesOn = layout.includes('badges');
+  const shown = layout.filter((x) => x !== 'badges');
+  const setLayout = (v: ShowcaseId[]) => setLayoutRaw(badgesOn && v.includes('bio') ? [...v, 'badges'] : v);
+  const [bioTitle, setBioTitle] = useState(me.bio_title ?? '');
   const [open, setOpen] = useState<ShowcaseId | null>(null);
   const [achGame, setAchGame] = useState<{ appid: number; name: string } | null>(null);
   const [achList, setAchList] = useState<MyAchievement[] | null>(null);
@@ -110,6 +116,7 @@ export function ProfileEditor({ me, userId, onClose }: { me: Profile; userId: st
       await saveProfile({
         ...(h !== (me.handle ?? '') ? { handle: h || null } : {}),
         bio,
+        bio_title: bioTitle.trim() || null,
         favorites: favs,
         showcase_mode: mode,
         showcase: picks.map((p) => ({ appid: p.appid, apiname: p.apiname })),
@@ -129,15 +136,16 @@ export function ProfileEditor({ me, userId, onClose }: { me: Profile; userId: st
   const current = themes.find((t) => t.id === themeId) ?? themes[0];
   // a pale theme (Manga) needs dark text on its own colours
   const lightBg = (hex: string) => { const n = parseInt(hex.slice(1), 16); return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 150; };
-  const unused = SHOWCASES.filter((s) => !layout.includes(s.id));
+  const unused = SHOWCASES.filter((s) => s.id !== 'badges' && !layout.includes(s.id));
 
   /** What you set up inside a showcase (Steam: you edit a showcase where it sits). */
   const settings = (id: ShowcaseId) => {
     if (id === 'bio') {
       return (
         <>
+          <input class="text-input bio-title-input" maxLength={28} value={bioTitle} placeholder="About me" aria-label="Heading over your bio" onInput={(e) => setBioTitle((e.target as HTMLInputElement).value)} />
           <textarea class="notes bio-input" maxLength={600} value={bio} placeholder="A few words about you and what you play." onInput={(e) => setBio((e.target as HTMLTextAreaElement).value)} />
-          <p class="muted small">{bio.length}/600</p>
+          <p class="muted small">Heading {bioTitle.length}/28 · bio {bio.length}/600</p>
         </>
       );
     }
@@ -279,32 +287,38 @@ export function ProfileEditor({ me, userId, onClose }: { me: Profile; userId: st
           <div class="ed-pane" role="tabpanel">
             <p class="muted small">What's on your page, top to bottom. Move them, remove them, or add more below.</p>
             <ol class="sc-list">
-              {layout.map((id, i) => {
+              {shown.map((id, i) => {
                 const info = showcaseInfo(id);
                 return (
                   <li class={`sc-item ${open === id ? 'is-open' : ''}`}>
                     <div class="sc-row">
                       <span class="sc-ic" aria-hidden="true">{info.icon}</span>
                       <span class="sc-text"><b>{info.name}</b><span>{info.about}</span></span>
+                      {id === 'bio' && (
+                        <button class={`sc-btn sc-badges ${badgesOn ? 'on' : ''}`} aria-pressed={badgesOn} title={badgesOn ? 'Site achievements shown next to your bio' : 'Show your site achievements next to your bio'}
+                          aria-label="Show site achievements in your bio" onClick={() => setLayoutRaw(badgesOn ? shown : [...shown, 'badges'])}>
+                          <IconTrophy class="ic" />
+                        </button>
+                      )}
                       {configurable(id) && (
                         <button class="sc-btn sc-edit" aria-expanded={open === id} onClick={() => setOpen(open === id ? null : id)}>{open === id ? 'Done' : 'Edit'}</button>
                       )}
-                      <button class="sc-btn" aria-label={`Move ${info.name} up`} disabled={i === 0} onClick={() => setLayout(moveShowcase(layout, i, -1))}>↑</button>
-                      <button class="sc-btn" aria-label={`Move ${info.name} down`} disabled={i === layout.length - 1} onClick={() => setLayout(moveShowcase(layout, i, 1))}>↓</button>
-                      <button class="sc-btn sc-remove" aria-label={`Remove ${info.name}`} onClick={() => setLayout(layout.filter((x) => x !== id))}>✕</button>
+                      <button class="sc-btn" aria-label={`Move ${info.name} up`} disabled={i === 0} onClick={() => setLayout(moveShowcase(shown, i, -1))}>↑</button>
+                      <button class="sc-btn" aria-label={`Move ${info.name} down`} disabled={i === shown.length - 1} onClick={() => setLayout(moveShowcase(shown, i, 1))}>↓</button>
+                      <button class="sc-btn sc-remove" aria-label={`Remove ${info.name}`} onClick={() => setLayout(shown.filter((x) => x !== id))}>✕</button>
                     </div>
                     {open === id && <div class="sc-settings">{settings(id)}</div>}
                   </li>
                 );
               })}
-              {!layout.length && <li class="muted small">Your page is empty. Add a showcase below.</li>}
+              {!shown.length && <li class="muted small">Your page is empty. Add a showcase below.</li>}
             </ol>
             {unused.length > 0 && (
               <>
                 <h3 class="sub-head">Add a showcase</h3>
                 <div class="sc-add">
                   {unused.map((s) => (
-                    <button onClick={() => setLayout([...layout, s.id])}>
+                    <button onClick={() => setLayout([...shown, s.id])}>
                       <span aria-hidden="true">{s.icon}</span> {s.name}
                     </button>
                   ))}

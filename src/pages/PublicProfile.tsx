@@ -61,7 +61,7 @@ function Badge({ id = '', icon, name, tip, locked, secret, onClick }: { id?: str
       role={onClick ? 'button' : undefined}
     >
       <span class="badge-ic" aria-hidden="true"><BadgeIcon id={id} fallback={icon} /></span>
-      {name ?? <span class="ach-blur" aria-hidden="true" />}
+      {name ? <span class="badge-name">{name}</span> : <span class="ach-blur" aria-hidden="true" />}
       <span class="badge-tip" role="tooltip">{tip}</span>
     </li>
   );
@@ -95,16 +95,12 @@ function BadgeBox({ ids, secrets, mine, staff }: { ids: string[]; secrets: Badge
       setPeekErr(e instanceof Error ? e.message : 'Couldn’t load them.');
     }
   };
-  const SHOW = 8;
+  const SHOW = matchMedia('(max-width: 640px)').matches ? 7 : 10; // one line of icons on any screen
   const total = list.length + locked.length;
   const shown = open ? list : list.slice(0, SHOW);
   const more = mine ? total > shown.length : list.length > SHOW;
   return (
-    <section class="card pad badge-box" aria-label="Achievements">
-      <div class="badge-box-head">
-        <b>Achievements</b>
-        <span class="muted small">{mine ? `${list.length} of ${total}` : list.length}</span>
-      </div>
+    <div class="bio-badges" aria-label={`Site achievements: ${mine ? `${list.length} of ${total}` : list.length}`}>
       <ul class="badge-row">
         {shown.map((b) => <Badge id={b.id} icon={b.icon} name={b.name} tip={<><b>{b.name}</b>{b.how}</>} />)}
         {open && locked.map((b) => {
@@ -128,7 +124,7 @@ function BadgeBox({ ids, secrets, mine, staff }: { ids: string[]; secrets: Badge
         )}
       </ul>
       {peekErr && <p class="muted small">{peekErr}</p>}
-    </section>
+    </div>
   );
 }
 
@@ -152,7 +148,7 @@ function FavLine({ s }: { s: FavStats }) {
 }
 
 /** One showcase on a public page (the owner picks which, and their order: Edit profile → Showcases). */
-function Showcase({ id, p, mine, staff, privateNote }: { id: ShowcaseId; p: PublicProfile; mine: boolean; staff: boolean; privateNote: boolean }) {
+function Showcase({ id, p, mine, staff, privateNote, withBadges }: { id: ShowcaseId; p: PublicProfile; mine: boolean; staff: boolean; privateNote: boolean; withBadges: boolean }) {
   const stats = p.stats?.state === 'ok' ? p.stats : null;
   const statsSection = (title: preact.ComponentChildren, body: preact.ComponentChildren) => {
     if (!stats) {
@@ -173,10 +169,23 @@ function Showcase({ id, p, mine, staff, privateNote }: { id: ShowcaseId; p: Publ
     );
   };
   switch (id) {
-    case 'bio':
-      return p.bio ? <div class="card pad bio">{p.bio}</div> : null;
+    case 'bio': {
+      // one box: the heading, the site badges on the same line (if the owner shows them), the bio under them
+      const ids = p.badges.filter((b) => b !== 'owner' && b !== 'mod');
+      const badges = withBadges && (mine || ids.length > 0);
+      if (!p.bio && !badges) return null;
+      return (
+        <section class="card pad bio-box">
+          <div class="bio-head">
+            <h2 class="bio-title">{p.bioTitle || 'About me'}</h2>
+            {badges && <BadgeBox ids={ids} secrets={p.secretBadges ?? []} mine={mine} staff={staff} />}
+          </div>
+          {p.bio && <p class="bio-text">{p.bio}</p>}
+        </section>
+      );
+    }
     case 'badges':
-      return <BadgeBox ids={p.badges.filter((b) => b !== 'owner' && b !== 'mod')} secrets={p.secretBadges ?? []} mine={mine} staff={staff} />;
+      return null; // shown inside the bio box
     case 'favorites':
       return p.favorites.length > 0 ? (
         <section class="profile-section">
@@ -309,15 +318,8 @@ export function PublicProfilePage() {
 
       {(me?.role === 'mod' || me?.role === 'owner') && !mine && <ModPanel p={p} myRole={me.role} onChanged={() => setTick((n) => n + 1)} />}
 
-      {layout.map((id, i) => {
-        const show = (x: ShowcaseId) => <Showcase id={x} p={p} mine={!!mine} staff={me?.role === 'mod' || me?.role === 'owner'} privateNote={x === firstStats} />;
-        // bio and site badges next to each other share a row: bio on the left, badges on the right
-        const pair = (a: ShowcaseId, b: ShowcaseId) => (id === a && layout[i + 1] === b) || (id === b && layout[i - 1] === a);
-        if (pair('bio', 'badges') || pair('badges', 'bio')) {
-          if ((id === 'bio' && layout[i + 1] === 'badges') || (id === 'badges' && layout[i + 1] === 'bio')) return <div class="bio-row">{show('bio')}{show('badges')}</div>;
-          return null;
-        }
-        return show(id);
+      {layout.map((id) => {
+        return <Showcase id={id} p={p} mine={!!mine} staff={me?.role === 'mod' || me?.role === 'owner'} privateNote={id === firstStats} withBadges={layout.includes('badges')} />;
       })}
     </div>
   );

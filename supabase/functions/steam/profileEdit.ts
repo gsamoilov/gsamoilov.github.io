@@ -140,6 +140,12 @@ export async function saveProfile(db: Db, userId: string, steamid: string, body:
     if (isOffensive(bio)) throw new HttpError(400, 'Your bio has words that aren’t allowed here.');
     patch.bio = bio;
   }
+  if (body.bio_title !== undefined) {
+    // one short line over the bio; empty means the default ("About me")
+    const t = cleanBio(String(body.bio_title ?? '')).replace(/\s+/g, ' ').slice(0, 28).trim();
+    if (isOffensive(t)) throw new HttpError(400, 'Your heading has words that aren’t allowed here.');
+    patch.bio_title = t || null;
+  }
   if (body.favorites !== undefined) patch.favorite_games = cleanFavorites(body.favorites);
   if (body.layout !== undefined) patch.layout = body.layout === null ? null : cleanLayout(body.layout);
   if (body.showcase_mode !== undefined) {

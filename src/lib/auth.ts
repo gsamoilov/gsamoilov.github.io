@@ -22,6 +22,7 @@ export interface Profile {
   /** custom link: samoilov.org/u/<handle> */
   handle?: string | null;
   bio?: string;
+  bio_title?: string | null;
   favorite_games?: { platform: 'steam' | 'igdb'; id: string; name: string; cover: string }[];
   showcase_mode?: 'rarest' | 'showcase';
   showcase?: { appid: number; game: string; apiname: string; name: string; icon: string; percent: number | null }[];

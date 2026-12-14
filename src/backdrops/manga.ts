@@ -19,7 +19,8 @@ export default function manga(_colors: string[]): Effect {
   let w = 0, h = 0;
   let layer: HTMLCanvasElement | null = null; // static paper + screentone + skyline
   let clouds: Cloud[] = [];
-  let bursts: { x: number; y: number; life: number; text: string; rays: [number, number, number][] }[] = [];
+  // a click: age 0 → 1; rays [angle, length, width]; spikes = the impact star's radii; debris [angle, speed]
+  let bursts: { x: number; y: number; age: number; text: string; tilt: number; rays: [number, number, number][]; spikes: number[]; debris: [number, number][] }[] = [];
   let trail: { x: number; y: number; vx: number; vy: number; life: number }[] = [];
   let birds: { x: number; y: number; dir: number; flap: number; n: number } | null = null;
   let nextBirds = rand(10, 20);
@@ -251,7 +252,12 @@ export default function manga(_colors: string[]): Effect {
       });
     },
     click(x, y) {
-      bursts.push({ x, y, life: 1, text: pick(SFX), rays: Array.from({ length: 34 }, (_, i) => [(i / 34) * Math.PI * 2 + rand(-0.05, 0.05), rand(40, 80), rand(1, 3)]) });
+      bursts.push({
+        x, y, age: 0, text: pick(SFX), tilt: rand(-0.22, 0.08),
+        rays: Array.from({ length: 44 }, (_, i) => [(i / 44) * Math.PI * 2 + rand(-0.04, 0.04), rand(50, 110), rand(1, 3.4)]),
+        spikes: Array.from({ length: 14 }, (_, i) => (i % 2 ? rand(0.45, 0.6) : rand(0.9, 1.1))),
+        debris: Array.from({ length: 6 }, () => [rand(0, Math.PI * 2), rand(0.7, 1.3)]),
+      });
     },
     frame({ ctx, t, mouse: m }) {
       if (layer) {
@@ -382,42 +388,80 @@ export default function manga(_colors: string[]): Effect {
         }
       }
 
-      // click: focus lines + a sound effect
+      // click: focus lines snap in towards the spot, a white impact star pops, the sound effect bounces in, ink
+      // flecks fly out, then it all fades
+      const outQ = (p: number) => 1 - (1 - p) ** 3;
+      const backOut = (p: number) => 1 + 2.7 * (p - 1) ** 3 + 1.7 * (p - 1) ** 2;
       for (let i = bursts.length - 1; i >= 0; i--) {
         const b = bursts[i];
-        b.life -= 0.025;
-        if (b.life <= 0) {
+        b.age += 1 / 54; // about 0.9 s
+        if (b.age >= 1) {
           bursts.splice(i, 1);
           continue;
         }
-        const grow = 1 - b.life;
-        ctx.globalAlpha = Math.min(1, b.life * 1.6) * 0.75;
+        const fade = b.age < 0.7 ? 1 : 1 - (b.age - 0.7) / 0.3;
+        const inP = outQ(Math.min(1, b.age / 0.28));
+        // focus lines: long tapered strokes that close in from outside, the gap round the spot opening a little
+        ctx.globalAlpha = fade * 0.8;
         ctx.fillStyle = INK;
         for (const [a, len, wid] of b.rays) {
-          const r0 = 28 + grow * 30, r1 = r0 + len;
+          const r0 = 34 + outQ(b.age) * 26, r1 = r0 + len * (0.35 + 0.65 * inP) + 60 * (1 - inP);
           ctx.beginPath();
-          ctx.moveTo(b.x + Math.cos(a) * r1, b.y + Math.sin(a) * r1);
-          ctx.lineTo(b.x + Math.cos(a + 0.02 * wid) * r0, b.y + Math.sin(a + 0.02 * wid) * r0);
-          ctx.lineTo(b.x + Math.cos(a - 0.02 * wid) * r0, b.y + Math.sin(a - 0.02 * wid) * r0);
+          ctx.moveTo(b.x + Math.cos(a - 0.006 * wid) * r1, b.y + Math.sin(a - 0.006 * wid) * r1);
+          ctx.lineTo(b.x + Math.cos(a + 0.006 * wid) * r1, b.y + Math.sin(a + 0.006 * wid) * r1);
+          ctx.lineTo(b.x + Math.cos(a) * r0, b.y + Math.sin(a) * r0);
           ctx.fill();
         }
-        // SFX lettering: white with a thick ink outline, slightly tilted
+        // ink flecks
+        ctx.strokeStyle = INK;
+        ctx.lineCap = 'round';
+        ctx.lineWidth = 2.4;
+        for (const [a, sp] of b.debris) {
+          const d = 30 + outQ(b.age) * 70 * sp;
+          ctx.beginPath();
+          ctx.moveTo(b.x + Math.cos(a) * d, b.y + Math.sin(a) * d);
+          ctx.lineTo(b.x + Math.cos(a) * (d + 7), b.y + Math.sin(a) * (d + 7));
+          ctx.stroke();
+        }
+        // the impact star: white, ink-edged, popping past full size and settling
+        ctx.globalAlpha = fade;
+        const pop = backOut(Math.min(1, b.age / 0.22));
+        const R = 46 * pop;
+        ctx.beginPath();
+        b.spikes.forEach((k, n) => {
+          const a = (n / b.spikes.length) * Math.PI * 2 + b.tilt;
+          const px = b.x + Math.cos(a) * R * k * 1.35, py = b.y - 4 + Math.sin(a) * R * k;
+          if (n) ctx.lineTo(px, py);
+          else ctx.moveTo(px, py);
+        });
+        ctx.closePath();
+        ctx.fillStyle = '#fbf8f1';
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.lineJoin = 'miter';
+        ctx.stroke();
+        // SFX lettering: bounces in with a little shake, a hard ink shadow, then white with a thick ink outline
         ctx.save();
-        ctx.translate(b.x, b.y - 4);
-        ctx.rotate(-0.12);
-        const scale = 0.8 + Math.min(1, grow * 6) * 0.3;
-        ctx.scale(scale, scale);
-        ctx.font = '900 30px "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif';
+        const shake = b.age < 0.18 ? (1 - b.age / 0.18) * 3 : 0;
+        ctx.translate(b.x + rand(-shake, shake), b.y - 4 + rand(-shake, shake));
+        ctx.rotate(b.tilt);
+        const sc = 0.4 + 0.75 * backOut(Math.min(1, b.age / 0.2));
+        ctx.scale(sc, sc);
+        ctx.font = '900 32px "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.lineJoin = 'round';
-        ctx.lineWidth = 6;
+        ctx.lineWidth = 7;
         ctx.strokeStyle = INK;
+        ctx.fillStyle = INK;
+        ctx.strokeText(b.text, 3, 3);
+        ctx.fillText(b.text, 3, 3);
         ctx.strokeText(b.text, 0, 0);
         ctx.fillStyle = '#fbf8f1';
         ctx.fillText(b.text, 0, 0);
         ctx.restore();
       }
+      ctx.lineCap = 'butt';
       ctx.globalAlpha = 1;
       void t;
     },

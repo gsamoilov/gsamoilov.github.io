@@ -44,6 +44,10 @@ const fitTip = (e: Event) => {
 };
 document.addEventListener('pointerover', fitTip);
 document.addEventListener('focusin', fitTip);
+// the top bar firms up (and blurs a strip under it) once the page is scrolled
+const onScroll = () => document.documentElement.classList.toggle('scrolled', scrollY > 8);
+addEventListener('scroll', onScroll, { passive: true });
+onScroll();
 listenForKonami();
 flushRealmToast(1500);
 // effects and the 3D pieces announce badge-worthy moments; earnBadge ignores repeats.

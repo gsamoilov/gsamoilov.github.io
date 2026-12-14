@@ -39,127 +39,209 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.closePath();
 }
 
-export async function drawStatsCard(stats: OkStats, name: string, avatarUrl: string, combined?: GamingStats): Promise<Blob> {
+export type CardTile = 'playtime' | 'games' | 'achievements' | 'perfect' | 'completion';
+export interface CardOptions {
+  tiles: CardTile[];
+  /** the list under the numbers */
+  list: 'top' | 'rarest' | 'none';
+  /** hours on Steam / PlayStation / Xbox, under the numbers */
+  platforms: boolean;
+}
+export const CARD_TILES: { id: CardTile; label: string }[] = [
+  { id: 'playtime', label: 'Hours played' },
+  { id: 'achievements', label: 'Achievements' },
+  { id: 'perfect', label: 'Perfect games' },
+  { id: 'games', label: 'Games played' },
+  { id: 'completion', label: 'Avg completion' },
+];
+export const DEFAULT_CARD: CardOptions = { tiles: ['playtime', 'achievements', 'perfect', 'games'], list: 'top', platforms: true };
+
+/** The site theme's colours, read off the page, so the card matches what you see. */
+function themeColours() {
+  const cs = getComputedStyle(document.documentElement);
+  const v = (k: string, d: string) => cs.getPropertyValue(k).trim() || d;
+  return { bg: `rgb(${v('--bg-rgb', '12,6,7')})`, bgRgb: v('--bg-rgb', '12,6,7'), acc: v('--acc-solid', '#e2323f'), accRgb: v('--acc-rgb', '226,50,63'), ink: v('--ink', '#f6eaeb'), soft: v('--ink-soft', '#c9b3b6') };
+}
+
+export async function drawStatsCard(stats: OkStats, name: string, avatarUrl: string, combined?: GamingStats, opts: CardOptions = DEFAULT_CARD): Promise<Blob> {
   await Promise.all([
     ...['400', '600', '700'].map((w) => document.fonts?.load(`${w} 40px "Outfit"`).catch(() => null)),
     document.fonts?.load('700 40px "Chakra Petch"').catch(() => null),
     document.fonts?.load('600 40px "Unbounded"').catch(() => null),
   ]);
+  const c = themeColours();
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d')!;
 
-  // background
-  ctx.fillStyle = '#0c0607';
+  // background: the theme's base with two soft glows of its accent
+  ctx.fillStyle = c.bg;
   ctx.fillRect(0, 0, W, H);
-  const g1 = ctx.createRadialGradient(W * 0.85, 0, 0, W * 0.85, 0, W * 0.9);
-  g1.addColorStop(0, 'rgba(226,50,63,0.38)');
-  g1.addColorStop(1, 'rgba(226,50,63,0)');
-  ctx.fillStyle = g1;
-  ctx.fillRect(0, 0, W, H);
-  const g2 = ctx.createRadialGradient(0, H * 0.75, 0, 0, H * 0.75, W * 0.8);
-  g2.addColorStop(0, 'rgba(255,90,78,0.16)');
-  g2.addColorStop(1, 'rgba(255,90,78,0)');
-  ctx.fillStyle = g2;
-  ctx.fillRect(0, 0, W, H);
-
-  const acc = ctx.createLinearGradient(80, 0, W - 80, 0);
-  acc.addColorStop(0, '#ff7a52');
-  acc.addColorStop(0.6, '#e2323f');
-  acc.addColorStop(1, '#a3122a');
+  for (const [x, y, r, a] of [[W * 0.9, 0, W, 0.34], [0, H * 0.8, W * 0.8, 0.16]] as const) {
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(${c.accRgb},${a})`);
+    g.addColorStop(1, `rgba(${c.accRgb},0)`);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+  }
+  const panel = (x: number, y: number, w: number, h: number, r = 24, a = 0.06) => {
+    roundRect(ctx, x, y, w, h, r);
+    ctx.fillStyle = `rgba(255,255,255,${a})`;
+    ctx.fill();
+    ctx.strokeStyle = `rgba(${c.accRgb},0.28)`;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  };
 
   // header: avatar + name
   const avatar = await loadImage(avatarUrl);
-  const ax = 80, ay = 90, as = 120;
+  const ax = 80, ay = 84, as = 128;
   ctx.save();
-  roundRect(ctx, ax, ay, as, as, 28);
+  roundRect(ctx, ax, ay, as, as, 20);
   ctx.clip();
   if (avatar) ctx.drawImage(avatar, ax, ay, as, as);
   else {
-    ctx.fillStyle = acc;
+    ctx.fillStyle = c.acc;
     ctx.fillRect(ax, ay, as, as);
-    ctx.fillStyle = '#1a0406';
+    ctx.fillStyle = c.bg;
     ctx.font = `700 60px ${FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText((name[0] ?? '?').toUpperCase(), ax + as / 2, ay + as / 2 + 4);
   }
   ctx.restore();
+  ctx.strokeStyle = c.acc;
+  ctx.lineWidth = 4;
+  roundRect(ctx, ax, ay, as, as, 20);
+  ctx.stroke();
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = '#a8898d';
-  ctx.font = `600 26px ${FONT}`;
-  ctx.fillText('MY GAMING STATS', ax + as + 36, ay + 44);
-  ctx.fillStyle = '#f6eaeb';
-  ctx.font = `700 58px ${HEAD}`;
-  ctx.fillText(fit(ctx, name, W - (ax + as + 36) - 80), ax + as + 36, ay + 106);
+  ctx.fillStyle = c.acc;
+  ctx.font = `600 30px ${FONT}`;
+  ctx.fillText('My gaming stats', ax + as + 36, ay + 46);
+  ctx.fillStyle = c.ink;
+  ctx.font = `700 64px ${HEAD}`;
+  ctx.fillText(fit(ctx, name, W - (ax + as + 36) - 80), ax + as + 36, ay + 114);
 
-  // big numbers
-  const tiles: [string, string][] = [
-    // the same numbers as the Gaming stats on the page: every linked platform, each game counted once
-    [`${hours(combined?.minutes ?? stats.totalMinutes)}h`, 'total playtime'],
-    [(combined?.avgCompletion ?? stats.avgCompletion) !== null ? `${Math.round((combined?.avgCompletion ?? stats.avgCompletion)!)}%` : '—', 'avg completion'],
-    [(combined?.achievements ?? stats.achievementsEarned).toLocaleString('en-US'), 'achievements'],
-    [String(combined?.games ?? stats.gamesPlayed), `games played`],
-  ];
-  const tw = (W - 160 - 24) / 2, th = 170;
-  tiles.forEach(([v, l], i) => {
-    const x = 80 + (i % 2) * (tw + 24);
-    const y = 280 + Math.floor(i / 2) * (th + 24);
-    roundRect(ctx, x, y, tw, th, 28);
-    ctx.fillStyle = 'rgba(255,255,255,0.05)';
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.1)';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    ctx.fillStyle = i === 0 ? acc : '#f6eaeb';
-    ctx.font = `600 64px ${NUM}`;
-    ctx.fillText(v, x + 32, y + 96);
-    ctx.fillStyle = '#a8898d';
-    ctx.font = `500 28px ${FONT}`;
-    ctx.fillText(l, x + 32, y + 140);
-  });
-
-  // rarest achievements
-  let y = 720;
-  ctx.fillStyle = '#a8898d';
-  ctx.font = `600 26px ${FONT}`;
-  ctx.fillText('RAREST ACHIEVEMENTS', 80, y);
-  y += 30;
-  const rare = stats.rarest.slice(0, 3);
-  if (!rare.length) {
-    ctx.fillStyle = '#6e5558';
+  // the numbers you picked, two to a row (an odd last one runs full width)
+  const cs = combined;
+  const avg = cs?.avgCompletion ?? stats.avgCompletion;
+  const val: Record<CardTile, string> = {
+    playtime: `${hours(cs?.minutes ?? stats.totalMinutes)}h`,
+    games: String(cs?.games ?? stats.gamesPlayed),
+    achievements: (cs?.achievements ?? stats.achievementsEarned).toLocaleString('en-US'),
+    perfect: String(cs?.perfect ?? stats.perfectGames),
+    completion: avg !== null ? `${Math.round(avg)}%` : '—',
+  };
+  const lab: Record<CardTile, string> = { playtime: 'hours played', games: 'games played', achievements: 'achievements', perfect: 'perfect games', completion: 'avg completion' };
+  const tiles = CARD_TILES.map((t) => t.id).filter((id) => opts.tiles.includes(id));
+  let y = 272;
+  const tw = (W - 160 - 24) / 2, th = 164;
+  tiles.forEach((id, i) => {
+    const full = i === tiles.length - 1 && tiles.length % 2 === 1;
+    const x = 80 + (i % 2) * (tw + 24), ty = y + Math.floor(i / 2) * (th + 24);
+    panel(x, ty, full ? W - 160 : tw, th, 24, i === 0 ? 0.09 : 0.055);
+    ctx.fillStyle = i === 0 ? c.acc : c.ink;
+    ctx.font = `600 66px ${NUM}`;
+    ctx.fillText(val[id], x + 32, ty + 94);
+    ctx.fillStyle = c.soft;
     ctx.font = `500 30px ${FONT}`;
-    ctx.fillText('None yet. Go get some!', 80, y + 50);
-  }
-  for (const r of rare) {
-    roundRect(ctx, 80, y, W - 160, 112, 22);
-    ctx.fillStyle = 'rgba(255,255,255,0.035)';
-    ctx.fill();
-    ctx.fillStyle = '#ffc857';
-    ctx.font = `700 40px ${FONT}`;
-    const pct = r.percent < 1 ? `${r.percent.toFixed(1)}%` : `${Math.round(r.percent)}%`;
-    ctx.textAlign = 'right';
-    ctx.fillText(pct, W - 112, y + 70);
-    const pctW = ctx.measureText(pct).width;
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#f6eaeb';
-    ctx.font = `600 34px ${FONT}`;
-    ctx.fillText(fit(ctx, r.name, W - 160 - 64 - pctW - 40), 112, y + 50);
-    ctx.fillStyle = '#a8898d';
-    ctx.font = `500 26px ${FONT}`;
-    ctx.fillText(fit(ctx, r.game, W - 160 - 64 - pctW - 40), 112, y + 88);
-    y += 128;
+    ctx.fillText(lab[id], x + 32, ty + 138);
+  });
+  y += Math.ceil(tiles.length / 2) * (th + 24);
+
+  // hours by platform, when more than one has any
+  const by = cs?.minutesBy;
+  const plats = by ? ([['Steam', by.steam], ['PlayStation', by.psn], ['Xbox', by.xbox]] as const).filter(([, m]) => m > 0) : [];
+  if (opts.platforms && plats.length > 1) {
+    ctx.font = `600 30px ${FONT}`;
+    let x = 80;
+    for (const [n, m] of plats) {
+      const t = `${n} ${hours(m)}h`;
+      const w = ctx.measureText(t).width + 40;
+      roundRect(ctx, x, y, w, 54, 27);
+      ctx.fillStyle = `rgba(${c.accRgb},0.14)`;
+      ctx.fill();
+      ctx.fillStyle = c.ink;
+      ctx.fillText(t, x + 20, y + 37);
+      x += w + 14;
+    }
+    y += 54 + 34;
+  } else if (tiles.length) y += 10;
+
+  // the list: most played (with each game's art) or rarest achievements, as many rows as fit
+  const room = H - 150 - y - 50;
+  const rows = Math.max(0, Math.min(3, Math.floor(room / 132)));
+  if (opts.list !== 'none' && rows > 0) {
+    ctx.fillStyle = c.acc;
+    ctx.font = `700 32px ${HEAD}`;
+    ctx.fillText(opts.list === 'top' ? 'Most played' : 'Rarest achievements', 80, y + 30);
+    y += 54;
+    if (opts.list === 'top') {
+      const top = stats.topGames.slice(0, rows);
+      const arts = await Promise.all(top.map((g) => loadImage(`https://cdn.akamai.steamstatic.com/steam/apps/${g.appid}/header.jpg`)));
+      top.forEach((g, i) => {
+        panel(80, y, W - 160, 116, 20, 0.045);
+        const art = arts[i];
+        if (art) {
+          ctx.save();
+          roundRect(ctx, 92, y + 12, 197, 92, 12);
+          ctx.clip();
+          ctx.drawImage(art, 92, y + 12, 197, 92);
+          ctx.restore();
+        }
+        const tx = art ? 316 : 112;
+        ctx.fillStyle = c.acc;
+        ctx.font = `600 40px ${NUM}`;
+        ctx.textAlign = 'right';
+        const h = `${hours(g.minutes)}h`;
+        ctx.fillText(h, W - 112, y + 74);
+        const hw = ctx.measureText(h).width;
+        ctx.textAlign = 'left';
+        ctx.fillStyle = c.ink;
+        ctx.font = `600 36px ${FONT}`;
+        ctx.fillText(fit(ctx, g.name, W - 112 - hw - 30 - tx), tx, y + 70);
+        y += 132;
+      });
+    } else {
+      const rare = stats.rarest.slice(0, rows);
+      if (!rare.length) {
+        ctx.fillStyle = c.soft;
+        ctx.font = `500 30px ${FONT}`;
+        ctx.fillText('None yet. Go get some!', 80, y + 40);
+      }
+      for (const r of rare) {
+        panel(80, y, W - 160, 116, 20, 0.045);
+        ctx.fillStyle = c.acc;
+        ctx.font = `700 40px ${FONT}`;
+        const pct = r.percent < 1 ? `${r.percent.toFixed(1)}%` : `${Math.round(r.percent)}%`;
+        ctx.textAlign = 'right';
+        ctx.fillText(pct, W - 112, y + 72);
+        const pctW = ctx.measureText(pct).width;
+        ctx.textAlign = 'left';
+        ctx.fillStyle = c.ink;
+        ctx.font = `600 34px ${FONT}`;
+        ctx.fillText(fit(ctx, r.name, W - 160 - 64 - pctW - 40), 112, y + 52);
+        ctx.fillStyle = c.soft;
+        ctx.font = `500 26px ${FONT}`;
+        ctx.fillText(fit(ctx, r.game, W - 160 - 64 - pctW - 40), 112, y + 90);
+        y += 132;
+      }
+    }
   }
 
-  // footer
-  ctx.fillStyle = '#6e5558';
-  ctx.font = `500 24px ${FONT}`;
-  ctx.fillText(`Completion & rarity from my ${stats.sampledGames} most-played games`, 80, H - 120);
-  ctx.fillStyle = acc;
-  ctx.font = `700 38px ${FONT}`;
-  ctx.fillText('samoilov.org', 80, H - 64);
+  // footer: the site, in the accent
+  ctx.fillStyle = `rgba(${c.accRgb},0.35)`;
+  ctx.fillRect(80, H - 118, W - 160, 2);
+  ctx.fillStyle = c.acc;
+  ctx.font = `700 40px ${HEAD}`;
+  ctx.fillText('samoilov.org', 80, H - 60);
+  ctx.fillStyle = c.soft;
+  ctx.font = `500 26px ${FONT}`;
+  ctx.textAlign = 'right';
+  ctx.fillText('Steam · PlayStation · Xbox', W - 80, H - 62);
+  ctx.textAlign = 'left';
 
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not create image'))), 'image/png'));
 }

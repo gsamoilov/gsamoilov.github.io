@@ -230,7 +230,7 @@ export function Home() {
         <div class="hero-glow" aria-hidden="true" />
         <div class="wrap hero-inner">
           <SaveCrystal />
-          {session ? <p class="hero-welcome">Welcome back{profile?.persona_name ? `, ${profile.persona_name}` : ''}</p> : <p class="eyebrow">For PC, PlayStation &amp; Xbox</p>}
+          {session ? <p class="hero-welcome">Welcome back{profile?.persona_name ? <>, <span class="welcome-name">{profile.persona_name}</span></> : ''}</p> : <p class="eyebrow">For PC, PlayStation &amp; Xbox</p>}
           <h1>
             Your save point
             <br />
@@ -247,7 +247,7 @@ export function Home() {
           {session && <WishCountdowns userId={session.user.id} />}
         </div>
         <a class="hero-more" href="#popular" aria-label="Scroll to trending games">
-          <span>Trending &amp; more</span>
+          <span>Trending and more</span>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
         </a>
       </section>

@@ -1505,3 +1505,42 @@ body { font-variant-emoji: text; }
 .set-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .set-help { display: block; color: var(--ink-soft); font-size: .86rem; margin-top: 2px; }
 .footer-settings { display: inline-flex; align-items: center; gap: 6px; }
+
+/* round 29 */
+/* top bar: firmer once scrolled, with a soft blurred strip fading out under it */
+html.scrolled .topnav { background-color: rgba(var(--bg-rgb), .84) !important; }
+.nav-fade { position: fixed; z-index: 29; left: 0; right: 0; top: var(--nav-h); height: 18px; pointer-events: none; opacity: 0; transition: opacity .4s ease;
+  backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px);
+  -webkit-mask-image: linear-gradient(#000, transparent); mask-image: linear-gradient(#000, transparent); }
+html.scrolled .nav-fade { opacity: 1; }
+body.hub-mode .nav-fade, body.gui-off .nav-fade { display: none; }
+/* welcome: the name in the theme colour, a step softer than the headline's gradient */
+.welcome-name { background: var(--acc); -webkit-background-clip: text; background-clip: text; color: transparent; font-weight: 700; opacity: .9; text-shadow: none; filter: drop-shadow(0 1px 3px rgba(var(--bg-rgb), .9)); }
+/* "Trending and more": readable, not a faded label */
+.hero-more { color: var(--ink); text-transform: none; letter-spacing: .01em; font-size: .86rem; font-weight: 600; text-shadow: 0 1px 3px rgba(var(--bg-rgb), .95), 0 0 12px rgba(var(--bg-rgb), .9); }
+/* profile bio box: heading + site badges on one line, the bio under them */
+.bio-box { margin: 0; }
+.bio-head { display: flex; align-items: center; justify-content: space-between; gap: 10px 18px; flex-wrap: wrap; }
+.bio-title { margin: 0; min-width: 0; font-family: var(--font-head); font-size: 1.2rem; font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bio-text { margin: 10px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; color: var(--ink); }
+.bio-badges { min-width: 0; }
+.bio-badges .badge-row { margin: 0; gap: 6px; justify-content: flex-end; }
+.bio-badges .ach-badge { width: 34px; height: 34px; padding: 0; justify-content: center; }
+.bio-badges .ach-badge .badge-ic { font-size: 1.05rem; }
+.bio-badges .ach-badge .badge-svg { width: 18px; height: 18px; }
+.bio-badges .badge-name, .bio-badges .ach-blur { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.bio-badges .ach-more { height: 34px; padding: 0 10px; }
+@media (max-width: 640px) { .bio-badges .badge-row { justify-content: flex-start; } }
+/* editor: the trophy switch for badges in the bio */
+.sc-badges.on { color: var(--acc-solid); border-color: var(--acc-solid); background: rgba(var(--acc-rgb), .14); }
+.bio-title-input { margin-bottom: 8px; font-weight: 700; }
+/* share stats popup: the card on the left, what's on it on the right */
+.picker.share-card-ed { width: min(860px, 100%); max-height: 92vh; }
+.sc-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.sc-preview img, .sc-preview .skel { display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; border-radius: var(--rad-sm); border: 1px solid var(--bd); }
+.sc-opts { display: grid; gap: 10px; align-content: start; }
+.sc-opts .sub-head { margin: 4px 0 0; }
+.sc-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip-tog { padding: 7px 12px; border-radius: var(--pill); border: 1px solid var(--bd); color: var(--ink-soft); font-weight: 600; font-size: .86rem; }
+.chip-tog.on { color: var(--ink); border-color: var(--acc-solid); background: rgba(var(--acc-rgb), .16); }
+@media (max-width: 640px) { .sc-body { grid-template-columns: 1fr; } .sc-preview { max-width: 260px; margin: 0 auto; } }

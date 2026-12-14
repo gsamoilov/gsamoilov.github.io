@@ -1,7 +1,9 @@
+import { useId } from 'preact/hooks';
 import { groupPlatforms, type Family } from '../lib/platforms';
 
 /** Small single-colour platform marks (simplified, drawn to sit next to text at 14–16px). */
 export function PlatformIcon({ family }: { family: Family }) {
+  const id = `xb${useId()}`; // the Xbox mark's mask needs an id unique on the page
   const common = { viewBox: '0 0 24 24', width: 15, height: 15, 'aria-hidden': true as const, class: 'plat-ic' };
   switch (family) {
     case 'windows':
@@ -14,7 +16,13 @@ export function PlatformIcon({ family }: { family: Family }) {
     case 'playstation':
       return <svg {...common}><path fill="currentColor" d="M9 3.2v16.3l3.6 1.2V7c0-.7.3-1.1.8-1 .6.2.8.8.8 1.4v5.5c2.3 1.1 4 0 4-2.8 0-2.9-1-4.2-4-5.2C12.7 4.4 10.6 3.6 9 3.2zM13.5 16.5l5.8-2c.7-.2.8-.6.2-.8-.5-.2-1.4-.1-2.1.1l-3.9 1.4v-2.2l.2-.1s1.1-.4 2.7-.6c1.6-.2 3.5 0 5 .6 1.7.5 1.9 1.4 1.4 2-.4.6-1.5 1-1.5 1l-7.8 2.8zM2.9 16.4C1.2 15.9.9 14.9 1.7 14.3c.7-.5 2-.9 2-.9l5-1.8v2.1L5.1 15c-.6.2-.7.6-.2.8.5.2 1.4.1 2.1-.1l1.7-.6v1.9l-.4.1c-1.8.3-3.7.2-5.4-.7z" /></svg>;
     case 'xbox':
-      return <svg {...common}><circle cx="12" cy="12" r="9.2" fill="none" stroke="currentColor" stroke-width="1.8" /><path fill="currentColor" d="M6.3 7.6c1.9 1.2 4 3.4 5.7 5.7 1.7-2.3 3.8-4.5 5.7-5.7.6.5 1.2 1.6 1.4 2.4-2 1.6-4.4 4.6-5.6 7.3-.4.8-.8 1.7-1.5 1.7s-1.1-.9-1.5-1.7c-1.2-2.7-3.6-5.7-5.6-7.3.2-.8.8-1.9 1.4-2.4z" /></svg>;
+      // the Xbox sphere: a disc with a curved X cut through it (a mask, so it works on any background)
+      return (
+        <svg {...common}>
+          <mask id={id}><circle cx="12" cy="12" r="10" fill="#fff" /><path d="M4.6 3.6C8.8 6.6 11 9.6 12 12M19.4 3.6C15.2 6.6 13 9.6 12 12M3.4 20.2C6.2 14.6 9.6 11.6 12 10.4C14.4 11.6 17.8 14.6 20.6 20.2" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round" /></mask>
+          <circle cx="12" cy="12" r="10" fill="currentColor" mask={`url(#${id})`} />
+        </svg>
+      );
     case 'switch':
       return <svg {...common}><path fill="none" stroke="currentColor" stroke-width="1.8" d="M10.5 3.5H8A4.5 4.5 0 003.5 8v8A4.5 4.5 0 008 20.5h2.5zM13.5 3.5H16A4.5 4.5 0 0120.5 8v8a4.5 4.5 0 01-4.5 4.5h-2.5z" /><circle cx="7.6" cy="8.2" r="1.5" fill="currentColor" /><circle cx="16.4" cy="14.2" r="1.5" fill="currentColor" /></svg>;
     case 'android':

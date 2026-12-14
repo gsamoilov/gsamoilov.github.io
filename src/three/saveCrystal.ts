@@ -136,7 +136,7 @@ export function crystalGeometry(shape: CrystalLook['shape']): THREE.BufferGeomet
     slab.translate(0, 0, -depth / 2);
     const face = depth / 2 + bevel + 0.004;
     // the gem: a cut stone bulging out of both faces
-    const gem = new THREE.OctahedronGeometry(0.4, 0).toNonIndexed();
+    const gem = new THREE.OctahedronGeometry(0.36, 0).toNonIndexed();
     gem.deleteAttribute('uv');
     gem.deleteAttribute('normal');
     gem.scale(1.05, 1.4, 1.6);
@@ -155,8 +155,16 @@ export function crystalGeometry(shape: CrystalLook['shape']): THREE.BufferGeomet
         }
       }
     };
-    // a column of runes below the gem (the gem fills the face now, so no ring of cuts round it)
-    [RUNES[3], RUNES[0], RUNES[4], RUNES[2], RUNES[1]].forEach((gl, i) => glyph(0, 0.0 - i * 0.36, gl));
+    // a ring of cuts round the gem, then a column of runes below it
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const b = new THREE.BoxGeometry(0.09, 0.03, 0.008).toNonIndexed();
+      b.deleteAttribute('uv');
+      b.deleteAttribute('normal');
+      b.rotateZ(a + Math.PI / 2);
+      for (const side of [1, -1]) strokes.push(b.clone().translate(Math.cos(a) * 0.46, 0.72 + Math.sin(a) * 0.64, side * face));
+    }
+    [RUNES[3], RUNES[0], RUNES[4], RUNES[2], RUNES[1]].forEach((gl, i) => glyph(0, -0.14 - i * 0.33, gl));
     const paint = (geo: THREE.BufferGeometry, c: THREE.Color) => {
       const col = new Float32Array(geo.attributes.position.count * 3);
       for (let i = 0; i < geo.attributes.position.count; i++) c.toArray(col, i * 3);

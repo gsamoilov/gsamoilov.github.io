@@ -23,6 +23,7 @@ export function TopNav() {
   const { path } = useLocation();
   const theme = useTheme();
   return (
+    <>
     <header class={`topnav ${path.startsWith('/profile') || path.startsWith('/u/') ? 'wide' : ''}`}>
       <div class="wrap">
         <a class="brand" href="/">
@@ -40,6 +41,8 @@ export function TopNav() {
         <AccountChip />
       </div>
     </header>
+    <div class="nav-fade" aria-hidden="true" />
+    </>
   );
 }
 

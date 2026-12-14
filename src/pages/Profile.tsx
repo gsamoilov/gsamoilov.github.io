@@ -10,7 +10,7 @@ import { Shelves } from '../components/Shelf';
 import { useAsync, useTitle, formatPlaytime, timeAgo } from '../lib/useAsync';
 import { getProfileStats, type GamingStats, type ProfileStats } from '../platform/steamClient';
 import { SplitValue } from '../components/PlatSplit';
-import { drawStatsCard, shareOrDownload } from '../lib/shareCard';
+import { ShareStats } from '../components/ShareStats';
 import { openFeedback } from '../components/Feedback';
 import { IconShield, IconChat, IconGear } from '../components/Icons';
 
@@ -69,7 +69,7 @@ export function TopGames({ s }: { s: OkStats }) {
 function StatsCard({ userId, name, avatar }: { userId: string; name: string; avatar: string }) {
   const [refreshTick, setRefreshTick] = useState(0);
   const stats = useAsync<ProfileStats & { combined?: GamingStats }>(() => getProfileStats(userId, refreshTick > 0), [userId, refreshTick]);
-  const [shareState, setShareState] = useState<'idle' | 'busy' | 'done' | 'error'>('idle');
+  const [sharing, setSharing] = useState(false);
 
   if (stats.status === 'loading' || stats.status === 'idle') {
     return (
@@ -90,16 +90,6 @@ function StatsCard({ userId, name, avatar }: { userId: string; name: string; ava
     );
   }
 
-  const share = async () => {
-    if (s.state !== 'ok') return;
-    setShareState('busy');
-    try {
-      await shareOrDownload(await drawStatsCard(s, name, avatar, s.combined));
-      setShareState('done');
-    } catch {
-      setShareState('error');
-    }
-  };
 
   return (
     <div class="stats-card card">
@@ -114,9 +104,8 @@ function StatsCard({ userId, name, avatar }: { userId: string; name: string; ava
             </>
           )}
           <div class="profile-actions">
-            {s.state === 'ok' && <button class="btn btn-primary btn-icon" onClick={share} disabled={shareState === 'busy'} aria-label="Share stats card" title="Share stats card">
-              {shareState === 'busy' ? <span class="spinner sm" aria-hidden="true" /> : <IconShare class="ic" />}
-            </button>}
+            {s.state === 'ok' && <button class="btn btn-primary btn-icon" onClick={() => setSharing(true)} aria-label="Share stats card" title="Share stats card"><IconShare class="ic" /></button>}
+            {sharing && s.state === 'ok' && <ShareStats s={s} name={name} avatar={avatar} combined={s.combined} onClose={() => setSharing(false)} />}
             <button class="btn btn-ghost btn-icon" onClick={() => setRefreshTick((n) => n + 1)} aria-label="Refresh" title="Refresh"><IconRefresh class="ic" /></button>
             {s.state === 'ok' && <span class="has-tip info-tip">
               <button type="button" class="btn btn-ghost btn-icon" aria-label="About these numbers"><i class="tip-i" aria-hidden="true">i</i></button>
@@ -125,7 +114,6 @@ function StatsCard({ userId, name, avatar }: { userId: string; name: string; ava
                 achievements. Updated {timeAgo(new Date(s.generatedAt).getTime() / 1000)}. Family Library games aren't included.
               </span>
             </span>}
-            {shareState === 'error' && <span class="note-pop">Couldn't create the image.</span>}
           </div>
         </div>
       </div>

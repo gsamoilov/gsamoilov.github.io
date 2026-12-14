@@ -780,3 +780,13 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
 - Popular/Trending: no grey text (`.page-lead`, ink captions/meta). Popular shows players now (server: `chart:current` cached 15 min, `currentPlayers()` in logic.ts, falls back to weekly peak); Trending shows `#last → #now`.
 - New /settings page (footer + profile links): currency, pin notes, wide wiki, show announcement again. Debug stays URL-only.
 - Frostfell: bigger gem (ring of cuts dropped); favicon redrawn to match (snow, glowing runes, big gem); touch icons regenerated.
+
+## Round 29
+- Frostfell 3D stone: the ring of cuts is back (12 cuts, sized for the bigger gem, octahedron 0.36); runes moved down. Favicon unchanged from round 28.
+- Manga click: focus lines close in (ease-out), a white ink-edged impact star pops (back-out), the SFX bounces in with a shake and a hard ink shadow, ink flecks fly out, fade over the last 30%.
+- Share stats: the share button opens `ShareStats.tsx` (preview + options: which numbers, hours by platform, list = Most played (with Steam header art) / Rarest / None). Options saved in localStorage `samoilov:share-card`. The card is drawn in the current site theme's colours (`--bg-rgb`, `--acc-solid`, `--ink`).
+- Xbox mark (PlatformIcon) is now the sphere with a curved X, drawn with a mask (id from useId).
+- Profile bio box: heading (customizable, `profiles.bio_title`, ≤28 chars, migration 30, `bio_title` in save-profile, `bioTitle` in the public profile) + site badges as one line of icons on the right (10 desktop / 7 phone, then +N), bio text under. 'badges' in the layout is now only the on/off switch (trophy button on the bio row in Edit profile → Showcases); it's not a separate showcase anymore.
+- Home: welcome name in the theme gradient (softer); "Trending and more" readable (ink, not a grey uppercase label).
+- Games pop on hover (lift + scale + accent edge + soft shadow), overriding crisp's no-lift.
+- Top bar: firmer once scrolled (`html.scrolled`, set in main.tsx) plus a fixed `.nav-fade` strip under it with a masked 5px blur.
