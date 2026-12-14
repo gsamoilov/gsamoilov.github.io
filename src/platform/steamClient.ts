@@ -90,6 +90,7 @@ export interface ChartEntry {
   appid: number;
   name: string;
   peak: number;
+  current?: number | null;
   lastWeekRank: number | null;
   change: number | null;
 }

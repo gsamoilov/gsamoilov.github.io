@@ -3,6 +3,7 @@ import type { Async } from '../../lib/useAsync';
 import type { MyAchievement, MyGameStats } from '../../platform/steamClient';
 import { SteamButton } from '../SteamButton';
 import { IconEye } from '../Icons';
+import { IconTrophy } from '../Icons';
 
 function Row({ a }: { a: MyAchievement }) {
   const [revealed, setRevealed] = useState(false);
@@ -89,7 +90,7 @@ export function Achievements({ signedIn, me }: { signedIn: boolean; me: Async<My
     );
   }
   if (d.achievementsState === 'nostats' || d.achievementsTotal === 0) return <p class="panel-empty muted">This game has no Steam achievements.</p>;
-  if (missed.length === 0) return <p class="panel-empty">🏆 100%. You've got every achievement.</p>;
+  if (missed.length === 0) return <p class="panel-empty"><IconTrophy class="ic" /> 100%. You've got every achievement.</p>;
 
   return (
     <>

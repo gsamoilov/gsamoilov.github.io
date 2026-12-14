@@ -4,6 +4,7 @@ import { Poster } from './Poster';
 import { IconArrow } from './Icons';
 import type { D20Controls } from '../three/d20';
 import { useTheme } from '../lib/theme';
+import { IconDice } from './Icons';
 
 /** "I'm feeling lucky": flick the D20 (or tap Roll). The number picks a game from Steam's Trending list. */
 export function LuckyD20() {
@@ -85,7 +86,7 @@ export function LuckyD20() {
           </div>
         )}
         <button class="btn btn-ghost" onClick={() => ctl.current?.roll()} disabled={state.kind === 'rolling'}>
-          🎲 Roll
+          <IconDice class="ic" /> Roll
         </button>
       </div>
     </section>

@@ -19,6 +19,7 @@ import { IconArrow, IconPlay } from '../components/Icons';
 import { PlayingToggle } from './Game';
 import { GameTitle } from '../components/GameTitle';
 import { NotFound } from './NotFound';
+import { IconThumb } from '../components/Icons';
 
 function Score({ value, label, sub, tone }: { value: string; label: string; sub?: string; tone?: 'good' | 'mid' | 'bad' }) {
   return (
@@ -145,7 +146,7 @@ function Reviews({ steam }: { steam: NonNullable<Landing['steam']> }) {
         {steam.topReviews.map((r, i) => (
           <article class="review card">
             <p class="review-head">
-              <span class={r.positive ? 'thumb up' : 'thumb down'}>{r.positive ? '👍 Recommended' : '👎 Not recommended'}</span>
+              <span class={r.positive ? 'thumb up' : 'thumb down'}><IconThumb class="ic" /> {r.positive ? 'Recommended' : 'Not recommended'}</span>
               <span class="muted">{r.hoursPlayed}h played · {timeAgo(r.date)} · {r.helpful.toLocaleString()} found helpful</span>
             </p>
             <p class={`review-text ${expanded === i ? 'open' : ''}`}>{r.text}</p>

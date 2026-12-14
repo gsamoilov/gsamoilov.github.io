@@ -40,6 +40,13 @@ export const api = (path: string, params: Record<string, string | number>, withK
 
 // ---------- public ----------
 
+/** How many are in the game right now (Steam). */
+export async function currentPlayers(appid: number): Promise<number> {
+  const { status, body } = await getJson(api('ISteamUserStats/GetNumberOfCurrentPlayers/v1/', { appid }));
+  if (status !== 200 || body?.response?.result !== 1) throw new Error(`players ${status}`);
+  return body.response.player_count as number;
+}
+
 /** The store's details for a game (cached a day), or null when it isn't in the store. */
 export function appDetails(db: ReturnType<typeof adminClient>, appid: number) {
   return cached(db, `appdetails:${appid}`, 24 * HOUR, async () => {
@@ -69,11 +76,7 @@ export async function game(db: ReturnType<typeof adminClient>, appid: number) {
 
   let players: number | null = null;
   try {
-    players = await cached(db, `players:${appid}`, 5 * MIN, async () => {
-      const { status, body } = await getJson(api('ISteamUserStats/GetNumberOfCurrentPlayers/v1/', { appid }));
-      if (status !== 200 || body?.response?.result !== 1) throw new Error(`players ${status}`);
-      return body.response.player_count as number;
-    });
+    players = await cached(db, `players:${appid}`, 5 * MIN, () => currentPlayers(appid));
   } catch {
     /* player count is optional */
   }

@@ -8,6 +8,7 @@ import {
   type FeedbackItem, type Role, type StaffOverview, type StaffPerson, type StaffUser,
 } from '../platform/steamClient';
 import { askConfirm, showAlert } from '../components/Dialog';
+import { IconBug, IconBulb, IconChat, IconCrown, IconShield, IconLock, IconMegaphone, IconWarn } from '../components/Icons';
 
 type Tab = 'overview' | 'users' | 'feedback' | 'staff' | 'log';
 const TABS: { id: Tab; label: string }[] = [
@@ -20,7 +21,7 @@ const TABS: { id: Tab; label: string }[] = [
 const RANK: Record<Role, number> = { user: 0, mod: 1, owner: 2 };
 const ago = (iso: string | null) => (iso ? timeAgo(Date.parse(iso) / 1000) : 'never');
 const pageOf = (p: { handle: string | null; steamid: string }) => `/u/${p.handle || p.steamid}`;
-const ROLE_MARK: Record<Role, string> = { owner: '👑 Owner', mod: '🛡 Mod', user: '' };
+const ROLE_MARK: Record<Role, preact.ComponentChildren> = { owner: <><IconCrown class="ic" /> Owner</>, mod: <><IconShield class="ic" /> Mod</>, user: '' };
 
 /** samoilov.org/staff: control panel for the owner and moderators. The server checks every request again. */
 export function StaffPage() {
@@ -55,7 +56,7 @@ export function StaffPage() {
   if (!session) {
     return (
       <div class="wrap empty-page">
-        <span class="empty-ic">🛡</span>
+        <span class="empty-ic"><IconShield /></span>
         <h1>Staff</h1>
         <p class="muted">Sign in to continue.</p>
         <SteamButton />
@@ -66,7 +67,7 @@ export function StaffPage() {
   if (!isStaff) {
     return (
       <div class="wrap empty-page">
-        <span class="empty-ic">🔒</span>
+        <span class="empty-ic"><IconLock /></span>
         <h1>Staff only</h1>
         <p class="muted">This page is for samoilov.org moderators.</p>
         <a class="btn btn-ghost" href="/">Back home</a>
@@ -215,8 +216,8 @@ function AnnouncementEditor({ d, myRole, onChanged }: { d: StaffOverview; myRole
           <textarea class="notes" maxLength={280} placeholder="Nothing posted" value={text} onInput={(e) => setText((e.target as HTMLTextAreaElement).value)} />
           <div class="staff-row">
             <div class="seg" role="radiogroup" aria-label="Style">
-              <button role="radio" aria-checked={level === 'info'} onClick={() => setLevel('info')}>📣 Info</button>
-              <button role="radio" aria-checked={level === 'warn'} onClick={() => setLevel('warn')}>⚠ Warning</button>
+              <button role="radio" aria-checked={level === 'info'} onClick={() => setLevel('info')}><IconMegaphone class="ic" /> Info</button>
+              <button role="radio" aria-checked={level === 'warn'} onClick={() => setLevel('warn')}><IconWarn class="ic" /> Warning</button>
             </div>
             <input class="text-input" maxLength={300} placeholder="Optional link (/about or https://…)" value={link} onInput={(e) => setLink((e.target as HTMLInputElement).value)} />
           </div>
@@ -346,7 +347,7 @@ function UserRow({ u, myRole, change }: { u: StaffUser; myRole: 'mod' | 'owner';
       <div class="stat-row-inline staff-user-pills">
         <span class="pill">joined {ago(u.joined)}</span>
         <span class="pill">seen {ago(u.lastSeen)}</span>
-        {u.playing > 0 && <span class="pill">▶ {u.playing} playing</span>}
+        {u.playing > 0 && <span class="pill">{u.playing} playing</span>}
         {u.consoles.map((c) => <span class="pill">{c.platform === 'psn' ? 'PS' : 'Xbox'} {c.handle}</span>)}
         {!u.steamPublic && <span class="pill pill-warn">Steam private</span>}
         {!u.publicPage && <span class="pill">page off</span>}
@@ -370,7 +371,7 @@ function UserRow({ u, myRole, change }: { u: StaffUser; myRole: 'mod' | 'owner';
 
 // ---------- feedback ----------
 
-const KIND_MARK = { bug: '🐞 Bug', idea: '💡 Idea', other: '💬 Other' } as const;
+const KIND_MARK = { bug: <><IconBug class="ic" /> Bug</>, idea: <><IconBulb class="ic" /> Idea</>, other: <><IconChat class="ic" /> Other</> };
 
 type FeedbackPatch = Parameters<typeof staffFeedbackSet>[1];
 
@@ -406,7 +407,7 @@ function Feedback({ myRole, onNewDelta }: { myRole: 'mod' | 'owner'; onNewDelta:
       {r.status === 'ok' && (
         <ul class="staff-list">
           {r.data.map((f) => <FeedbackCard key={f.id} f={f} myRole={myRole} apply={apply} />)}
-          {!r.data.length && <li class="muted staff-empty">{status === 'new' ? 'Inbox zero. 🎉' : 'Nothing here.'}</li>}
+          {!r.data.length && <li class="muted staff-empty">{status === 'new' ? 'Inbox zero.' : 'Nothing here.'}</li>}
         </ul>
       )}
     </section>

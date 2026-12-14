@@ -1,11 +1,12 @@
 /*
- * Crisp: tight corners, no frosted glass, no lift-on-hover. Surfaces are near-solid with a hairline border; hover
+ * Crisp: tight corners, no lift-on-hover. Surfaces are see-through frosted glass with a hairline border; hover
  * marks the edge in the accent colour instead of floating the card. Animations (reveals, theme scenes) stay.
  * Loaded last, so it wins over the themes' own radii.
  */
-:root, [data-theme] { --rad: 4px !important; --rad-sm: 3px !important; --rad-xs: 2px !important; --pill: 3px !important; --blur: none !important; --sh: 0 2px 8px rgba(0, 0, 0, .45) !important; }
-* { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
-.card, .capsule, .topnav, .theme-menu, .stats-card, .badge-box, .profile-card, .bio, .search-hits, .tip, .badge-tip { background-color: rgba(var(--bg-rgb), .94) !important; }
+:root, [data-theme] { --rad: 4px !important; --rad-sm: 3px !important; --rad-xs: 2px !important; --pill: 3px !important; --blur: blur(14px) saturate(140%) !important; --sh: 0 2px 8px rgba(0, 0, 0, .45) !important; }
+.card, .capsule, .topnav, .stats-card, .badge-box, .profile-card, .bio { background-color: rgba(var(--bg-rgb), .66) !important; backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); }
+/* things you read on top of other things stay nearly solid */
+.theme-menu, .search-hits, .tip, .badge-tip { background-color: rgba(var(--bg-rgb), .95) !important; }
 .card, .capsule, .poster, .theme-tile, .btn { box-shadow: none !important; }
 .capsule:hover, .poster:hover, .hit-card:hover, .hit-card:hover .poster, .card:hover, .theme-tile:hover, a:hover > .poster { transform: none !important; }
 .capsule:hover, .hit-card:hover .poster, a:hover > .poster { outline: 2px solid var(--acc-solid); outline-offset: -2px; }

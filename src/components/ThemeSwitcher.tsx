@@ -117,7 +117,7 @@ export function ThemeSwitcher({ nudge }: { nudge: boolean }) {
             role="radio"
             aria-checked={t.id === current.id}
             class="theme-tile"
-            style={{ gridColumn: `span ${layout.spans[i] ?? 1}`, background: `radial-gradient(circle at 50% 30%, ${t.swatch[1]}40, ${t.swatch[0]} 72%)` }}
+            style={{ gridColumn: `span ${layout.spans[i] ?? 1}`, background: `radial-gradient(circle at 50% 30%, ${t.swatch[1]}40, ${t.swatch[0]} 72%), ${t.swatch[0]}` }}
             onPointerEnter={(e) => {
               setHover(t.id);
               if (e.pointerType === 'mouse') startPeek(t.id);
@@ -181,7 +181,7 @@ export function ThemeSwitcher({ nudge }: { nudge: boolean }) {
               </div>
             </div>
             <p class="theme-blurb">{shown.blurb}</p>
-            <div ref={grid}>{vault ? tiles(secret, false) : tiles(regular, true)}</div>
+            <div ref={grid} class="theme-grid-wrap">{vault ? tiles(secret, false) : tiles(regular, true)}</div>
             <p class="theme-hint muted">Rest on a theme to preview it. Click to pick.</p>
           </div>
         </div>,

@@ -4,6 +4,7 @@ import type { WikiEntry, WikiMatch } from '../../lib/wikiMatch';
 import { matchWiki } from '../../lib/wikiMatch';
 import { fetchArticle, searchWiki, wikiLicense, type WikiArticle, type WikiLicense, type WikiSearchHit } from '../../lib/wiki';
 import { IconArrow, IconSearch } from '../Icons';
+import { IconWarn } from '../Icons';
 
 /** Loads the Indie Wiki Buddy map lazily (only game pages need it). */
 let wikisPromise: Promise<WikiEntry[]> | null = null;
@@ -30,7 +31,7 @@ type View =
 function FandomWarning({ gameName, url }: { gameName: string; url: string }) {
   return (
     <div class="fandom-warn" role="note">
-      <p class="fandom-title">⚠ No independent wiki found for {gameName}</p>
+      <p class="fandom-title"><IconWarn class="ic" /> No independent wiki found for {gameName}</p>
       <p>The only wiki we know of is probably on <b>Fandom</b>. Things to expect there:</p>
       <ul>
         <li>Heavy ads, including ones placed inside articles, plus pop-ups and auto-playing videos.</li>

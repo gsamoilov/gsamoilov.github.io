@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { loadNote, noteKey, Notes, useNoteText } from '../game/Notes';
 import { IconNote } from '../Icons';
+import { IconPin } from '../Icons';
 
 const PIN_KEY = 'samoilov:notes-pinned';
 const OPEN_EVENT = 'samoilov:open-notes';
@@ -79,7 +80,7 @@ export function NotesDock({ gameId, platform, userId }: { gameId: number | strin
           <div class="notes-card-head">
             <b><IconNote class="ic" /> Where I left off</b>
             <button class={`pin-btn ${pinned ? 'on' : ''}`} onClick={togglePin} aria-pressed={pinned}>
-              📌 {pinned ? 'Pinned' : 'Pin'}
+              <IconPin class="ic" /> {pinned ? 'Pinned' : 'Pin'}
             </button>
             <button class="picker-x" aria-label="Close notes" onClick={() => setOpen(false)}>✕</button>
           </div>

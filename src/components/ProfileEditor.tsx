@@ -265,7 +265,7 @@ export function ProfileEditor({ me, userId, onClose }: { me: Profile; userId: st
             <div class="pt-grid" role="radiogroup" aria-label="Theme for your public page">
               {themes.map((t) => (
                 <button role="radio" aria-checked={t.id === themeId} class="pt-tile" onClick={() => updateMySettings({ page_theme: t.id })}
-                  style={{ background: `radial-gradient(circle at 50% 30%, ${t.swatch[1]}40, ${t.swatch[0]} 72%)` }}>
+                  style={{ background: `radial-gradient(circle at 50% 30%, ${t.swatch[1]}40, ${t.swatch[0]} 72%), ${t.swatch[0]}` }}>
                   <span class="pt-ic" aria-hidden="true" dangerouslySetInnerHTML={{ __html: crystalSvg(t) }} />
                   <span class="pt-name">{t.name}</span>
                 </button>

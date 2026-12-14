@@ -23,6 +23,8 @@ export default function norse(colors: string[]): Effect {
   let mist: { x: number; y: number; w: number; s: number }[] = [];
   let stones: { x: number; w: number; h: number; runes: string[]; seed: number }[] = [];
   let draugr: Draugr | null = null;
+  // his lean in/out: sine ease-in-out on the 0..1 progress, so he speeds up and settles instead of sliding
+  const easeOut = (p: number) => 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, Math.max(0, p)));
   let nextDraugr = rand(3, 6);
   let bits: Bit[] = [];
   let axe: { phase: 'in' | 'stuck' | 'back'; t: number; sx: number; sy: number; tx: number; ty: number; x: number; y: number; rot: number } | null = null;
@@ -99,7 +101,7 @@ export default function norse(colors: string[]): Effect {
     const tr = d.trunk;
     const s = Math.max(0.8, Math.min(1.5, h / 650)) * (tr.layer ? 1.1 : 0.85);
     const edge = tr.x + d.side * tr.w / 2;
-    const x = edge + d.side * d.out * 46 * s - d.side * 30 * s; // starts hidden behind the trunk
+    const x = edge + d.side * easeOut(d.out) * 46 * s - d.side * 30 * s; // starts hidden behind the trunk
     const y = ground() - 150 * s;
     const dark = '#0a0e11', mid = '#151d22', rim = 'rgba(170,215,240,.6)';
     ctx.save();
@@ -334,7 +336,7 @@ export default function norse(colors: string[]): Effect {
   const draugrHead = (d: Draugr) => {
     const s = Math.max(0.8, Math.min(1.5, h / 650)) * (d.trunk.layer ? 1.1 : 0.85);
     const edge = d.trunk.x + d.side * d.trunk.w / 2;
-    return { x: edge + d.side * d.out * 46 * s - d.side * 30 * s, y: ground() - 150 * s, s };
+    return { x: edge + d.side * easeOut(d.out) * 46 * s - d.side * 30 * s, y: ground() - 150 * s, s };
   };
 
   return {

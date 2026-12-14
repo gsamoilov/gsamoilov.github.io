@@ -767,3 +767,16 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
 - Crisp style (`styles/crisp.css`, loaded last): 2–4px corners everywhere, no frosted glass, near-solid surfaces, no lift-on-hover (accent outline instead), no offset shadows. Animations kept.
 - Small grey text: notes now use ink-soft with a shadow; footer trimmed to brand + About + feedback (disclaimer is on About).
 - Terraria: "Suspicious Looking Eye".
+
+## Round 28
+- Popups: any section holding an open `.has-tip`/badge tip is lifted (z-index 30, overflow visible); a global `fitTip` (main.tsx) keeps `.has-tip > .tip` 8px inside the viewport via `--dx`.
+- Manga: theme tiles get a solid swatch base (no white glow through paper).
+- Profile: console "recent" meta is now dark chips (device, clock + time ago). Badges use SVG line icons (`BadgeIcon.tsx`), bio 70% / badges 30% (`.bio-row`) when adjacent. Header actions are stacked icon buttons (Steam, pencil); PSN/Xbox shown as platform icon + handle, unverified = amber warning with a tip. Section titles: ink colour + lit accent icon tile. Bio margin 0.
+- Emoji buttons/marks replaced with Icons.tsx SVGs (staff, feedback, profile links, footer, D20, announcement, notes, wiki, reviews); `font-variant-emoji: text` globally.
+- crisp.css: boxes .66 opacity with blur(14px); menus/tips .95.
+- Draugr movement eased with a sine in/out.
+- Home: plain "Welcome back, name" (no pill/dot).
+- Theme picker never scrolls: flex column, rows shrink (`.theme-grid-wrap`).
+- Popular/Trending: no grey text (`.page-lead`, ink captions/meta). Popular shows players now (server: `chart:current` cached 15 min, `currentPlayers()` in logic.ts, falls back to weekly peak); Trending shows `#last → #now`.
+- New /settings page (footer + profile links): currency, pin notes, wide wiki, show announcement again. Debug stays URL-only.
+- Frostfell: bigger gem (ring of cuts dropped); favicon redrawn to match (snow, glowing runes, big gem); touch icons regenerated.

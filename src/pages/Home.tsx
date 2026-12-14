@@ -230,7 +230,7 @@ export function Home() {
         <div class="hero-glow" aria-hidden="true" />
         <div class="wrap hero-inner">
           <SaveCrystal />
-          <p class="eyebrow">{session ? `Welcome back${profile?.persona_name ? `, ${profile.persona_name}` : ''}` : <>For PC, PlayStation &amp; Xbox</>}</p>
+          {session ? <p class="hero-welcome">Welcome back{profile?.persona_name ? `, ${profile.persona_name}` : ''}</p> : <p class="eyebrow">For PC, PlayStation &amp; Xbox</p>}
           <h1>
             Your save point
             <br />

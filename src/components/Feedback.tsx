@@ -2,15 +2,16 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
 import { sendFeedback, type FeedbackKind } from '../platform/steamClient';
 import { useAuth } from '../lib/auth';
+import { IconBug, IconBulb, IconChat } from './Icons';
 
 const OPEN = 'samoilov:feedback';
 /** Opens the feedback sheet from anywhere (footer, profile, …). */
 export const openFeedback = (kind: FeedbackKind = 'other') => dispatchEvent(new CustomEvent(OPEN, { detail: kind }));
 
-const KINDS: { id: FeedbackKind; label: string; hint: string }[] = [
-  { id: 'bug', label: '🐞 Bug', hint: 'What happened, and what did you expect?' },
-  { id: 'idea', label: '💡 Idea', hint: 'What would make samoilov.org better for you?' },
-  { id: 'other', label: '💬 Other', hint: 'Anything on your mind.' },
+const KINDS: { id: FeedbackKind; label: string; Icon: typeof IconBug; hint: string }[] = [
+  { id: 'bug', label: 'Bug', Icon: IconBug, hint: 'What happened, and what did you expect?' },
+  { id: 'idea', label: 'Idea', Icon: IconBulb, hint: 'What would make samoilov.org better for you?' },
+  { id: 'other', label: 'Other', Icon: IconChat, hint: 'Anything on your mind.' },
 ];
 
 /** Short device description for bug reports: screen size + browser, nothing identifying. */
@@ -80,13 +81,13 @@ function FeedbackSheet({ initial, onClose }: { initial: FeedbackKind; onClose: (
         </div>
         {state === 'sent' ? (
           <>
-            <p class="feedback-done">🙏 Got it. Every message is read by a real person.</p>
+            <p class="feedback-done">Got it. Every message is read by a real person.</p>
             <button type="button" class="btn btn-primary" onClick={onClose}>Close</button>
           </>
         ) : (
           <>
             <div class="seg" role="radiogroup" aria-label="Kind of feedback">
-              {KINDS.map((k) => <button type="button" role="radio" aria-checked={kind === k.id} onClick={() => setKind(k.id)}>{k.label}</button>)}
+              {KINDS.map((k) => <button type="button" role="radio" aria-checked={kind === k.id} onClick={() => setKind(k.id)}><k.Icon class="ic" /> {k.label}</button>)}
             </div>
             <textarea
               ref={box}

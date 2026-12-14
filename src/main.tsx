@@ -12,6 +12,7 @@ import { applyTheme, getTheme } from './lib/theme';
 import { Home } from './pages/Home';
 import { Game } from './pages/Game';
 import { Playing, About } from './pages/Simple';
+import { Settings } from './pages/Settings';
 import { Profile } from './pages/Profile';
 import { ChartPage, IgdbCompanionPage, SearchPage } from './pages/Browse';
 import { IgdbLandingPage, SteamLandingPage } from './pages/Landing';
@@ -33,6 +34,16 @@ import { debugAwards, initDebug, isDebug } from './lib/debug';
 import { DebugPanel } from './components/DebugPanel';
 
 initDebug();
+// every info popup stays on screen: nudge it sideways (--dx) when it would run off an edge
+const fitTip = (e: Event) => {
+  const tip = (e.target as Element | null)?.closest?.('.has-tip')?.querySelector<HTMLElement>(':scope > .tip');
+  if (!tip) return;
+  tip.style.setProperty('--dx', '0px');
+  const r = tip.getBoundingClientRect(), pad = 8;
+  tip.style.setProperty('--dx', `${Math.round(Math.max(pad - r.left, 0) + Math.min(innerWidth - pad - r.right, 0))}px`);
+};
+document.addEventListener('pointerover', fitTip);
+document.addEventListener('focusin', fitTip);
 listenForKonami();
 flushRealmToast(1500);
 // effects and the 3D pieces announce badge-worthy moments; earnBadge ignores repeats.
@@ -47,7 +58,7 @@ addEventListener('samoilov:badge', (e) => {
   const awarded = debugAwards();
   dispatchEvent(new CustomEvent('samoilov:badge-debug', { detail: { id, awarded } }));
   if (awarded) earnBadge(id);
-  else dispatchEvent(new CustomEvent('samoilov:toast', { detail: { title: `Debug: badge trigger “${id}”`, body: 'Not awarded (tick “Actually award badges” to keep it).', icon: '🐞' } }));
+  else dispatchEvent(new CustomEvent('samoilov:toast', { detail: { title: `Debug: badge trigger “${id}”`, body: 'Not awarded (tick “Actually award badges” to keep it).', icon: '⚙' } }));
 });
 
 function App() {
@@ -75,6 +86,7 @@ function App() {
           <Route path="/u/:steamid" component={PublicProfilePage} />
           <Route path="/go" component={LinkHubPage} />
           <Route path="/about" component={About} />
+          <Route path="/settings" component={Settings} />
           <Route path="/staff" component={StaffPage} />
           <Route path="/auth/steam" component={AuthSteam} />
           <Route default component={NotFound} />

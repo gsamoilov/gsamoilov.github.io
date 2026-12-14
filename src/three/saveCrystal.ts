@@ -113,7 +113,7 @@ export function crystalGeometry(shape: CrystalLook['shape']): THREE.BufferGeomet
     return g;
   };
   if (shape === 'stone') {
-    // a standing stone: a rough tapered monolith, a glowing gem set through it, glowing runes cut down both faces,
+    // a standing stone: a rough tapered monolith, a big glowing gem set through it, glowing runes cut down both faces,
     // snow on its crown
     const o = new THREE.Shape();
     const rough: [number, number][] = [[-0.62, -1.7], [0.6, -1.7], [0.56, -0.6], [0.5, 0.6], [0.4, 1.25], [0.18, 1.62], [-0.08, 1.72], [-0.34, 1.5], [-0.48, 1.0], [-0.55, 0.0]];
@@ -136,10 +136,10 @@ export function crystalGeometry(shape: CrystalLook['shape']): THREE.BufferGeomet
     slab.translate(0, 0, -depth / 2);
     const face = depth / 2 + bevel + 0.004;
     // the gem: a cut stone bulging out of both faces
-    const gem = new THREE.OctahedronGeometry(0.3, 0).toNonIndexed();
+    const gem = new THREE.OctahedronGeometry(0.4, 0).toNonIndexed();
     gem.deleteAttribute('uv');
     gem.deleteAttribute('normal');
-    gem.scale(1.1, 1.4, 1.7);
+    gem.scale(1.05, 1.4, 1.6);
     gem.translate(0, 0.72, 0);
     const strokes: THREE.BufferGeometry[] = [];
     const glyph = (cx: number, cy: number, gl: [number, number, number, number][], k = 0.8) => {
@@ -155,15 +155,7 @@ export function crystalGeometry(shape: CrystalLook['shape']): THREE.BufferGeomet
         }
       }
     };
-    // a ring of strokes round the gem, then a column of runes below it
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * Math.PI * 2;
-      const b = new THREE.BoxGeometry(0.1, 0.03, 0.008).toNonIndexed();
-      b.deleteAttribute('uv');
-      b.deleteAttribute('normal');
-      b.rotateZ(a + Math.PI / 2);
-      for (const side of [1, -1]) strokes.push(b.clone().translate(Math.cos(a) * 0.5, 0.72 + Math.sin(a) * 0.58, side * face));
-    }
+    // a column of runes below the gem (the gem fills the face now, so no ring of cuts round it)
     [RUNES[3], RUNES[0], RUNES[4], RUNES[2], RUNES[1]].forEach((gl, i) => glyph(0, 0.0 - i * 0.36, gl));
     const paint = (geo: THREE.BufferGeometry, c: THREE.Color) => {
       const col = new Float32Array(geo.attributes.position.count * 3);

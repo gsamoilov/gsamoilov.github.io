@@ -13,8 +13,8 @@ export const SHOWCASES: { id: ShowcaseId; name: string; about: string; icon: str
   { id: 'played', name: 'Games played', about: 'Your library, most played first', icon: '▦' },
   { id: 'wishlist', name: 'Wishlist', about: 'Games you want to play', icon: '☆' },
   { id: 'stats', name: 'Gaming stats', about: 'Playtime, completion, achievements across platforms', icon: '◷' },
-  { id: 'achievements', name: 'Achievement showcase', about: 'Your rarest, or ones you pick', icon: '🏆' },
-  { id: 'top', name: 'Most played', about: 'Your top games by hours', icon: '⏱' },
+  { id: 'achievements', name: 'Achievement showcase', about: 'Your rarest, or ones you pick', icon: '◈' },
+  { id: 'top', name: 'Most played', about: 'Your top games by hours', icon: '◴' },
 ];
 
 /** What a page shows until its owner arranges it. */

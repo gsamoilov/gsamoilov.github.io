@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { useRoute } from 'preact-iso';
-import { IconClock, IconTrophy, IconUser, IconPlay } from '../components/Icons';
+import { IconClock, IconTrophy, IconUser, IconPlay, IconWarn, IconSteam, IconPencil } from '../components/Icons';
+import { PlatformIcon } from '../components/PlatformBadges';
 import { Capsule } from '../components/Poster';
 import { AchievementList, StatNumbers, TopGames } from './Profile';
 import { readLayout, type ShowcaseId } from '../lib/profileLayout';
@@ -13,6 +14,7 @@ import { formatPlaytime, timeAgo } from '../lib/useAsync';
 import { badgeInfo, BADGES, SECRET_BADGE_IDS, type BadgeInfo } from '../lib/badges';
 import { Shelves, PlatMark, PlayTime } from '../components/Shelf';
 import { ModPanel } from '../components/ModPanel';
+import { BadgeIcon } from '../components/BadgeIcon';
 
 /** Crown (owner) or shield (moderator) next to someone's name, with a label on hover/focus. */
 function StaffMark({ role }: { role: 'owner' | 'mod' }) {
@@ -47,7 +49,7 @@ function fitTip(e: Event) {
 }
 
 /** One badge chip, with what it is and how to get it on hover, keyboard focus or tap. */
-function Badge({ icon, name, tip, locked, secret, onClick }: { icon: string; name?: string; tip: preact.ComponentChildren; locked?: boolean; secret?: boolean; onClick?: () => void }) {
+function Badge({ id = '', icon, name, tip, locked, secret, onClick }: { id?: string; icon: string; name?: string; tip: preact.ComponentChildren; locked?: boolean; secret?: boolean; onClick?: () => void }) {
   return (
     <li
       class={`ach-badge${locked ? ' ach-locked' : ''}${secret ? ' ach-secret' : ''}${onClick ? ' ach-peekable' : ''}`}
@@ -58,7 +60,7 @@ function Badge({ icon, name, tip, locked, secret, onClick }: { icon: string; nam
       onKeyDown={onClick ? (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onClick()) : undefined}
       role={onClick ? 'button' : undefined}
     >
-      <span class="badge-ic" aria-hidden="true">{icon}</span>
+      <span class="badge-ic" aria-hidden="true"><BadgeIcon id={id} fallback={icon} /></span>
       {name ?? <span class="ach-blur" aria-hidden="true" />}
       <span class="badge-tip" role="tooltip">{tip}</span>
     </li>
@@ -104,11 +106,11 @@ function BadgeBox({ ids, secrets, mine, staff }: { ids: string[]; secrets: Badge
         <span class="muted small">{mine ? `${list.length} of ${total}` : list.length}</span>
       </div>
       <ul class="badge-row">
-        {shown.map((b) => <Badge icon={b.icon} name={b.name} tip={<><b>{b.name}</b>{b.how}</>} />)}
+        {shown.map((b) => <Badge id={b.id} icon={b.icon} name={b.name} tip={<><b>{b.name}</b>{b.how}</>} />)}
         {open && locked.map((b) => {
-          if (!b.secret) return <Badge locked icon={b.icon} name={b.name} tip={<><b>{b.name}</b><span><span class="muted">Not yet:</span> {b.how}</span></>} />;
+          if (!b.secret) return <Badge locked id={b.id} icon={b.icon} name={b.name} tip={<><b>{b.name}</b><span><span class="muted">Not yet:</span> {b.how}</span></>} />;
           const p = peeked?.[b.id];
-          if (p) return <Badge locked icon={p.icon} name={p.name} tip={<><b>{p.name} <span class="badge-tip-tag">secret · staff peek</span></b>{p.how}</>} />;
+          if (p) return <Badge locked id={b.id} icon={p.icon} name={p.name} tip={<><b>{p.name} <span class="badge-tip-tag">secret · staff peek</span></b>{p.how}</>} />;
           return (
             <Badge
               locked
@@ -197,7 +199,7 @@ function Showcase({ id, p, mine, staff, privateNote }: { id: ShowcaseId; p: Publ
           </Capsule>
         ) })),
         ...p.consoleRecent.map((g) => ({ at: g.lastPlayed, el: (
-          <Capsule appid={0} src={g.image} name={g.name} href={nameHref(g.name)} badge={<PlatMark platform={g.platform} />} meta={[g.device, g.lastPlayed && `played ${timeAgo(new Date(g.lastPlayed).getTime() / 1000)}`].filter(Boolean).join(' · ')}>
+          <Capsule appid={0} src={g.image} name={g.name} href={nameHref(g.name)} badge={<PlatMark platform={g.platform} />} corner={<span class="cap-chips">{g.device && <span class="cap-chip">{g.device}</span>}{g.lastPlayed && <span class="cap-chip" title="Last played"><IconClock class="ic" />{timeAgo(new Date(g.lastPlayed).getTime() / 1000)}</span>}</span>}>
             <PlayTime minutes={g.minutes} note="total" />
           </Capsule>
         ) })),
@@ -284,25 +286,39 @@ export function PublicProfilePage() {
             {p.name}
             {(p.role === 'owner' || p.role === 'mod') && <StaffMark role={p.role} />}
           </h1>
-          <div class="stat-row-inline">
+          {p.consoles.length > 0 && <div class="pp-consoles">
             {p.consoles.map((c) => (
-              <span class={`pill ${c.verified ? '' : 'pill-warn'}`}>
-                {c.platform === 'psn' ? 'PlayStation' : 'Xbox'}: {c.handle}{c.verified ? '' : ' (unverified)'}
+              <span class="pp-con" title={c.platform === 'psn' ? 'PlayStation' : 'Xbox'}>
+                <PlatformIcon family={c.platform === 'psn' ? 'playstation' : 'xbox'} />
+                {c.handle}
+                {!c.verified && (
+                  <span class="has-tip pp-unverified">
+                    <button type="button" aria-label="Unverified"><IconWarn class="ic" /></button>
+                    <span role="tooltip" class="tip">Unverified: {p.name} typed this gamertag in, but it wasn't confirmed with a code, so it might not be theirs.</span>
+                  </span>
+                )}
               </span>
             ))}
-          </div>
+          </div>}
         </div>
-        <div class="profile-actions">
-          {p.profileUrl && <a class="btn btn-ghost btn-sm" href={p.profileUrl} target="_blank" rel="noopener">Steam profile</a>}
-          {mine && <a class="btn btn-primary btn-sm" href="/profile?edit">Edit profile</a>}
+        <div class="pp-actions">
+          {p.profileUrl && <a class="btn btn-ghost btn-icon" href={p.profileUrl} target="_blank" rel="noopener" aria-label="Steam profile" title="Steam profile"><IconSteam /></a>}
+          {mine && <a class="btn btn-primary btn-icon" href="/profile?edit" aria-label="Edit profile" title="Edit profile"><IconPencil class="ic" /></a>}
         </div>
       </div>
 
       {(me?.role === 'mod' || me?.role === 'owner') && !mine && <ModPanel p={p} myRole={me.role} onChanged={() => setTick((n) => n + 1)} />}
 
-      {layout.map((id) => (
-        <Showcase id={id} p={p} mine={!!mine} staff={me?.role === 'mod' || me?.role === 'owner'} privateNote={id === firstStats} />
-      ))}
+      {layout.map((id, i) => {
+        const show = (x: ShowcaseId) => <Showcase id={x} p={p} mine={!!mine} staff={me?.role === 'mod' || me?.role === 'owner'} privateNote={x === firstStats} />;
+        // bio and site badges next to each other share a row: bio on the left, badges on the right
+        const pair = (a: ShowcaseId, b: ShowcaseId) => (id === a && layout[i + 1] === b) || (id === b && layout[i - 1] === a);
+        if (pair('bio', 'badges') || pair('badges', 'bio')) {
+          if ((id === 'bio' && layout[i + 1] === 'badges') || (id === 'badges' && layout[i + 1] === 'bio')) return <div class="bio-row">{show('bio')}{show('badges')}</div>;
+          return null;
+        }
+        return show(id);
+      })}
     </div>
   );
 }

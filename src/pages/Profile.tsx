@@ -12,6 +12,7 @@ import { getProfileStats, type GamingStats, type ProfileStats } from '../platfor
 import { SplitValue } from '../components/PlatSplit';
 import { drawStatsCard, shareOrDownload } from '../lib/shareCard';
 import { openFeedback } from '../components/Feedback';
+import { IconShield, IconChat, IconGear } from '../components/Icons';
 
 type OkStats = Extract<ProfileStats, { state: 'ok' }>;
 
@@ -173,8 +174,9 @@ export function Profile() {
           </div>
           <nav class="me-links" aria-label="Account">
             {profile?.profile_url && <a class="me-link" href={profile.profile_url} target="_blank" rel="noopener"><IconSteam class="ic" /> Steam profile</a>}
-            {(profile?.role === 'mod' || profile?.role === 'owner') && <a class="me-link" href="/staff">🛡 Staff panel</a>}
-            <button class="me-link" onClick={() => openFeedback()}>💬 Feedback</button>
+            {(profile?.role === 'mod' || profile?.role === 'owner') && <a class="me-link" href="/staff"><IconShield class="ic" /> Staff panel</a>}
+            <button class="me-link" onClick={() => openFeedback()}><IconChat class="ic" /> Feedback</button>
+            <a class="me-link" href="/settings"><IconGear class="ic" /> Settings</a>
             <button class="me-link me-signout" onClick={() => signOut()}>Sign out</button>
           </nav>
         </div>

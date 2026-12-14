@@ -121,20 +121,16 @@ export function crystalSvg(t: Theme, opts: { glow?: boolean } = {}): string {
       + `<polygon points="32,20 34.5,25 32,31 29.5,25" fill="${c.core}"/></svg>`;
   }
   if (c.shape === 'stone') {
-    // a standing stone with a jade gem set in it, a ring of cuts round the gem and runes down the face
+    // the 3D save point, flat: grey standing stone, snow on the crown, a big glowing jade gem, glowing runes below
     const out = [[-0.62, -1.7], [0.6, -1.7], [0.56, -0.6], [0.5, 0.6], [0.4, 1.25], [0.18, 1.62], [-0.08, 1.72], [-0.34, 1.5], [-0.48, 1.0], [-0.55, 0.0]]
       .map(([x, y]) => `${(32 + x * 19).toFixed(1)},${(32 - y * 16).toFixed(1)}`).join(' ');
-    const ink = '#1c2423';
-    let ring = '';
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * Math.PI * 2, x = 32 + Math.cos(a) * 9.5, y = 20.5 - Math.sin(a) * 9.5;
-      ring += `M${(x - Math.sin(a) * 1.4).toFixed(1)},${(y - Math.cos(a) * 1.4).toFixed(1)}L${(x + Math.sin(a) * 1.4).toFixed(1)},${(y + Math.cos(a) * 1.4).toFixed(1)}`;
-    }
-    const runes = 'M32,33V40M32,34L35,36M32,43V50M32,44L35,46M32,47L35,49M29,53L35,57M35,53L29,57';
+    const glow = hex(c.light);
+    const runes = 'M32,35V41M32,36L35,38M32,44V50M32,45L35,47M32,48L35,50M29,53L35,57M35,53L29,57';
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${glowDefs}<polygon points="${out}" fill="${hex(c.body)}" stroke="${hex(c.edge)}" stroke-width="1.5" stroke-linejoin="round"/>`
       + '<polygon points="20.2,59.2 26,59.2 27,6 22,16" fill="#fff" fill-opacity=".14"/>'
-      + `<path d="${ring}${runes}" fill="none" stroke="${ink}" stroke-width="1.3" stroke-linecap="round"/>`
-      + `<polygon points="32,12 37,20.5 32,29 27,20.5" fill="${c.core}" stroke="#fff" stroke-opacity=".5" stroke-width=".6"/><polygon points="32,12 27,20.5 32,20.5" fill="#fff" fill-opacity=".35"/></svg>`;
+      + '<ellipse cx="31.6" cy="7.2" rx="5.6" ry="2.4" fill="#eef4f8"/><ellipse cx="26.4" cy="12.4" rx="3" ry="1.4" fill="#eef4f8" transform="rotate(-35 26.4 12.4)"/>'
+      + `<path d="${runes}" fill="none" stroke="${glow}" stroke-width="1.5" stroke-linecap="round"/>`
+      + `<polygon points="32,11 40,20.5 32,31 24,20.5" fill="${c.core}" stroke="#fff" stroke-opacity=".55" stroke-width=".7"/><polygon points="32,11 24,20.5 32,20.5" fill="#fff" fill-opacity=".38"/><polygon points="40,20.5 32,31 32,20.5" fill="#000" fill-opacity=".14"/></svg>`;
   }
   if (c.shape === 'omega') {
     // a closed Ω (ring and bar in one piece) with dark runes cut into it

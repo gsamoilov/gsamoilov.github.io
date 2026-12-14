@@ -45,7 +45,7 @@ export function SearchPage() {
       {res.status === 'ok' && (
         res.data.results.length ? (
           <>
-            <p class="muted small">
+            <p class="page-lead">
               {res.data.correctedTo ? (
                 <>Showing results for <b>{res.data.correctedTo}</b> (you typed “{q}”) · </>
               ) : null}
@@ -81,6 +81,11 @@ function ChartBadge({ e, kind }: { e: ChartEntry; kind: 'popular' | 'trending' }
   return <span class={`pill ${kind === 'trending' ? 'pill-good' : ''}`} aria-label={label}>{text}</span>;
 }
 
+const chartMeta = (e: ChartEntry, kind: 'popular' | 'trending') =>
+  kind === 'trending'
+    ? e.lastWeekRank ? <>#{e.lastWeekRank} <b>→ #{e.rank}</b></> : <>New at <b>#{e.rank}</b></>
+    : e.current != null ? <><b>{formatCount(e.current)}</b> playing now</> : <><b>{formatCount(e.peak)}</b> peak this week</>;
+
 /** /trending and /popular — Steam's weekly most-played chart, two views. */
 export function ChartPage({ kind }: { kind: 'popular' | 'trending' }) {
   const chart = useAsync(() => getCharts(kind), [kind]);
@@ -89,10 +94,10 @@ export function ChartPage({ kind }: { kind: 'popular' | 'trending' }) {
   return (
     <div class="wrap browse-page">
       <h1 class="page-title">{title}</h1>
-      <p class="muted small">
+      <p class="page-lead">
         {kind === 'trending'
-          ? 'Games climbing Steam’s weekly top 100 most played. ▲ 12 means up 12 places since last week; NEW means it just entered the chart. Biggest jumps first.'
-          : 'Steam’s most-played games this week, by peak players.'}
+          ? 'Climbing Steam’s weekly top 100. ▲ 12 = up 12 places since last week, NEW = just entered.'
+          : 'Steam’s most-played games this week, with how many are in each right now.'}
       </p>
       {chart.status === 'loading' && <div class="poster-grid">{Array.from({ length: 12 }, () => <div class="poster skel" />)}</div>}
       {chart.status === 'error' && <p class="muted">{chart.error}</p>}
@@ -101,7 +106,7 @@ export function ChartPage({ kind }: { kind: 'popular' | 'trending' }) {
           {chart.data.map((e) => (
             <div class="hit-card">
               <Poster appid={e.appid} name={e.name || `Steam app ${e.appid}`} href={`/game/${e.appid}`} badge={<ChartBadge e={e} kind={kind} />} />
-              <span class="hit-meta">{formatCount(e.peak)} peak players</span>
+              <span class="hit-meta">{chartMeta(e, kind)}</span>
             </div>
           ))}
         </div>

@@ -790,7 +790,7 @@ export default function sandbox(colors: string[]): Effect {
         if (e.phase === 2 && e.hits >= 10) {
           for (let i = 0; i < 40; i++) bits.push(bit({ x: e.x + rand(-5, 5), y: e.y + rand(-5, 5), vx: rand(-2.2, 2.2), vy: rand(-3, 0.5), decay: rand(0.015, 0.03), r: 1, c: ['#b8323a', '#e9e1d3', '#7a1c22', '#f3ecd8'][i % 4] }));
           for (let i = 0; i < 6; i++) items.push({ x: e.x, y: e.y, vx: rand(-1.2, 1.2), vy: rand(-2.4, -1), kind: -2, star: false, age: 0, landed: false });
-          dispatchEvent(new CustomEvent('samoilov:toast', { detail: { title: 'The Suspicious Looking Eye has been defeated!', body: 'It dropped a few coins.', icon: '👁' } }));
+          dispatchEvent(new CustomEvent('samoilov:toast', { detail: { title: 'The Suspicious Looking Eye has been defeated!', body: 'It dropped a few coins.', icon: '◉' } }));
           eye = null;
           nextEye = rand(90, 180);
         }

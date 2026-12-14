@@ -9,6 +9,7 @@ import { GameSearch } from './GameSearch';
 import { IconSearch } from './Icons';
 import { useState } from 'preact/hooks';
 import { openFeedback } from './Feedback';
+import { IconChat, IconGear } from './Icons';
 
 const NAV = [
   { href: '/', label: 'Home', Icon: IconHome, match: (p: string) => p === '/' },
@@ -96,7 +97,8 @@ export function Footer() {
         {/* the not-affiliated-with-Valve note and credits live on the About page */}
         <span class="footer-links">
           <a href="/about">About &amp; credits</a>
-          <button class="footer-feedback" onClick={() => openFeedback()}>💬 Send feedback</button>
+          <a href="/settings" class="footer-settings"><IconGear class="ic" /> Settings</a>
+          <button class="footer-feedback" onClick={() => openFeedback()}><IconChat class="ic" /> Send feedback</button>
         </span>
       </div>
     </footer>

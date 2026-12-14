@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useLocation } from 'preact-iso';
 import { supabase } from '../lib/supabase';
+import { IconWarn, IconMegaphone } from './Icons';
 
 interface Ann { announcement: string; announcement_level: 'info' | 'warn'; announcement_link: string; updated_at: string }
 const KEY = 'samoilov:announcement-closed';
@@ -38,7 +39,7 @@ export function Announcement() {
     // the outer .wrap lines it up with the page; padding on the same element would widen it past the content
     <div class="wrap" ref={box}>
       <div class={`announce ${a.announcement_level === 'warn' ? 'announce-warn' : ''}`} role="status">
-        <span class="announce-ic" aria-hidden="true">{a.announcement_level === 'warn' ? '⚠' : '📣'}</span>
+        <span class="announce-ic" aria-hidden="true">{a.announcement_level === 'warn' ? <IconWarn class="ic" /> : <IconMegaphone class="ic" />}</span>
         <p>
           {a.announcement}
           {link && <> <a href={link} {...(link.startsWith('http') ? { target: '_blank', rel: 'noopener' } : {})}>More</a></>}

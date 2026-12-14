@@ -69,8 +69,8 @@ function learnSecrets(list: unknown) {
 
 export const badgeInfo = (id: string): BadgeInfo | undefined => BADGES.find((b) => b.id === id) ?? secretKnown[id];
 
-const toastBadge = (b: Pick<BadgeInfo, 'name' | 'how' | 'icon'>) =>
-  dispatchEvent(new CustomEvent('samoilov:toast', { detail: { title: `Badge unlocked: ${b.name}`, body: b.how, icon: b.icon } }));
+const toastBadge = (b: Pick<BadgeInfo, 'id' | 'name' | 'how' | 'icon'>) =>
+  dispatchEvent(new CustomEvent('samoilov:toast', { detail: { title: `Badge unlocked: ${b.name}`, body: b.how, icon: b.icon, badge: b.id } }));
 const SECRET_FOUND = { title: 'Secret badge found!', body: 'Sign in to keep it, and to see what it is.', icon: '?' };
 
 /** Saves a badge to the account; for a secret one, the answer says what it was, so show that. */

@@ -925,7 +925,7 @@ body:has(.announce) .theme-nudge { display: none; } /* never on top of an announ
 .ed-actions { position: sticky; bottom: -16px; padding: 12px 0 4px; background: var(--pop-bg); border-top: 1px solid var(--bd); }
 
 /* ---------- public page: bio + badges ---------- */
-.public-page .bio { white-space: pre-wrap; overflow-wrap: anywhere; margin: 12px 0 4px; line-height: 1.55; }
+.public-page .bio { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; line-height: 1.55; }
 .badge-row { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 12px 0 0; }
 .ach-badge { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px 0 10px; border-radius: var(--pill); border: 1px solid var(--bd); background: rgba(var(--bg-rgb), .6); font-size: .84rem; font-weight: 600; color: var(--ink); }
 .ach-badge:hover { border-color: rgba(var(--acc-rgb), .6); }
@@ -1438,3 +1438,70 @@ p.muted.small { font-size: .88rem; }
 .wish-soon .countdown { background: color-mix(in srgb, var(--acc-solid) 16%, transparent); color: var(--ink); }
 @media (max-width: 640px) { .wish-soon { justify-content: center; } }
 .play-time small, .fav-ach small, .wish-price small, .badge-box-head .muted { color: var(--ink-soft); }
+
+/* ---------- round 28 ---------- */
+/* emoji-capable symbols (▶ ⚠ ☀ ⌛) draw as plain text, not colour emoji */
+body { font-variant-emoji: text; }
+.thumb.down .ic { transform: rotate(180deg); }
+.badge-svg { width: 16px; height: 16px; display: block; }
+.toast-ic .badge-svg { width: 20px; height: 20px; }
+.badge-glyph { font-size: .95rem; line-height: 1; }
+
+/* public profile: bio (left, wide) and site badges (right) share a row */
+.bio-row { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 3fr); gap: 16px; align-items: start; }
+.bio-row:not(:has(.bio)) { grid-template-columns: 1fr; }
+.bio-row .badge-box { margin: 0; }
+.bio-row .badge-row { gap: 6px; }
+@media (max-width: 760px) { .bio-row { grid-template-columns: 1fr; } }
+
+/* profile header: linked consoles as icon + name; Steam/edit as stacked icon buttons */
+.pp-consoles { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 6px; }
+.pp-con { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: .9rem; color: var(--ink); }
+.pp-con > svg { width: 16px; height: 16px; color: var(--ink-soft); }
+.pp-unverified { position: relative; display: inline-flex; }
+.pp-unverified button { display: inline-grid; place-items: center; padding: 0; color: #f0b44c; cursor: help; }
+.pp-unverified .ic { width: 15px; height: 15px; }
+.pp-actions { display: flex; flex-direction: column; gap: 6px; align-self: center; }
+.pp-actions .btn-icon svg { width: 18px; height: 18px; }
+.profile-card:has(> .pp-actions) { grid-template-columns: auto 1fr auto; }
+@media (max-width: 860px) { .profile-card > .pp-actions { grid-column: auto; flex-direction: column; } }
+
+/* section headings: always light, the icon in a lit tile (like the home hero line) */
+.section-title { color: var(--ink); text-shadow: 0 1px 3px rgba(var(--bg-rgb), .9), 0 0 14px rgba(var(--bg-rgb), .9); }
+.section-title > .ic { box-sizing: content-box; width: 16px; height: 16px; padding: 6px; border-radius: var(--rad-xs); color: var(--acc-solid);
+  background: color-mix(in srgb, var(--acc-solid) 18%, rgba(var(--bg-rgb), .9)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--acc-solid) 45%, transparent), 0 0 14px color-mix(in srgb, var(--acc-solid) 30%, transparent); }
+.section-title .small { color: var(--ink-soft); }
+
+/* theme picker: never scrolls. The tile grid takes the room that's left and its rows shrink to fit, icons with them */
+.theme-overlay .theme-menu { display: flex; flex-direction: column; overflow: hidden; }
+.theme-overlay .theme-menu > * { flex: none; }
+.theme-overlay .theme-menu > .theme-grid-wrap { flex: 0 1 auto; min-height: 0; display: flex; }
+.theme-overlay .theme-grid-wrap > .theme-grid { flex: 1; grid-auto-rows: minmax(0, 1fr); }
+.theme-overlay .theme-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 0; overflow: hidden; aspect-ratio: auto; }
+.theme-overlay .theme-tile-ic { flex: 0 1 52px; width: auto; height: 52px; min-height: 18px; aspect-ratio: 1; }
+@media (max-width: 640px) { .theme-overlay .theme-tile-ic { flex-basis: 40px; height: 40px; } }
+
+/* an open popup's surroundings come to the front: later boxes (with their own stacking, e.g. scroll-in
+   animations) used to paint over it */
+:is(.profile-section, .section, .card, .big-stat, .stats-split, .stats-side, .bio-row, .badge-box, .capsule, .shelf-card, .stat, .profile-actions, .pp-consoles, .profile-card, .game-hero)
+  :is(.has-tip, .ach-badge) { position: relative; }
+:is(.profile-section, .section, .card, .big-stat, .stats-split, .stats-side, .bio-row, .badge-box, .capsule, .shelf-card, .stat, .profile-actions, .pp-consoles, .profile-card, .game-hero, .home-rest > *, main > *):has(.has-tip:hover, .has-tip:focus-within, .ach-badge:hover, .ach-badge:focus-visible) { position: relative; z-index: 30; }
+.capsule:has(.has-tip:hover, .has-tip:focus-within), .card:has(.has-tip:hover, .has-tip:focus-within) { overflow: visible; }
+.has-tip > .tip { transform: translateX(calc(-50% + var(--dx, 0px))) translateY(-4px); }
+.has-tip:hover > .tip, .has-tip:focus-within > .tip { transform: translateX(calc(-50% + var(--dx, 0px))) translateY(0); }
+.has-tip > .tip::before { left: calc(50% - var(--dx, 0px)); }
+/* console games in Playing lately: device and last played as chips on the picture */
+.cap-chips { display: flex; gap: 5px; }
+.cap-chip { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 8px; border-radius: var(--rad-xs); background: rgba(0, 0, 0, .72); color: #fff; font-size: .76rem; font-weight: 600; white-space: nowrap; }
+.cap-chip .ic { width: 12px; height: 12px; color: var(--acc-solid); }
+.hero-welcome { margin: 0 0 4px; font-size: 1.15rem; font-weight: 600; color: var(--ink-soft); text-shadow: 0 1px 3px rgba(var(--bg-rgb), .9), 0 0 14px rgba(var(--bg-rgb), .9); }
+/* browse pages: readable titles + meta, no grey */
+.page-lead { margin: -4px 0 16px; color: var(--ink-soft, var(--ink)); font-size: .95rem; max-width: 62ch; text-shadow: 0 1px 6px rgba(var(--bg-rgb), .8); }
+.browse-page .poster-caption { color: var(--ink); font-weight: 700; font-size: .9rem; text-shadow: 0 1px 6px rgba(var(--bg-rgb), .8); }
+.browse-page .hit-meta { color: var(--ink-soft, var(--ink)); font-size: .8rem; text-shadow: 0 1px 6px rgba(var(--bg-rgb), .8); }
+.browse-page .hit-meta b { color: var(--acc-solid); font-weight: 800; }
+.settings-page { max-width: 720px; }
+.set-card { display: grid; gap: 18px; padding: 20px; }
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.set-help { display: block; color: var(--ink-soft); font-size: .86rem; margin-top: 2px; }
+.footer-settings { display: inline-flex; align-items: center; gap: 6px; }

@@ -70,7 +70,7 @@ export function ConsolePanel({ c, platform }: { c: ConsoleState; platform: Conso
   if (c.lib?.state === 'private') return <p class="panel-empty muted small">Can't see your games yet. {PRIVACY_HELP[platform]}</p>;
   if (!c.game) return <p class="panel-empty muted">No {PLATFORM_LABEL[platform]} record of this game on your account.</p>;
   if (!c.game.trophyRef || !c.game.trophies?.total) return <p class="panel-empty muted">This game has no {platform === 'psn' ? 'trophies' : 'achievements'}.</p>;
-  if (c.game.trophies.earned >= c.game.trophies.total) return <p class="panel-empty">🏆 100%. Nothing missed.</p>;
+  if (c.game.trophies.earned >= c.game.trophies.total) return <p class="panel-empty"><IconTrophy class="ic" /> 100%. Nothing missed.</p>;
   return <MissedList platform={platform} g={c.game} />;
 }
 
