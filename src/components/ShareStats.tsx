@@ -50,7 +50,7 @@ export function ShareStats({ s, name, avatar, combined, onClose }: { s: OkStats;
           <button class="picker-x" aria-label="Close" onClick={onClose}>✕</button>
         </div>
         <div class="sc-body">
-          <div class="sc-preview">{img ? <img src={img.url} alt="Your stats card" width={1080} height={1350} /> : <div class="skel" />}</div>
+          <div class="sc-preview">{img ? <img src={img.url} alt="Your stats card" /> : <div class="skel" />}</div>
           <div class="sc-opts">
             <h3 class="sub-head">Numbers</h3>
             <div class="sc-chips">

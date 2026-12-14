@@ -790,3 +790,11 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
 - Home: welcome name in the theme gradient (softer); "Trending and more" readable (ink, not a grey uppercase label).
 - Games pop on hover (lift + scale + accent edge + soft shadow), overriding crisp's no-lift.
 - Top bar: firmer once scrolled (`html.scrolled`, set in main.tsx) plus a fixed `.nav-fade` strip under it with a masked 5px blur.
+
+## Round 30
+- Share card height follows what's picked (1080 wide, min 640 tall): content drawn on a tall sheet, then the card is cut to fit. The list always gets up to 3 rows.
+- Profile: About me and Site achievements are separate boxes again, side by side in `.bio-row` (bio fluid, badges 260–400px; stacked under 760px), headings level. Badges are a grid of accent icon tiles (12 shown, +N / − toggles all). Still one showcase: the trophy toggle on About me in the editor.
+- Xbox logo: the real vector from Simple Icons v10.4.0 (CC0; newer Simple Icons releases dropped Microsoft logos).
+- Welcome name: white with a soft accent glow (no gradient).
+- "Trending & more" back to the original grey label.
+- Sliders (`directionalSnap.ts`): no more stop-then-snap. Touch: on release we stop the browser's momentum and coast from the same speed (ease-out cubic) to the edge nearest where it would have stopped (`coast()`, tested). Sideways wheel/trackpad: the row chases (float position, 0.13/frame) an item edge that never sits behind the direction of travel; a small push moves one item. Other scrolls (keyboard) still settle with the sine glide.

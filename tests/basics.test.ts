@@ -22,7 +22,7 @@ describe('secrets', () => {
   });
 });
 
-import { easeOut, glideMs, nearestPoint } from '../src/lib/directionalSnap';
+import { coast, easeOut, glideMs, nearestPoint } from '../src/lib/directionalSnap';
 describe('slider glide', () => {
   it('eases out and ends exactly on target', () => {
     expect(easeOut(0)).toBe(0);
@@ -34,6 +34,15 @@ describe('slider glide', () => {
     expect(glideMs(200)).toBeGreaterThan(glideMs(50));
     expect(glideMs(5000)).toBe(950);
     expect(glideMs(-200)).toBe(glideMs(200));
+  });
+  it('a flick coasts to the item edge nearest where it would have stopped', () => {
+    const pts = [0, 170, 340, 510, 680];
+    expect(coast(0, 1, pts).target).toBe(340); // 1 px/ms coasts ~325 px
+    expect(coast(400, -0.5, pts).target).toBe(170); // backwards ~160 px
+    expect(coast(100, 0, pts).target).toBe(170); // no speed: the nearest edge
+    const { ms } = coast(0, 2, pts);
+    expect(ms).toBeGreaterThanOrEqual(320);
+    expect(ms).toBeLessThanOrEqual(1400);
   });
 });
 

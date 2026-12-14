@@ -1,9 +1,8 @@
-/** Draws the profile stats card as a 1080x1350 PNG (good for phone sharing / stories). */
+/** Draws the profile stats card as a PNG, 1080 wide and as tall as what's on it (good for phone sharing). */
 import type { GamingStats, ProfileStats } from '../platform/steamClient';
 
 type OkStats = Extract<ProfileStats, { state: 'ok' }>;
 const W = 1080;
-const H = 1350;
 const FONT = '"Outfit", system-ui, sans-serif';
 const HEAD = '"Chakra Petch", "Outfit", sans-serif';
 const NUM = '"Unbounded", "Outfit", sans-serif';
@@ -70,21 +69,11 @@ export async function drawStatsCard(stats: OkStats, name: string, avatarUrl: str
     document.fonts?.load('600 40px "Unbounded"').catch(() => null),
   ]);
   const c = themeColours();
-  const canvas = document.createElement('canvas');
-  canvas.width = W;
-  canvas.height = H;
-  const ctx = canvas.getContext('2d')!;
-
-  // background: the theme's base with two soft glows of its accent
-  ctx.fillStyle = c.bg;
-  ctx.fillRect(0, 0, W, H);
-  for (const [x, y, r, a] of [[W * 0.9, 0, W, 0.34], [0, H * 0.8, W * 0.8, 0.16]] as const) {
-    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, `rgba(${c.accRgb},${a})`);
-    g.addColorStop(1, `rgba(${c.accRgb},0)`);
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
-  }
+  // the content is drawn first on a tall see-through sheet; the card is then cut to fit what was picked
+  const sheet = document.createElement('canvas');
+  sheet.width = W;
+  sheet.height = 2000;
+  const ctx = sheet.getContext('2d')!;
   const panel = (x: number, y: number, w: number, h: number, r = 24, a = 0.06) => {
     roundRect(ctx, x, y, w, h, r);
     ctx.fillStyle = `rgba(255,255,255,${a})`;
@@ -171,8 +160,7 @@ export async function drawStatsCard(stats: OkStats, name: string, avatarUrl: str
   } else if (tiles.length) y += 10;
 
   // the list: most played (with each game's art) or rarest achievements, as many rows as fit
-  const room = H - 150 - y - 50;
-  const rows = Math.max(0, Math.min(3, Math.floor(room / 132)));
+  const rows = 3;
   if (opts.list !== 'none' && rows > 0) {
     ctx.fillStyle = c.acc;
     ctx.font = `700 32px ${HEAD}`;
@@ -231,17 +219,33 @@ export async function drawStatsCard(stats: OkStats, name: string, avatarUrl: str
     }
   }
 
+  // the card: as tall as its content (at least a square-ish 1080×640), the theme's base with two accent glows
+  const H = Math.max(640, Math.round(y + 24 + 150));
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const out = canvas.getContext('2d')!;
+  out.fillStyle = c.bg;
+  out.fillRect(0, 0, W, H);
+  for (const [x, gy, r, a] of [[W * 0.9, 0, W, 0.34], [0, H * 0.8, W * 0.8, 0.16]] as const) {
+    const g = out.createRadialGradient(x, gy, 0, x, gy, r);
+    g.addColorStop(0, `rgba(${c.accRgb},${a})`);
+    g.addColorStop(1, `rgba(${c.accRgb},0)`);
+    out.fillStyle = g;
+    out.fillRect(0, 0, W, H);
+  }
+  out.drawImage(sheet, 0, 0);
+
   // footer: the site, in the accent
-  ctx.fillStyle = `rgba(${c.accRgb},0.35)`;
-  ctx.fillRect(80, H - 118, W - 160, 2);
-  ctx.fillStyle = c.acc;
-  ctx.font = `700 40px ${HEAD}`;
-  ctx.fillText('samoilov.org', 80, H - 60);
-  ctx.fillStyle = c.soft;
-  ctx.font = `500 26px ${FONT}`;
-  ctx.textAlign = 'right';
-  ctx.fillText('Steam · PlayStation · Xbox', W - 80, H - 62);
-  ctx.textAlign = 'left';
+  out.fillStyle = `rgba(${c.accRgb},0.35)`;
+  out.fillRect(80, H - 118, W - 160, 2);
+  out.fillStyle = c.acc;
+  out.font = `700 40px ${HEAD}`;
+  out.fillText('samoilov.org', 80, H - 60);
+  out.fillStyle = c.soft;
+  out.font = `500 26px ${FONT}`;
+  out.textAlign = 'right';
+  out.fillText('Steam · PlayStation · Xbox', W - 80, H - 62);
 
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not create image'))), 'image/png'));
 }

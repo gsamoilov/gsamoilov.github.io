@@ -1514,30 +1514,32 @@ html.scrolled .topnav { background-color: rgba(var(--bg-rgb), .84) !important; }
   -webkit-mask-image: linear-gradient(#000, transparent); mask-image: linear-gradient(#000, transparent); }
 html.scrolled .nav-fade { opacity: 1; }
 body.hub-mode .nav-fade, body.gui-off .nav-fade { display: none; }
-/* welcome: the name in the theme colour, a step softer than the headline's gradient */
-.welcome-name { background: var(--acc); -webkit-background-clip: text; background-clip: text; color: transparent; font-weight: 700; opacity: .9; text-shadow: none; filter: drop-shadow(0 1px 3px rgba(var(--bg-rgb), .9)); }
-/* "Trending and more": readable, not a faded label */
-.hero-more { color: var(--ink); text-transform: none; letter-spacing: .01em; font-size: .86rem; font-weight: 600; text-shadow: 0 1px 3px rgba(var(--bg-rgb), .95), 0 0 12px rgba(var(--bg-rgb), .9); }
-/* profile bio box: heading + site badges on one line, the bio under them */
-.bio-box { margin: 0; }
-.bio-head { display: flex; align-items: center; justify-content: space-between; gap: 10px 18px; flex-wrap: wrap; }
-.bio-title { margin: 0; min-width: 0; font-family: var(--font-head); font-size: 1.2rem; font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bio-text { margin: 10px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; color: var(--ink); }
-.bio-badges { min-width: 0; }
-.bio-badges .badge-row { margin: 0; gap: 6px; justify-content: flex-end; }
-.bio-badges .ach-badge { width: 34px; height: 34px; padding: 0; justify-content: center; }
-.bio-badges .ach-badge .badge-ic { font-size: 1.05rem; }
-.bio-badges .ach-badge .badge-svg { width: 18px; height: 18px; }
-.bio-badges .badge-name, .bio-badges .ach-blur { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.bio-badges .ach-more { height: 34px; padding: 0 10px; }
-@media (max-width: 640px) { .bio-badges .badge-row { justify-content: flex-start; } }
+/* welcome: the name stays white, with a soft glow of the theme colour behind it */
+.welcome-name { color: var(--ink); font-weight: 700; text-shadow: 0 0 14px rgba(var(--acc-rgb), .55), 0 0 2px rgba(var(--acc-rgb), .4), 0 1px 3px rgba(var(--bg-rgb), .9); }
+/* profile: About me and Site achievements, two boxes side by side with level headings */
+.public-page .bio-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 400px); gap: 16px; align-items: stretch; }
+.public-page .bio-row:not(:has(.bio-box)), .public-page .bio-row:not(:has(.badge-box)) { grid-template-columns: 1fr; }
+@media (max-width: 760px) { .public-page .bio-row { grid-template-columns: 1fr; } }
+.card.bio-box, .public-page .card.badge-box { margin: 0; display: grid; gap: 12px; align-content: start; }
+.bio-title { margin: 0; min-width: 0; display: flex; align-items: baseline; gap: 8px; font-family: var(--font-head); font-size: 1.15rem; font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.badge-count { font-family: var(--font-body, inherit); font-size: .85rem; font-weight: 600; color: var(--ink-soft); }
+.bio-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; color: var(--ink); }
+/* badges: a tidy grid of icon tiles, the name on hover */
+.public-page .badge-box .badge-row { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, 38px); gap: 8px; }
+.public-page .badge-box .ach-badge { width: 38px; height: 38px; padding: 0; justify-content: center; border-radius: var(--rad-sm); background: rgba(var(--acc-rgb), .1); border-color: rgba(var(--acc-rgb), .3); color: var(--ink); }
+.public-page .badge-box .ach-badge:hover { background: rgba(var(--acc-rgb), .2); border-color: var(--acc-solid); }
+.public-page .badge-box .ach-locked { background: transparent; border-color: var(--bd); }
+.public-page .badge-box .badge-svg { width: 19px; height: 19px; }
+.public-page .badge-box .badge-name, .public-page .badge-box .ach-blur { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.public-page .badge-box .ach-more { width: 38px; height: 38px; padding: 0; border-radius: var(--rad-sm); font-size: .8rem; }
 /* editor: the trophy switch for badges in the bio */
 .sc-badges.on { color: var(--acc-solid); border-color: var(--acc-solid); background: rgba(var(--acc-rgb), .14); }
 .bio-title-input { margin-bottom: 8px; font-weight: 700; }
 /* share stats popup: the card on the left, what's on it on the right */
 .picker.share-card-ed { width: min(860px, 100%); max-height: 92vh; }
 .sc-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
-.sc-preview img, .sc-preview .skel { display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; border-radius: var(--rad-sm); border: 1px solid var(--bd); }
+.sc-preview .skel { aspect-ratio: 4 / 5; }
+.sc-preview img, .sc-preview .skel { display: block; width: 100%; height: auto; max-height: 76vh; object-fit: contain; border-radius: var(--rad-sm); border: 1px solid var(--bd); }
 .sc-opts { display: grid; gap: 10px; align-content: start; }
 .sc-opts .sub-head { margin: 4px 0 0; }
 .sc-chips { display: flex; flex-wrap: wrap; gap: 6px; }

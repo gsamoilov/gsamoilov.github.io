@@ -1,9 +1,7 @@
-import { useId } from 'preact/hooks';
 import { groupPlatforms, type Family } from '../lib/platforms';
 
 /** Small single-colour platform marks (simplified, drawn to sit next to text at 14–16px). */
 export function PlatformIcon({ family }: { family: Family }) {
-  const id = `xb${useId()}`; // the Xbox mark's mask needs an id unique on the page
   const common = { viewBox: '0 0 24 24', width: 15, height: 15, 'aria-hidden': true as const, class: 'plat-ic' };
   switch (family) {
     case 'windows':
@@ -16,13 +14,8 @@ export function PlatformIcon({ family }: { family: Family }) {
     case 'playstation':
       return <svg {...common}><path fill="currentColor" d="M9 3.2v16.3l3.6 1.2V7c0-.7.3-1.1.8-1 .6.2.8.8.8 1.4v5.5c2.3 1.1 4 0 4-2.8 0-2.9-1-4.2-4-5.2C12.7 4.4 10.6 3.6 9 3.2zM13.5 16.5l5.8-2c.7-.2.8-.6.2-.8-.5-.2-1.4-.1-2.1.1l-3.9 1.4v-2.2l.2-.1s1.1-.4 2.7-.6c1.6-.2 3.5 0 5 .6 1.7.5 1.9 1.4 1.4 2-.4.6-1.5 1-1.5 1l-7.8 2.8zM2.9 16.4C1.2 15.9.9 14.9 1.7 14.3c.7-.5 2-.9 2-.9l5-1.8v2.1L5.1 15c-.6.2-.7.6-.2.8.5.2 1.4.1 2.1-.1l1.7-.6v1.9l-.4.1c-1.8.3-3.7.2-5.4-.7z" /></svg>;
     case 'xbox':
-      // the Xbox sphere: a disc with a curved X cut through it (a mask, so it works on any background)
-      return (
-        <svg {...common}>
-          <mask id={id}><circle cx="12" cy="12" r="10" fill="#fff" /><path d="M4.6 3.6C8.8 6.6 11 9.6 12 12M19.4 3.6C15.2 6.6 13 9.6 12 12M3.4 20.2C6.2 14.6 9.6 11.6 12 10.4C14.4 11.6 17.8 14.6 20.6 20.2" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round" /></mask>
-          <circle cx="12" cy="12" r="10" fill="currentColor" mask={`url(#${id})`} />
-        </svg>
-      );
+      // the Xbox logo, from Simple Icons v10.4.0 (CC0)
+      return <svg {...common}><path fill="currentColor" d="M4.102 21.033C6.211 22.881 8.977 24 12 24c3.026 0 5.789-1.119 7.902-2.967 1.877-1.912-4.316-8.709-7.902-11.417-3.582 2.708-9.779 9.505-7.898 11.417zm11.16-14.406c2.5 2.961 7.484 10.313 6.076 12.912C23.002 17.48 24 14.861 24 12.004c0-3.34-1.365-6.362-3.57-8.536 0 0-.027-.022-.082-.042-.063-.022-.152-.045-.281-.045-.592 0-1.985.434-4.805 3.246zM3.654 3.426c-.057.02-.082.041-.086.042C1.365 5.642 0 8.664 0 12.004c0 2.854.998 5.473 2.661 7.533-1.401-2.605 3.579-9.951 6.08-12.91-2.82-2.813-4.216-3.245-4.806-3.245-.131 0-.223.021-.281.046v-.002zM12 3.551S9.055 1.828 6.755 1.746c-.903-.033-1.454.295-1.521.339C7.379.646 9.659 0 11.984 0H12c2.334 0 4.605.646 6.766 2.085-.068-.046-.615-.372-1.52-.339C14.946 1.828 12 3.545 12 3.545v.006z" /></svg>;
     case 'switch':
       return <svg {...common}><path fill="none" stroke="currentColor" stroke-width="1.8" d="M10.5 3.5H8A4.5 4.5 0 003.5 8v8A4.5 4.5 0 008 20.5h2.5zM13.5 3.5H16A4.5 4.5 0 0120.5 8v8a4.5 4.5 0 01-4.5 4.5h-2.5z" /><circle cx="7.6" cy="8.2" r="1.5" fill="currentColor" /><circle cx="16.4" cy="14.2" r="1.5" fill="currentColor" /></svg>;
     case 'android':

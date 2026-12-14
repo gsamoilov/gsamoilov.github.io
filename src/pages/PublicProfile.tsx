@@ -95,12 +95,13 @@ function BadgeBox({ ids, secrets, mine, staff }: { ids: string[]; secrets: Badge
       setPeekErr(e instanceof Error ? e.message : 'Couldn’t load them.');
     }
   };
-  const SHOW = matchMedia('(max-width: 640px)').matches ? 7 : 10; // one line of icons on any screen
+  const SHOW = 12;
   const total = list.length + locked.length;
   const shown = open ? list : list.slice(0, SHOW);
   const more = mine ? total > shown.length : list.length > SHOW;
   return (
-    <div class="bio-badges" aria-label={`Site achievements: ${mine ? `${list.length} of ${total}` : list.length}`}>
+    <section class="card pad badge-box">
+      <h2 class="bio-title">Site achievements <span class="badge-count">{mine ? `${list.length}/${total}` : list.length}</span></h2>
       <ul class="badge-row">
         {shown.map((b) => <Badge id={b.id} icon={b.icon} name={b.name} tip={<><b>{b.name}</b>{b.how}</>} />)}
         {open && locked.map((b) => {
@@ -119,12 +120,12 @@ function BadgeBox({ ids, secrets, mine, staff }: { ids: string[]; secrets: Badge
         })}
         {(more || open) && (
           <li><button class="ach-more" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={open ? 'Show fewer' : `Show all ${mine ? total : list.length}`}>
-            {open ? 'Show fewer' : `+${(mine ? total : list.length) - shown.length}`}
+            {open ? '−' : `+${(mine ? total : list.length) - shown.length}`}
           </button></li>
         )}
       </ul>
       {peekErr && <p class="muted small">{peekErr}</p>}
-    </div>
+    </section>
   );
 }
 
@@ -170,18 +171,20 @@ function Showcase({ id, p, mine, staff, privateNote, withBadges }: { id: Showcas
   };
   switch (id) {
     case 'bio': {
-      // one box: the heading, the site badges on the same line (if the owner shows them), the bio under them
+      // the bio and (if the owner shows them) the site badges: two boxes side by side, headings level
       const ids = p.badges.filter((b) => b !== 'owner' && b !== 'mod');
       const badges = withBadges && (mine || ids.length > 0);
       if (!p.bio && !badges) return null;
       return (
-        <section class="card pad bio-box">
-          <div class="bio-head">
-            <h2 class="bio-title">{p.bioTitle || 'About me'}</h2>
-            {badges && <BadgeBox ids={ids} secrets={p.secretBadges ?? []} mine={mine} staff={staff} />}
-          </div>
-          {p.bio && <p class="bio-text">{p.bio}</p>}
-        </section>
+        <div class="bio-row">
+          {p.bio && (
+            <section class="card pad bio-box">
+              <h2 class="bio-title">{p.bioTitle || 'About me'}</h2>
+              <p class="bio-text">{p.bio}</p>
+            </section>
+          )}
+          {badges && <BadgeBox ids={ids} secrets={p.secretBadges ?? []} mine={mine} staff={staff} />}
+        </div>
       );
     }
     case 'badges':

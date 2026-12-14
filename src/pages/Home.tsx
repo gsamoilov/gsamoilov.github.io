@@ -247,7 +247,7 @@ export function Home() {
           {session && <WishCountdowns userId={session.user.id} />}
         </div>
         <a class="hero-more" href="#popular" aria-label="Scroll to trending games">
-          <span>Trending and more</span>
+          <span>Trending &amp; more</span>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
         </a>
       </section>
