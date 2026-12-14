@@ -8,7 +8,8 @@ import { signOut, useAuth } from '../lib/auth';
 import { ProfileEditor } from '../components/ProfileEditor';
 import { Shelves } from '../components/Shelf';
 import { useAsync, useTitle, formatPlaytime, timeAgo } from '../lib/useAsync';
-import { getProfileStats, type ProfileStats } from '../platform/steamClient';
+import { getProfileStats, type GamingStats, type ProfileStats } from '../platform/steamClient';
+import { SplitValue } from '../components/PlatSplit';
 import { drawStatsCard, shareOrDownload } from '../lib/shareCard';
 import { openFeedback } from '../components/Feedback';
 
@@ -16,14 +17,18 @@ type OkStats = Extract<ProfileStats, { state: 'ok' }>;
 
 type ShowcaseAch = { appid: number; game: string; name: string; icon: string; percent: number | null };
 
-/** Steam stats showcase: the four big numbers. */
-export function StatNumbers({ s }: { s: OkStats }) {
+const ONCE = 'A game played on more than one platform counts once, at its best.';
+/** Gaming stats showcase: the four big numbers, Steam + PlayStation + Xbox together (ⓘ: the split by platform). */
+export function StatNumbers({ s, c }: { s: OkStats | null; c?: GamingStats }) {
+  // an older server sends Steam only
+  const g = c ?? (s ? { minutes: s.totalMinutes, minutesBy: { steam: s.totalMinutes, psn: 0, xbox: 0 }, avgCompletion: s.avgCompletion, achievements: s.achievementsEarned, achievementsBy: { steam: s.achievementsEarned, psn: 0, xbox: 0 }, perfect: s.perfectGames, perfectBy: { steam: s.perfectGames, psn: 0, xbox: 0 } } : null);
+  if (!g) return null;
   return (
     <div class="stats-grid">
-      <div class="big-stat"><b class="grad">{formatPlaytime(s.totalMinutes)}</b><span><IconClock class="ic" /> total playtime</span></div>
-      <div class="big-stat"><b>{s.avgCompletion !== null ? `${Math.round(s.avgCompletion)}%` : '—'}</b><span><IconTrophy class="ic" /> avg completion</span></div>
-      <div class="big-stat"><b>{s.achievementsEarned.toLocaleString()}</b><span>achievements</span></div>
-      <div class="big-stat"><b>{s.perfectGames}</b><span>perfect games</span></div>
+      <div class="big-stat"><SplitValue by={g.minutesBy} fmt={formatPlaytime}><b class="grad">{formatPlaytime(g.minutes)}</b></SplitValue><span><IconClock class="ic" /> total playtime</span></div>
+      <div class="big-stat"><b>{g.avgCompletion !== null ? `${Math.round(g.avgCompletion)}%` : '—'}</b><span><IconTrophy class="ic" /> avg completion</span></div>
+      <div class="big-stat"><SplitValue by={g.achievementsBy} note={ONCE}><b>{g.achievements.toLocaleString()}</b></SplitValue><span>achievements</span></div>
+      <div class="big-stat"><SplitValue by={g.perfectBy} note={ONCE}><b>{g.perfect}</b></SplitValue><span>perfect games</span></div>
     </div>
   );
 }
@@ -62,7 +67,7 @@ export function TopGames({ s }: { s: OkStats }) {
 
 function StatsCard({ userId, name, avatar }: { userId: string; name: string; avatar: string }) {
   const [refreshTick, setRefreshTick] = useState(0);
-  const stats = useAsync<ProfileStats>(() => getProfileStats(userId, refreshTick > 0), [userId, refreshTick]);
+  const stats = useAsync<ProfileStats & { combined?: GamingStats }>(() => getProfileStats(userId, refreshTick > 0), [userId, refreshTick]);
   const [shareState, setShareState] = useState<'idle' | 'busy' | 'done' | 'error'>('idle');
 
   if (stats.status === 'loading' || stats.status === 'idle') {
@@ -75,7 +80,7 @@ function StatsCard({ userId, name, avatar }: { userId: string; name: string; ava
   }
   if (stats.status === 'error') return <div class="stats-card card"><p class="muted">{stats.error}</p></div>;
   const s = stats.data;
-  if (s.state === 'private') {
+  if (s.state === 'private' && !s.combined?.games) {
     return (
       <div class="stats-card card">
         <p>Steam won't share your games because your <b>Game details</b> are private.</p>
@@ -85,6 +90,7 @@ function StatsCard({ userId, name, avatar }: { userId: string; name: string; ava
   }
 
   const share = async () => {
+    if (s.state !== 'ok') return;
     setShareState('busy');
     try {
       await shareOrDownload(await drawStatsCard(s, name, avatar));
@@ -96,21 +102,22 @@ function StatsCard({ userId, name, avatar }: { userId: string; name: string; ava
 
   return (
     <div class="stats-card card">
-      <StatNumbers s={s} />
-      {s.rarest.length > 0 && (
+      <StatNumbers s={s.state === 'ok' ? s : null} c={s.combined} />
+      {s.state === 'private' && <p class="muted small">Steam keeps your games private (<a href="https://steamcommunity.com/my/edit/settings" target="_blank" rel="noopener">Game details</a>), so these are PlayStation and Xbox only.</p>}
+      {s.state === 'ok' && s.rarest.length > 0 && (
         <>
           <h3 class="sub-head">Rarest achievements</h3>
           <AchievementList s={s} />
         </>
       )}
-      <p class="muted small">
-        {s.gamesPlayed} of {s.gamesOwned} owned games played. Completion and rarity use your {s.sampledGames} most-played games with
+      {s.state === 'ok' && <p class="muted small">
+        {s.gamesPlayed} of {s.gamesOwned} owned Steam games played. Completion and rarity use your {s.sampledGames} most-played games with
         achievements. Updated {timeAgo(new Date(s.generatedAt).getTime() / 1000)}. Family Library games aren't included.
-      </p>
+      </p>}
       <div class="profile-actions">
-        <button class="btn btn-primary btn-sm" onClick={share} disabled={shareState === 'busy'}>
+        {s.state === 'ok' && <button class="btn btn-primary btn-sm" onClick={share} disabled={shareState === 'busy'}>
           {shareState === 'busy' ? 'Making image…' : 'Share stats card'}
-        </button>
+        </button>}
         <button class="btn btn-ghost btn-sm" onClick={() => setRefreshTick((n) => n + 1)}>Refresh</button>
         {shareState === 'error' && <span class="muted small">Couldn't create the image.</span>}
       </div>
@@ -171,7 +178,7 @@ export function Profile() {
       <Shelves userId={userId} />
 
       <section class="profile-section">
-        <h2 class="section-title"><IconTrophy class="ic" /> Steam stats</h2>
+        <h2 class="section-title"><IconTrophy class="ic" /> Gaming stats</h2>
         <StatsCard userId={userId} name={name} avatar={profile?.avatar_url ?? ''} />
       </section>
 

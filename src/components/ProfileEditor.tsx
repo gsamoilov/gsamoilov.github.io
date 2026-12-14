@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { reloadProfile, updateMySettings, type Profile } from '../lib/auth';
-import { pickableThemes } from '../lib/theme';
+import { menuThemes } from '../lib/theme';
 import { moveShowcase, readLayout, SHOWCASES, showcaseInfo, type ShowcaseId } from '../lib/profileLayout';
 import { crystalSvg } from '../lib/crystalIcon';
 import { checkHandle, getMyStats, saveProfile, searchGames, type FavoriteGame, type MyAchievement, type SearchHit } from '../platform/steamClient';
@@ -124,7 +124,7 @@ export function ProfileEditor({ me, userId, onClose }: { me: Profile; userId: st
   };
 
   const isPublic = me.public_page !== false;
-  const themes = pickableThemes();
+  const themes = menuThemes();
   const themeId = me.page_theme ?? 'crimson';
   const current = themes.find((t) => t.id === themeId) ?? themes[0];
   // a pale theme (Manga) needs dark text on its own colours

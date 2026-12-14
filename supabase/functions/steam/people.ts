@@ -2,7 +2,9 @@
 import type { adminClient } from '../_shared/clients.ts';
 import { cached } from '../_shared/steamApi.ts';
 import { api, getJson, HttpError, MIN, recent } from './logic.ts';
-import { profileStats, type ProfileStats } from './profile.ts';
+import { combinedStats, mapLimit, profileStats, slimStats, steamAchCount, type ProfileStats, type SteamGameStat } from './profile.ts';
+import type { GamingStats } from '../_shared/gamingStats.ts';
+import { normName } from '../_shared/names.ts';
 import { badgesFor } from './profileEdit.ts';
 import { secretInfo, type SecretBadge } from './secretBadges.ts';
 import { psnLibrary } from './psn.ts';
@@ -19,7 +21,9 @@ export interface PublicProfile extends Person {
   hidden: boolean;
   modHidden: boolean;
   bio: string;
-  favorites: { platform: 'steam' | 'igdb'; id: string; name: string; cover: string }[];
+  favorites: { platform: 'steam' | 'igdb'; id: string; name: string; cover: string; stats: FavStats }[];
+  /** Steam + PlayStation + Xbox together */
+  combined: GamingStats;
   showcaseMode: 'rarest' | 'showcase';
   showcase: { appid: number; game: string; apiname: string; name: string; icon: string; percent: number | null }[];
   /** the showcases on the page, in order (null: the default layout) */
@@ -77,23 +81,57 @@ export async function publicProfile(db: Db, key: string, viewerRole: 'user' | 'm
     quiet(psnLibrary(db, p.id)),
     quiet(xboxLibrary(db, p.id)),
   ]);
+  const favs = (p.favorite_games ?? []) as PublicProfile['favorites'];
+  const favStats = await favoriteStats(db, steamid, favs, stats, psn, xbox).catch(() => favs.map(() => ({ minutes: {}, ach: {} }) as FavStats));
   const rec6 = (rec as any[]).slice(0, 6);
   const dates = await lastPlayed(db, steamid, rec6.map((g) => g.appid)).catch(() => ({} as Record<number, string>));
   return {
     steamid, name: p.persona_name, avatar: p.avatar_url, profileUrl: p.profile_url, theme: p.page_theme,
-    handle: p.handle ?? null, bio: p.bio ?? '', favorites: p.favorite_games ?? [], showcaseMode: p.showcase_mode ?? 'rarest', showcase: p.showcase ?? [],
+    handle: p.handle ?? null, bio: p.bio ?? '', favorites: favs.map((f, i) => ({ ...f, stats: favStats[i] })), showcaseMode: p.showcase_mode ?? 'rarest', showcase: p.showcase ?? [],
     layout: Array.isArray(p.layout) ? p.layout : null,
     badges: [...(p.role === 'owner' ? ['owner'] : p.role === 'mod' ? ['mod'] : []), ...badges, ...statBadges(stats)],
     secretBadges: secretInfo(badges),
     role: (p.role ?? 'user') as 'user' | 'mod' | 'owner',
     hidden: !visible,
     modHidden: !!p.mod_hidden,
-    stats,
+    stats: slimStats(stats),
+    combined: combinedStats(stats, psn, xbox),
     recent: rec6.map((g) => ({ appid: g.appid, name: g.name, minutes2Weeks: g.minutes2Weeks, lastPlayed: dates[g.appid] ?? '' })),
     consoles: ((links.data ?? []) as any[]).map((l) => ({ platform: l.platform, handle: l.handle, verified: l.verified !== false })),
     consoleRecent: [...recentFromLibrary('psn', psn), ...recentFromLibrary('xbox', xbox)]
       .sort((a, b) => b.lastPlayed.localeCompare(a.lastPlayed)).slice(0, 6),
   };
+}
+
+type PlatKey = 'steam' | 'psn' | 'xbox';
+/** A favourite's playtime and achievements on each platform it's been played on. */
+export interface FavStats { minutes: Partial<Record<PlatKey, number>>; ach: Partial<Record<PlatKey, { earned: number; total: number }>> }
+
+/** Matches each favourite to the player's Steam / PlayStation / Xbox games (by Steam app id, else by name). */
+async function favoriteStats(db: Db, steamid: string, favs: PublicProfile['favorites'], stats: ProfileStats | null, psn: ConsoleLibrary, xbox: ConsoleLibrary): Promise<FavStats[]> {
+  const steam: SteamGameStat[] = stats?.state === 'ok' ? stats.games ?? [] : [];
+  const byApp = new Map(steam.map((g) => [g.appid, g]));
+  const byName = new Map(steam.map((g) => [normName(g.name), g]));
+  const lib = (l: ConsoleLibrary) => new Map(l.state === 'ok' ? l.games.map((g) => [normName(g.name), g]) : []);
+  const P = lib(psn), X = lib(xbox);
+  return mapLimit(favs, 3, async (f) => {
+    const k = normName(f.name);
+    const sg = (f.platform === 'steam' ? byApp.get(Number(f.id)) : undefined) ?? byName.get(k);
+    const r: FavStats = { minutes: {}, ach: {} };
+    if (sg) {
+      r.minutes.steam = sg.minutes;
+      // the stats only sample the most played games: look the rest up
+      const a = sg.total ? sg : sg.hasStats ? await steamAchCount(db, steamid, sg.appid).catch(() => null) : null;
+      if (a?.total) r.ach.steam = { earned: a.earned, total: a.total };
+    }
+    for (const [key, m] of [['psn', P], ['xbox', X]] as const) {
+      const g = m.get(k);
+      if (!g) continue;
+      if (g.minutes) r.minutes[key] = g.minutes;
+      if (g.trophies?.total) r.ach[key] = { earned: g.trophies.earned, total: g.trophies.total };
+    }
+    return r;
+  });
 }
 
 /** When each of these games was last played (Steam's recent list has no dates; the owned list does). */

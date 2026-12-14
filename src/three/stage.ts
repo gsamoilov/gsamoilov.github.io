@@ -213,17 +213,21 @@ const FX: Record<Fx, string> = {
     float l = luma(col);
     col = mix(col, vec3(l) * vec3(0.85, 0.95, 1.06), 0.4);
     col = (col - 0.5) * 1.15 + 0.48;
+    // a soft halo: two rings of taps (close and further out, staggered) so it falls off smoothly instead of
+    // showing as offset copies; never laid over the glowing pixels themselves, which stay sharp
     float ga = 0.0;
-    for (int i = 0; i < 8; i++) {
-      float an = float(i) * 0.7854 + 0.39;
-      vec4 q = tap(p + vec2(cos(an), sin(an)) * 6.0 * pr);
+    for (int i = 0; i < 16; i++) {
+      float an = float(i) * 0.7854 + (i < 8 ? 0.0 : 0.39);
+      vec4 q = tap(p + vec2(cos(an), sin(an)) * (i < 8 ? 2.0 : 4.5) * pr);
       vec3 c = un(q);
-      ga += smoothstep(0.45, 0.75, (c.g - c.r) / max(c.g, 0.01)) * smoothstep(0.04, 0.2, c.g) * q.a;
+      ga += smoothstep(0.45, 0.75, (c.g - c.r) / max(c.g, 0.01)) * smoothstep(0.04, 0.2, c.g) * q.a * (i < 8 ? 1.0 : 0.6);
     }
-    ga /= 8.0;
+    ga /= 12.8;
+    vec3 own = un(s);
+    float lit = smoothstep(0.45, 0.75, (own.g - own.r) / max(own.g, 0.01)) * smoothstep(0.04, 0.2, own.g);
     vec3 teal = vec3(0.4, 1.0, 0.8);
-    col = s.a > 0.02 ? col + teal * ga * 0.6 : teal;
-    a = max(a, ga * 0.55);
+    col = s.a > 0.02 ? col + teal * ga * 0.3 * (1.0 - lit) : teal;
+    a = max(a, ga * 0.4);
     float up = tap(p + vec2(0.0, (1.5 + 2.5 * hash(vec2(floor(p.x / (4.0 * pr)), 4.0))) * pr)).a;
     if (s.a > 0.5 && up < 0.4) col = mix(col, vec3(0.93, 0.97, 1.0), 0.9);
     vec2 cl = floor(p / (3.0 * pr));

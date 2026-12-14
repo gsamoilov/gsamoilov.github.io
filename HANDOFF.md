@@ -744,3 +744,13 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
   Poster captions on profile pages are brighter with a dark halo; playtime hours get an accent glow.
 - Trials (scratchpad, not committed): font-trial.html (body font swapped live on a snapshot of the site),
   less-smooth-trial.html (Smooth / Crisp / Square / Corners only / Motion only).
+
+## Round 26
+- Theme menu: variant grouping removed. Astral Infection is its own secret theme; unlocked secrets (Sunlit Realm, Astral Infection, Terminal) sit under a "✦ Secret themes" heading below the regular grid (`ThemeSwitcher.tsx`, `menuThemes()`).
+- Frostfell runes: two-ring glow (2px + 4.5px), no glow over lit pixels — crisp runes with a soft halo (`stage.ts` frost FX).
+- GTA boat: redrawn speedboat at 1.5× (raised bow, cabin + windshield, outboard, stripe, spray); police boats navy with a light bar.
+- Gaming stats (was Steam stats): `_shared/gamingStats.ts` `combineStats` merges Steam/PSN/Xbox — hours summed, games and achievements counted once per normalized name at the best platform. Server returns `combined` on `profile` and public profiles; `SplitValue` (`PlatSplit.tsx`) shows the per-platform split in an ⓘ tip. Steam achievements beyond the sampled top 30 aren't counted (pre-existing limit). Cache key now `profilestats2:`.
+- Favorites show combined playtime + best-platform achievements (`favoriteStats` in people.ts, Steam appid or name match).
+- Wishlist shows the current Steam price (with discount) or the best tracked deal (CheapShark via `getPrices`).
+- Cover-only capsules (console games) fill the empty side with the SteamGridDB logo, or the name, plus a device · last-played line.
+- tsconfig: `noEmit` + `allowImportingTsExtensions` so the client can import shared Deno modules.

@@ -1,7 +1,8 @@
 import { useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { steamArt } from '../platform/steam';
-import { getSteamArt } from '../platform/steamClient';
+import { getLogo, getSteamArt } from '../platform/steamClient';
+import { useAsync } from '../lib/useAsync';
 
 interface Props {
   appid: number;
@@ -66,30 +67,43 @@ export function SteamImg({ appid, kind, fallback = null, ...img }: { appid: numb
   return <img {...img} src={url} onError={onError} />;
 }
 
+/** The empty side of a cover-only card: the game's logo (SteamGridDB, by name), or its name, and a line of `meta`. */
+function CapLogo({ name, meta }: { name: string; meta?: string }) {
+  const logo = useAsync(() => getLogo({ name }).catch(() => null), [name]);
+  const url = logo.status === 'ok' ? logo.data : null;
+  return (
+    <span class="cap-side">
+      {url ? <img class="cap-logo" src={url} alt="" loading="lazy" decoding="async" /> : logo.status !== 'loading' && <b class="cap-side-name">{name}</b>}
+      {meta && <small>{meta}</small>}
+    </span>
+  );
+}
+
 /**
  * A wide game card for showcases that fill their row (favourites, playing lately): Steam's landscape header art,
  * or for a cover-only game (consoles, added by hand) the cover over a blurred copy of itself. Title and whatever
  * is passed (playtime) underneath.
  */
-export function Capsule({ appid, src, name, href, badge, children }: { appid: number; src?: string; name: string; href: string; badge?: ComponentChildren; children?: ComponentChildren }) {
+export function Capsule({ appid, src, name, href, badge, meta, children }: { appid: number; src?: string; name: string; href: string; badge?: ComponentChildren; meta?: string; children?: ComponentChildren }) {
   const fb = <span class="cap-fallback">{name}</span>;
   return (
-    <a class="capsule" href={href} aria-label={name}>
-      <div class="cap-art">
+    <div class="capsule">
+      <a class="cap-art" href={href} aria-label={name}>
         {src === undefined && appid > 0 ? (
           <SteamImg appid={appid} kind="header" alt="" loading="lazy" decoding="async" fallback={fb} />
         ) : src ? (
           <>
             <img class="cap-blur" src={src} alt="" loading="lazy" decoding="async" />
             <img class="cap-cover" src={src} alt="" loading="lazy" decoding="async" />
+            <CapLogo name={name} meta={meta} />
           </>
         ) : fb}
         {badge && <div class="badge">{badge}</div>}
-      </div>
+      </a>
       <div class="cap-info">
-        <span class="cap-title">{name}</span>
+        <a class="cap-title" href={href}>{name}</a>
         {children}
       </div>
-    </a>
+    </div>
   );
 }

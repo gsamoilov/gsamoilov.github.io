@@ -61,7 +61,8 @@ import { corsHeaders, json } from '../_shared/http.ts';
 import { appidOf, game, HttpError, me, news, recent, steamidFor, userIdFor, wiki } from './logic.ts';
 import { psnLibrary, psnLinkStart, psnLinkVerify, psnTrophies } from './psn.ts';
 import { xboxAchievements, xboxLibrary, xboxLinkStart } from './xbox.ts';
-import { friendsNow, friendsOnSite, prices, profileStats } from './profile.ts';
+import { combinedStats, friendsNow, friendsOnSite, prices, profileStats, slimStats } from './profile.ts';
+import type { ConsoleLibrary } from './psn.ts';
 import { igdbGame, popular, searchGames, trending, upcoming } from './catalog.ts';
 import { igdbLanding, steamLanding } from './landing.ts';
 import { logo } from './logos.ts';
@@ -182,8 +183,17 @@ Deno.serve(async (req) => {
         const ids = (Array.isArray(body.appids) ? body.appids : []).map(appidOf);
         return json(req, await prices(db, ids));
       }
-      case 'profile':
-        return json(req, await profileStats(db, await steamidFor(db, req), body.refresh === true));
+      case 'profile': {
+        // Steam stats, plus everything merged with linked PlayStation / Xbox libraries
+        const [steamid, uid] = await Promise.all([steamidFor(db, req), userIdFor(db, req)]);
+        const unlinked = { state: 'unlinked' } as ConsoleLibrary;
+        const [s, psn, xbox] = await Promise.all([
+          profileStats(db, steamid, body.refresh === true),
+          psnLibrary(db, uid).catch(() => unlinked),
+          xboxLibrary(db, uid).catch(() => unlinked),
+        ]);
+        return json(req, { ...slimStats(s), combined: combinedStats(s, psn, xbox) });
+      }
       case 'site-friends':
         return json(req, await friendsOnSite(db, await steamidFor(db, req)));
       case 'friends':

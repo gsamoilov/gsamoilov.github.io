@@ -2,6 +2,8 @@
 import type { adminClient } from '../_shared/clients.ts';
 import { cached, getPlayerSummaries } from '../_shared/steamApi.ts';
 import { api, getJson, HOUR, loadGlobalPercents, loadSchema, MIN, UA } from './logic.ts';
+import { combineStats, type GamingStats, type PlatGame } from '../_shared/gamingStats.ts';
+import type { ConsoleLibrary } from './psn.ts';
 
 type Db = ReturnType<typeof adminClient>;
 
@@ -47,7 +49,41 @@ export type ProfileStats =
       perfectGames: number;
       rarest: RareAchievement[];
       topGames: { appid: number; name: string; minutes: number }[];
+      /** every played game; achievements only for the sampled ones (total 0 otherwise) */
+      games: SteamGameStat[];
     };
+
+export type SteamGameStat = PlatGame & { appid: number; hasStats: boolean };
+
+/** A player's unlocked achievements in one game (apiname → unlock time), cached 12 h. */
+export const playerUnlocked = (db: Db, steamid: string, appid: number) =>
+  cached(db, `statach:${steamid}:${appid}`, 12 * HOUR, async () => {
+    const res = await getJson(api('ISteamUserStats/GetPlayerAchievements/v1/', { steamid, appid }, true));
+    const out: Record<string, number> = {};
+    for (const a of res.body?.playerstats?.achievements ?? []) if (a.achieved === 1) out[a.apiname] = Number(a.unlocktime ?? 0);
+    return out;
+  });
+
+/** Earned / defined achievements in one Steam game. */
+export async function steamAchCount(db: Db, steamid: string, appid: number) {
+  const [schema, unlocked] = await Promise.all([loadSchema(db, appid), playerUnlocked(db, steamid, appid)]);
+  return { earned: schema.filter((a) => a.id in unlocked).length, total: schema.length };
+}
+
+/** Stats as sent to the browser: without the per-game lines (only the server needs those). */
+export const slimStats = (s: ProfileStats | null): ProfileStats | null => {
+  if (s?.state !== 'ok') return s;
+  const { games: _games, ...rest } = s;
+  return rest as ProfileStats;
+};
+
+/** Steam stats plus linked PlayStation / Xbox libraries, merged (see combineStats). */
+export function combinedStats(s: ProfileStats | null, psn: ConsoleLibrary, xbox: ConsoleLibrary): GamingStats {
+  const con = (lib: ConsoleLibrary): PlatGame[] =>
+    lib.state === 'ok' ? lib.games.map((g) => ({ name: g.name, minutes: g.minutes ?? 0, earned: g.trophies?.earned ?? 0, total: g.trophies?.total ?? 0 })) : [];
+  const ok = s?.state === 'ok' ? s : null;
+  return combineStats({ steam: ok?.games ?? [], psn: con(psn), xbox: con(xbox) }, ok ? { steam: ok.totalMinutes } : undefined);
+}
 
 async function computeStats(db: Db, steamid: string): Promise<ProfileStats> {
   const { status, body } = await getJson(
@@ -70,12 +106,7 @@ async function computeStats(db: Db, steamid: string): Promise<ProfileStats> {
       const [schema, global, unlocked] = await Promise.all([
         loadSchema(db, g.appid),
         loadGlobalPercents(db, g.appid),
-        cached(db, `statach:${steamid}:${g.appid}`, 12 * HOUR, async () => {
-          const res = await getJson(api('ISteamUserStats/GetPlayerAchievements/v1/', { steamid, appid: g.appid }, true));
-          const out: Record<string, number> = {};
-          for (const a of res.body?.playerstats?.achievements ?? []) if (a.achieved === 1) out[a.apiname] = Number(a.unlocktime ?? 0);
-          return out;
-        }),
+        playerUnlocked(db, steamid, g.appid),
       ]);
       return { g, schema, global, unlocked };
     } catch {
@@ -87,9 +118,11 @@ async function computeStats(db: Db, steamid: string): Promise<ProfileStats> {
   let perfect = 0;
   const completions: number[] = [];
   const rare: RareAchievement[] = [];
+  const ach = new Map<number, { earned: number; total: number }>();
   for (const x of perGame) {
     if (!x || !x.schema.length) continue;
     const earned = x.schema.filter((a) => a.id in x.unlocked);
+    ach.set(x.g.appid, { earned: earned.length, total: x.schema.length });
     earnedTotal += earned.length;
     if (earned.length) completions.push(earned.length / x.schema.length);
     if (earned.length === x.schema.length) perfect++;
@@ -113,12 +146,13 @@ async function computeStats(db: Db, steamid: string): Promise<ProfileStats> {
     perfectGames: perfect,
     rarest: rare.slice(0, 5),
     topGames: played.slice(0, 5).map(({ appid, name, minutes }) => ({ appid, name, minutes })),
+    games: played.map(({ appid, name, minutes, hasStats }) => ({ appid, name, minutes, hasStats, earned: ach.get(appid)?.earned ?? 0, total: ach.get(appid)?.total ?? 0 })),
   };
 }
 
 /** Cached 6 h. `refresh` recomputes if the cached copy is older than 10 minutes. */
 export async function profileStats(db: Db, steamid: string, refresh = false): Promise<ProfileStats> {
-  const key = `profilestats:${steamid}`;
+  const key = `profilestats2:${steamid}`; // 2: added per-game lines
   if (refresh) {
     const { data } = await db.from('steam_cache').select('fetched_at').eq('key', key).maybeSingle();
     if (!data || Date.now() - new Date(data.fetched_at).getTime() > 10 * MIN * 1000) {

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
-import { THEMES, peekTheme, setTheme, themeById, useMenuThemes, useTheme, variantsOf } from '../lib/theme';
+import { THEMES, peekTheme, setTheme, themeById, useMenuThemes, useTheme } from '../lib/theme';
 import { crystalSvg } from '../lib/crystalIcon';
 import { showStillBackdrop } from '../lib/backdrop';
 
@@ -34,8 +34,6 @@ export function ThemeSwitcher({ nudge }: { nudge: boolean }) {
   const themes = useMenuThemes();
   const [open, setOpen] = useState(false);
   const [hover, setHover] = useState<string | null>(null);
-  // a tile with unlocked takes on it (Overworld → Astral Infection) opens a little dropdown instead of picking
-  const [drop, setDrop] = useState<{ id: string; x: number; y: number; w: number } | null>(null);
   const timer = useRef(0);
   const peeked = useRef<string | null>(null);
 
@@ -72,7 +70,6 @@ export function ThemeSwitcher({ nudge }: { nudge: boolean }) {
   const close = () => {
     stopPeek(true);
     setHover(null);
-    setDrop(null);
     setOpen(false);
   };
 
@@ -102,9 +99,56 @@ export function ThemeSwitcher({ nudge }: { nudge: boolean }) {
     ro.observe(el);
     return () => ro.disconnect();
   }, [open]);
-  const layout = rectLayout(themes.length, fit);
-
+  // the regular themes, then any secret ones you've unlocked in a section of their own
+  const regular = themes.filter((t) => !t.secret), secret = themes.filter((t) => t.secret);
   const shown = themeById(hover ?? current.id);
+  const main = rectLayout(regular.length, fit);
+  // secret tiles: the same size as the ones above (as many to a row as the first row), not stretched
+  const perRow = main.cols / (main.spans[0] ?? 1);
+  const tiles = (list: typeof themes, ref?: typeof grid) => {
+    const layout = ref ? main : { cols: perRow, spans: list.map(() => 1) };
+    return (
+      <div ref={ref} class="theme-grid" role="radiogroup" aria-label={ref ? 'Themes' : 'Secret themes'} style={{ gridTemplateColumns: `repeat(${layout.cols}, minmax(0, 1fr))` }}>
+        {list.map((t, i) => (
+          <button
+            role="radio"
+            aria-checked={t.id === current.id}
+            class="theme-tile"
+            style={{ gridColumn: `span ${layout.spans[i] ?? 1}`, background: `radial-gradient(circle at 50% 30%, ${t.swatch[1]}40, ${t.swatch[0]} 72%)` }}
+            onPointerEnter={(e) => {
+              setHover(t.id);
+              if (e.pointerType === 'mouse') startPeek(t.id);
+            }}
+            onPointerLeave={() => {
+              setHover(null);
+              stopPeek();
+            }}
+            onPointerDown={(e) => e.pointerType !== 'mouse' && startPeek(t.id)}
+            onPointerUp={(e) => {
+              if (e.pointerType === 'mouse') return;
+              // a long press only previews; let go to go back
+              if (peeked.current) {
+                stopPeek();
+                (e.currentTarget as HTMLElement).dataset.skipClick = '1';
+              } else clearTimeout(timer.current);
+            }}
+            onPointerCancel={() => stopPeek()}
+            onContextMenu={(e) => e.preventDefault()}
+            onFocus={() => setHover(t.id)}
+            onClick={(e) => {
+              const el = e.currentTarget as HTMLElement;
+              if (el.dataset.skipClick) return void delete el.dataset.skipClick;
+              stopPeek(true);
+              setTheme(t.id);
+            }}
+          >
+            <span class="theme-tile-ic" aria-hidden="true" dangerouslySetInnerHTML={{ __html: crystalSvg(t) }} />
+            <span class="theme-tile-name">{t.name}</span>
+          </button>
+        ))}
+      </div>
+    );
+  };
   return (
     <div class="theme-switch">
       <button class="theme-btn" aria-haspopup="dialog" aria-expanded={open} aria-label={`Theme: ${current.name}. Change theme`} onClick={() => (open ? close() : setOpen(true))}>
@@ -127,73 +171,15 @@ export function ThemeSwitcher({ nudge }: { nudge: boolean }) {
               <button class="picker-x" aria-label="Close" onClick={close}>✕</button>
             </div>
             <p class="theme-blurb">{shown.blurb}</p>
-            <div ref={grid} class="theme-grid" role="radiogroup" aria-label="Themes" style={{ gridTemplateColumns: `repeat(${layout.cols}, minmax(0, 1fr))` }}>
-              {themes.map((t, i) => {
-                const variants = variantsOf(t.id);
-                const face = current.variantOf === t.id ? current : t;
-                return (
-                <button
-                  role="radio"
-                  aria-checked={face === current}
-                  aria-haspopup={variants.length ? 'menu' : undefined}
-                  class="theme-tile"
-                  style={{ gridColumn: `span ${layout.spans[i] ?? 1}`, background: `radial-gradient(circle at 50% 30%, ${t.swatch[1]}40, ${t.swatch[0]} 72%)` }}
-                  onPointerEnter={(e) => {
-                    setHover(t.id);
-                    if (e.pointerType === 'mouse') startPeek(t.id);
-                  }}
-                  onPointerLeave={() => {
-                    setHover(null);
-                    stopPeek();
-                  }}
-                  onPointerDown={(e) => e.pointerType !== 'mouse' && startPeek(t.id)}
-                  onPointerUp={(e) => {
-                    if (e.pointerType === 'mouse') return;
-                    // a long press only previews; let go to go back
-                    if (peeked.current) {
-                      stopPeek();
-                      (e.currentTarget as HTMLElement).dataset.skipClick = '1';
-                    } else clearTimeout(timer.current);
-                  }}
-                  onPointerCancel={() => stopPeek()}
-                  onContextMenu={(e) => e.preventDefault()}
-                  onFocus={() => setHover(t.id)}
-                  onClick={(e) => {
-                    const el = e.currentTarget as HTMLElement;
-                    if (el.dataset.skipClick) return void delete el.dataset.skipClick;
-                    stopPeek(true);
-                    if (!variants.length) return setTheme(t.id);
-                    const r = el.getBoundingClientRect();
-                    setDrop(drop?.id === t.id ? null : { id: t.id, x: Math.max(8, Math.min(r.left, innerWidth - Math.max(r.width, 180) - 8)), y: r.bottom + 6 + 50 * (variants.length + 1) > innerHeight ? r.top - 6 - 50 * (variants.length + 1) : r.bottom + 6, w: r.width });
-                  }}
-                >
-                  <span class="theme-tile-ic" aria-hidden="true" dangerouslySetInnerHTML={{ __html: crystalSvg(face) }} />
-                  <span class="theme-tile-name">{face.name}{variants.length > 0 && <span class="theme-tile-caret" aria-hidden="true"> ▾</span>}</span>
-                  {face.secret && <span class="theme-tile-secret">secret</span>}
-                </button>
-                );
-              })}
-            </div>
+            {tiles(regular, grid)}
+            {secret.length > 0 && (
+              <>
+                <p class="eyebrow theme-secret-head">✦ Secret themes</p>
+                {tiles(secret)}
+              </>
+            )}
             <p class="theme-hint muted">Rest on a theme to preview it. Click to pick.</p>
           </div>
-          {/* outside the menu: its scrolling box would clip the dropdown */}
-          {drop && (
-            <>
-              <div class="theme-drop-scrim" onClick={() => setDrop(null)} />
-              <div class="theme-drop" role="menu" style={{ left: `${drop.x}px`, top: `${drop.y}px`, minWidth: `${Math.max(drop.w, 180)}px` }}>
-                {[themeById(drop.id), ...variantsOf(drop.id)].map((v) => (
-                  <button role="menuitemradio" aria-checked={v.id === current.id} class="theme-drop-item"
-                    onPointerEnter={(e) => { setHover(v.id); if (e.pointerType === 'mouse') startPeek(v.id); }}
-                    onPointerLeave={() => { setHover(null); stopPeek(); }}
-                    onClick={() => { stopPeek(true); setDrop(null); setTheme(v.id); }}>
-                    <span class="theme-drop-ic" aria-hidden="true" dangerouslySetInnerHTML={{ __html: crystalSvg(v) }} />
-                    {v.name}
-                    {v.secret && <span class="theme-tile-secret">secret</span>}
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
         </div>,
         document.body,
       )}

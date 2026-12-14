@@ -216,28 +216,71 @@ export default function coast(colors: string[]): Effect {
     ctx.globalAlpha = 1;
   };
 
-  /** A speedboat with its wake (a police boat is dark, with a flashing light). */
+  /** A speedboat with its wake and bow spray (a police boat: navy hull, white stripe, a light bar on the cabin). */
   const drawBoat = (ctx: CanvasRenderingContext2D, x: number, y: number, dir: number, cop: boolean, t: number) => {
     ctx.strokeStyle = 'rgba(255,255,255,0.5)';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.moveTo(x - dir * 12, y + 2);
-    ctx.lineTo(x - dir * 140, y - 4);
-    ctx.moveTo(x - dir * 12, y + 2);
-    ctx.lineTo(x - dir * 140, y + 9);
+    ctx.moveTo(x - dir * 40, y + 3);
+    ctx.lineTo(x - dir * 190, y - 5);
+    ctx.moveTo(x - dir * 40, y + 3);
+    ctx.lineTo(x - dir * 190, y + 12);
     ctx.stroke();
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(dir * 1.5, 1.5);
+    // churned water at the stern, spray off the bow
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    for (let i = 0; i < 5; i++) ctx.fillRect(-30 - i * 5 - ((t * 60 + i * 7) % 5), 1 + Math.sin(t * 9 + i) * 1.5, 4, 1.5);
+    for (let i = 0; i < 4; i++) {
+      const k = (t * 3 + i * 0.25) % 1;
+      ctx.globalAlpha = 1 - k;
+      ctx.fillRect(18 - k * 10, -2 - Math.sin(k * Math.PI) * 6 - i, 1.5, 1.5);
+    }
+    ctx.globalAlpha = 1;
+    // the hull: a flat stern, the bow raised to a point
     ctx.fillStyle = cop ? '#101634' : '#f4f0ff';
     ctx.beginPath();
-    ctx.moveTo(x - dir * 14, y - 4);
-    ctx.lineTo(x + dir * 16, y - 2);
-    ctx.lineTo(x - dir * 12, y + 3);
+    ctx.moveTo(-26, -3);
+    ctx.lineTo(12, -4);
+    ctx.lineTo(28, -9);
+    ctx.quadraticCurveTo(24, 1, 12, 3);
+    ctx.lineTo(-24, 3);
     ctx.closePath();
     ctx.fill();
+    // a stripe down the side
+    ctx.strokeStyle = cop ? '#e8ecf8' : pink;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-25, 0);
+    ctx.lineTo(20, -2.5);
+    ctx.stroke();
+    // the cabin: a raked windshield and a low roof
+    ctx.fillStyle = cop ? '#e8ecf8' : '#2a1846';
+    ctx.beginPath();
+    ctx.moveTo(4, -4);
+    ctx.lineTo(-3, -11);
+    ctx.lineTo(-12, -11);
+    ctx.lineTo(-12, -4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = 'rgba(160,220,255,0.75)';
+    ctx.beginPath();
+    ctx.moveTo(2.5, -5);
+    ctx.lineTo(-3.5, -10);
+    ctx.lineTo(-5, -10);
+    ctx.lineTo(-5, -5);
+    ctx.closePath();
+    ctx.fill();
+    // the outboard
+    ctx.fillStyle = '#0b0614';
+    ctx.fillRect(-30, -7, 5, 9);
+    ctx.restore();
     if (cop) {
-      ctx.fillStyle = '#e8ecf8';
-      ctx.fillRect(x - 5, y - 9, 8, 5); // the wheelhouse
       const on = Math.floor(t * 8) % 2;
-      drawGlow(ctx, x - 1, y - 11, 3.5, on ? '#ff2a4a' : '#3a8cff', 0.7);
+      ctx.fillStyle = on ? '#ff2a4a' : '#3a8cff';
+      ctx.fillRect(x - dir * 12 - 4, y - 20, 8, 3);
+      drawGlow(ctx, x - dir * 12, y - 19, 4, on ? '#ff2a4a' : '#3a8cff', 0.7);
       ctx.globalAlpha = 1;
     }
   };
@@ -354,7 +397,7 @@ export default function coast(colors: string[]): Effect {
         cops.push({ kind: 'car', x: from, lane: 0, dir: car.dir, v: 6.4 }, { kind: 'car', x: from - car.dir * 120, lane: (h - ry) * 0.24, dir: car.dir, v: 6.8 }, { kind: 'car', x: from - car.dir * 260, lane: 0, dir: car.dir, v: 6.2 });
         return;
       }
-      if (boat && !boat.wanted && Math.abs(x - boat.x) < 40 && Math.abs(y - by) < 24) {
+      if (boat && !boat.wanted && Math.abs(x - boat.x) < 45 && Math.abs(y - by) < 26) {
         boat.wanted = performance.now();
         const from = boat.dir > 0 ? -80 : w + 80;
         cops.push({ kind: 'boat', x: from, lane: -6, dir: boat.dir, v: 4.6 }, { kind: 'boat', x: from - boat.dir * 110, lane: 10, dir: boat.dir, v: 4.9 }, { kind: 'heli', x: from - boat.dir * 60, lane: -h * 0.2, dir: boat.dir, v: 4.4 });
@@ -399,7 +442,7 @@ export default function coast(colors: string[]): Effect {
       if (boat) {
         boat.x += boat.dir * (boat.wanted ? 4.2 : 2.2);
         drawBoat(ctx, boat.x, by, boat.dir, false, t);
-        if (boat.wanted) drawWanted(ctx, boat.x, by - 24, (performance.now() - boat.wanted) / 1000);
+        if (boat.wanted) drawWanted(ctx, boat.x, by - 32, (performance.now() - boat.wanted) / 1000);
         if (boat.x < -200 || boat.x > w + 200) boat = null;
       }
       for (const c of cops) if (c.kind === 'boat' && c.lane >= 0) (c.x += c.dir * c.v), drawBoat(ctx, c.x, by + c.lane, c.dir, true, t);

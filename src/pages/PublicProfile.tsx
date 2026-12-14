@@ -7,7 +7,9 @@ import { readLayout, type ShowcaseId } from '../lib/profileLayout';
 import { useAuth } from '../lib/auth';
 import { previewTheme } from '../lib/theme';
 import { useAsync, useTitle } from '../lib/useAsync';
-import { callSteam, getPublicProfile, type PublicProfile } from '../platform/steamClient';
+import { callSteam, getPublicProfile, type FavStats, type PublicProfile } from '../platform/steamClient';
+import { SplitValue } from '../components/PlatSplit';
+import { formatPlaytime, timeAgo } from '../lib/useAsync';
 import { badgeInfo, BADGES, SECRET_BADGE_IDS, type BadgeInfo } from '../lib/badges';
 import { Shelves, PlatMark, PlayTime } from '../components/Shelf';
 import { ModPanel } from '../components/ModPanel';
@@ -128,6 +130,25 @@ function BadgeBox({ ids, secrets, mine, staff }: { ids: string[]; secrets: Badge
   );
 }
 
+/** A favourite's numbers: playtime on every platform together, and achievements (each counted once, at the best
+ *  platform); ⓘ splits them by platform. */
+function FavLine({ s }: { s: FavStats }) {
+  const mins = Object.values(s.minutes).reduce((a, b) => a + (b ?? 0), 0);
+  const ach = Object.values(s.ach);
+  const best = ach.reduce<{ earned: number; total: number } | null>((b, a) => (!a ? b : !b || a.earned / a.total > b.earned / b.total ? a : b), null);
+  if (!mins && !best) return null;
+  return (
+    <span class="fav-line">
+      {mins > 0 && <SplitValue by={s.minutes} fmt={formatPlaytime} class="play-time"><IconClock class="ic" /><b>{formatPlaytime(mins)}</b></SplitValue>}
+      {best && (
+        <SplitValue by={Object.fromEntries(Object.entries(s.ach).map(([k, a]) => [k, a && `${a.earned}/${a.total}`]))} note={ach.length > 1 ? 'Counted once, on the platform where you have the most.' : undefined} class="fav-ach">
+          <IconTrophy class="ic" /><b>{best.earned}</b><small>/{best.total}</small>
+        </SplitValue>
+      )}
+    </span>
+  );
+}
+
 /** One showcase on a public page (the owner picks which, and their order: Edit profile → Showcases). */
 function Showcase({ id, p, mine, staff, privateNote }: { id: ShowcaseId; p: PublicProfile; mine: boolean; staff: boolean; privateNote: boolean }) {
   const stats = p.stats?.state === 'ok' ? p.stats : null;
@@ -160,7 +181,9 @@ function Showcase({ id, p, mine, staff, privateNote }: { id: ShowcaseId; p: Publ
           <h2 class="section-title"><IconTrophy class="ic" /> Favorite games</h2>
           <div class="capsule-grid" style={{ '--n': Math.min(Math.max(p.favorites.length, 3), 5) }}>
             {p.favorites.map((f) => (
-              <Capsule appid={f.platform === 'steam' ? Number(f.id) : 0} src={f.platform === 'steam' ? undefined : f.cover} name={f.name} href={f.platform === 'steam' ? `/game/${f.id}` : `/g/${f.id}`} />
+              <Capsule appid={f.platform === 'steam' ? Number(f.id) : 0} src={f.platform === 'steam' ? undefined : f.cover} name={f.name} href={f.platform === 'steam' ? `/game/${f.id}` : `/g/${f.id}`}>
+                {f.stats && <FavLine s={f.stats} />}
+              </Capsule>
             ))}
           </div>
         </section>
@@ -174,7 +197,7 @@ function Showcase({ id, p, mine, staff, privateNote }: { id: ShowcaseId; p: Publ
           </Capsule>
         ) })),
         ...p.consoleRecent.map((g) => ({ at: g.lastPlayed, el: (
-          <Capsule appid={0} src={g.image} name={g.name} href={`/search?q=${encodeURIComponent(g.name)}`} badge={<PlatMark platform={g.platform} />}>
+          <Capsule appid={0} src={g.image} name={g.name} href={`/search?q=${encodeURIComponent(g.name)}`} badge={<PlatMark platform={g.platform} />} meta={[g.device, g.lastPlayed && `played ${timeAgo(new Date(g.lastPlayed).getTime() / 1000)}`].filter(Boolean).join(' · ')}>
             <PlayTime minutes={g.minutes} note="total" />
           </Capsule>
         ) })),
@@ -191,7 +214,15 @@ function Showcase({ id, p, mine, staff, privateNote }: { id: ShowcaseId; p: Publ
     case 'wishlist':
       return <Shelves publicId={p.handle || p.steamid} part="quest" />;
     case 'stats':
-      return statsSection(<><IconClock class="ic" /> Steam stats</>, stats && <StatNumbers s={stats} />);
+      // with Steam private, still show what PlayStation / Xbox add up to
+      if (!stats && p.combined?.games)
+        return (
+          <section class="profile-section">
+            <h2 class="section-title"><IconClock class="ic" /> Gaming stats</h2>
+            <div class="stats-card card"><StatNumbers s={null} c={p.combined} /></div>
+          </section>
+        );
+      return statsSection(<><IconClock class="ic" /> Gaming stats</>, stats && <StatNumbers s={stats} c={p.combined} />);
     case 'achievements': {
       const picked = p.showcaseMode === 'showcase' && p.showcase.length ? p.showcase : undefined;
       if (stats && !picked && !stats.rarest.length) return null;

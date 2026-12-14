@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { supabase } from '../lib/supabase';
-import { formatPlaytime } from '../lib/useAsync';
-import { getShelf, type SearchHit, type Shelf as ShelfData, type ShelfGame } from '../platform/steamClient';
+import { getPrices, getShelf, type PriceInfo, type SearchHit, type Shelf as ShelfData, type ShelfGame } from '../platform/steamClient';
+import { formatPlaytime, useAsync } from '../lib/useAsync';
+import { useMoney } from '../lib/currency';
 import { Capsule, Poster } from './Poster';
 import { GamePicker } from './ProfileEditor';
 import { IconClock, IconPlay, IconSteam, IconTrophy } from './Icons';
@@ -36,6 +37,14 @@ function Card({ g, onRemove, removeLabel }: { g: ShelfGame; onRemove?: () => voi
       {onRemove && <button class="shelf-x" aria-label={`${removeLabel} ${g.name}`} onClick={onRemove}>✕</button>}
     </div>
   );
+}
+
+/** A wishlisted game's price now: Steam's (with its discount), else the best deal tracked elsewhere. */
+function WishPrice({ p }: { p?: PriceInfo }) {
+  const money = useMoney();
+  if (p?.steam) return <span class="wish-price">{p.steam.savings > 0 && <span class="price-cut">-{Math.round(p.steam.savings)}%</span>}<b>{money(p.steam.price)}</b></span>;
+  if (p?.best) return <span class="wish-price"><b>{money(p.best.price)}</b><small>{p.best.store}</small></span>;
+  return null;
 }
 
 // one request per page even when "Games played" and "Wishlist" are separate showcases
@@ -100,6 +109,10 @@ export function Shelves({ userId, publicId, part }: { userId?: string; publicId?
   const [err, setErr] = useState<string | null>(null);
   const [adding, setAdding] = useState<'played' | 'quest' | null>(null);
   const [split, setSplit] = useState(false);
+  // wishlist prices (Steam games; CheapShark, cached a day)
+  const wishIds = (data?.quest ?? []).filter((g) => g.platform === 'steam').map((g) => Number(g.id));
+  const prices = useAsync(wishIds.length ? () => getPrices(wishIds) : null, [wishIds.join(',')]);
+  const priceOf = new Map((prices.status === 'ok' ? prices.data : []).map((p) => [p.appid, p]));
   const load = (fresh = false) => fetchShelf(publicId, fresh).then(setData, (e: Error) => setErr(e.message));
   useEffect(() => void load(), [publicId, userId]);
 
@@ -174,7 +187,9 @@ export function Shelves({ userId, publicId, part }: { userId?: string; publicId?
           <div class="capsule-grid" style={{ '--n': Math.min(Math.max(data.quest.length, 3), 5) }}>
             {data.quest.map((g) => (
               <div class="shelf-card">
-                <Capsule appid={g.platform === 'steam' ? Number(g.id) : 0} src={g.platform === 'steam' ? undefined : g.cover} name={g.name} href={href(g)} badge={<PlatMark platform={g.platform} />} />
+                <Capsule appid={g.platform === 'steam' ? Number(g.id) : 0} src={g.platform === 'steam' ? undefined : g.cover} name={g.name} href={href(g)} badge={<PlatMark platform={g.platform} />}>
+                  <WishPrice p={priceOf.get(Number(g.id))} />
+                </Capsule>
                 {editable && <button class="shelf-x" aria-label={`Remove ${g.name}`} onClick={() => remove('quest', g)}>✕</button>}
               </div>
             ))}

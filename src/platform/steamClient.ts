@@ -103,6 +103,11 @@ const STATIC = 6 * 60 * MIN;
 const once = <T>(key: string, ttl: number, f: () => Promise<T>) => memo.once(key, ttl, f);
 
 export interface FavoriteGame { platform: 'steam' | 'igdb'; id: string; name: string; cover: string }
+type PlatKey = 'steam' | 'psn' | 'xbox';
+/** A favourite's playtime and achievements on each platform it's been played on (public pages). */
+export interface FavStats { minutes: Partial<Record<PlatKey, number>>; ach: Partial<Record<PlatKey, { earned: number; total: number }>> }
+export type { GamingStats } from '../../supabase/functions/_shared/gamingStats';
+import type { GamingStats } from '../../supabase/functions/_shared/gamingStats';
 export interface ShowcaseAch { appid: number; game: string; apiname: string; name: string; icon: string; percent: number | null }
 export interface PublicProfile extends Person {
   handle: string | null;
@@ -111,7 +116,9 @@ export interface PublicProfile extends Person {
   hidden: boolean;
   modHidden: boolean;
   bio: string;
-  favorites: FavoriteGame[];
+  favorites: (FavoriteGame & { stats?: FavStats })[];
+  /** Steam + PlayStation + Xbox together (missing from older servers) */
+  combined?: GamingStats;
   showcaseMode: 'rarest' | 'showcase';
   showcase: ShowcaseAch[];
   /** the page's showcases in order (null: the default layout) */
@@ -211,7 +218,7 @@ export interface PriceInfo {
 
 export const getProfileStats = (userId: string, refresh = false) => {
   if (refresh) memo.drop(`profile:${userId}`);
-  return once(`profile:${userId}`, DAILY, () => callSteam<ProfileStats>('profile', refresh ? { refresh: true } : {}));
+  return once(`profile:${userId}`, DAILY, () => callSteam<ProfileStats & { combined?: GamingStats }>('profile', refresh ? { refresh: true } : {}));
 };
 export const getFriendsNow = (userId: string, appid?: number) =>
   once(`friends:${userId}:${appid ?? 'all'}`, LIVE, () => callSteam<FriendsNow>('friends', appid ? { appid } : {}));
