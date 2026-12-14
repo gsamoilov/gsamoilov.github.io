@@ -40,8 +40,9 @@ export const api = (path: string, params: Record<string, string | number>, withK
 
 // ---------- public ----------
 
-export async function game(db: ReturnType<typeof adminClient>, appid: number) {
-  const details = await cached(db, `appdetails:${appid}`, 24 * HOUR, async () => {
+/** The store's details for a game (cached a day), or null when it isn't in the store. */
+export function appDetails(db: ReturnType<typeof adminClient>, appid: number) {
+  return cached(db, `appdetails:${appid}`, 24 * HOUR, async () => {
     const { status, body } = await getJson(`https://store.steampowered.com/api/appdetails?appids=${appid}&l=english&cc=us`);
     if (status !== 200) throw new Error(`appdetails ${status}`);
     const entry = body?.[appid];
@@ -60,6 +61,10 @@ export async function game(db: ReturnType<typeof adminClient>, appid: number) {
       isFree: !!d.is_free,
     };
   });
+}
+
+export async function game(db: ReturnType<typeof adminClient>, appid: number) {
+  const details = await appDetails(db, appid);
   if (!details) throw new HttpError(404, 'Not a Steam game (or not available in the store).');
 
   let players: number | null = null;

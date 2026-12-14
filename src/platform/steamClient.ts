@@ -137,7 +137,7 @@ export interface PublicProfile extends Person {
 export const getPublicProfile = (id: string) => callSteam<PublicProfile>('public-profile', { id });
 export interface UpcomingGame { igdbId: number; appid: number | null; name: string; cover: string; releaseAt: number; platforms: string[]; hypes: number }
 export const getUpcoming = () => once('upcoming', DAILY, () => callSteam<UpcomingGame[]>('upcoming'));
-export interface ShelfGame { platform: 'steam' | 'igdb' | 'psn' | 'xbox'; id: string; name: string; cover: string; minutes: number | null; source: 'auto' | 'manual' }
+export interface ShelfGame { platform: 'steam' | 'igdb' | 'psn' | 'xbox'; id: string; name: string; cover: string; minutes: number | null; source: 'auto' | 'manual'; releaseAt?: number | null }
 export interface Shelf { played: ShelfGame[]; quest: ShelfGame[]; hiddenCount: number }
 export const getShelf = (id?: string) => callSteam<Shelf>('shelf', id ? { id } : {});
 export const modEdit = (id: string, op: string, extra: Record<string, unknown> = {}) => callSteam<{ ok: boolean }>('mod-edit', { id, op, ...extra });
@@ -228,6 +228,8 @@ export const getPrices = (appids: number[]) =>
 export const getIgdbGame = (id: number) => once(`igdb:${id}`, STATIC, () => callSteam<IgdbGame>('igdb', { id }));
 export const getCharts = (kind: 'popular' | 'trending') => once(`charts:${kind}`, DAILY, () => callSteam<ChartEntry[]>('charts', { kind }));
 /** Where a search hit's page lives: the full Steam page when it's on Steam, else the all-platforms page. */
+/** A game we only know by name (PlayStation/Xbox): its page when search finds it exactly, else the search. */
+export const nameHref = (name: string) => `/search?q=${encodeURIComponent(name)}&open`;
 export const hitHref = (h: { appid: number | null; igdbId: number | null }) => (h.appid ? `/game/${h.appid}` : `/g/${h.igdbId}`);
 
 export interface Landing {

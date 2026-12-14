@@ -84,7 +84,7 @@ function CapLogo({ name, meta }: { name: string; meta?: string }) {
  * or for a cover-only game (consoles, added by hand) the cover over a blurred copy of itself. Title and whatever
  * is passed (playtime) underneath.
  */
-export function Capsule({ appid, src, name, href, badge, meta, children }: { appid: number; src?: string; name: string; href: string; badge?: ComponentChildren; meta?: string; children?: ComponentChildren }) {
+export function Capsule({ appid, src, name, href, badge, corner, meta, children }: { appid: number; src?: string; name: string; href: string; badge?: ComponentChildren; corner?: ComponentChildren; meta?: string; children?: ComponentChildren }) {
   const fb = <span class="cap-fallback">{name}</span>;
   return (
     <div class="capsule">
@@ -99,6 +99,7 @@ export function Capsule({ appid, src, name, href, badge, meta, children }: { app
           </>
         ) : fb}
         {badge && <div class="badge">{badge}</div>}
+        {corner && <div class="cap-corner">{corner}</div>}
       </a>
       <div class="cap-info">
         <a class="cap-title" href={href}>{name}</a>

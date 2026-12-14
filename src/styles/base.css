@@ -8,11 +8,11 @@
   --rad-xs: calc(var(--rad-sm) * .6); /* thumbnails, small chips; follows each theme's --rad-sm */
   --pill: 99px;
   --sh: 0 10px 40px rgba(0, 0, 0, 0.5);
-  --font: 'Space Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font: 'Outfit', system-ui, -apple-system, 'Segoe UI', sans-serif;
   /* titles and headings */
-  --font-head: 'Chakra Petch', 'Space Grotesk', system-ui, sans-serif;
+  --font-head: 'Chakra Petch', 'Outfit', system-ui, sans-serif;
   /* big, short numbers (player counts, %, scores) */
-  --font-num: 'Unbounded', 'Space Grotesk', system-ui, sans-serif;
+  --font-num: 'Unbounded', 'Outfit', system-ui, sans-serif;
   --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --nav-h: 60px;
   --tab-h: 64px;
@@ -443,8 +443,8 @@ main {
   margin-top: 72px;
   padding: 28px 0 8px;
   border-top: 1px solid var(--bd);
-  font-size: 0.82rem;
-  color: var(--faint);
+  font-size: 0.9rem;
+  color: var(--ink-soft);
 }
 .footer .wrap {
   display: flex;
@@ -453,7 +453,7 @@ main {
   justify-content: space-between;
 }
 .footer a {
-  color: var(--muted);
+  color: var(--ink-soft);
   text-decoration: underline;
   text-decoration-color: rgba(255, 255, 255, 0.2);
   text-underline-offset: 3px;

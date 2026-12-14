@@ -95,7 +95,7 @@ export function buildD20(root: THREE.Object3D, look: { body: number; edge: numbe
     const ctx = cv.getContext('2d')!;
     // the 20 is gilded and the 1 is cursed; the rest glow softly in the theme's number colour
     const ink = num === 20 ? '#ffd54a' : num === 1 ? '#ff4a3d' : look.num;
-    ctx.font = `700 ${num === 20 ? 70 : 64}px "Space Grotesk", system-ui, sans-serif`;
+    ctx.font = `700 ${num === 20 ? 70 : 64}px "Outfit", system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.shadowColor = ink;

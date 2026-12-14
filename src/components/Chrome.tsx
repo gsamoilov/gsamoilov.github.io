@@ -92,10 +92,11 @@ export function Footer() {
   return (
     <footer class="footer">
       <div class="wrap">
-        <span>samoilov.org · no ads, no clutter</span>
-        <button class="footer-feedback" onClick={() => openFeedback()}>💬 Send feedback</button>
-        <span>
-          <a href="/about">About &amp; credits</a> · Not affiliated with Valve. Game data and art © their owners.
+        <b class="footer-brand">samoilov.org</b>
+        {/* the not-affiliated-with-Valve note and credits live on the About page */}
+        <span class="footer-links">
+          <a href="/about">About &amp; credits</a>
+          <button class="footer-feedback" onClick={() => openFeedback()}>💬 Send feedback</button>
         </span>
       </div>
     </footer>

@@ -1,12 +1,12 @@
 /** Draws the profile stats card as a 1080x1350 PNG (good for phone sharing / stories). */
-import type { ProfileStats } from '../platform/steamClient';
+import type { GamingStats, ProfileStats } from '../platform/steamClient';
 
 type OkStats = Extract<ProfileStats, { state: 'ok' }>;
 const W = 1080;
 const H = 1350;
-const FONT = '"Space Grotesk", system-ui, sans-serif';
-const HEAD = '"Chakra Petch", "Space Grotesk", sans-serif';
-const NUM = '"Unbounded", "Space Grotesk", sans-serif';
+const FONT = '"Outfit", system-ui, sans-serif';
+const HEAD = '"Chakra Petch", "Outfit", sans-serif';
+const NUM = '"Unbounded", "Outfit", sans-serif';
 
 const hours = (min: number) => Math.round(min / 60).toLocaleString('en-US');
 
@@ -39,9 +39,9 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.closePath();
 }
 
-export async function drawStatsCard(stats: OkStats, name: string, avatarUrl: string): Promise<Blob> {
+export async function drawStatsCard(stats: OkStats, name: string, avatarUrl: string, combined?: GamingStats): Promise<Blob> {
   await Promise.all([
-    ...['400', '600', '700'].map((w) => document.fonts?.load(`${w} 40px "Space Grotesk"`).catch(() => null)),
+    ...['400', '600', '700'].map((w) => document.fonts?.load(`${w} 40px "Outfit"`).catch(() => null)),
     document.fonts?.load('700 40px "Chakra Petch"').catch(() => null),
     document.fonts?.load('600 40px "Unbounded"').catch(() => null),
   ]);
@@ -90,17 +90,18 @@ export async function drawStatsCard(stats: OkStats, name: string, avatarUrl: str
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#a8898d';
   ctx.font = `600 26px ${FONT}`;
-  ctx.fillText('MY STEAM STATS', ax + as + 36, ay + 44);
+  ctx.fillText('MY GAMING STATS', ax + as + 36, ay + 44);
   ctx.fillStyle = '#f6eaeb';
   ctx.font = `700 58px ${HEAD}`;
   ctx.fillText(fit(ctx, name, W - (ax + as + 36) - 80), ax + as + 36, ay + 106);
 
   // big numbers
   const tiles: [string, string][] = [
-    [`${hours(stats.totalMinutes)}h`, 'total playtime'],
-    [stats.avgCompletion !== null ? `${Math.round(stats.avgCompletion)}%` : '—', 'avg completion'],
-    [stats.achievementsEarned.toLocaleString('en-US'), 'achievements'],
-    [String(stats.gamesPlayed), `games played`],
+    // the same numbers as the Gaming stats on the page: every linked platform, each game counted once
+    [`${hours(combined?.minutes ?? stats.totalMinutes)}h`, 'total playtime'],
+    [(combined?.avgCompletion ?? stats.avgCompletion) !== null ? `${Math.round((combined?.avgCompletion ?? stats.avgCompletion)!)}%` : '—', 'avg completion'],
+    [(combined?.achievements ?? stats.achievementsEarned).toLocaleString('en-US'), 'achievements'],
+    [String(combined?.games ?? stats.gamesPlayed), `games played`],
   ];
   const tw = (W - 160 - 24) / 2, th = 170;
   tiles.forEach(([v, l], i) => {
@@ -164,11 +165,11 @@ export async function drawStatsCard(stats: OkStats, name: string, avatarUrl: str
 }
 
 /** Phone: native share sheet with the image. Elsewhere: download it. */
-export async function shareOrDownload(blob: Blob, filename = 'samoilov-steam-stats.png'): Promise<'shared' | 'downloaded'> {
+export async function shareOrDownload(blob: Blob, filename = 'samoilov-gaming-stats.png'): Promise<'shared' | 'downloaded'> {
   const file = new File([blob], filename, { type: 'image/png' });
   if (navigator.canShare?.({ files: [file] })) {
     try {
-      await navigator.share({ files: [file], title: 'My Steam stats' });
+      await navigator.share({ files: [file], title: 'My gaming stats' });
       return 'shared';
     } catch (e) {
       if ((e as DOMException).name === 'AbortError') return 'shared';

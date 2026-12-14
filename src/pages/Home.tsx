@@ -7,7 +7,12 @@ import { JumpBackIn } from '../components/NowPlaying';
 import { ChartRow, ComingSoonRow } from './Browse';
 import { SaveCrystal } from '../components/SaveCrystal';
 import { LuckyD20 } from '../components/LuckyD20';
-import { IconArrow, IconBook, IconNote, IconTrophy, IconNews, IconEye, IconEyeOff } from '../components/Icons';
+import { useAuth } from '../lib/auth';
+import { getShelf, nameHref } from '../platform/steamClient';
+import { useAsync } from '../lib/useAsync';
+import { Countdown } from '../components/Countdown';
+import { SteamImg } from '../components/Poster';
+import { IconBook, IconNote, IconTrophy, IconNews, IconEye, IconEyeOff } from '../components/Icons';
 
 /**
  * A tiny, static sketch of the companion page (lines and boxes, no text), with the part a feature card talks about
@@ -192,9 +197,30 @@ function GuiToggle() {
   );
 }
 
+/** Signed in: the wishlisted games that aren't out yet, soonest first, each with a live countdown. */
+function WishCountdowns({ userId }: { userId: string }) {
+  const shelf = useAsync(() => getShelf(), [userId]);
+  const soon = shelf.status === 'ok' ? shelf.data.quest.filter((g) => g.releaseAt).sort((a, b) => a.releaseAt! - b.releaseAt!).slice(0, 3) : [];
+  if (!soon.length) return null;
+  return (
+    <ul class="wish-soon" aria-label="Coming soon from your wishlist">
+      {soon.map((g) => (
+        <li>
+          <a href={g.platform === 'steam' ? `/game/${g.id}` : g.platform === 'igdb' ? `/g/${g.id}` : nameHref(g.name)}>
+            {g.platform === 'steam' ? <SteamImg appid={Number(g.id)} kind="capsule" alt="" loading="lazy" /> : g.cover ? <img src={g.cover} alt="" loading="lazy" /> : <span class="ws-ph" />}
+            <span class="ws-name">{g.name}</span>
+            <Countdown at={g.releaseAt!} />
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function Home() {
   useTitle('');
   const pin = useHeroPin();
+  const { session, profile } = useAuth();
 
   return (
     <>
@@ -204,7 +230,7 @@ export function Home() {
         <div class="hero-glow" aria-hidden="true" />
         <div class="wrap hero-inner">
           <SaveCrystal />
-          <p class="eyebrow">For PC, PlayStation &amp; Xbox</p>
+          <p class="eyebrow">{session ? `Welcome back${profile?.persona_name ? `, ${profile.persona_name}` : ''}` : <>For PC, PlayStation &amp; Xbox</>}</p>
           <h1>
             Your save point
             <br />
@@ -216,13 +242,9 @@ export function Home() {
             <li><IconNote class="ic" /> Where you left off</li>
             <li><IconNews class="ic" /> Patch notes</li>
           </ul>
-          <div class="hero-cta">
-            <SteamButton />
-            <a class="btn btn-ghost" href="#popular">
-              Browse games <IconArrow class="ic" />
-            </a>
-          </div>
+          {!session && <div class="hero-cta"><SteamButton /></div>}
           <GameSearch />
+          {session && <WishCountdowns userId={session.user.id} />}
         </div>
         <a class="hero-more" href="#popular" aria-label="Scroll to trending games">
           <span>Trending &amp; more</span>

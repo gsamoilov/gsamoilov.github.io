@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { supabase } from '../lib/supabase';
-import { getPrices, getShelf, type PriceInfo, type SearchHit, type Shelf as ShelfData, type ShelfGame } from '../platform/steamClient';
+import { getPrices, getShelf, nameHref, type PriceInfo, type SearchHit, type Shelf as ShelfData, type ShelfGame } from '../platform/steamClient';
 import { formatPlaytime, useAsync } from '../lib/useAsync';
 import { useMoney } from '../lib/currency';
+import { Countdown } from './Countdown';
 import { Capsule, Poster } from './Poster';
 import { GamePicker } from './ProfileEditor';
 import { IconClock, IconPlay, IconSteam, IconTrophy } from './Icons';
 import { PlatformIcon } from './PlatformBadges';
 import { ConsoleAccount } from './Consoles';
 
-const href = (g: ShelfGame) => (g.platform === 'steam' ? `/game/${g.id}` : g.platform === 'igdb' ? `/g/${g.id}` : `/search?q=${encodeURIComponent(g.name)}`);
+const href = (g: ShelfGame) => (g.platform === 'steam' ? `/game/${g.id}` : g.platform === 'igdb' ? `/g/${g.id}` : nameHref(g.name));
 type Plat = ShelfGame['platform'];
 const PLAT_NAME: Record<Plat, string> = { steam: 'Steam', igdb: 'Added by hand', psn: 'PlayStation', xbox: 'Xbox' };
 
@@ -94,7 +95,7 @@ function GameGrid({ games, card }: { games: ShelfGame[]; card: (g: ShelfGame) =>
           </button>
         )}
       </div>
-      {games.length > fits && <div class="profile-actions"><button class="btn btn-ghost btn-sm" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${games.length}`}</button></div>}
+      {all && games.length > fits && <div class="profile-actions"><button class="btn btn-ghost btn-sm" onClick={() => setAll(false)}>Show fewer</button></div>}
     </>
   );
 }
@@ -181,13 +182,12 @@ export function Shelves({ userId, publicId, part }: { userId?: string; publicId?
 
       {part !== 'played' && <section class="profile-section">
         <h2 class="section-title"><IconTrophy class="ic" /> Wishlist</h2>
-        <p class="muted small shelf-sub">Games {editable ? 'you want' : 'they want'} to play</p>
         {data.quest.length ? (
           // wide cards that fill the row, like the favourites
           <div class="capsule-grid" style={{ '--n': Math.min(Math.max(data.quest.length, 3), 5) }}>
             {data.quest.map((g) => (
               <div class="shelf-card">
-                <Capsule appid={g.platform === 'steam' ? Number(g.id) : 0} src={g.platform === 'steam' ? undefined : g.cover} name={g.name} href={href(g)} badge={<PlatMark platform={g.platform} />}>
+                <Capsule appid={g.platform === 'steam' ? Number(g.id) : 0} src={g.platform === 'steam' ? undefined : g.cover} name={g.name} href={href(g)} badge={<PlatMark platform={g.platform} />} corner={g.releaseAt ? <Countdown at={g.releaseAt} /> : undefined}>
                   <WishPrice p={priceOf.get(Number(g.id))} />
                 </Capsule>
                 {editable && <button class="shelf-x" aria-label={`Remove ${g.name}`} onClick={() => remove('quest', g)}>✕</button>}

@@ -5,6 +5,7 @@ import './styles/base.css';
 import './styles/pages.css';
 import './styles/mobile.css';
 import './styles/motion.css';
+import './styles/crisp.css';
 import { TopNav, TabBar, Footer } from './components/Chrome';
 import { Backdrop } from './components/Backdrop';
 import { applyTheme, getTheme } from './lib/theme';

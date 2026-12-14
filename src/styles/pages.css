@@ -407,7 +407,7 @@
 @media (min-width: 760px) { .stats-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .big-stat { display: grid; gap: 2px; padding: 14px; border-radius: var(--rad-sm); background: rgba(255,255,255,.04); border: 1px solid var(--bd); }
 .big-stat b { font-size: clamp(1.6rem, 6vw, 2.2rem); letter-spacing: -.03em; line-height: 1.1; }
-.big-stat span { display: flex; align-items: center; gap: 5px; font-size: .78rem; color: var(--muted); }
+.big-stat > span:last-child { font-size: .8rem; color: var(--ink-soft); }
 .sub-head { display: flex; align-items: center; gap: 6px; font-size: .78rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .rare-list { list-style: none; display: grid; gap: 6px; }
 .rare-list li { display: grid; grid-template-columns: 40px 1fr auto; gap: 12px; align-items: center; padding: 6px; border-radius: var(--rad-sm); background: rgba(255,255,255,.025); }
@@ -927,8 +927,11 @@ body:has(.announce) .theme-nudge { display: none; } /* never on top of an announ
 /* ---------- public page: bio + badges ---------- */
 .public-page .bio { white-space: pre-wrap; overflow-wrap: anywhere; margin: 12px 0 4px; line-height: 1.55; }
 .badge-row { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 12px 0 0; }
-.ach-badge { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px 4px 4px; border-radius: var(--pill); border: 1px solid rgba(var(--acc-rgb), .45); background: var(--card); font-size: .82rem; font-weight: 600; }
-.badge-ic { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--acc); color: var(--accink); font-size: .85rem; }
+.ach-badge { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px 0 10px; border-radius: var(--pill); border: 1px solid var(--bd); background: rgba(var(--bg-rgb), .6); font-size: .84rem; font-weight: 600; color: var(--ink); }
+.ach-badge:hover { border-color: rgba(var(--acc-rgb), .6); }
+.badge-ic { display: grid; place-items: center; font-size: .95rem; line-height: 1; }
+.ach-more { height: 32px; padding: 0 12px; border-radius: var(--pill); border: 1px dashed var(--bd); color: var(--ink-soft); font-weight: 600; font-size: .84rem; }
+.ach-more:hover { color: var(--ink); border-color: var(--acc-solid); }
 .ed-picker .text-input { width: 100%; }
 
 /* ?debug panel */
@@ -1013,10 +1016,13 @@ input[type='color'] { width: 44px; height: 32px; padding: 0; border: 1px solid v
 /* home hero: short feature chips instead of a paragraph */
 /* a plain line of text, dot-separated: they read as what you get, not as buttons to press */
 .hero-chips { list-style: none; display: flex; flex-wrap: wrap; align-items: center; row-gap: 6px; padding: 0; margin: 2px 0 0; }
-.hero-chips li { display: inline-flex; align-items: center; gap: 6px; font-size: .95rem; font-weight: 500; color: var(--ink-soft);
-  text-shadow: 0 1px 10px rgba(var(--bg-rgb), .9), 0 0 2px rgba(var(--bg-rgb), .6); }
-.hero-chips li + li::before { content: ''; width: 4px; height: 4px; border-radius: 50%; margin: 0 14px; background: var(--muted); opacity: .7; }
-.hero-chips li .ic { color: var(--acc-solid); width: 16px; height: 16px; opacity: .9; }
+.hero-chips li { display: inline-flex; align-items: center; gap: 8px; font-size: 1.02rem; font-weight: 600; color: var(--ink);
+  text-shadow: 0 1px 3px rgba(var(--bg-rgb), .95), 0 0 14px rgba(var(--bg-rgb), .9); }
+/* each item has its own lit icon tile, so no separator dots */
+.hero-chips { column-gap: 18px; }
+/* the icon carries the colour: a lit accent tile, so the line reads at a glance over any scene */
+.hero-chips li .ic { box-sizing: content-box; width: 15px; height: 15px; padding: 5px; border-radius: var(--rad-xs); color: var(--acc-solid);
+  background: color-mix(in srgb, var(--acc-solid) 18%, rgba(var(--bg-rgb), .85)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--acc-solid) 45%, transparent), 0 0 14px color-mix(in srgb, var(--acc-solid) 35%, transparent); }
 
 /* theme menu on phones: a full-width panel under the top bar (it was cut off on the left) */
 @media (max-width: 640px) {
@@ -1138,7 +1144,9 @@ body.hub-mode .hub-editor, body.hub-mode .hub-editor * { -webkit-user-select: te
 @media (max-width: 640px) { .theme-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; } .theme-tile { padding: 10px 4px 8px; } .theme-tile-name { font-size: .7rem; } }
 
 /* ---------- feedback, announcement, staff panel ---------- */
-.footer-feedback { color: var(--muted); text-decoration: underline; text-decoration-color: rgba(255,255,255,.2); text-underline-offset: 3px; font-size: inherit; }
+.footer-links { display: inline-flex; gap: 20px; align-items: center; }
+.footer-brand { font-family: var(--font-head); color: var(--ink); }
+.footer-feedback { color: var(--ink-soft); text-decoration: underline; text-decoration-color: rgba(255,255,255,.2); text-underline-offset: 3px; font-size: inherit; }
 .footer-feedback:hover { color: var(--ink); }
 .feedback-form { display: grid; gap: 12px; }
 .feedback-sheet .seg { width: 100%; }
@@ -1232,7 +1240,11 @@ body.hub-mode .hub-editor, body.hub-mode .hub-editor * { -webkit-user-select: te
 .theme-overlay .theme-tile { position: relative; padding: 22px 8px 14px; gap: 10px; border-radius: var(--rad); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .theme-overlay .theme-tile-ic { width: 52px; height: 52px; }
 .theme-overlay .theme-tile-name { font-size: .9rem; }
-.theme-secret-head { margin: 16px 0 8px; color: #c9a6ff; }
+.theme-menu-btns { display: flex; align-items: center; gap: 8px; }
+.theme-vault { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 12px; border-radius: var(--rad-sm); border: 1px solid rgba(201, 166, 255, .45); background: rgba(201, 166, 255, .1); color: #d9c2ff; font-weight: 600; font-size: .85rem; }
+.theme-vault svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.theme-vault b { padding: 0 6px; border-radius: 99px; background: rgba(201, 166, 255, .25); font-size: .75rem; }
+.theme-vault:hover, .theme-vault.on { background: rgba(201, 166, 255, .2); border-color: #c9a6ff; }
 .theme-hint { font-size: .8rem; text-align: center; margin-top: 4px; }
 @media (hover: none) { .theme-hint::after { content: ' On a phone, hold a theme to preview it.'; } }
 @media (max-width: 640px) {
@@ -1246,7 +1258,7 @@ body.hub-mode .hub-editor, body.hub-mode .hub-editor * { -webkit-user-select: te
 }
 
 /* badge collection on your own page: not-yet badges greyed; secret ones a blurred blank (no text in the page) */
-.ach-locked .badge-ic { background: var(--card-hi); color: var(--muted); }
+.ach-locked { color: var(--muted); border-style: dashed; }
 .ach-secret .badge-ic { font-weight: 800; }
 .ach-blur { display: inline-block; width: 74px; height: .9em; border-radius: var(--rad-xs); background: linear-gradient(90deg, var(--ink-soft), var(--muted), var(--ink-soft)); filter: blur(4px); opacity: .7; }
 
@@ -1385,3 +1397,44 @@ body.gui-off:not(.scene-scrolls) { overflow: hidden; }
 .wish-price { display: inline-flex; align-items: baseline; gap: 6px; flex: none; }
 .wish-price b { font-family: var(--font-num); font-weight: 600; }
 .wish-price small { color: var(--muted); font-size: .72rem; }
+
+/* gaming stats: numbers stacked on the left, rarest achievements on the right */
+.stats-split { display: grid; gap: 14px; }
+.stats-side { display: grid; gap: 10px; align-content: start; min-width: 0; }
+@media (min-width: 860px) {
+  .stats-split { grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); align-items: start; }
+  .stats-split .stats-grid { grid-template-columns: 1fr; gap: 8px; }
+}
+.stats-split .big-stat { padding: 10px 14px; }
+.stats-side .sub-head { margin: 0; }
+/* the split popup sits inside a big number: keep its rows small and stacked */
+.big-stat > span:last-child { display: flex; align-items: center; gap: 5px; }
+.big-stat > span:last-child .ic { color: var(--acc-solid); }
+.big-stat .tip span { display: block; font-size: .8rem; color: var(--ink); }
+.big-stat .tip .split-row { display: flex; }
+.big-stat .tip .split-row > span { color: var(--ink-soft); }
+.big-stat .tip b { font-size: .95rem; letter-spacing: 0; line-height: 1.3; }
+.big-stat .tip .split-note { color: var(--ink-soft); font-size: .74rem; }
+.btn-icon { display: inline-grid; place-items: center; width: 38px; height: 38px; min-height: 0; padding: 0; }
+.btn-icon .ic { width: 18px; height: 18px; }
+.btn-icon .tip-i { width: 16px; height: 16px; font-size: .7rem; }
+.info-tip { position: relative; display: inline-flex; }
+.spinner.sm { width: 16px; height: 16px; border-width: 2px; }
+/* small notes: readable over any theme's background */
+.note-pop, p.muted.small, span.muted.small, li.muted.small { color: var(--ink-soft); text-shadow: 0 1px 2px rgba(var(--bg-rgb), .8); }
+p.muted.small { font-size: .88rem; }
+/* release countdown on a wishlisted game's picture */
+.cap-corner { position: absolute; right: 8px; top: 8px; z-index: 2; }
+.countdown { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: var(--rad-xs); background: rgba(0, 0, 0, .72); color: #fff;
+  font: 600 .8rem/1 var(--font-num); font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+.cd-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--acc-solid); box-shadow: 0 0 8px var(--acc-solid); }
+/* home hero, signed in: your wishlist's next releases with live countdowns */
+.wish-soon { list-style: none; display: flex; flex-wrap: wrap; gap: 10px; padding: 0; margin: 16px 0 0; }
+.wish-soon a { display: flex; align-items: center; gap: 10px; padding: 6px 10px 6px 6px; border-radius: var(--rad-sm); background: rgba(var(--bg-rgb), .78);
+  border: 1px solid var(--bd); color: var(--ink); text-decoration: none; transition: border-color .15s; }
+.wish-soon a:hover { border-color: var(--acc-solid); }
+.wish-soon img, .ws-ph { width: 74px; height: 28px; object-fit: cover; border-radius: var(--rad-xs); background: var(--bg-2); flex: none; }
+.ws-name { max-width: 16ch; font-weight: 600; font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wish-soon .countdown { background: color-mix(in srgb, var(--acc-solid) 16%, transparent); color: var(--ink); }
+@media (max-width: 640px) { .wish-soon { justify-content: center; } }
+.play-time small, .fav-ach small, .wish-price small, .badge-box-head .muted { color: var(--ink-soft); }

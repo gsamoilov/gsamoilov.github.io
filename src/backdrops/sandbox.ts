@@ -9,7 +9,7 @@
  * - click a block to dig it (a few hits for stone and ore); it drops a little block that floats to your cursor.
  *   Dug holes grow back after a while. Click the sky and a star falls to the ground for you to pick up.
  * - now and then a slime hops across; click it and it pops
- * - now and then a wandering eye flies over: a few clicks scare it off; keep clicking and it spins, grows a
+ * - now and then a suspicious looking eye flies over: a few clicks scare it off; keep clicking and it spins, grows a
  *   mouth and dashes about until it's beaten (a few coins)
  * - the world goes deep: scroll the page and the view sinks with it, through dirt and caves (torch-lit, a chest
  *   or two to open), stone caverns with richer ore, down to an underworld of ash, hellstone and lava
@@ -130,7 +130,7 @@ function sprite(rows: string[], colors: Record<string, string>): HTMLCanvasEleme
 }
 
 /**
- * The wandering eye, facing right: a veiny eyeball trailing tendrils. m (0 → 1) swaps the iris for a toothy
+ * The suspicious looking eye, facing right: a veiny eyeball trailing tendrils. m (0 → 1) swaps the iris for a toothy
  * mouth (its second phase); wig is the tendrils' wiggle frame.
  */
 function eyeSprite(m: number, wig: number): HTMLCanvasElement {
@@ -229,7 +229,7 @@ export default function sandbox(colors: string[]): Effect {
   let par = 0, parY = 0; // smoothed parallax
   let slime: { x: number; y: number; vx: number; vy: number; dir: number; air: boolean; wait: number; squash: number } | null = null;
   let nextSlime = rand(12, 25);
-  // the wandering eye: flies across the sky now and then. A few clicks and it flees; keep at it and it spins,
+  // the suspicious looking eye: flies across the sky now and then. A few clicks and it flees; keep at it and it spins,
   // grows a mouth (its second phase) and dashes about until it's beaten
   let eye: { x: number; y: number; vx: number; vy: number; kx: number; ky: number; ang: number; hits: number; flee: boolean; spin: number; phase: number; m: number; hurt: number; mode: number; tx: number; ty: number; y0: number } | null = null;
   let nextEye = rand(20, 40);
@@ -790,7 +790,7 @@ export default function sandbox(colors: string[]): Effect {
         if (e.phase === 2 && e.hits >= 10) {
           for (let i = 0; i < 40; i++) bits.push(bit({ x: e.x + rand(-5, 5), y: e.y + rand(-5, 5), vx: rand(-2.2, 2.2), vy: rand(-3, 0.5), decay: rand(0.015, 0.03), r: 1, c: ['#b8323a', '#e9e1d3', '#7a1c22', '#f3ecd8'][i % 4] }));
           for (let i = 0; i < 6; i++) items.push({ x: e.x, y: e.y, vx: rand(-1.2, 1.2), vy: rand(-2.4, -1), kind: -2, star: false, age: 0, landed: false });
-          dispatchEvent(new CustomEvent('samoilov:toast', { detail: { title: 'The Wandering Eye has been defeated!', body: 'It dropped a few coins.', icon: '👁' } }));
+          dispatchEvent(new CustomEvent('samoilov:toast', { detail: { title: 'The Suspicious Looking Eye has been defeated!', body: 'It dropped a few coins.', icon: '👁' } }));
           eye = null;
           nextEye = rand(90, 180);
         }
@@ -1069,7 +1069,7 @@ export default function sandbox(colors: string[]): Effect {
         if (s.x < -20 || s.x > lw + 20) (slime = null), (nextSlime = rand(30, 60));
       }
 
-      // the wandering eye (only while the view is up in the sky, and not in the infected-for-good world)
+      // the suspicious looking eye (only while the view is up in the sky, and not in the infected-for-good world)
       nextEye -= dt;
       if (!eye && nextEye <= 0 && !forever && camY < lh * 0.3) {
         const dir = Math.random() < 0.5 ? 1 : -1;

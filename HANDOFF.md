@@ -754,3 +754,16 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
 - Wishlist shows the current Steam price (with discount) or the best tracked deal (CheapShark via `getPrices`).
 - Cover-only capsules (console games) fill the empty side with the SteamGridDB logo, or the name, plus a device · last-played line.
 - tsconfig: `noEmit` + `allowImportingTsExtensions` so the client can import shared Deno modules.
+
+## Round 27
+- Theme menu: a "Vault" button in the menu header swaps the grid for your unlocked secret themes (no scrolling). Unlock toasts point there.
+- Save point idles at half frame rate after 10 s untouched (was 1.5 s).
+- Gaming stats card (own profile): numbers stacked on the left, rarest achievements on the right; every number has an icon (clock / pie / trophy / star); share and refresh are icon buttons; the fine print moved into an ⓘ popup. Split popup inside the big numbers fixed (it inherited the big-number font). Loading text, showcase name, public private-note and the share card now say "gaming stats"; the share card uses the combined numbers.
+- Wishlist: live release countdown on the picture's corner (`Countdown.tsx`). Server adds `releaseAt` to wishlist items (Steam store date via shared `appDetails`, IGDB first_release_date; only dates that name a day — `_shared/dates.ts`, tested).
+- Home: signed in → "Welcome back, name" and up to 3 wishlist countdowns under the search; the Browse games button is gone. Hero feature line: brighter text, icons in lit accent tiles, no dots.
+- Console games (PlayStation/Xbox, by name only) link to `/search?q=…&open`, which jumps straight to the game when the name matches exactly — same page favourites open.
+- Profile badges: flat pills with the emoji, 8 shown, then a "+N" pill (no "…show all" link). Games grid: the "Show all" button is gone (the +N tile does it); "Show fewer" when open.
+- Body font: Outfit (was Space Grotesk), incl. the share card and d20 faces.
+- Crisp style (`styles/crisp.css`, loaded last): 2–4px corners everywhere, no frosted glass, near-solid surfaces, no lift-on-hover (accent outline instead), no offset shadows. Animations kept.
+- Small grey text: notes now use ink-soft with a shadow; footer trimmed to brand + About + feedback (disclaimer is on About).
+- Terraria: "Suspicious Looking Eye".

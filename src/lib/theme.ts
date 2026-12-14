@@ -194,7 +194,7 @@ export const menuThemes = () => THEMES.filter((t) => !t.hubOnly && (!t.secret ||
 if (typeof window !== 'undefined')
   addEventListener('samoilov:astral', (e) => {
     if ((e as CustomEvent<boolean>).detail && unlockTheme('astral'))
-      setTimeout(() => dispatchEvent(new CustomEvent('samoilov:toast', { detail: { title: 'Secret theme unlocked: Astral Infection', body: 'It’s in the Secret themes section of the theme menu.', icon: '✦' } })), 2500);
+      setTimeout(() => dispatchEvent(new CustomEvent('samoilov:toast', { detail: { title: 'Secret theme unlocked: Astral Infection', body: 'Find it in the Vault, at the top of the theme menu.', icon: '✦' } })), 2500);
   });
 export function useMenuThemes(): Theme[] {
   const [, bump] = useState(0);

@@ -4,7 +4,9 @@
  */
 import type { adminClient } from '../_shared/clients.ts';
 import { cached } from '../_shared/steamApi.ts';
-import { api, getJson, HOUR } from './logic.ts';
+import { api, appDetails, getJson, HOUR } from './logic.ts';
+import { releaseTime } from '../_shared/dates.ts';
+import { igdbConfigured, igdbQuery } from './catalog.ts';
 import { psnLibrary, type ConsoleLibrary } from './psn.ts';
 import { xboxLibrary } from './xbox.ts';
 
@@ -19,6 +21,26 @@ export interface ShelfGame {
   minutes: number | null;
   /** where it came from: automatic (a linked library) or added by hand */
   source: 'auto' | 'manual';
+  /** wishlist only: when it comes out, if that's still ahead and known to the day */
+  releaseAt?: number | null;
+}
+
+/** Release times for wishlisted games that aren't out yet (Steam store dates; IGDB for the rest). */
+async function withRelease(db: Db, quest: ShelfGame[]): Promise<ShelfGame[]> {
+  const now = Date.now();
+  const igdbIds = quest.filter((g) => g.platform === 'igdb' && /^\d+$/.test(g.id)).map((g) => g.id);
+  const [steam, igdb] = await Promise.all([
+    Promise.all(quest.map((g) => (g.platform === 'steam' ? appDetails(db, Number(g.id)).then((d) => (d ? releaseTime(d.releaseDate) : null), () => null) : null))),
+    igdbIds.length && igdbConfigured()
+      ? cached(db, `igdbrelease:${[...igdbIds].sort().join(',')}`, 24 * HOUR, () =>
+        igdbQuery(db, 'games', `fields first_release_date; where id = (${igdbIds.join(',')}); limit 50;`)
+          .then((rows) => Object.fromEntries(rows.map((r: any) => [String(r.id), r.first_release_date ? Number(r.first_release_date) * 1000 : null])))).catch(() => ({}))
+      : ({} as Record<string, number | null>),
+  ]);
+  return quest.map((g, i) => {
+    const at = g.platform === 'steam' ? steam[i] : (igdb as Record<string, number | null>)[g.id] ?? null;
+    return { ...g, releaseAt: at && at > now ? at : null };
+  });
 }
 
 /** Steam games with any playtime, most played first (cached 6 h). */
@@ -66,7 +88,7 @@ export async function shelf(db: Db, userId: string, steamid: string) {
   const hidden = new Set(own.filter((r) => r.list === 'hidden').map((r) => `${r.platform}:${r.game_id}`));
   return {
     played: mergeShelf([...steam, ...fromConsole('psn', psn), ...fromConsole('xbox', xbox)], own.filter((r) => r.list === 'played').map(row), hidden),
-    quest: own.filter((r) => r.list === 'quest').map(row),
+    quest: await withRelease(db, own.filter((r) => r.list === 'quest').map(row)),
     hiddenCount: hidden.size,
   };
 }

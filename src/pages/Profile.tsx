@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import { SteamButton } from '../components/SteamButton';
-import { IconClock, IconEye, IconPencil, IconSteam, IconTag, IconTrophy, IconUser, IconUsers } from '../components/Icons';
+import { IconClock, IconEye, IconPencil, IconPie, IconRefresh, IconShare, IconStar, IconSteam, IconTag, IconTrophy, IconUser, IconUsers } from '../components/Icons';
 import { FriendsPlaying, SiteFriends } from '../components/Friends';
 import { PriceWatch } from '../components/Price';
 import { CurrencyPicker } from '../components/CurrencyPicker';
@@ -26,9 +26,9 @@ export function StatNumbers({ s, c }: { s: OkStats | null; c?: GamingStats }) {
   return (
     <div class="stats-grid">
       <div class="big-stat"><SplitValue by={g.minutesBy} fmt={formatPlaytime}><b class="grad">{formatPlaytime(g.minutes)}</b></SplitValue><span><IconClock class="ic" /> total playtime</span></div>
-      <div class="big-stat"><b>{g.avgCompletion !== null ? `${Math.round(g.avgCompletion)}%` : '—'}</b><span><IconTrophy class="ic" /> avg completion</span></div>
-      <div class="big-stat"><SplitValue by={g.achievementsBy} note={ONCE}><b>{g.achievements.toLocaleString()}</b></SplitValue><span>achievements</span></div>
-      <div class="big-stat"><SplitValue by={g.perfectBy} note={ONCE}><b>{g.perfect}</b></SplitValue><span>perfect games</span></div>
+      <div class="big-stat"><b>{g.avgCompletion !== null ? `${Math.round(g.avgCompletion)}%` : '—'}</b><span><IconPie class="ic" /> avg completion</span></div>
+      <div class="big-stat"><SplitValue by={g.achievementsBy} note={ONCE}><b>{g.achievements.toLocaleString()}</b></SplitValue><span><IconTrophy class="ic" /> achievements</span></div>
+      <div class="big-stat"><SplitValue by={g.perfectBy} note={ONCE}><b>{g.perfect}</b></SplitValue><span><IconStar class="ic" /> perfect games</span></div>
     </div>
   );
 }
@@ -73,7 +73,7 @@ function StatsCard({ userId, name, avatar }: { userId: string; name: string; ava
   if (stats.status === 'loading' || stats.status === 'idle') {
     return (
       <div class="stats-card card">
-        <p class="muted small">Crunching your Steam stats… (the first time takes a few seconds)</p>
+        <p class="muted small">Crunching your gaming stats… (the first time takes a few seconds)</p>
         <div class="stats-grid">{[0, 1, 2, 3].map(() => <div class="skel" style={{ height: '84px' }} />)}</div>
       </div>
     );
@@ -93,7 +93,7 @@ function StatsCard({ userId, name, avatar }: { userId: string; name: string; ava
     if (s.state !== 'ok') return;
     setShareState('busy');
     try {
-      await shareOrDownload(await drawStatsCard(s, name, avatar));
+      await shareOrDownload(await drawStatsCard(s, name, avatar, s.combined));
       setShareState('done');
     } catch {
       setShareState('error');
@@ -102,24 +102,31 @@ function StatsCard({ userId, name, avatar }: { userId: string; name: string; ava
 
   return (
     <div class="stats-card card">
-      <StatNumbers s={s.state === 'ok' ? s : null} c={s.combined} />
-      {s.state === 'private' && <p class="muted small">Steam keeps your games private (<a href="https://steamcommunity.com/my/edit/settings" target="_blank" rel="noopener">Game details</a>), so these are PlayStation and Xbox only.</p>}
-      {s.state === 'ok' && s.rarest.length > 0 && (
-        <>
-          <h3 class="sub-head">Rarest achievements</h3>
-          <AchievementList s={s} />
-        </>
-      )}
-      {s.state === 'ok' && <p class="muted small">
-        {s.gamesPlayed} of {s.gamesOwned} owned Steam games played. Completion and rarity use your {s.sampledGames} most-played games with
-        achievements. Updated {timeAgo(new Date(s.generatedAt).getTime() / 1000)}. Family Library games aren't included.
-      </p>}
-      <div class="profile-actions">
-        {s.state === 'ok' && <button class="btn btn-primary btn-sm" onClick={share} disabled={shareState === 'busy'}>
-          {shareState === 'busy' ? 'Making image…' : 'Share stats card'}
-        </button>}
-        <button class="btn btn-ghost btn-sm" onClick={() => setRefreshTick((n) => n + 1)}>Refresh</button>
-        {shareState === 'error' && <span class="muted small">Couldn't create the image.</span>}
+      <div class="stats-split">
+        <StatNumbers s={s.state === 'ok' ? s : null} c={s.combined} />
+        <div class="stats-side">
+          {s.state === 'private' && <p class="note-pop">Steam keeps your games private (<a href="https://steamcommunity.com/my/edit/settings" target="_blank" rel="noopener">Game details</a>), so these are PlayStation and Xbox only.</p>}
+          {s.state === 'ok' && s.rarest.length > 0 && (
+            <>
+              <h3 class="sub-head">Rarest achievements</h3>
+              <AchievementList s={s} />
+            </>
+          )}
+          <div class="profile-actions">
+            {s.state === 'ok' && <button class="btn btn-primary btn-icon" onClick={share} disabled={shareState === 'busy'} aria-label="Share stats card" title="Share stats card">
+              {shareState === 'busy' ? <span class="spinner sm" aria-hidden="true" /> : <IconShare class="ic" />}
+            </button>}
+            <button class="btn btn-ghost btn-icon" onClick={() => setRefreshTick((n) => n + 1)} aria-label="Refresh" title="Refresh"><IconRefresh class="ic" /></button>
+            {s.state === 'ok' && <span class="has-tip info-tip">
+              <button type="button" class="btn btn-ghost btn-icon" aria-label="About these numbers"><i class="tip-i" aria-hidden="true">i</i></button>
+              <span role="tooltip" class="tip">
+                {s.gamesPlayed} of {s.gamesOwned} owned Steam games played. Completion and rarity use your {s.sampledGames} most-played games with
+                achievements. Updated {timeAgo(new Date(s.generatedAt).getTime() / 1000)}. Family Library games aren't included.
+              </span>
+            </span>}
+            {shareState === 'error' && <span class="note-pop">Couldn't create the image.</span>}
+          </div>
+        </div>
       </div>
     </div>
   );

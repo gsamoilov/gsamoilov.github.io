@@ -34,6 +34,8 @@ export function ThemeSwitcher({ nudge }: { nudge: boolean }) {
   const themes = useMenuThemes();
   const [open, setOpen] = useState(false);
   const [hover, setHover] = useState<string | null>(null);
+  // the vault: the secret themes you've unlocked, a tap away at the top of the menu
+  const [vault, setVault] = useState(false);
   const timer = useRef(0);
   const peeked = useRef<string | null>(null);
 
@@ -71,6 +73,7 @@ export function ThemeSwitcher({ nudge }: { nudge: boolean }) {
     stopPeek(true);
     setHover(null);
     setOpen(false);
+    setVault(false);
   };
 
   useEffect(() => {
@@ -105,10 +108,10 @@ export function ThemeSwitcher({ nudge }: { nudge: boolean }) {
   const main = rectLayout(regular.length, fit);
   // secret tiles: the same size as the ones above (as many to a row as the first row), not stretched
   const perRow = main.cols / (main.spans[0] ?? 1);
-  const tiles = (list: typeof themes, ref?: typeof grid) => {
-    const layout = ref ? main : { cols: perRow, spans: list.map(() => 1) };
+  const tiles = (list: typeof themes, isMain: boolean) => {
+    const layout = isMain ? main : { cols: perRow, spans: list.map(() => 1) };
     return (
-      <div ref={ref} class="theme-grid" role="radiogroup" aria-label={ref ? 'Themes' : 'Secret themes'} style={{ gridTemplateColumns: `repeat(${layout.cols}, minmax(0, 1fr))` }}>
+      <div class="theme-grid" role="radiogroup" aria-label={isMain ? 'Themes' : 'Secret themes'} style={{ gridTemplateColumns: `repeat(${layout.cols}, minmax(0, 1fr))` }}>
         {list.map((t, i) => (
           <button
             role="radio"
@@ -168,16 +171,17 @@ export function ThemeSwitcher({ nudge }: { nudge: boolean }) {
                 <p class="eyebrow">Theme</p>
                 <h2 class="theme-menu-title">{shown.name}</h2>
               </div>
-              <button class="picker-x" aria-label="Close" onClick={close}>✕</button>
+              <div class="theme-menu-btns">
+                {secret.length > 0 && (
+                  <button class={`theme-vault${vault ? ' on' : ''}`} aria-pressed={vault} onClick={() => setVault(!vault)} title={vault ? 'Back to all themes' : 'Secret themes'}>
+                    {vault ? '← All themes' : <><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="12" cy="12" r="4" /><path d="M12 8v1.5M12 14.5V16M8 12h1.5M14.5 12H16M6 20v1.5M18 20v1.5" /></svg>Vault <b>{secret.length}</b></>}
+                  </button>
+                )}
+                <button class="picker-x" aria-label="Close" onClick={close}>✕</button>
+              </div>
             </div>
             <p class="theme-blurb">{shown.blurb}</p>
-            {tiles(regular, grid)}
-            {secret.length > 0 && (
-              <>
-                <p class="eyebrow theme-secret-head">✦ Secret themes</p>
-                {tiles(secret)}
-              </>
-            )}
+            <div ref={grid}>{vault ? tiles(secret, false) : tiles(regular, true)}</div>
             <p class="theme-hint muted">Rest on a theme to preview it. Click to pick.</p>
           </div>
         </div>,

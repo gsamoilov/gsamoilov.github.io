@@ -12,15 +12,20 @@ import { setPlayingGame, usePlaying } from '../lib/playing';
 import { Wiki, useWikiMatch } from '../components/game/Wiki';
 import { IconPlay } from '../components/Icons';
 import { NotFound } from './NotFound';
+import { normName } from '../../supabase/functions/_shared/names';
 import { CompanionLayout, ConsolePanel, ConsoleStats, useConsoleGame, type CompanionPlatform } from '../components/companion/Companion';
 import { GameTitle } from '../components/GameTitle';
 
 /** /search?q=… — full results from every platform. */
 export function SearchPage() {
-  const { query } = useLocation();
+  const { query, route } = useLocation();
   const q = (query.q ?? '').trim();
   const res = useAsync(q.length >= 2 ? () => searchGames(q) : null, [q]);
+  // ?open: a link to a game we only know by name (a console game) — go straight to its page when the name matches exactly
+  const exact = query.open !== undefined && res.status === 'ok' ? res.data.results.find((h) => normName(h.name) === normName(q)) : undefined;
+  useEffect(() => void (exact && route(hitHref(exact), true)), [exact]);
   useEffect(() => void (document.title = q ? `${q} · search · samoilov.org` : 'Search · samoilov.org'), [q]);
+  if (exact) return <div class="wrap empty-page"><div class="spinner" aria-hidden="true" /></div>;
   return (
     <div class="wrap browse-page">
       <h1 class="page-title">Search</h1>

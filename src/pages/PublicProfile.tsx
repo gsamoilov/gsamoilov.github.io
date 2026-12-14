@@ -7,7 +7,7 @@ import { readLayout, type ShowcaseId } from '../lib/profileLayout';
 import { useAuth } from '../lib/auth';
 import { previewTheme } from '../lib/theme';
 import { useAsync, useTitle } from '../lib/useAsync';
-import { callSteam, getPublicProfile, type FavStats, type PublicProfile } from '../platform/steamClient';
+import { callSteam, getPublicProfile, nameHref, type FavStats, type PublicProfile } from '../platform/steamClient';
 import { SplitValue } from '../components/PlatSplit';
 import { formatPlaytime, timeAgo } from '../lib/useAsync';
 import { badgeInfo, BADGES, SECRET_BADGE_IDS, type BadgeInfo } from '../lib/badges';
@@ -93,7 +93,7 @@ function BadgeBox({ ids, secrets, mine, staff }: { ids: string[]; secrets: Badge
       setPeekErr(e instanceof Error ? e.message : 'Couldn’t load them.');
     }
   };
-  const SHOW = 4;
+  const SHOW = 8;
   const total = list.length + locked.length;
   const shown = open ? list : list.slice(0, SHOW);
   const more = mine ? total > shown.length : list.length > SHOW;
@@ -119,13 +119,13 @@ function BadgeBox({ ids, secrets, mine, staff }: { ids: string[]; secrets: Badge
             />
           );
         })}
+        {(more || open) && (
+          <li><button class="ach-more" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={open ? 'Show fewer' : `Show all ${mine ? total : list.length}`}>
+            {open ? 'Show fewer' : `+${(mine ? total : list.length) - shown.length}`}
+          </button></li>
+        )}
       </ul>
       {peekErr && <p class="muted small">{peekErr}</p>}
-      {(more || open) && (
-        <button class="link-btn small" onClick={() => setOpen(!open)} aria-expanded={open}>
-          {open ? 'Show fewer' : mine ? `…see all ${total} badges` : `…show all ${list.length} achievements`}
-        </button>
-      )}
     </section>
   );
 }
@@ -158,7 +158,7 @@ function Showcase({ id, p, mine, staff, privateNote }: { id: ShowcaseId; p: Publ
       if (!privateNote) return null;
       return (
         <section class="profile-section">
-          <h2 class="section-title"><IconTrophy class="ic" /> Steam stats</h2>
+          <h2 class="section-title"><IconTrophy class="ic" /> Gaming stats</h2>
           <div class="card pad"><p class="muted">{p.name}'s Steam game details are private, so there are no stats to show.</p></div>
         </section>
       );
@@ -197,7 +197,7 @@ function Showcase({ id, p, mine, staff, privateNote }: { id: ShowcaseId; p: Publ
           </Capsule>
         ) })),
         ...p.consoleRecent.map((g) => ({ at: g.lastPlayed, el: (
-          <Capsule appid={0} src={g.image} name={g.name} href={`/search?q=${encodeURIComponent(g.name)}`} badge={<PlatMark platform={g.platform} />} meta={[g.device, g.lastPlayed && `played ${timeAgo(new Date(g.lastPlayed).getTime() / 1000)}`].filter(Boolean).join(' · ')}>
+          <Capsule appid={0} src={g.image} name={g.name} href={nameHref(g.name)} badge={<PlatMark platform={g.platform} />} meta={[g.device, g.lastPlayed && `played ${timeAgo(new Date(g.lastPlayed).getTime() / 1000)}`].filter(Boolean).join(' · ')}>
             <PlayTime minutes={g.minutes} note="total" />
           </Capsule>
         ) })),
