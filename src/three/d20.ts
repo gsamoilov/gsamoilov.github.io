@@ -23,7 +23,7 @@ const SETTLE_SECONDS = 0.5;
 const DAMPING = 0.965; // spin slowdown per 1/60 s when you just turn it
 const ROLL_DAMPING = 0.982; // and during a roll: it tumbles about twice as long
 const MIN_ROLL = 0.16; // a counted flick spins at least this fast (radians per 1/60 s)
-const HANDOFF_SPEED = 0.09; // a roll hands over to the landing at this speed
+const HANDOFF_SPEED = 0.04; // a roll hands over to the landing at this speed (slow: the last tip-over only)
 
 /** Rotation that brings `face` to point at the camera (+Z) with its number upright. Exported for tests. */
 export function snapTarget(current: THREE.Quaternion, face: Face): THREE.Quaternion {
@@ -243,7 +243,8 @@ export function mountD20(
           // a real throw doesn't roll in a straight line: add a tumble round a random axis that wanders as it slows
           if (counted) {
             // even a lazy flick rolls a good while: lift it to a minimum speed and let it slow down gently
-            const lift = Math.max(1, MIN_ROLL / speed);
+            // (with some spread, so the same flick never rolls the same way twice)
+            const lift = Math.max(1, MIN_ROLL / speed) * (0.85 + Math.random() * 0.3);
             s.vel.x *= lift;
             s.vel.y *= lift;
             s.damping = ROLL_DAMPING;
@@ -301,13 +302,12 @@ export function mountD20(
           }
           const w = Math.hypot(s.vel.x, s.vel.y) + tumble; // radians per 1/60 s
           if (phase === 'rolling' && w < (counted ? HANDOFF_SPEED : SETTLE_SPEED)) {
-            // a real roll: the result is a fair pick of all 20 faces, not whatever physics left facing you (a soft,
-            // short flick used to land one face over, every time). The die keeps turning at the speed it had and
-            // slows onto that face, so it still reads as the same roll ending.
-            face = counted ? faces[Math.floor(Math.random() * faces.length)] : frontFace(s.root.quaternion, faces);
+            // it tips onto whichever face it has nearly come to rest on, like a real die. That's still fair: every
+            // counted roll tumbles a good while round a random, wandering axis, so where it ends up can't be aimed.
+            face = frontFace(s.root.quaternion, faces);
             from = s.root.quaternion.clone();
             target = snapTarget(from, face);
-            settleFor = counted ? Math.min(1.8, Math.max(0.5, (3 * from.angleTo(target)) / Math.max(w * 60, 0.5))) : SETTLE_SECONDS;
+            settleFor = counted ? Math.min(1.2, Math.max(0.45, (3 * from.angleTo(target)) / Math.max(w * 60, 0.5))) : SETTLE_SECONDS;
             tumble = 0;
             s.vel.x = s.vel.y = 0;
             s.damping = DAMPING;

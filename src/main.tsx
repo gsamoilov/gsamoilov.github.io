@@ -1,5 +1,5 @@
 import { render } from 'preact';
-import { LocationProvider, Router, Route } from 'preact-iso';
+import { LocationProvider, Router, Route, lazy } from 'preact-iso';
 import './styles/themes.css';
 import './styles/base.css';
 import './styles/pages.css';
@@ -10,18 +10,36 @@ import { TopNav, TabBar, Footer } from './components/Chrome';
 import { Backdrop } from './components/Backdrop';
 import { applyTheme, getTheme } from './lib/theme';
 import { Home } from './pages/Home';
-import { Game } from './pages/Game';
-import { Playing, About } from './pages/Simple';
-import { Settings } from './pages/Settings';
-import { Start } from './pages/Start';
-import { Profile } from './pages/Profile';
-import { ChartPage, IgdbCompanionPage, SearchPage } from './pages/Browse';
-import { IgdbLandingPage, SteamLandingPage } from './pages/Landing';
 import { NotFound } from './pages/NotFound';
-import { AuthSteam } from './pages/AuthSteam';
-import { PublicProfilePage } from './pages/PublicProfile';
-import { LinkHubPage } from './pages/LinkHub';
-import { StaffPage } from './pages/Staff';
+// after a deploy, an open tab's old page files are gone: load the new site once instead of breaking
+const page = <T,>(load: () => Promise<T>) =>
+  lazy(() =>
+    load().catch((e) => {
+      if (sessionStorage.getItem('samoilov:reloaded')) throw e;
+      sessionStorage.setItem('samoilov:reloaded', '1');
+      location.reload();
+      return new Promise<T>(() => {});
+    }),
+  );
+addEventListener('load', () => setTimeout(() => sessionStorage.removeItem('samoilov:reloaded'), 10_000));
+// every other page is its own file, fetched when it's first opened (and in the background once the first page is idle)
+const Game = page(() => import('./pages/Game').then((m) => m.Game));
+const Playing = page(() => import('./pages/Simple').then((m) => m.Playing));
+const About = page(() => import('./pages/Simple').then((m) => m.About));
+const Settings = page(() => import('./pages/Settings').then((m) => m.Settings));
+const Start = page(() => import('./pages/Start').then((m) => m.Start));
+const Profile = page(() => import('./pages/Profile').then((m) => m.Profile));
+const ChartPage = page(() => import('./pages/Browse').then((m) => m.ChartPage));
+const IgdbCompanionPage = page(() => import('./pages/Browse').then((m) => m.IgdbCompanionPage));
+const SearchPage = page(() => import('./pages/Browse').then((m) => m.SearchPage));
+const IgdbLandingPage = page(() => import('./pages/Landing').then((m) => m.IgdbLandingPage));
+const SteamLandingPage = page(() => import('./pages/Landing').then((m) => m.SteamLandingPage));
+const AuthSteam = page(() => import('./pages/AuthSteam').then((m) => m.AuthSteam));
+const PublicProfilePage = page(() => import('./pages/PublicProfile').then((m) => m.PublicProfilePage));
+const LinkHubPage = page(() => import('./pages/LinkHub').then((m) => m.LinkHubPage));
+const StaffPage = page(() => import('./pages/Staff').then((m) => m.StaffPage));
+// the page files, warmed up in the background (a failure here is ignored; opening the page tries again)
+const PAGE_FILES = [() => import('./pages/Game'), () => import('./pages/Simple'), () => import('./pages/Settings'), () => import('./pages/Start'), () => import('./pages/Profile'), () => import('./pages/Browse'), () => import('./pages/Landing'), () => import('./pages/PublicProfile'), () => import('./pages/LinkHub')];
 import { FeedbackHost } from './components/Feedback';
 import { DialogHost } from './components/Dialog';
 import { Announcement } from './components/Announcement';
@@ -48,6 +66,23 @@ const fitTip = (e: Event) => {
 };
 document.addEventListener('pointerover', fitTip);
 document.addEventListener('focusin', fitTip);
+// an open popup's surroundings come to the front (.tip-up): done here, not with a CSS :has(:hover) rule, which made
+// the browser re-check big parts of the page on every hover change
+const LIFT = '.profile-section, .section, .card, .big-stat, .stats-split, .stats-side, .bio-row, .badge-box, .capsule, .shelf-card, .stat, .profile-actions, .pp-consoles, .profile-card, .game-hero, .home-rest > *, main > *';
+let lifted: Element[] = [];
+let liftHost: Element | null | undefined;
+const lift = (e: Event) => {
+  const host = (e.target as Element | null)?.closest?.('.has-tip, .ach-badge');
+  if (host === liftHost) return;
+  liftHost = host;
+  const next: Element[] = [];
+  for (let el = host?.parentElement; el; el = el.parentElement) if (el.matches(LIFT)) next.push(el);
+  for (const el of lifted) if (!next.includes(el)) el.classList.remove('tip-up');
+  for (const el of next) el.classList.add('tip-up');
+  lifted = next;
+};
+document.addEventListener('pointerover', lift);
+document.addEventListener('focusin', lift);
 // the top bar firms up (and blurs a strip under it) once the page is scrolled
 const onScroll = () => document.documentElement.classList.toggle('scrolled', scrollY > 8);
 addEventListener('scroll', onScroll, { passive: true });
@@ -112,3 +147,6 @@ function App() {
 // favicon + theme colour for the saved theme (the theme itself was applied in index.html before paint)
 applyTheme(getTheme());
 render(<App />, document.getElementById('app')!);
+// fetch the other pages quietly once this one has settled, so moving around never waits on a download
+const preload = () => PAGE_FILES.forEach((f) => f().catch(() => {}));
+setTimeout(() => ('requestIdleCallback' in window ? requestIdleCallback(preload, { timeout: 4000 }) : preload()), 2500);

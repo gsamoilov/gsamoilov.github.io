@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabase';
 import { createMemo, MIN } from '../lib/memo';
+import type { IndexRow } from '../lib/quickSearch';
 
 /** Calls the `steam` Edge Function. All Steam traffic goes through it (key + caching live there). */
 export async function callSteam<T>(action: string, args: Record<string, unknown> = {}): Promise<T> {
@@ -168,6 +169,8 @@ export interface SearchResponse {
   /** set when the server fixed a typo, e.g. "witchr" -> "witcher" */
   correctedTo?: string;
 }
+/** The popular-games list for instant matches (the server rebuilds it weekly by itself). */
+export const getSearchIndex = () => once('search-index', 24 * 60 * MIN, () => callSteam<IndexRow[]>('search-index'));
 export const searchGames = (term: string) => once(`search:${term.toLowerCase()}`, STATIC, () => callSteam<SearchResponse>('search', { term }));
 
 export interface RecentGame {

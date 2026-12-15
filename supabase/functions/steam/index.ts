@@ -63,7 +63,7 @@ import { psnLibrary, psnLinkStart, psnLinkVerify, psnTrophies } from './psn.ts';
 import { xboxAchievements, xboxLibrary, xboxLinkStart } from './xbox.ts';
 import { combinedStats, friendsNow, friendsOnSite, prices, profileStats, slimStats } from './profile.ts';
 import type { ConsoleLibrary } from './psn.ts';
-import { igdbGame, popular, searchGames, trending, upcoming } from './catalog.ts';
+import { igdbGame, popular, searchGames, searchIndex, trending, upcoming } from './catalog.ts';
 import { igdbLanding, steamLanding } from './landing.ts';
 import { logo } from './logos.ts';
 import { publicProfile, resolvePublic, searchPeople } from './people.ts';
@@ -93,6 +93,8 @@ Deno.serve(async (req) => {
         return json(req, await game(db, appidOf(body.appid)));
       case 'news':
         return json(req, await news(db, appidOf(body.appid)));
+      case 'search-index':
+        return json(req, await searchIndex(db));
       case 'search': {
         const term = String(body.term ?? '');
         const [games, people] = await Promise.all([searchGames(db, term), searchPeople(db, term).catch(() => [])]);

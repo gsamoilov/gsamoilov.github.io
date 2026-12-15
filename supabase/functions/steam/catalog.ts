@@ -4,7 +4,7 @@
  * Without them, search falls back to Steam's store search.
  */
 import type { adminClient } from '../_shared/clients.ts';
-import { cached } from '../_shared/steamApi.ts';
+import { cached, forget } from '../_shared/steamApi.ts';
 import { mapLimit } from './profile.ts';
 import { api, currentPlayers, getJson, HOUR, MIN, search as steamSearch } from './logic.ts';
 
@@ -39,6 +39,7 @@ async function fetchIgdbToken(db: Db): Promise<string> {
   });
   if (t.expiresAt - Date.now() < 24 * 3600e3) {
     // about to expire: drop it and fetch a fresh one
+    forget('igdb:token');
     await db.from('steam_cache').delete().eq('key', 'igdb:token');
     return fetchIgdbToken(db);
   }
@@ -55,7 +56,10 @@ async function igdb(db: Db, endpoint: string, query: string): Promise<any[]> {
     headers: { 'Client-ID': Deno.env.get('IGDB_CLIENT_ID')!, Authorization: `Bearer ${token}`, Accept: 'application/json' },
     body: query,
   });
-  if (res.status === 401) await db.from('steam_cache').delete().eq('key', 'igdb:token');
+  if (res.status === 401) {
+    forget('igdb:token');
+    await db.from('steam_cache').delete().eq('key', 'igdb:token');
+  }
   if (!res.ok) throw new Error(`igdb ${res.status}`);
   return (await res.json()) as any[];
 }
@@ -145,6 +149,27 @@ export async function searchGames(db: Db, term: string): Promise<SearchResponse>
       }
     }
     return { results: rankSearch(rows.filter(isMainGame), correctedTo ?? t).slice(0, 24).map(toResult), ...(correctedTo ? { correctedTo } : {}) };
+  });
+}
+
+/**
+ * The ~2000 most-rated games, compact, for instant matches in the browser while the real search runs.
+ * Rebuilt from IGDB by itself once a week (the cache expiring is the schedule). Rows: [igdbId, appid, name,
+ * cover image id, year, platforms joined by ·].
+ */
+export type IndexRow = [number, number | null, string, string, number | null, string];
+export async function searchIndex(db: Db): Promise<IndexRow[]> {
+  if (!igdbConfigured()) return [];
+  return cached(db, 'igdb:index1', 7 * 24 * HOUR, async () => {
+    const pages = await mapLimit([0, 500, 1000, 1500], 2, (offset) =>
+      igdb(db, 'games', `fields ${GAME_FIELDS}; where total_rating_count > 30 & ${FILTER}; sort total_rating_count desc; limit 500; offset ${offset};`),
+    );
+    const rows = pages.flat().filter(isMainGame).map((g): IndexRow => {
+      const r = toResult(g);
+      return [r.igdbId!, r.appid, r.name, String(g.cover?.image_id ?? ''), r.year, r.platforms.slice(0, 4).join('·')];
+    });
+    if (rows.length < 500) throw new Error('igdb index came back short'); // keep the old copy rather than cache a gap
+    return rows;
   });
 }
 

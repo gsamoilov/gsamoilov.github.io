@@ -7,23 +7,46 @@ export function steamKey(): string {
   return k;
 }
 
+// a warm function instance keeps recent answers in memory too, so repeat lookups skip the database read
+const mem = new Map<string, { payload: unknown; exp: number }>();
+const MEM_MAX = 300;
+const MEM_TTL = 60_000; // at most a minute: other instances may delete a key (a profile refresh) meanwhile
+const remember = (key: string, payload: unknown, exp: number) => {
+  mem.delete(key);
+  mem.set(key, { payload, exp: Math.min(exp, Date.now() + MEM_TTL) });
+  if (mem.size > MEM_MAX) mem.delete(mem.keys().next().value!); // oldest first
+};
+/** Drop a key from this instance's memory (call next to deleting it from steam_cache). */
+export const forget = (key: string) => void mem.delete(key);
+
+/** Finish work after the response is sent (Supabase edge runtime), or just let it run. */
+export const inBackground = (p: PromiseLike<unknown>) => {
+  const rt = (globalThis as { EdgeRuntime?: { waitUntil(p: PromiseLike<unknown>): void } }).EdgeRuntime;
+  if (rt) rt.waitUntil(p);
+};
+
 export async function cached<T>(
   db: SupabaseClient,
   key: string,
   ttlSeconds: number,
   fetcher: () => Promise<T>,
 ): Promise<T> {
+  const hot = mem.get(key);
+  if (hot && hot.exp > Date.now()) return hot.payload as T;
   const { data } = await db.from('steam_cache').select('payload, expires_at').eq('key', key).maybeSingle();
-  if (data && new Date(data.expires_at).getTime() > Date.now()) return data.payload as T;
+  if (data && new Date(data.expires_at).getTime() > Date.now()) {
+    remember(key, data.payload, new Date(data.expires_at).getTime());
+    return data.payload as T;
+  }
 
   try {
     const fresh = await fetcher();
-    await db.from('steam_cache').upsert({
-      key,
-      payload: fresh,
-      fetched_at: new Date().toISOString(),
-      expires_at: new Date(Date.now() + ttlSeconds * 1000).toISOString(),
-    });
+    const exp = Date.now() + ttlSeconds * 1000;
+    remember(key, fresh, exp);
+    // answer now; the cache write finishes in the background
+    inBackground(
+      db.from('steam_cache').upsert({ key, payload: fresh, fetched_at: new Date().toISOString(), expires_at: new Date(exp).toISOString() }).then(() => {}, () => {}),
+    );
     return fresh;
   } catch (err) {
     if (data) return data.payload as T; // Steam down or rate-limited: serve the stale copy

@@ -27,17 +27,22 @@ const ARROW = [
   'X.XoX..',
   '...XX..',
 ];
+// a plump berry: a leafy crown with a stem, a shine top-left, shade bottom-right, rows of pale seeds
 const BERRY = [
-  '.g.g.',
-  '.ggg.',
-  'rrrrr',
-  'rwrrr',
-  'rrrwr',
-  '.rrr.',
-  '..r..',
+  '....d....',
+  '.gg.d.gg.',
+  '..gGgGg..',
+  '.rgGrGgr.',
+  'rhhrrrsrR',
+  'rhsrrrrrR',
+  'rrrrsrrsR',
+  '.rsrrrrR.',
+  '.rrrsrRR.',
+  '..rrrRR..',
+  '...rRR...',
 ];
-const WING_UP = ['w...', 'ww..', '.www'];
-const WING_DOWN = ['.www', 'ww..', 'w...'];
+const WING_UP = ['w.....', 'ww....', 'www...', 'wwwww.', '.wwwww', '...ww.'];
+const WING_DOWN = ['...ww.', '.wwwww', 'wwwww.', 'www...', 'ww....', 'w.....'];
 
 function sprite(rows: string[], colors: Record<string, string>, outline?: string): HTMLCanvasElement {
   const pad = outline ? 1 : 0;
@@ -104,8 +109,8 @@ export default function summit(_colors: string[]): Effect {
   // colours after the dark twin: vivid magenta hair, deep violet jacket, hot orange eyes (saturated, not pastel)
   const shadow = sprite(ARROW, { X: '#ff3db4', o: '#5b1fa8', e: '#ff6a00' });
   const HAIR = ['#ff3db4', '#e81f9c', '#c81288', '#a00c72'];
-  const berry = sprite(BERRY, { g: '#4cc96a', r: '#e8344a', w: '#ffd0d6' }, '#4a0d2a');
-  const berryGold = sprite(BERRY, { g: '#fff1a8', r: '#ffc93a', w: '#fffbe0' }, '#7a4a00');
+  const berry = sprite(BERRY, { g: '#5fd36e', G: '#2f9a4c', d: '#3f7a2e', r: '#e8344a', R: '#a81d3c', h: '#ff8a96', s: '#ffd9a0' }, '#4a0d2a');
+  const berryGold = sprite(BERRY, { g: '#fff1a8', G: '#e8c860', d: '#c09a3a', r: '#ffc93a', R: '#d9902a', h: '#fff6c8', s: '#fffbe0' }, '#7a4a00');
   const wingUp = sprite(WING_UP, { default: '#ffffff' });
   const wingDown = sprite(WING_DOWN, { default: '#ffffff' });
 
@@ -463,7 +468,7 @@ export default function summit(_colors: string[]): Effect {
 
   const drawBerry = (g: CanvasRenderingContext2D, b: { x: number; y: number }, wings: boolean, gold: boolean, t: number, seed: number) => {
     const bob = Math.round(Math.sin(t * (wings ? 1.5 : 1.1) + seed) * (wings ? 2 : 1)); // a slow, lazy bob
-    const x = Math.round(b.x / P) - 3 + Math.round(storm * 3 * Math.sin(t * 9 + seed)), y = Math.round(b.y / P) - 4 + bob;
+    const x = Math.round(b.x / P) - 5 + Math.round(storm * 3 * Math.sin(t * 9 + seed)), y = Math.round(b.y / P) - 6 + bob;
     if (gold) {
       if (Math.sin(t * 5) > 0.6) {
         g.fillStyle = '#fffbe0';
@@ -472,10 +477,10 @@ export default function summit(_colors: string[]): Effect {
     }
     if (wings) {
       const wing = Math.sin(t * 8 + seed) > 0 ? wingUp : wingDown;
-      g.drawImage(wing, x - 4, y + 1);
+      g.drawImage(wing, x - 5, y + 2);
       g.save();
       g.scale(-1, 1);
-      g.drawImage(wing, -(x + 11), y + 1);
+      g.drawImage(wing, -(x + berry.width + 5), y + 2);
       g.restore();
     }
     g.drawImage(gold ? berryGold : berry, x, y);

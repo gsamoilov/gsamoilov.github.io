@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { steamArt } from '../platform/steam';
 import { getLogo, getSteamArt } from '../platform/steamClient';
@@ -15,6 +15,9 @@ interface Props {
   /** explicit cover image (non-Steam games); default is the Steam cover for `appid` */
   src?: string;
 }
+
+/** games whose plain Steam art turned out to be a grey stand-in: their other pictures go straight to the hashed paths */
+const hashed = new Set<number>();
 
 /** 2:3 cover art with a designed fallback tile (Steam has no portrait art for some games). */
 export function Poster({ appid, name, tint = ['#1a1f2e', '#0a0c12'], href, caption = true, badge, eager, src }: Props) {
@@ -39,7 +42,8 @@ export function Poster({ appid, name, tint = ['#1a1f2e', '#0a0c12'], href, capti
             width={600}
             height={900}
             class={state === 'ok' ? 'loaded' : ''}
-            onLoad={() => setState('ok')}
+            // Steam answers a missing plain cover with a grey 300×450 stand-in (not a 404); the real one is 600×900
+            onLoad={(e) => (!alt && src === undefined && (e.currentTarget as HTMLImageElement).naturalWidth === 300 ? (hashed.add(appid), failed()) : setState('ok'))}
             onError={failed}
           />
         )}
@@ -56,15 +60,19 @@ export function Poster({ appid, name, tint = ['#1a1f2e', '#0a0c12'], href, capti
  */
 export function SteamImg({ appid, kind, fallback = null, ...img }: { appid: number; kind: 'hero' | 'capsule' | 'header'; fallback?: ComponentChildren } & Record<string, unknown>) {
   const plain = kind === 'capsule' ? `https://cdn.akamai.steamstatic.com/steam/apps/${appid}/capsule_184x69.jpg` : steamArt(appid)[kind];
-  const [url, setUrl] = useState<string | null>(plain);
+  const [url, setUrl] = useState<string | null>(hashed.has(appid) ? null : plain);
   const [tried, setTried] = useState(false);
+  useEffect(() => {
+    if (hashed.has(appid)) getSteamArt(appid).then((a) => (setTried(true), setUrl(a?.[kind] ?? null)), () => setUrl(null));
+  }, [appid]);
   if (!url) return <>{fallback}</>;
   const onError = () => {
     if (tried) return setUrl(null);
     setTried(true);
     getSteamArt(appid).then((a) => setUrl(a?.[kind] ?? null), () => setUrl(null));
   };
-  return <img {...img} src={url} onError={onError} />;
+  // the cover may have found out (after this loaded) that the plain pictures are grey stand-ins
+  return <img {...img} src={url} onError={onError} onLoad={() => hashed.has(appid) && !tried && onError()} />;
 }
 
 /** The empty side of a cover-only card: the game's logo (SteamGridDB, by name), or its name, and a line of `meta`. */

@@ -1484,8 +1484,8 @@ body { font-variant-emoji: text; }
    animations) used to paint over it */
 :is(.profile-section, .section, .card, .big-stat, .stats-split, .stats-side, .bio-row, .badge-box, .capsule, .shelf-card, .stat, .profile-actions, .pp-consoles, .profile-card, .game-hero)
   :is(.has-tip, .ach-badge) { position: relative; }
-:is(.profile-section, .section, .card, .big-stat, .stats-split, .stats-side, .bio-row, .badge-box, .capsule, .shelf-card, .stat, .profile-actions, .pp-consoles, .profile-card, .game-hero, .home-rest > *, main > *):has(.has-tip:hover, .has-tip:focus-within, .ach-badge:hover, .ach-badge:focus-visible) { position: relative; z-index: 30; }
-.capsule:has(.has-tip:hover, .has-tip:focus-within), .card:has(.has-tip:hover, .has-tip:focus-within) { overflow: visible; }
+.tip-up { position: relative; z-index: 30; } /* set by main.tsx around a hovered/focused popup */
+.capsule.tip-up, .card.tip-up { overflow: visible; }
 .has-tip > .tip { transform: translateX(calc(-50% + var(--dx, 0px))) translateY(-4px); }
 .has-tip:hover > .tip, .has-tip:focus-within > .tip { transform: translateX(calc(-50% + var(--dx, 0px))) translateY(0); }
 .has-tip > .tip::before { left: calc(50% - var(--dx, 0px)); }

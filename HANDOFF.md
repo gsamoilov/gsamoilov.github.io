@@ -835,3 +835,12 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
 - Perfect games: `GamingStats.perfectNames` (all platforms, deduped) feeds the ⓘ list; falls back to Steam `games`.
 - Save profile: one auth check, one profile read (steamid + handle + stored showcase), only new showcase picks hit Steam, in parallel. Editor closes as soon as the save lands; profile reload in the background.
 - Trials sent (not committed): drag effects (Ragnarök / Afterglow / Overworld), optimization suggestions page.
+
+## Round 34
+- Steam grey stand-ins: plain `library_600x900.jpg` answers 200 with a grey 300×450 placeholder for newer games (Battlefield 6). Poster treats naturalWidth 300 as a miss and loads the hashed cover via `art`; it remembers the appid (`hashed` set in Poster.tsx) so SteamImg header/capsule switch too.
+- Ragnarök axe: lands blade-first on the click (spin solved backwards from the landing angle, edge offset), ghost trail, cracks grow out with branches, frost ring + rime, chips burst away from the throw.
+- d20: lands on the face it comes to rest on (no late jump to a random face); fairness from the random wandering tumble + randomized lift. HANDOFF_SPEED 0.04.
+- Summit strawberries: 9×11 sprite (leaf crown, stem, shine, shade, seeds), fuller wings.
+- Optimizations: `cached()` has a per-instance memory layer (≤60 s, 300 keys; `forget()` beside deletes) and writes the cache in the background (`EdgeRuntime.waitUntil`). Popular-games index (`search-index`, ~2000 IGDB games, rebuilt weekly by cache expiry; refuses to cache a short list) → `quickMatch` in the browser for instant suggestions; debounce 150 ms. Popup lift is a `.tip-up` class set in main.tsx instead of the `:has(:hover)` rule. Pages are lazy chunks (preact-iso `lazy`, reload once if a chunk is gone after a deploy; all pages warmed in the background 2.5 s after load). Main JS 165 → 136 kB gz.
+- Skipped on purpose: blur removal, pausing the backdrop while scrolling, smaller covers (IGDB t_cover_big is 264 px wide, below what retina needs at 150 px CSS), content-visibility.
+- Trial sent (not committed): mouse-move effects (Ragnarök / Afterglow / Overworld+Astral).

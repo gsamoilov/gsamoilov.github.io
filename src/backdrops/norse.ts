@@ -27,8 +27,9 @@ export default function norse(colors: string[]): Effect {
   const easeOut = (p: number) => 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, Math.max(0, p)));
   let nextDraugr = rand(3, 6);
   let bits: Bit[] = [];
-  let axe: { phase: 'in' | 'stuck' | 'back'; t: number; sx: number; sy: number; tx: number; ty: number; x: number; y: number; rot: number } | null = null;
-  let frostMarks: { x: number; y: number; life: number; lines: [number, number][] }[] = [];
+  let axe: { phase: 'in' | 'stuck' | 'back'; t: number; sx: number; sy: number; tx: number; ty: number; x: number; y: number; rot: number; end: number; spin: number; hx: number; hy: number; trail: { x: number; y: number; rot: number }[] } | null = null;
+  // cracks: jagged lines that grow out from the hit over a moment, then melt; plus a frost ring that spreads
+  let frostMarks: { x: number; y: number; life: number; age: number; lines: [number, number][][] }[] = [];
   const ground = () => h - Math.max(30, h * 0.06);
 
   const pine = (g: CanvasRenderingContext2D, x: number, base: number, ph: number, color: string) => {
@@ -299,6 +300,34 @@ export default function norse(colors: string[]): Effect {
     ctx.restore();
   };
 
+  /** Jagged crack lines out from a hit: a few long ones with a side branch each, and short ones between. */
+  const cracks = (x: number, y: number) => {
+    const out: [number, number][][] = [];
+    const line = (x0: number, y0: number, an: number, len: number, steps: number) => {
+      const pts: [number, number][] = [[x0, y0]];
+      let cx = x0, cy = y0;
+      for (let j = 0; j < steps; j++) {
+        an += rand(-0.45, 0.45);
+        cx += Math.cos(an) * len / steps;
+        cy += Math.sin(an) * len / steps;
+        pts.push([cx, cy]);
+      }
+      out.push(pts);
+      return { pts, an };
+    };
+    const n = 6 + Math.floor(rand(0, 3));
+    for (let i = 0; i < n; i++) {
+      const an = (i / n) * Math.PI * 2 + rand(-0.3, 0.3);
+      const long = i % 2 === 0;
+      const l = line(x, y, an, long ? rand(45, 80) : rand(14, 28), long ? 6 : 2);
+      if (long) {
+        const at = l.pts[3];
+        line(at[0], at[1], l.an + rand(0.5, 1) * (Math.random() < 0.5 ? -1 : 1), rand(14, 26), 3);
+      }
+    }
+    return out;
+  };
+
   /** A bearded axe, drawn around its centre of spin. */
   const drawAxe = (ctx: CanvasRenderingContext2D, x: number, y: number, rot: number, s: number) => {
     ctx.save();
@@ -361,7 +390,13 @@ export default function norse(colors: string[]): Effect {
     click(x, y) {
       const fromLeft = x > w / 2;
       const sx = fromLeft ? -60 : w + 60, sy = h * 0.75;
-      axe = { phase: 'in', t: 0, sx, sy, tx: x, ty: y, x: sx, y: sy, rot: 0 };
+      const spin = fromLeft ? 1 : -1;
+      // lands blade-first, tilted towards where it came from; spins about 2½ turns on the way
+      // the blade's edge (not the axe's centre) bites the spot clicked
+      const end = 0.5 * spin, sc = Math.max(0.9, Math.min(1.4, w / 700));
+      const ex = 22 * sc, ey = -4 * sc;
+      const tx = x - (ex * Math.cos(end) - ey * Math.sin(end)), ty = y - (ex * Math.sin(end) + ey * Math.cos(end));
+      axe = { phase: 'in', t: 0, sx, sy, tx, ty, x: sx, y: sy, rot: 0, end, spin, hx: x, hy: y, trail: [] };
     },
     frame({ ctx, t, mouse: m }) {
       if (back) ctx.drawImage(back, 0, 0);
@@ -491,6 +526,43 @@ export default function norse(colors: string[]): Effect {
       }
       ctx.globalAlpha = 1;
 
+      for (let i = frostMarks.length - 1; i >= 0; i--) {
+        const fm = frostMarks[i];
+        fm.age += 1 / 60;
+        fm.life -= fm.age > 1.4 ? 0.012 : 0;
+        const grow = easeOut(fm.age / 0.22);
+        // the frost ring: a quick bright ring, then a soft rime patch
+        const rr = 14 + easeOut(fm.age / 0.35) * 46;
+        const rg = ctx.createRadialGradient(fm.x, fm.y, 0, fm.x, fm.y, rr);
+        rg.addColorStop(0, `rgba(220,245,255,${0.35 * fm.life})`);
+        rg.addColorStop(1, 'rgba(220,245,255,0)');
+        ctx.fillStyle = rg;
+        ctx.fillRect(fm.x - rr, fm.y - rr, rr * 2, rr * 2);
+        if (fm.age < 0.35) {
+          ctx.globalAlpha = (1 - fm.age / 0.35) * 0.9;
+          ctx.strokeStyle = '#e8f8ff';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(fm.x, fm.y, rr, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = Math.max(0, fm.life) * 0.85;
+        ctx.strokeStyle = frost;
+        ctx.shadowColor = frost;
+        ctx.shadowBlur = 6;
+        for (const line of fm.lines) {
+          const n = Math.max(1, Math.ceil(line.length * grow));
+          ctx.lineWidth = line === fm.lines[0] || line.length > 4 ? 1.6 : 1;
+          ctx.beginPath();
+          ctx.moveTo(line[0][0], line[0][1]);
+          for (let j = 1; j < n; j++) ctx.lineTo(line[j][0], line[j][1]);
+          ctx.stroke();
+        }
+        ctx.shadowBlur = 0;
+        ctx.globalAlpha = 1;
+        if (fm.life <= 0) frostMarks.splice(i, 1);
+      }
+
       // the axe throw (and what it hits)
       if (axe) {
         const a = axe;
@@ -499,20 +571,21 @@ export default function norse(colors: string[]): Effect {
           const k = Math.min(1, a.t / 0.45);
           a.x = a.sx + (a.tx - a.sx) * k;
           a.y = a.sy + (a.ty - a.sy) * k - Math.sin(k * Math.PI) * 60;
-          a.rot += 0.55;
+          a.rot = a.end - a.spin * (1 - k) * 15;
           if (k >= 1) {
             a.phase = 'stuck';
             a.t = 0;
-            a.rot = a.sx < a.tx ? 0.5 : -0.5;
-            frostMarks.push({ x: a.tx, y: a.ty, life: 1, lines: Array.from({ length: 9 }, () => [rand(0, Math.PI * 2), rand(20, 60)] as [number, number]) });
-            for (let i = 0; i < 24; i++) {
-              const an = rand(0, Math.PI * 2), sp = rand(1, 5);
-              bits.push(bit({ x: a.tx, y: a.ty, vx: Math.cos(an) * sp, vy: Math.sin(an) * sp, decay: rand(0.02, 0.04), r: rand(1, 2.5), c: frost }));
+            a.trail = [];
+            frostMarks.push({ x: a.hx, y: a.hy, life: 1, age: 0, lines: cracks(a.hx, a.hy) });
+            // ice chips burst out, mostly away from the side it came in from
+            for (let i = 0; i < 26; i++) {
+              const an = rand(0, Math.PI * 2), sp = rand(1, 5.5);
+              bits.push(bit({ x: a.hx, y: a.hy, vx: Math.cos(an) * sp + a.spin * 1.5, vy: Math.sin(an) * sp - 1.5, decay: rand(0.018, 0.035), r: rand(0.8, 2.2), c: Math.random() < 0.3 ? '#ffffff' : frost }));
             }
             // a hit on a lurking draugr: it bursts into ash
             if (draugr && draugr.out > 0.2) {
               const hd = draugrHead(draugr);
-              if (Math.hypot(hd.x - a.tx, hd.y + 40 * hd.s - a.ty) < 95 * hd.s) {
+              if (Math.hypot(hd.x - a.hx, hd.y + 40 * hd.s - a.hy) < 95 * hd.s) {
                 for (let i = 0; i < 40; i++) {
                   const an = rand(0, Math.PI * 2), sp = rand(0.5, 4);
                   bits.push(bit({ x: hd.x + rand(-20, 20), y: hd.y + rand(-10, 60), vx: Math.cos(an) * sp, vy: Math.sin(an) * sp - 1, decay: rand(0.01, 0.025), r: rand(1.5, 3.5), c: Math.random() < 0.3 ? '#ff8a1e' : '#3a3f3c' }));
@@ -528,36 +601,23 @@ export default function norse(colors: string[]): Effect {
           const k = Math.min(1, a.t / 0.5);
           a.x = a.tx + (a.sx - a.tx) * k;
           a.y = a.ty + (a.sy - a.ty) * k - Math.sin(k * Math.PI) * 80;
-          a.rot -= 0.55;
+          a.rot = a.end + a.spin * k * 12; // pulled free and spun home
           if (k >= 1) axe = null;
         }
         if (axe) {
+          const sc = Math.max(0.9, Math.min(1.4, w / 700));
           if (a.phase !== 'stuck') {
-            ctx.strokeStyle = frost;
-            ctx.globalAlpha = 0.35;
-            ctx.lineWidth = 3;
-            ctx.beginPath();
-            ctx.arc(a.x, a.y, 26, a.rot, a.rot + 1.4);
-            ctx.stroke();
+            // a frosty blur behind it: the last few spins, fading
+            a.trail.push({ x: a.x, y: a.y, rot: a.rot });
+            if (a.trail.length > 4) a.trail.shift();
+            a.trail.forEach((g, j) => {
+              ctx.globalAlpha = 0.08 * (j + 1);
+              drawAxe(ctx, g.x, g.y, g.rot, sc);
+            });
             ctx.globalAlpha = 1;
           }
-          drawAxe(ctx, a.x, a.y, a.rot, Math.max(0.9, Math.min(1.4, w / 700)));
+          drawAxe(ctx, a.x, a.y, a.rot, sc);
         }
-      }
-      for (let i = frostMarks.length - 1; i >= 0; i--) {
-        const fm = frostMarks[i];
-        fm.life -= 0.01;
-        ctx.globalAlpha = Math.max(0, fm.life) * 0.8;
-        ctx.strokeStyle = frost;
-        ctx.lineWidth = 1.5;
-        for (const [an, len] of fm.lines) {
-          ctx.beginPath();
-          ctx.moveTo(fm.x, fm.y);
-          ctx.lineTo(fm.x + Math.cos(an) * len * 0.5, fm.y + Math.sin(an) * len * 0.5);
-          ctx.lineTo(fm.x + Math.cos(an + 0.2) * len, fm.y + Math.sin(an + 0.2) * len);
-          ctx.stroke();
-        }
-        if (fm.life <= 0) frostMarks.splice(i, 1);
       }
       bits = stepBits(bits, 0.04, 0.96);
       for (const c of bits) {

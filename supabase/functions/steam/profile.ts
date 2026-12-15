@@ -1,6 +1,6 @@
 /** Phase 5: profile stats, friends in-game, and prices (CheapShark). Used by the `steam` Edge Function. */
 import type { adminClient } from '../_shared/clients.ts';
-import { cached, getPlayerSummaries } from '../_shared/steamApi.ts';
+import { cached, forget, getPlayerSummaries } from '../_shared/steamApi.ts';
 import { api, getJson, HOUR, loadGlobalPercents, loadSchema, MIN, UA } from './logic.ts';
 import { combineStats, type GamingStats, type PlatGame } from '../_shared/gamingStats.ts';
 import type { ConsoleLibrary } from './psn.ts';
@@ -156,6 +156,7 @@ export async function profileStats(db: Db, steamid: string, refresh = false): Pr
   if (refresh) {
     const { data } = await db.from('steam_cache').select('fetched_at').eq('key', key).maybeSingle();
     if (!data || Date.now() - new Date(data.fetched_at).getTime() > 10 * MIN * 1000) {
+      forget(key);
       await db.from('steam_cache').delete().eq('key', key);
     }
   }

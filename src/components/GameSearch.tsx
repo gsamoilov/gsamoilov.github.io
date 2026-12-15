@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { useLocation } from 'preact-iso';
-import { hitHref, searchGames, type Person, type SearchHit } from '../platform/steamClient';
+import { getSearchIndex, hitHref, searchGames, type Person, type SearchHit } from '../platform/steamClient';
+import { quickMatch, type IndexRow } from '../lib/quickSearch';
 import { authEnabled } from '../config';
 import { IconSearch } from './Icons';
 
@@ -25,6 +26,10 @@ export function GameSearch({ initial = '', id = 'game-q', compact = false, autoF
   const [corrected, setCorrected] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  // popular games, loaded when the box is first focused: their matches show on the first keystroke
+  const [index, setIndex] = useState<IndexRow[] | null>(null);
+  const answered = useRef(''); // the text the real search last answered for (its results beat the quick ones)
+  const loadIndex = () => !index && getSearchIndex().then(setIndex, () => {});
   const { route } = useLocation();
 
   useEffect(() => {
@@ -35,26 +40,29 @@ export function GameSearch({ initial = '', id = 'game-q', compact = false, autoF
       return setHits(null);
     }
     let live = true;
+    const quick = index ? quickMatch(index, t) : [];
+    if (quick.length && answered.current !== t) setHits(quick);
     const timer = setTimeout(() => {
       searchGames(t).then(
         (r) => {
           if (!live) return;
+          answered.current = t;
           setHits(r.results);
           setPeople(r.people ?? []);
           setCorrected(r.correctedTo ?? null);
         },
         (e: Error) => live && setErr(e.message),
       );
-    }, 250);
+    }, 150);
     return () => {
       live = false;
       clearTimeout(timer);
     };
-  }, [q]);
+  }, [q, index]);
 
   if (!authEnabled()) return null;
   return (
-    <div class={`game-search ${compact ? 'compact' : ''}`} onFocusIn={() => setOpen(true)} onFocusOut={(e) => !(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node) && setOpen(false)}>
+    <div class={`game-search ${compact ? 'compact' : ''}`} onFocusIn={() => (setOpen(true), loadIndex())} onFocusOut={(e) => !(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node) && setOpen(false)}>
       <form
         class={`search ${compact ? 'search-sm' : 'search-lg'}`}
         role="search"
