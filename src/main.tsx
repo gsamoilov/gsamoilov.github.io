@@ -37,7 +37,10 @@ import { DebugPanel } from './components/DebugPanel';
 initDebug();
 // every info popup stays on screen: nudge it sideways (--dx) when it would run off an edge
 const fitTip = (e: Event) => {
-  const tip = (e.target as Element | null)?.closest?.('.has-tip')?.querySelector<HTMLElement>(':scope > .tip');
+  const host = (e.target as Element | null)?.closest?.('.has-tip');
+  // only when the pointer first comes onto the trigger: measuring forces a layout, and pointerover fires on every child
+  if (!host || ((e as PointerEvent).relatedTarget as Node | null) && host.contains((e as PointerEvent).relatedTarget as Node)) return;
+  const tip = host.querySelector<HTMLElement>(':scope > .tip');
   if (!tip) return;
   tip.style.setProperty('--dx', '0px');
   const r = tip.getBoundingClientRect(), pad = 8;

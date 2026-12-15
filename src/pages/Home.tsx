@@ -279,25 +279,14 @@ export function Home() {
               </div>
             ))}
           </div>
-          {/* the features, gathered by a big } into the companion */}
+          {/* a big } under the cards gathers them into the companion */}
           <div class="companion-cta">
-            <ul class="cta-list">
-              <li class="hl"><IconBook class="ic" /> Wiki</li>
-              <li class="hl"><IconTrophy class="ic" /> Missed achievements</li>
-              <li class="hl"><IconNote class="ic" /> Notes</li>
-              <li class="hl"><IconNews class="ic" /> Patch notes</li>
-            </ul>
-            <svg class="cta-brace cta-brace-v" viewBox="0 0 24 100" preserveAspectRatio="none" aria-hidden="true">
-              <path d="M2 1.5C10 1.5 12 3 12 9v31c0 6 3 10 10 10-7 0-10 4-10 10v31c0 6-2 7.5-10 7.5" />
+            <svg class="cta-brace" viewBox="0 0 400 28" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M2 2c0 9 4 12 14 12h168c10 0 16 4 16 12 0-8 6-12 16-12h168c10 0 14-3 14-12" />
             </svg>
-            <svg class="cta-brace cta-brace-h" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true">
-              <path d="M1.5 2c0 8 1.5 10 7.5 10h31c6 0 10 3 10 10 0-7 4-10 10-10h31c6 0 7.5-2 7.5-10" />
-            </svg>
-            <div class="cta-end">
-              <p class="cta-big">All in the companion!</p>
-              <p class="cta-sub">One page per game, open next to it.</p>
-              <a class="btn btn-primary" href="/start">Try it out <IconArrow class="ic" /></a>
-            </div>
+            <p class="cta-big">All in the companion!</p>
+            <p class="cta-sub">One page per game, open next to it while you play.</p>
+            <a class="btn btn-primary" href="/start">Try it out <IconArrow class="ic" /></a>
           </div>
         </section>
 

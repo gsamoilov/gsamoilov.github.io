@@ -3,11 +3,11 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export type FloaterKind =
-  | 'bubble' | 'asteroid' | 'bullet' | 'petal' | 'inkstar' | 'sparkle' | 'snowflake' | 'glowbug'
+  | 'bubble' | 'asteroid' | 'bullet' | 'petal' | 'inkstar' | 'sparkle' | 'iceshard' | 'glowbug'
   | 'moneybag' | 'pixel' | 'leaf' | 'feather' | 'runestone' | 'bits';
 
 export const FLOATER_COUNT: Record<FloaterKind, number> = {
-  bubble: 3, asteroid: 3, bullet: 3, petal: 4, inkstar: 3, sparkle: 6, snowflake: 3, glowbug: 4,
+  bubble: 3, asteroid: 3, bullet: 3, petal: 4, inkstar: 3, sparkle: 6, iceshard: 4, glowbug: 4,
   moneybag: 3, pixel: 5, leaf: 4, feather: 3, runestone: 3, bits: 5,
 };
 
@@ -33,7 +33,7 @@ function blade(r: number, w: number, notch = 0, depth = 0.012) {
   s.bezierCurveTo(-w, r * 0.6, -w * 1.2, -r * 0.4, 0, -r);
   return flat(s, depth);
 }
-function glyphTexture(ch: string, color: string, font = 'bold 52px monospace') {
+function glyphTexture(ch: string, color: string, font = 'bold 52px monospace', outline?: string) {
   const c = document.createElement('canvas');
   c.width = c.height = 64;
   const x = c.getContext('2d')!;
@@ -41,6 +41,12 @@ function glyphTexture(ch: string, color: string, font = 'bold 52px monospace') {
   x.font = font;
   x.textAlign = 'center';
   x.textBaseline = 'middle';
+  if (outline) {
+    x.strokeStyle = outline;
+    x.lineWidth = 8;
+    x.lineJoin = 'round';
+    x.strokeText(ch, 32, 35);
+  }
   x.fillText(ch, 32, 35);
   return new THREE.CanvasTexture(c);
 }
@@ -97,8 +103,33 @@ function rock(r: number, seed: number) {
   return g;
 }
 
+/** pixel art as little cubes: one row per string, '.' is empty, other letters pick a colour */
+function voxels(rows: string[], px: number) {
+  const byColour = new Map<string, THREE.BufferGeometry[]>();
+  rows.forEach((row, y) => [...row].forEach((ch, x) => {
+    if (ch === '.') return;
+    const b = new THREE.BoxGeometry(px, px, px).translate((x - row.length / 2) * px, (rows.length / 2 - y) * px, 0);
+    byColour.set(ch, [...(byColour.get(ch) ?? []), b]);
+  }));
+  const g = new THREE.Group();
+  for (const [ch, parts] of byColour) g.add(new THREE.Mesh(mergeGeometries(parts)!, new THREE.MeshBasicMaterial({ color: PALETTE[ch] })));
+  return g;
+}
+const PALETTE: Record<string, number> = { d: 0x8a3510, o: 0xf07a1a, y: 0xffc04a };
+// the feather, after the sprite: a crescent plume curving up to the right
+const FEATHER = [
+  '.......dddd.',
+  '.....ddyyyyd',
+  '...ddyyoooyd',
+  '..dyyooood..',
+  '.dyooodd....',
+  'dyoodd......',
+  'dodd........',
+  '.d..........',
+];
+
 /** a size bump for the fine-detailed ones, which vanish at the gem's scale */
-const SIZE: Partial<Record<FloaterKind, number>> = { bullet: 1.5, pixel: 1.4, feather: 1.3, runestone: 1.4, snowflake: 1.5, inkstar: 1.2, glowbug: 1.2 };
+const SIZE: Partial<Record<FloaterKind, number>> = { iceshard: 1.5, bullet: 1.5, pixel: 1.4, feather: 1.3, runestone: 1.4, inkstar: 1.2, glowbug: 1.2 };
 
 export function makeFloater(kind: FloaterKind, i: number): THREE.Object3D {
   const o = build(kind, i);
@@ -149,20 +180,11 @@ function build(kind: FloaterKind, i: number): THREE.Object3D {
       g.add(new THREE.Mesh(star(4, 0.09, 0.02, 0.01), new THREE.MeshBasicMaterial({ color: i % 3 ? 0xffe98a : 0xffffff })), halo(0xffd84a, 0.32, 0.7));
       return g;
     }
-    case 'snowflake': {
-      // six arms, each with two pairs of side branches and a little fork at the tip, round a hexagon
-      const parts: THREE.BufferGeometry[] = [new THREE.CylinderGeometry(0.035, 0.035, 0.012, 6).rotateX(Math.PI / 2)];
-      for (let a = 0; a < 6; a++) {
-        const arm = [new THREE.BoxGeometry(0.014, 0.17, 0.008).translate(0, 0.1, 0)];
-        for (const [y, len] of [[0.08, 0.05], [0.13, 0.035], [0.175, 0.02]] as const) {
-          for (const side of [-1, 1]) arm.push(new THREE.BoxGeometry(0.01, len, 0.006).translate(0, len / 2, 0).rotateZ(side * 1.0).translate(0, y, 0));
-        }
-        for (const piece of arm) parts.push(piece.rotateZ((a * Math.PI) / 3));
-      }
-      const geo = mergeGeometries(parts.map((p) => p.toNonIndexed()))!;
+    case 'iceshard': {
+      // a long clear splinter of ice with a faint cold glow
       const g = new THREE.Group();
-      g.add(new THREE.Mesh(geo, std(0xeaf6ff, { emissive: 0x7fb8d8, emissiveIntensity: 0.5, metalness: 0.1, roughness: 0.2 })), halo(0xbfe6ff, 0.45, 0.35));
-      g.scale.setScalar([1.15, 0.9, 1][i % 3]);
+      const geo = new THREE.OctahedronGeometry(0.1, 0).scale(0.45, [1.9, 1.4, 2.2, 1.6][i % 4], 0.45);
+      g.add(new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({ color: 0x6fc4f2, emissive: 0x1d5f8f, emissiveIntensity: 0.6, transparent: true, opacity: 0.93, roughness: 0.05, clearcoat: 1, flatShading: true })), halo(0x9fdcff, 0.4, 0.3));
       return g;
     }
     case 'glowbug': {
@@ -187,9 +209,14 @@ function build(kind: FloaterKind, i: number): THREE.Object3D {
       const tie = new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.01, 8, 18), std(0xff4f9a));
       tie.rotation.x = Math.PI / 2;
       tie.position.y = 0.083;
-      const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.13), new THREE.MeshBasicMaterial({ map: glyphTexture('$', '#2a7a3a', 'bold 56px sans-serif'), transparent: true }));
-      sign.position.set(0, -0.03, 0.122);
-      g.add(tie, sign);
+      g.add(tie);
+      const tex = glyphTexture('$', '#3dff6e', 'bold 60px sans-serif', '#0b3d18');
+      for (const side of [1, -1]) {
+        const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.19, 0.19), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
+        sign.position.set(0, -0.035, side * 0.124);
+        if (side < 0) sign.rotation.y = Math.PI;
+        g.add(sign);
+      }
       return g;
     }
     case 'pixel': {
@@ -205,12 +232,8 @@ function build(kind: FloaterKind, i: number): THREE.Object3D {
       return m;
     }
     case 'feather': {
-      const g = new THREE.Group();
-      const vane = new THREE.Mesh(blade(0.17, 0.05), std(0xffe08a, { side: THREE.DoubleSide, emissive: 0x3a2a00 }));
-      vane.position.y = 0.03;
-      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.007, 0.36, 6), std(0xfff6dc));
-      g.add(vane, shaft);
-      return g;
+      // the summit's golden feather as chunky pixels: a curved plume, light on top, dark rim underneath
+      return voxels(FEATHER, 0.026);
     }
     case 'runestone': {
       // chips of the word wall: rough flat stone with a rune glowing on both faces
@@ -260,9 +283,12 @@ export function moveFloater(kind: FloaterKind, o: THREE.Object3D, i: number, n: 
     }
     case 'bits':
       break; // sprites always face you
-    case 'inkstar': case 'snowflake':
+    case 'inkstar':
       // flat things stay mostly face-on, spinning in their own plane
       o.rotation.set(Math.sin(t * 0.9 + i) * 0.35, Math.sin(t * 0.6 + i * 2) * 0.6, t * 0.7 + i);
+      break;
+    case 'iceshard':
+      o.rotation.set(Math.sin(t * 0.8 + i) * 0.5, t * 0.9 + i, Math.sin(t * 0.6 + i * 2) * 0.4);
       break;
     case 'moneybag': case 'runestone': case 'bullet':
       o.rotation.set(Math.sin(t + i) * 0.3, kind === 'runestone' ? Math.sin(t * 0.7 + i) * 0.9 : t * 1.2 + i, kind === 'bullet' ? 0.5 : 0);

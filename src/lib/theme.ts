@@ -97,7 +97,7 @@ export const THEMES: Theme[] = [
   },
   {
     id: 'ragnarok', name: 'Ragnarök', blurb: 'A frozen Norse forest. Draugr in the trees, a frost axe', swatch: ['#0b1622', '#7fd3ff', '#c4161c'], metaColor: '#0b1622',
-    crystal: { shape: 'omega', shards: 'snowflake', body: 0xb31d1a, emissive: 0x2a0000, core: '#e0262d', edge: 0x4a0808, light: 0xff4436, opacity: 1 },
+    crystal: { shape: 'omega', shards: 'iceshard', body: 0xb31d1a, emissive: 0x2a0000, core: '#e0262d', edge: 0x4a0808, light: 0xff4436, opacity: 1 },
     die: { body: 0x1b2420, edge: 0xc4161c, num: '#e8e2d6' },
     backdrop: { kind: 'norse', colors: ['#c4161c', '#7fd3ff'] },
   },

@@ -17,6 +17,21 @@ const LINES = [
   '* The air smells faintly of pie... or memories.',
 ];
 
+/** every line once before any repeats, across visits too: a shuffled bag of the ones not shown yet, kept in localStorage */
+const BAG = 'samoilov:ruins-lines';
+function nextLine() {
+  let left: number[] = [];
+  try { left = JSON.parse(localStorage.getItem(BAG) ?? '[]'); } catch { /* start a fresh bag */ }
+  left = left.filter((n) => n < LINES.length);
+  if (!left.length) {
+    left = LINES.map((_, n) => n);
+    for (let k = left.length - 1; k > 0; k--) { const r = Math.floor(Math.random() * (k + 1)); [left[k], left[r]] = [left[r], left[k]]; }
+  }
+  const n = left.pop()!;
+  try { localStorage.setItem(BAG, JSON.stringify(left)); } catch { /* private mode: it just repeats sooner */ }
+  return LINES[n];
+}
+
 export default function ruins(colors: string[]): Effect {
   const [gold] = colors;
   let w = 0, h = 0;
@@ -121,7 +136,7 @@ export default function ruins(colors: string[]): Effect {
         sparks.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 1, r: rand(4, 8) });
       }
       const bw = Math.min(360, w - 24);
-      box = { text: pick(LINES), shown: 0, life: 1, x: Math.max(12, Math.min(w - bw - 12, x - bw / 2)), y: Math.min(h - 120, y + 20) };
+      box = { text: nextLine(), shown: 0, life: 1, x: Math.max(12, Math.min(w - bw - 12, x - bw / 2)), y: Math.min(h - 120, y + 20) };
     },
     frame({ ctx, t, mouse: m }) {
       if (wall) ctx.drawImage(wall, 0, 0);

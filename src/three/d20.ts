@@ -20,6 +20,10 @@ interface Face {
 const ROLL_MIN_SPEED = 0.035; // a flick faster than this counts as a roll
 const SETTLE_SPEED = 0.025; // start snapping when it has slowed to this
 const SETTLE_SECONDS = 0.5;
+const DAMPING = 0.965; // spin slowdown per 1/60 s when you just turn it
+const ROLL_DAMPING = 0.982; // and during a roll: it tumbles about twice as long
+const MIN_ROLL = 0.16; // a counted flick spins at least this fast (radians per 1/60 s)
+const HANDOFF_SPEED = 0.09; // a roll hands over to the landing at this speed
 
 /** Rotation that brings `face` to point at the camera (+Z) with its number upright. Exported for tests. */
 export function snapTarget(current: THREE.Quaternion, face: Face): THREE.Quaternion {
@@ -189,6 +193,7 @@ export function mountD20(
   let phase: 'idle' | 'rolling' | 'settling' | 'rested' = 'idle';
   let counted = false;
   let settleT = 0;
+  let settleFor = SETTLE_SECONDS;
   let from = new THREE.Quaternion();
   let target = new THREE.Quaternion();
   let face: Face | null = null;
@@ -230,14 +235,20 @@ export function mountD20(
       return {
         onGrab() {
           phase = 'idle';
+          s.damping = DAMPING;
           s.idleSpin = 0;
         },
         onRelease(speed) {
           counted = speed > ROLL_MIN_SPEED;
           // a real throw doesn't roll in a straight line: add a tumble round a random axis that wanders as it slows
           if (counted) {
+            // even a lazy flick rolls a good while: lift it to a minimum speed and let it slow down gently
+            const lift = Math.max(1, MIN_ROLL / speed);
+            s.vel.x *= lift;
+            s.vel.y *= lift;
+            s.damping = ROLL_DAMPING;
             tumbleAxis.randomDirection();
-            tumble = speed * (0.6 + Math.random() * 0.8);
+            tumble = speed * lift * (0.6 + Math.random() * 0.8);
           }
           phase = 'rolling';
           if (counted) onRolling();
@@ -288,17 +299,23 @@ export function mountD20(
             s.root.rotateOnWorldAxis(tumbleAxis, tumble * k);
             tumble *= Math.pow(s.damping, k);
           }
-          if (phase === 'rolling' && Math.hypot(s.vel.x, s.vel.y) < SETTLE_SPEED) {
-            tumble = 0;
-            s.vel.x = s.vel.y = 0;
-            face = frontFace(s.root.quaternion, faces);
+          const w = Math.hypot(s.vel.x, s.vel.y) + tumble; // radians per 1/60 s
+          if (phase === 'rolling' && w < (counted ? HANDOFF_SPEED : SETTLE_SPEED)) {
+            // a real roll: the result is a fair pick of all 20 faces, not whatever physics left facing you (a soft,
+            // short flick used to land one face over, every time). The die keeps turning at the speed it had and
+            // slows onto that face, so it still reads as the same roll ending.
+            face = counted ? faces[Math.floor(Math.random() * faces.length)] : frontFace(s.root.quaternion, faces);
             from = s.root.quaternion.clone();
             target = snapTarget(from, face);
+            settleFor = counted ? Math.min(1.8, Math.max(0.5, (3 * from.angleTo(target)) / Math.max(w * 60, 0.5))) : SETTLE_SECONDS;
+            tumble = 0;
+            s.vel.x = s.vel.y = 0;
+            s.damping = DAMPING;
             settleT = 0;
             phase = 'settling';
           }
           if (phase === 'settling') {
-            settleT = Math.min(1, settleT + dt / SETTLE_SECONDS);
+            settleT = Math.min(1, settleT + dt / settleFor);
             const e = 1 - Math.pow(1 - settleT, 3); // ease-out
             s.root.quaternion.slerpQuaternions(from, target, e);
             if (settleT >= 1) {
@@ -312,7 +329,7 @@ export function mountD20(
         },
       };
   };
-  const stage = createStage(el, build(look), { idleSpin: 0.2, damping: 0.965, z: 6, dragEl, rim: look?.edge });
+  const stage = createStage(el, build(look), { idleSpin: 0.2, damping: DAMPING, z: 6, dragEl, rim: look?.edge });
 
   return {
     stage,

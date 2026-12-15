@@ -904,8 +904,8 @@ export default function sandbox(colors: string[]): Effect {
       }
       // hills, shifting a touch with the cursor
       // the nearer the layer, the further it slides (up to 54 art px of its 60 px margin)
-      par += ((m.active ? m.nx * 2 : 0) - par) * (1 - Math.exp(-dt * 3.5));
-      parY += ((m.active ? m.ny * 2 : 0) - parY) * (1 - Math.exp(-dt * 3.5));
+      par += ((m.active ? m.nx * 0.7 : 0) - par) * (1 - Math.exp(-dt * 3.5));
+      parY += ((m.active ? m.ny * 0.7 : 0) - parY) * (1 - Math.exp(-dt * 3.5));
       hills.forEach((layer, i) => g.drawImage(layer, Math.round(-60 - par * (14 + i * 20)), Math.round(-camY * (0.8 + i * 0.07) - parY * (2 + i * 3))));
 
       g.drawImage(ground!, 0, camY, lw, lh + 1, 0, 0, lw, lh + 1);

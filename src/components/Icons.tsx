@@ -21,7 +21,7 @@ export const IconShare = (p: P) => (<svg {...base} {...p}><circle cx="18" cy="5"
 export const IconRefresh = (p: P) => (<svg {...base} {...p}><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8" /><path d="M4 3v5h5M4 13a8 8 0 0 0 14.3 4.9L20 16" /><path d="M20 21v-5h-5" /></svg>);
 export const IconChat = (p: P) => (<svg {...base} {...p}><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12z" /></svg>);
 export const IconShield = (p: P) => (<svg {...base} {...p}><path d="M12 3 4.5 6v6c0 4.5 3.2 7.6 7.5 9 4.3-1.4 7.5-4.5 7.5-9V6z" /><path d="m9 12 2 2 4-4" /></svg>);
-export const IconDice = (p: P) => (<svg {...base} {...p}><path d="M12 2.5 20.5 7.5v9L12 21.5 3.5 16.5v-9z" /><path d="M12 2.5 7.5 15h9zM7.5 15 12 21.5 16.5 15" /></svg>);
+export const IconDice = (p: P) => (<svg {...base} {...p}><path d="M12 2.5 20.5 7.5v9L12 21.5 3.5 16.5v-9zM12 8.8l4.6 7.4H7.4zM12 2.5v6.3M3.5 7.5 12 8.8l8.5-1.3M3.5 7.5l3.9 8.7M3.5 16.5h3.9M12 21.5l-4.6-5.3M20.5 7.5l-3.9 8.7M20.5 16.5h-3.9M12 21.5l4.6-5.3" /></svg>); // a d20 face-on: centre triangle, each corner tied to three outer points
 export const IconBug = (p: P) => (<svg {...base} {...p}><rect x="7" y="8" width="10" height="12" rx="5" /><path d="M12 8v12M9 5l1.5 3M15 5l-1.5 3M3 13h4M17 13h4M4 8l3 2M20 8l-3 2M4 19l3-2M20 19l-3-2" /></svg>);
 export const IconBulb = (p: P) => (<svg {...base} {...p}><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z" /></svg>);
 export const IconMegaphone = (p: P) => (<svg {...base} {...p}><path d="M3 10v4h4l7 5V5L7 10zM17.5 8.5a5 5 0 0 1 0 7" /></svg>);

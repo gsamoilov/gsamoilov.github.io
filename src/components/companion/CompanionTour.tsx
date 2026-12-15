@@ -38,9 +38,23 @@ const visible = (el: Element | null): el is HTMLElement => !!el && (el as HTMLEl
 const navH = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--nav-h')) || 60;
 type Box = { x: number; y: number; w: number; h: number };
 
+const SEEN = 'samoilov:companion-seen';
+const WEEK = 7 * 864e5;
+/** the tour plays from /start (?tour), on your first companion visit, and when you haven't been back for a week */
+function due() {
+  try {
+    const last = Number(localStorage.getItem(SEEN) ?? 0);
+    localStorage.setItem(SEEN, String(Date.now()));
+    return Date.now() - last > WEEK;
+  } catch { return false; }
+}
+/** the "Replay tutorial" button at the bottom of the companion */
+export const replayTour = () => dispatchEvent(new Event('samoilov:tour'));
+
 export function CompanionTour() {
   const game = /· companion ·/.test(document.title) ? document.title.split(' · ')[0] : '';
-  const [on, setOn] = useState(() => new URLSearchParams(location.search).has('tour'));
+  const [on, setOn] = useState(() => new URLSearchParams(location.search).has('tour') || due());
+  const hole = useRef<HTMLDivElement>(null);
   const [i, setI] = useState(0);
   const [phase, setPhase] = useState<'enter' | 'tour' | 'end' | 'reveal'>('enter');
   // the lit part, in page coordinates: it scrolls with the page instead of chasing it
@@ -49,6 +63,12 @@ export function CompanionTour() {
   const card = useRef<HTMLDivElement>(null);
   const list = steps(game).filter((s) => !s.sel || document.querySelector(s.sel)); // no patch notes for this game: no step
   const step = list[Math.min(i, list.length - 1)];
+
+  useEffect(() => {
+    const replay = () => { setI(0); setPhase('enter'); setOn(true); scrollTo({ top: 0 }); };
+    addEventListener('samoilov:tour', replay);
+    return () => removeEventListener('samoilov:tour', replay);
+  }, []);
 
   useEffect(() => {
     if (!on) return;
@@ -75,8 +95,17 @@ export function CompanionTour() {
         scrollTo({ top: el.getBoundingClientRect().top + scrollY - navH() - 24, behavior: 'smooth' });
       }
     });
+    // sticky parts (the achievements column) move against the page while you scroll: follow them, without easing
+    let still = 0;
+    const scrolled = () => {
+      if (hole.current) hole.current.style.transition = 'none';
+      clearTimeout(still);
+      still = window.setTimeout(() => hole.current && (hole.current.style.transition = ''), 150);
+      measure();
+    };
     addEventListener('resize', measure);
-    return () => { cancelAnimationFrame(f); ro.disconnect(); removeEventListener('resize', measure); };
+    addEventListener('scroll', scrolled, { passive: true });
+    return () => { cancelAnimationFrame(f); ro.disconnect(); clearTimeout(still); removeEventListener('resize', measure); removeEventListener('scroll', scrolled); };
   }, [on, phase, i]);
 
   // the card's real height, once per step, to decide where it fits
@@ -101,7 +130,6 @@ export function CompanionTour() {
     setTimeout(() => {
       setOn(false);
       history.replaceState(history.state, '', location.pathname);
-      try { localStorage.setItem('samoilov:toured', '1'); } catch { /* fine */ }
     }, 1700 + 1300);
   };
   const next = () => (i >= list.length - 1 ? finish() : setI(i + 1));
@@ -140,7 +168,7 @@ export function CompanionTour() {
     <>
       {/* blocks clicks on the page; the dark is the lit box's shadow, or a black screen while nothing is lit */}
       <div class={`tour tour-${phase} ${lit ? 'has-lit' : ''}`} role="dialog" aria-modal="true" aria-label="Companion tour">
-        {!lit && <div class="tour-iris" />}
+        {!lit && <div class="tour-shade" />}
         {phase === 'tour' && !fits && body}
         {(phase === 'end' || phase === 'reveal') && (
           <div class="tour-end">
@@ -150,7 +178,7 @@ export function CompanionTour() {
           </div>
         )}
       </div>
-      {lit && <div class="tour-hole" style={{ left: `${box.x}px`, top: `${box.y}px`, width: `${box.w}px`, height: `${box.h}px` }} />}
+      {lit && <div class="tour-hole" ref={hole} style={{ left: `${box.x}px`, top: `${box.y}px`, width: `${box.w}px`, height: `${box.h}px` }} />}
       {phase === 'tour' && fits && body}
     </>,
     document.body,

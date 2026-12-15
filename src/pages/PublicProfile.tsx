@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { useRoute } from 'preact-iso';
 import { IconClock, IconTrophy, IconUser, IconPlay, IconWarn, IconSteam, IconPencil } from '../components/Icons';
 import { PlatformIcon } from '../components/PlatformBadges';
@@ -6,6 +6,7 @@ import { Capsule } from '../components/Poster';
 import { AchievementList, StatNumbers, TopGames } from './Profile';
 import { readLayout, type ShowcaseId } from '../lib/profileLayout';
 import { useAuth } from '../lib/auth';
+import { ProfileEditor } from '../components/ProfileEditor';
 import { previewTheme } from '../lib/theme';
 import { useAsync, useTitle } from '../lib/useAsync';
 import { callSteam, getPublicProfile, nameHref, type FavStats, type PublicProfile } from '../platform/steamClient';
@@ -85,6 +86,33 @@ function BadgeBox({ ids, secrets, mine, staff }: { ids: string[]; secrets: Badge
         ...SECRET_BADGE_IDS.filter((id) => !ids.includes(id)).map((id) => ({ id, secret: true as const })),
       ]
     : [];
+  const box = useRef<HTMLElement>(null);
+  const [cells, setCells] = useState(16);
+  useLayoutEffect(() => {
+    const sec = box.current, ul = sec?.querySelector('ul');
+    if (!sec || !ul) return;
+    const bio = sec.parentElement?.querySelector<HTMLElement>('.bio-box');
+    const TILE = 38, GAP = 8;
+    const fit = () => {
+      const cols = Math.max(1, Math.floor((ul.clientWidth + GAP) / (TILE + GAP)));
+      let rows = 2;
+      const s = sec.getBoundingClientRect();
+      const b = bio?.getBoundingClientRect();
+      if (bio && b && Math.abs(b.top - s.top) < 2) {
+        // side by side: as many rows as fit in the bio's own height (its text, not the stretched box)
+        const last = bio.lastElementChild!.getBoundingClientRect();
+        const natural = last.bottom - b.top + parseFloat(getComputedStyle(bio).paddingBottom);
+        const avail = natural - (ul.getBoundingClientRect().top - s.top) - parseFloat(getComputedStyle(sec).paddingBottom);
+        rows = Math.max(1, Math.floor((avail + GAP) / (TILE + GAP)));
+      }
+      setCells(cols * rows);
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(sec);
+    if (bio) ro.observe(bio);
+    return () => ro.disconnect();
+  }, []);
   if (!list.length && !locked.length) return null;
   const peek = async () => {
     if (peeked) return;
@@ -95,12 +123,14 @@ function BadgeBox({ ids, secrets, mine, staff }: { ids: string[]; secrets: Badge
       setPeekErr(e instanceof Error ? e.message : 'Couldn’t load them.');
     }
   };
-  const SHOW = 12;
   const total = list.length + locked.length;
-  const shown = open ? list : list.slice(0, SHOW);
-  const more = mine ? total > shown.length : list.length > SHOW;
+  const all = mine ? total : list.length;
+  // closed, the tiles fill whole rows (a rectangle, the last cell "+N"); the row count follows the bio beside it
+  const room = all > cells ? cells - 1 : cells;
+  const shown = open ? list : list.slice(0, room);
+  const more = all > shown.length;
   return (
-    <section class="card pad badge-box">
+    <section class="card pad badge-box" ref={box}>
       <h2 class="bio-title">Site achievements <span class="badge-count">{mine ? `${list.length}/${total}` : list.length}</span></h2>
       <ul class="badge-row">
         {shown.map((b) => <Badge id={b.id} icon={b.icon} name={b.name} tip={<><b>{b.name}</b>{b.how}</>} />)}
@@ -119,8 +149,8 @@ function BadgeBox({ ids, secrets, mine, staff }: { ids: string[]; secrets: Badge
           );
         })}
         {(more || open) && (
-          <li><button class="ach-more" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={open ? 'Show fewer' : `Show all ${mine ? total : list.length}`}>
-            {open ? '−' : `+${(mine ? total : list.length) - shown.length}`}
+          <li><button class="ach-more" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={open ? 'Show fewer' : `Show all ${all}`}>
+            {open ? '−' : `+${all - shown.length}`}
           </button></li>
         )}
       </ul>
@@ -271,8 +301,9 @@ function Showcase({ id, p, mine, staff, privateNote, withBadges }: { id: Showcas
 export function PublicProfilePage() {
   const { params } = useRoute();
   const steamid = params.steamid ?? ''; // a SteamID or a custom link name
-  const { profile: me } = useAuth();
-  const [tick, setTick] = useState(0); // reload after a moderation action
+  const { profile: me, session } = useAuth();
+  const [tick, setTick] = useState(0); // reload after a moderation action or your own edit
+  const [editing, setEditing] = useState(false);
   const r = useAsync(() => getPublicProfile(steamid), [steamid, tick]);
   const p = r.status === 'ok' ? r.data : null;
   useTitle(p ? `${p.name}` : 'Profile');
@@ -334,9 +365,10 @@ export function PublicProfilePage() {
         </div>
         <div class="pp-actions">
           {p.profileUrl && <a class="btn btn-ghost btn-icon" href={p.profileUrl} target="_blank" rel="noopener" aria-label="Steam profile" title="Steam profile"><IconSteam /></a>}
-          {mine && <a class="btn btn-primary btn-icon" href="/profile?edit" aria-label="Edit profile" title="Edit profile"><IconPencil class="ic" /></a>}
+          {mine && <button class="btn btn-primary btn-icon" onClick={() => setEditing(true)} aria-label="Edit profile" title="Edit profile"><IconPencil class="ic" /></button>}
         </div>
       </div>
+      {editing && mine && me && session && <ProfileEditor me={me} userId={session.user.id} onClose={() => setEditing(false)} onSaved={() => setTick((n) => n + 1)} />}
 
       {(me?.role === 'mod' || me?.role === 'owner') && !mine && <ModPanel p={p} myRole={me.role} onChanged={() => setTick((n) => n + 1)} />}
 

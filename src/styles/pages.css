@@ -357,7 +357,7 @@
 .tip-trigger { display: block; width: 100%; height: 100%; padding: 10px 12px; text-align: left; border-radius: inherit; cursor: help; }
 .tip-trigger > span { display: flex; align-items: center; gap: 5px; font-size: .74rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tip-i { display: inline-grid; place-items: center; flex: none; width: 13px; height: 13px; border-radius: 50%; border: 1px solid currentColor; font-size: .6rem; font-weight: 700; font-style: normal; line-height: 1; opacity: .8; }
-.tip { position: absolute; z-index: 40; top: calc(100% + 8px); left: 50%; width: min(270px, 80vw); transform: translateX(-50%) translateY(-4px);
+.tip { position: absolute; z-index: 40; top: calc(100% + 8px); left: 50%; width: max-content; max-width: min(270px, 80vw); /* short tips hug their text */ transform: translateX(-50%) translateY(-4px);
   padding: 10px 12px; border-radius: var(--rad-sm); background: var(--pop-bg); border: 1px solid rgba(255,255,255,.14); box-shadow: 0 12px 30px rgba(0,0,0,.55);
   font-size: .8rem; line-height: 1.45; color: var(--ink); white-space: normal; text-align: left;
   opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .15s, transform .15s, visibility .15s; }
@@ -1607,9 +1607,12 @@ body.hub-mode .nav-fade, body.gui-off .nav-fade { display: none; }
 .tour-hole { position: absolute; z-index: 96; border-radius: var(--rad); pointer-events: none; outline: 2px solid var(--acc-solid);
   box-shadow: 0 0 0 max(300vmax, 4000px) rgba(4, 5, 10, .8), 0 0 36px rgba(var(--acc-rgb), .55);
   transition: left .5s cubic-bezier(.3, .8, .3, 1), top .5s cubic-bezier(.3, .8, .3, 1), width .5s cubic-bezier(.3, .8, .3, 1), height .5s cubic-bezier(.3, .8, .3, 1); }
-.tour-iris { position: fixed; left: 50%; top: 50%; width: 0; height: 0; margin: 0; border-radius: 50%; pointer-events: none; box-shadow: 0 0 0 300vmax rgba(4, 5, 10, .8); transition: box-shadow .9s ease; }
-.tour-enter .tour-iris, .tour-end .tour-iris, .tour-reveal .tour-iris { box-shadow: 0 0 0 300vmax #000; }
-.tour-reveal .tour-iris { width: 300vmax; height: 300vmax; margin: -150vmax 0 0 -150vmax; transition: width 1.25s cubic-bezier(.7, 0, .2, 1), height 1.25s cubic-bezier(.7, 0, .2, 1), margin 1.25s cubic-bezier(.7, 0, .2, 1); }
+.tour-shade { position: fixed; inset: 0; pointer-events: none; background: rgba(4, 5, 10, .8); transition: background .9s ease; }
+.tour-enter .tour-shade, .tour-end .tour-shade, .tour-reveal .tour-shade { background: #000; }
+/* the ending: a hole opens from the middle. A mask with an animated radius (cheap), not a giant shadow (repaints a huge area every frame) */
+@property --iris { syntax: '<length>'; inherits: false; initial-value: 0px; }
+.tour-reveal .tour-shade { -webkit-mask: radial-gradient(circle at 50% 50%, transparent var(--iris), #000 calc(var(--iris) + 1px)); mask: radial-gradient(circle at 50% 50%, transparent var(--iris), #000 calc(var(--iris) + 1px)); animation: tour-iris 1.25s cubic-bezier(.7, 0, .2, 1) forwards; }
+@keyframes tour-iris { to { --iris: 80vmax; } }
 .tour-card { z-index: 98; width: min(380px, calc(100vw - 24px)); padding: 18px; display: grid; gap: 8px; background: var(--bg-2) !important; animation: tour-in .4s cubic-bezier(.2, .8, .2, 1) both; }
 .tour-card.pinned { position: absolute; }
 .tour-card.centered { place-self: center; }
@@ -1622,14 +1625,14 @@ body.hub-mode .nav-fade, body.gui-off .nav-fade { display: none; }
 .tour-body { margin: 0; color: var(--ink); line-height: 1.55; }
 .tour-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 .tour-end { position: fixed; inset: 0; display: grid; place-content: center; gap: 10px; text-align: center; padding: 24px; pointer-events: none; }
-.tour-end-title { margin: 0; color: #fff; font-family: var(--font-head); font-weight: 800; font-size: clamp(2.6rem, 8vw, 5.5rem); letter-spacing: -.02em; animation: tour-title 1.3s cubic-bezier(.2, .8, .2, 1) both; text-shadow: 0 0 40px rgba(var(--acc-rgb), .6); }
+.tour-end-title { margin: 0; color: #fff; font-family: var(--font-head); font-weight: 800; font-size: clamp(2.6rem, 8vw, 5.5rem); letter-spacing: -.02em; animation: tour-title 1.3s cubic-bezier(.2, .8, .2, 1) both; text-shadow: 0 0 40px rgba(var(--acc-rgb), .6); will-change: transform, opacity; }
 .tour-end-sub { margin: 0; color: rgba(255, 255, 255, .75); animation: tour-in .8s .5s cubic-bezier(.2, .8, .2, 1) both; }
 .tour-end .tour-end-step { animation: tour-in .6s both; }
 .tour-reveal .tour-end { animation: tour-out .7s ease forwards; }
 @keyframes tour-in { from { opacity: 0; transform: translateY(10px); } }
-@keyframes tour-title { from { opacity: 0; letter-spacing: .25em; filter: blur(10px); transform: scale(.94); } }
-@keyframes tour-out { to { opacity: 0; transform: scale(1.06); filter: blur(6px); } }
-@media (prefers-reduced-motion: reduce) { .tour-hole, .tour-reveal .tour-iris { transition: none; } .tour-end-title, .tour-card, .start-card { animation: none; } }
+@keyframes tour-title { from { opacity: 0; transform: scale(.9); } }
+@keyframes tour-out { to { opacity: 0; transform: scale(1.08); } }
+@media (prefers-reduced-motion: reduce) { .tour-hole { transition: none; } .tour-reveal .tour-shade { animation-duration: .01s; } .tour-end-title, .tour-card, .start-card { animation: none; } }
 .start-pick-art { width: 36px; flex: none; }
 .start-pick-art .poster { width: 36px; }
 .split-more { display: grid; gap: 2px; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--bd); font-size: .8rem; text-align: left; }
@@ -1647,22 +1650,22 @@ body.hub-mode .nav-fade, body.gui-off .nav-fade { display: none; }
 .ed-symbol svg { width: 22px; height: 22px; }
 .pp-sym { display: grid; place-items: center; height: 20px; }
 .pp-sym svg { width: 20px; height: 20px; }
-/* home: the companion's parts in a column, a tall } gathering them, and where they all live */
-.companion-cta { margin-top: 18px; display: grid; grid-template-columns: auto 34px 1fr; align-items: center; gap: 0 18px; padding: 22px 24px; border-radius: var(--rad); border: 1px solid rgba(var(--acc-rgb), .35); background: rgba(var(--acc-rgb), .08); }
-.cta-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.companion-cta .hl { display: flex; align-items: center; gap: 8px; padding: 7px 12px; border-radius: var(--rad-sm); background: rgba(var(--acc-rgb), .18); color: var(--ink); font-weight: 700; white-space: nowrap; }
-.companion-cta .hl .ic { width: 16px; height: 16px; color: var(--acc-solid); }
-.cta-brace { width: 34px; height: 100%; min-height: 150px; overflow: visible; }
-.cta-brace-h { display: none; }
+/* home: a wide } under the feature cards, pointing down at the companion */
+.companion-cta { margin-top: 6px; display: grid; justify-items: center; text-align: center; gap: 6px; }
+.cta-brace { width: 100%; height: 34px; overflow: visible; }
 .cta-brace path { fill: none; stroke: var(--acc-solid); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 6px rgba(var(--acc-rgb), .5)); }
-.cta-end { display: grid; gap: 6px; justify-items: start; }
-.cta-big { margin: 0; font-family: var(--font-head); font-size: clamp(1.4rem, 3vw, 2rem); line-height: 1.1; color: var(--ink); }
+.cta-big { margin: 6px 0 0; font-family: var(--font-head); font-size: clamp(1.4rem, 3vw, 2rem); line-height: 1.1; color: var(--ink); }
 .cta-sub { margin: 0 0 8px; color: var(--ink-soft); }
-@media (max-width: 560px) {
-  /* phones: the brace turns to point down at the companion under the list */
-  .companion-cta { grid-template-columns: 1fr; justify-items: center; text-align: center; gap: 4px; }
-  .cta-list { width: 100%; }
-  .cta-brace-v { display: none; }
-  .cta-brace-h { display: block; width: 100%; height: 30px; min-height: 0; margin: 6px 0 8px; }
-  .cta-end { justify-items: center; }
+.c-foot { display: flex; justify-content: center; padding-block: 28px 8px; }
+/* slider arrows: mice only, fade in while you're over the row */
+.poster-row-wrap { position: relative; }
+.row-arrow { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .row-arrow { display: grid; place-items: center; position: absolute; top: calc(50% - 22px); z-index: 3; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--bd);
+    background: rgba(var(--bg-rgb), .85); color: var(--ink); opacity: 0; transition: opacity .2s, border-color .2s, background .2s; box-shadow: 0 4px 14px rgba(0, 0, 0, .45); }
+  .row-arrow svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .poster-row-wrap:hover .row-arrow, .row-arrow:focus-visible { opacity: 1; }
+  .row-arrow:hover { border-color: var(--acc-solid); background: rgba(var(--acc-rgb), .3); }
+  .row-prev { left: -10px; }
+  .row-next { right: -10px; }
 }

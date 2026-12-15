@@ -50,7 +50,7 @@ type Tab = 'general' | 'theme' | 'showcases';
  * add, remove and order what's on your page and set each one up in place (favorite games, achievements).
  * Your name and avatar always come from Steam.
  */
-export function ProfileEditor({ me, userId, onClose }: { me: Profile; userId: string; onClose: () => void }) {
+export function ProfileEditor({ me, userId, onClose, onSaved }: { me: Profile; userId: string; onClose: () => void; /** after the save and the profile reload */ onSaved?: () => void }) {
   const [tab, setTab] = useState<Tab>('general');
   const [handle, setHandle] = useState(me.handle ?? '');
   const [handleState, setHandleState] = useState<{ ok: boolean; reason?: string } | null>(null);
@@ -136,8 +136,10 @@ export function ProfileEditor({ me, userId, onClose }: { me: Profile; userId: st
         showcase: picks.map((p) => ({ appid: p.appid, apiname: p.apiname })),
         layout,
       });
-      await reloadProfile();
+      // close as soon as it's saved; the fresh profile arrives in the background
+      void reloadProfile().then(onSaved);
       onClose();
+      return;
     } catch (e) {
       setErr((e as Error).message);
     }

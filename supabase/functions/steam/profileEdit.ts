@@ -139,9 +139,12 @@ export function cleanFavorites(list: unknown): { platform: 'steam' | 'igdb'; id:
   return out;
 }
 
-export async function saveProfile(db: Db, userId: string, steamid: string, body: any) {
+export async function saveProfile(db: Db, userId: string, body: any) {
   const patch: Record<string, unknown> = {};
-  const { data: cur } = await db.from('profiles').select('handle, handle_changed_at').eq('id', userId).maybeSingle();
+  // one read for everything: the steamid, the handle rules, and the stored showcase (so unchanged picks skip Steam)
+  const { data: cur } = await db.from('profiles').select('handle, handle_changed_at, steamid, showcase').eq('id', userId).maybeSingle();
+  const steamid = String(cur?.steamid ?? '');
+  if (!steamid) throw new HttpError(401, 'No Steam account linked.');
 
   if (body.handle !== undefined) {
     const h = body.handle === null || body.handle === '' ? null : String(body.handle).trim().toLowerCase();
@@ -181,18 +184,21 @@ export async function saveProfile(db: Db, userId: string, steamid: string, body:
     const picks = (body.showcase as any[]).slice(0, 6).map((p) => ({ appid: Number(p?.appid), apiname: String(p?.apiname ?? '').slice(0, 120) }))
       .filter((p) => Number.isInteger(p.appid) && p.appid > 0 && p.apiname);
     // only achievements you've actually earned; we save their name/icon so the public page is fast
+    // picks already saved were checked then; only new ones go to Steam, all games at once
+    const key = (x: { appid: number; apiname: string }) => `${x.appid}:${x.apiname}`;
+    const stored = new Map<string, any>(((cur?.showcase ?? []) as any[]).map((x) => [key(x), x]));
     const byGame = new Map<number, string[]>();
-    for (const p of picks) byGame.set(p.appid, [...(byGame.get(p.appid) ?? []), p.apiname]);
-    const out: unknown[] = [];
-    for (const [appid, names] of byGame) {
+    for (const p of picks) if (!stored.has(key(p))) byGame.set(p.appid, [...(byGame.get(p.appid) ?? []), p.apiname]);
+    const fresh = new Map<string, unknown>();
+    await Promise.all([...byGame].map(async ([appid, names]) => {
       const [stats, info] = await Promise.all([me(db, steamid, appid) as Promise<any>, steamGame(db, appid).catch(() => null) as Promise<any>]);
       const game = String(info?.name ?? '');
       for (const n of names) {
         const a = (stats?.achievements ?? []).find((x: any) => x.id === n && x.achieved);
-        if (a) out.push({ appid, game, apiname: n, name: String(a.name), icon: String(a.icon ?? ''), percent: a.globalPercent ?? null });
+        if (a) fresh.set(`${appid}:${n}`, { appid, game, apiname: n, name: String(a.name), icon: String(a.icon ?? ''), percent: a.globalPercent ?? null });
       }
-    }
-    patch.showcase = out;
+    }));
+    patch.showcase = picks.map((p) => stored.get(key(p)) ?? fresh.get(key(p))).filter(Boolean);
   }
   if (!Object.keys(patch).length) return { saved: true };
   const { error } = await db.from('profiles').update(patch).eq('id', userId);

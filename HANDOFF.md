@@ -821,3 +821,17 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
 - Sliders (wheel/trackpad): fingers move the row 1:1; the coast is detected from deltas that never grow and drop at least twice (trackpads repeat whole numbers), then handed to one ease-out cubic starting at the same speed onto the edge nearest where the coast would end. A new swipe during the coast takes over. Notch = deltaMode≠0 or a first integer delta ≥100.
 - Companion platform tabs show the Steam / PlayStation / Xbox symbols (names in tooltip + aria-label).
 - Home: the features in a column, a big glowing } (a horizontal one on phones), then "All in the companion!" + Try it out.
+
+## Round 33
+- Companion tour: auto-plays on the first visit and again after a week away (`samoilov:companion-seen`); "Replay the tutorial" button at the bottom of the companion (`replayTour()`). The highlight re-measures on scroll so sticky targets (`.c-ach`) stay lit. Ending is a plain shade with an `@property --iris` mask reveal (no blur/letter-spacing animation).
+- Companion platform tabs always have a subtitle (Steam / PlayStation / Xbox when nothing else to say).
+- Home: "All in the companion!" sits under the feature cards with a horizontal brace SVG, centred.
+- Save point: no half-frame idle skip. Ragnarök floaters are ice shards (`iceshard`), money bag `$` bigger and green-outlined, Celeste floaters are a pixel crescent feather (`voxels()`).
+- d20: counted flicks get a minimum roll speed and slower damping (longer roll) and land on a uniformly random face. Icon redrawn as a real d20.
+- Undertale lines: shuffle bag in localStorage `samoilov:ruins-lines`, no repeats until all are used. Overworld/Astral parallax reduced.
+- Carousels: prev/next arrow buttons for mice (`(hover: hover) and (pointer: fine)` only).
+- Tooltips shrink to their text (`width: max-content`, max 270px). `fitTip` measures only when the pointer enters the trigger.
+- Public profile: Site achievements fill whole rows (ResizeObserver: columns from width, rows from the bio's natural height when side by side, else 2), last cell "+N". The pencil opens ProfileEditor in place (reloads the page data after save).
+- Perfect games: `GamingStats.perfectNames` (all platforms, deduped) feeds the ⓘ list; falls back to Steam `games`.
+- Save profile: one auth check, one profile read (steamid + handle + stored showcase), only new showcase picks hit Steam, in parallel. Editor closes as soon as the save lands; profile reload in the background.
+- Trials sent (not committed): drag effects (Ragnarök / Afterglow / Overworld), optimization suggestions page.

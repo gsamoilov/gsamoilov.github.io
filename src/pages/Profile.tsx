@@ -29,7 +29,7 @@ export function StatNumbers({ s, c }: { s: OkStats | null; c?: GamingStats }) {
       <div class="big-stat"><SplitValue by={g.minutesBy} fmt={formatPlaytime}><b class="grad">{formatPlaytime(g.minutes)}</b></SplitValue><span><IconClock class="ic" /> total playtime</span></div>
       <div class="big-stat"><b>{g.avgCompletion !== null ? `${Math.round(g.avgCompletion)}%` : '—'}</b><span><IconPie class="ic" /> avg completion</span></div>
       <div class="big-stat"><SplitValue by={g.achievementsBy} note={ONCE}><b>{g.achievements.toLocaleString()}</b></SplitValue><span><IconTrophy class="ic" /> achievements</span></div>
-      <div class="big-stat"><SplitValue by={g.perfectBy} note={ONCE} more={s?.games?.filter((x) => x.total > 0 && x.earned === x.total).map((x) => x.name)}><b>{g.perfect}</b></SplitValue><span><IconStar class="ic" /> perfect games</span></div>
+      <div class="big-stat"><SplitValue by={g.perfectBy} note={ONCE} more={c?.perfectNames ?? s?.games?.filter((x) => x.total > 0 && x.earned === x.total).map((x) => x.name)}><b>{g.perfect}</b></SplitValue><span><IconStar class="ic" /> perfect games</span></div>
     </div>
   );
 }

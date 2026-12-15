@@ -490,11 +490,8 @@ export function createStage(
   const upright = new THREE.Quaternion();
   const prevQ = new THREE.Quaternion();
   const clock = new THREE.Clock();
-  let frame = 0;
   renderer.setAnimationLoop(() => {
     if (!visible || document.hidden) return;
-    // just turning slowly on its own: 30 frames a second looks the same and halves the work (full rate while touched or spinning)
-    if (!stage.dragging && stage.vel.x === 0 && stage.vel.y === 0 && performance.now() - lastTouch > 10000 && frame++ % 2) return;
     const dt = Math.min(clock.getDelta(), 0.05);
     // on the home page the hero stays pinned (so it still "intersects") after it has faded out under the page
     if (pinned && scrollY > innerHeight * 0.45) return;

@@ -144,8 +144,7 @@ Deno.serve(async (req) => {
       case 'handle-check':
         return json(req, await handleCheck(db, await userIdFor(db, req), String(body.handle ?? '')));
       case 'save-profile': {
-        const uid = await userIdFor(db, req);
-        return json(req, await saveProfile(db, uid, await steamidFor(db, req), body));
+        return json(req, await saveProfile(db, await userIdFor(db, req), body));
       }
       case 'award-badge':
         return json(req, await awardBadge(db, await userIdFor(db, req), String(body.badge ?? '')));

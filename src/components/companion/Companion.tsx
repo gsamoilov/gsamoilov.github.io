@@ -1,4 +1,4 @@
-import { CompanionTour } from './CompanionTour';
+import { CompanionTour, replayTour } from './CompanionTour';
 import { useEffect, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { formatPlaytime, useAsync } from '../../lib/useAsync';
@@ -18,6 +18,8 @@ import { NotesDock, NotesStrip } from './NotesDock';
 
 export type CompanionPlatform = 'pc' | ConsolePlatform;
 const LABEL: Record<CompanionPlatform, string> = { pc: 'PC · Steam', psn: 'PlayStation', xbox: 'Xbox' };
+/** under each symbol: why you can't pick it, or else whose it is (so every tab has a line) */
+const SHORT: Record<CompanionPlatform, string> = { pc: 'Steam', psn: 'PlayStation', xbox: 'Xbox' };
 const WIDE_KEY = 'samoilov:wiki-wide';
 
 export interface ConsoleState {
@@ -133,7 +135,7 @@ export function CompanionLayout(props: {
             return (
               <button role="tab" aria-selected={props.platform === p} disabled={!a.ok} onClick={() => props.setPlatform(p)} aria-label={LABEL[p]} title={LABEL[p]}>
                 <span class="pp-sym">{p === 'pc' ? <IconSteam class="plat-ic" /> : <PlatformIcon family={p === 'psn' ? 'playstation' : 'xbox'} />}</span>
-                {!a.ok && a.why && <small>{a.why}</small>}
+                <small>{a.why ?? SHORT[p]}</small>
               </button>
             );
           })}
@@ -179,6 +181,7 @@ export function CompanionLayout(props: {
       </div>
 
       <NotesDock {...props.notes} />
+      <div class="wrap c-foot"><button class="btn btn-ghost btn-sm" onClick={replayTour}>Replay the tutorial</button></div>
       <CompanionTour />
     </div>
   );
