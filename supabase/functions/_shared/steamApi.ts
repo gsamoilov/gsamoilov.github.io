@@ -19,10 +19,12 @@ const remember = (key: string, payload: unknown, exp: number) => {
 /** Drop a key from this instance's memory (call next to deleting it from steam_cache). */
 export const forget = (key: string) => void mem.delete(key);
 
-/** Finish work after the response is sent (Supabase edge runtime), or just let it run. */
-export const inBackground = (p: PromiseLike<unknown>) => {
-  const rt = (globalThis as { EdgeRuntime?: { waitUntil(p: PromiseLike<unknown>): void } }).EdgeRuntime;
-  if (rt) rt.waitUntil(p);
+const runtime = () => (globalThis as { EdgeRuntime?: { waitUntil(p: PromiseLike<unknown>): void } }).EdgeRuntime;
+/** In the deployed function: finish `p` after the response is sent. Elsewhere (tests): returns it to await. */
+export const inBackground = (p: PromiseLike<unknown>): PromiseLike<unknown> | undefined => {
+  const rt = runtime();
+  if (!rt) return p;
+  rt.waitUntil(p);
 };
 
 export async function cached<T>(
@@ -31,7 +33,7 @@ export async function cached<T>(
   ttlSeconds: number,
   fetcher: () => Promise<T>,
 ): Promise<T> {
-  const hot = mem.get(key);
+  const hot = runtime() ? mem.get(key) : undefined; // memory only in the deployed function (tests reuse keys)
   if (hot && hot.exp > Date.now()) return hot.payload as T;
   const { data } = await db.from('steam_cache').select('payload, expires_at').eq('key', key).maybeSingle();
   if (data && new Date(data.expires_at).getTime() > Date.now()) {
@@ -44,7 +46,7 @@ export async function cached<T>(
     const exp = Date.now() + ttlSeconds * 1000;
     remember(key, fresh, exp);
     // answer now; the cache write finishes in the background
-    inBackground(
+    await inBackground(
       db.from('steam_cache').upsert({ key, payload: fresh, fetched_at: new Date().toISOString(), expires_at: new Date(exp).toISOString() }).then(() => {}, () => {}),
     );
     return fresh;
