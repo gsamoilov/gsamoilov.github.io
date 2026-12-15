@@ -853,3 +853,13 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
 - Summit shadow twin: a smooth copy of the system arrow (macOS shape on Mac via navigator.platform, Windows elsewhere) at real cursor size, violet with a magenta rim and orange eyes; hair is a tapered stroke ribbon.
 - Logos: Steam answers a missing `logo.png` with a flat grey opaque 640×360 box. `trimmedLogo` returns `false` for it (`isStandIn`), and GameTitle moves on to SteamGridDB (Battlefield 6).
 - Known: Poster's 300-px-wide check also catches real 300×450 Steam covers (theHunter); harmless, one extra `art` lookup.
+
+## Round 36
+
+- Start page "already playing" picks: a `auto-fill, minmax(200px,1fr)` grid of equal tiles (2×2 on desktop, stacked on phones); long names clamp to two lines.
+- Theme nudge bubble fades out after 15 s (`nudge-out`, also under reduced motion).
+- Shelf "+N more" tile: solid card background + border instead of transparent.
+- `.switch` is always a pill (999px, beats crisp's `--pill: 3px`), with a faint O (off, right side) / I (on, left side). Staff debug "award badges" checkbox now uses the same switch.
+- Icons: Favorite games → new `IconHeart`; Wishlist → `IconStar`; every "Gaming stats" heading → `IconPie` (was trophy/clock mixed). Trophy now means achievements only.
+- Audit norms (section titles = icon + label; one icon per meaning; toggle-on tint .14; empty "all done" text "100%. Nothing missed.") — deviations fixed: wishlist/stats icons, Consoles "Nothing missed" wording, `.chip-tog.on` tint .16→.14.
+- Known, not fixed: `Browse.tsx` is lazy in main.tsx but statically imported by Home.tsx, so it never splits (build warning).

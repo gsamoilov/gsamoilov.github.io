@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { useRoute } from 'preact-iso';
-import { IconClock, IconTrophy, IconUser, IconPlay, IconWarn, IconSteam, IconPencil } from '../components/Icons';
+import { IconClock, IconTrophy, IconHeart, IconPie, IconUser, IconPlay, IconWarn, IconSteam, IconPencil } from '../components/Icons';
 import { PlatformIcon } from '../components/PlatformBadges';
 import { Capsule } from '../components/Poster';
 import { AchievementList, StatNumbers, TopGames } from './Profile';
@@ -200,7 +200,7 @@ function Showcase({ id, p, mine, staff, privateNote, withBadges }: { id: Showcas
       if (!privateNote) return null;
       return (
         <section class="profile-section">
-          <h2 class="section-title"><IconTrophy class="ic" /> Gaming stats</h2>
+          <h2 class="section-title"><IconPie class="ic" /> Gaming stats</h2>
           <div class="card pad"><p class="muted">{p.name}'s Steam game details are private, so there are no stats to show.</p></div>
         </section>
       );
@@ -235,7 +235,7 @@ function Showcase({ id, p, mine, staff, privateNote, withBadges }: { id: Showcas
     case 'favorites':
       return p.favorites.length > 0 ? (
         <section class="profile-section">
-          <h2 class="section-title"><IconTrophy class="ic" /> Favorite games</h2>
+          <h2 class="section-title"><IconHeart class="ic" /> Favorite games</h2>
           <div class="capsule-grid" style={{ '--n': Math.min(Math.max(p.favorites.length, 3), 5) }}>
             {p.favorites.map((f) => (
               <Capsule appid={f.platform === 'steam' ? Number(f.id) : 0} src={f.platform === 'steam' ? undefined : f.cover} name={f.name} href={f.platform === 'steam' ? `/game/${f.id}` : `/g/${f.id}`}>
@@ -275,11 +275,11 @@ function Showcase({ id, p, mine, staff, privateNote, withBadges }: { id: Showcas
       if (!stats && p.combined?.games)
         return (
           <section class="profile-section">
-            <h2 class="section-title"><IconClock class="ic" /> Gaming stats</h2>
+            <h2 class="section-title"><IconPie class="ic" /> Gaming stats</h2>
             <div class="stats-card card"><StatNumbers s={null} c={p.combined} /></div>
           </section>
         );
-      return statsSection(<><IconClock class="ic" /> Gaming stats</>, stats && <StatNumbers s={stats} c={p.combined} />);
+      return statsSection(<><IconPie class="ic" /> Gaming stats</>, stats && <StatNumbers s={stats} c={p.combined} />);
     case 'achievements': {
       const picked = p.showcaseMode === 'showcase' && p.showcase.length ? p.showcase : undefined;
       if (stats && !picked && !stats.rarest.length) return null;

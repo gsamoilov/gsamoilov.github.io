@@ -173,7 +173,7 @@ export function MissedList({ platform, g }: { platform: ConsolePlatform; g: Cons
   if (list.status === 'loading' || list.status === 'idle') return <div class="skel" style={{ height: '44px' }} />;
   if (list.status === 'error') return <p class="muted small">{list.error}</p>;
   const missed = list.data.filter((a) => !a.achieved).sort((x, y) => (y.globalPercent ?? -1) - (x.globalPercent ?? -1));
-  if (!missed.length) return <p class="muted small"><IconTrophy class="ic" /> Nothing missed. You've got them all.</p>;
+  if (!missed.length) return <p class="muted small"><IconTrophy class="ic" /> 100%. Nothing missed.</p>;
   return <ul class="ach-list">{missed.map((a) => <TrophyRow key={a.id} a={a} />)}</ul>;
 }
 

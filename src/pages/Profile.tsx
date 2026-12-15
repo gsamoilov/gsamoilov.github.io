@@ -177,7 +177,7 @@ export function Profile() {
       <Shelves userId={userId} />
 
       <section class="profile-section">
-        <h2 class="section-title"><IconTrophy class="ic" /> Gaming stats</h2>
+        <h2 class="section-title"><IconPie class="ic" /> Gaming stats</h2>
         <StatsCard userId={userId} name={name} avatar={profile?.avatar_url ?? ''} />
       </section>
 

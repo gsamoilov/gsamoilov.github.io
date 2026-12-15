@@ -38,9 +38,9 @@ export function DebugPanel() {
           <p class="small">Save point spin: <b>{spin.toFixed(1)}</b> / {at} rad/s · peak {peak.toFixed(1)}</p>
           {!debugState.canGlitch && <p class="small" style={{ color: '#fc6' }}>The glitch only happens on the Cyberpunk theme.</p>}
           <div class="debug-bar"><span style={{ width: `${Math.min(100, (spin / at) * 100)}%` }} class={spin >= at ? 'hot' : ''} /></div>
-          <label class="small debug-check">
+          <label class="small switch-row">
             <input type="checkbox" checked={award} onChange={(e) => { const v = (e.target as HTMLInputElement).checked; setAward(v); setDebugAwards(v); }} />
-            Actually award badges
+            <span class="switch" aria-hidden="true" /><span>Actually award badges</span>
           </label>
           <button class="btn btn-ghost btn-sm" onClick={() => { localStorage.removeItem('samoilov:badges'); setLog([]); }}>Forget badges on this device</button>
           <ul class="debug-log">

@@ -6,7 +6,7 @@ import { useMoney } from '../lib/currency';
 import { Countdown } from './Countdown';
 import { Capsule, Poster } from './Poster';
 import { GamePicker } from './ProfileEditor';
-import { IconClock, IconPlay, IconSteam, IconTrophy } from './Icons';
+import { IconClock, IconPlay, IconStar, IconSteam } from './Icons';
 import { PlatformIcon } from './PlatformBadges';
 import { ConsoleAccount } from './Consoles';
 
@@ -181,7 +181,7 @@ export function Shelves({ userId, publicId, part }: { userId?: string; publicId?
       </section>}
 
       {part !== 'played' && <section class="profile-section">
-        <h2 class="section-title"><IconTrophy class="ic" /> Wishlist</h2>
+        <h2 class="section-title"><IconStar class="ic" /> Wishlist</h2>
         {data.quest.length ? (
           // wide cards that fill the row, like the favourites
           <div class="capsule-grid" style={{ '--n': Math.min(Math.max(data.quest.length, 3), 5) }}>
