@@ -224,6 +224,8 @@ export function mountD20(
           burst(40, 0xff3b2f, 1.4);
         } else burst(26, edgeColor, 1.8);
       };
+      let tumble = 0;
+      const tumbleAxis = new THREE.Vector3();
       let spinAcc = 0;
       return {
         onGrab() {
@@ -232,6 +234,11 @@ export function mountD20(
         },
         onRelease(speed) {
           counted = speed > ROLL_MIN_SPEED;
+          // a real throw doesn't roll in a straight line: add a tumble round a random axis that wanders as it slows
+          if (counted) {
+            tumbleAxis.randomDirection();
+            tumble = speed * (0.6 + Math.random() * 0.8);
+          }
           phase = 'rolling';
           if (counted) onRolling();
         },
@@ -273,7 +280,16 @@ export function mountD20(
               flash.color.set(0xffd54a);
             }
           }
+          if (phase === 'rolling' && tumble > 0) {
+            const k = dt * 60;
+            tumbleAxis.x += (Math.random() - 0.5) * 0.15 * k;
+            tumbleAxis.y += (Math.random() - 0.5) * 0.15 * k;
+            tumbleAxis.normalize();
+            s.root.rotateOnWorldAxis(tumbleAxis, tumble * k);
+            tumble *= Math.pow(s.damping, k);
+          }
           if (phase === 'rolling' && Math.hypot(s.vel.x, s.vel.y) < SETTLE_SPEED) {
+            tumble = 0;
             s.vel.x = s.vel.y = 0;
             face = frontFace(s.root.quaternion, faces);
             from = s.root.quaternion.clone();

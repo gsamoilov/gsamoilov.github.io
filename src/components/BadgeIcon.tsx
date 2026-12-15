@@ -26,12 +26,27 @@ const D: Record<string, string> = {
   'golden-berry': 'M12 7c4.5 0 7 2.5 6 6.5S14.5 21 12 21s-5-3.5-6-7.5S7.5 7 12 7zM9 3l3 4 3-4M10 12h.01M14 12h.01M12 15.5h.01',
 };
 
-export function BadgeIcon({ id, fallback }: { id: string; fallback?: string }) {
-  const d = D[id];
-  if (!d) return <span class="badge-glyph">{fallback ?? '?'}</span>;
+/** The same line symbols as bio emojis (:nat20:, :trophy:…): every badge's, plus a few general ones. */
+export const SYMBOLS: Record<string, string> = {
+  ...Object.fromEntries(Object.entries(D).map(([k, d]) => [k.replace(/-/g, '_'), d])),
+  trophy: 'M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4',
+  flame: 'M12 22c4 0 7-3 7-7 0-4-3-6-4-10-2 2-3 4-3 6-1-1-2-2-2-4-2 2-5 5-5 8 0 4 3 7 7 7z',
+  heart: 'M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z',
+  controller: 'M6 6h12a4 4 0 0 1 4 4v4a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4v-4a4 4 0 0 1 4-4zM7 10v4M5 12h4M15.5 11h.01M17.5 13h.01',
+  skull: 'M12 3a8 8 0 0 0-8 8c0 3 1.5 5 3.5 6v3h9v-3c2-1 3.5-3 3.5-6a8 8 0 0 0-8-8zM9 11h.01M15 11h.01M10 20v-2M14 20v-2',
+  sword: 'M14.5 3H21v6.5L9 21.5 2.5 15zM5 13l6 6M3 21l3-3',
+};
+
+export function SymbolSvg({ d, class: cls }: { d: string; class?: string }) {
   return (
-    <svg class="badge-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <svg class={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d={d} />
     </svg>
   );
+}
+
+export function BadgeIcon({ id, fallback }: { id: string; fallback?: string }) {
+  const d = D[id];
+  if (!d) return <span class="badge-glyph">{fallback ?? '?'}</span>;
+  return <SymbolSvg d={d} class="badge-svg" />;
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
 
 /**
@@ -10,70 +10,77 @@ interface Step { sel?: string; tab?: number; title: string; body: string }
 const steps = (game: string): Step[] => [
   {
     title: 'Your second screen',
-    body: `This page is made to stay open while you play: on a second monitor, or a tab you flip to. Everything you'd alt-tab out for in ${game || 'your game'}, in one place. Here's what's on it.`,
+    body: `Keep this open while you play, on a second monitor or in a tab you flip to. The wiki, the achievements you're missing, your notes and the latest patch for ${game || 'your game'} are all on this one page.`,
   },
   {
-    sel: '.c-wiki', tab: 0, title: 'The wiki, minus the junk',
-    body: 'The game’s community wiki, found for you and shown clean: no ads, no autoplay videos, no pile of tabs. Stuck on a boss or a puzzle? The answer is already open.',
+    sel: '.c-wiki', tab: 0, title: 'The wiki',
+    body: 'The game’s community wiki, shown clean. We skip Fandom when we can: its pages are full of ads and autoplay videos, they’re slow on phones, and many communities have moved to their own wikis, so the Fandom copy often goes stale. If Fandom is the only wiki a game has, we say so and link it.',
   },
   {
-    sel: '.c-ach', tab: 1, title: 'What you’ve still got left',
-    body: 'Only the achievements you haven’t unlocked. Hidden ones stay blurred until you tap them, so nothing gets spoiled. Chase 100% without a checklist in another window.',
+    sel: '.c-ach', tab: 1, title: 'Missing achievements',
+    body: 'Only the ones you haven’t unlocked yet. Hidden ones stay blurred until you tap them, so nothing gets spoiled.',
   },
   {
-    sel: '.notes-strip', title: 'Where you left off',
-    body: 'Jot down what you were doing, what to try next, that door code. Notes save as you type and are still here when you come back, even after you close the site. Signed in, they follow you to any device.',
+    sel: '.notes-strip', title: 'Notes',
+    body: 'Where you left off, what to try next, that door code. Notes save as you type and are still here next time, even after you close the site. Sign in and they come with you to any device.',
   },
   {
-    sel: '.c-news', tab: 2, title: 'What changed',
-    body: 'The latest patch notes, before you load in. Know about the nerf before it costs you a run.',
+    sel: '.c-news', tab: 2, title: 'Patch notes',
+    body: 'The game’s latest updates, so you know what changed before you load in.',
   },
   {
-    sel: '.platform-picker', title: 'PC, PlayStation or Xbox',
-    body: 'Switch to where you play and the achievements follow. Link your accounts on your profile and they fill in on their own.',
+    sel: '.platform-picker', title: 'Where you play',
+    body: 'Pick PC, PlayStation or Xbox and the achievements switch with it. Link your accounts on your profile and they fill in by themselves.',
   },
 ];
 
 const visible = (el: Element | null): el is HTMLElement => !!el && (el as HTMLElement).offsetParent !== null;
+const navH = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--nav-h')) || 60;
+type Box = { x: number; y: number; w: number; h: number };
 
 export function CompanionTour() {
   const game = /· companion ·/.test(document.title) ? document.title.split(' · ')[0] : '';
   const [on, setOn] = useState(() => new URLSearchParams(location.search).has('tour'));
   const [i, setI] = useState(0);
   const [phase, setPhase] = useState<'enter' | 'tour' | 'end' | 'reveal'>('enter');
-  const [rect, setRect] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
-  const raf = useRef(0);
+  // the lit part, in page coordinates: it scrolls with the page instead of chasing it
+  const [box, setBox] = useState<Box | null>(null);
+  const [ch, setCh] = useState(240);
   const card = useRef<HTMLDivElement>(null);
   const list = steps(game).filter((s) => !s.sel || document.querySelector(s.sel)); // no patch notes for this game: no step
   const step = list[Math.min(i, list.length - 1)];
 
-  // fade in from black, then the tour starts
   useEffect(() => {
     if (!on) return;
     const t = setTimeout(() => setPhase('tour'), 900);
     return () => clearTimeout(t);
   }, [on]);
 
-  // keep the spotlight on its part (it moves while the page loads, scrolls or resizes)
   useEffect(() => {
     if (!on || phase !== 'tour') return;
     const tabs = document.querySelectorAll<HTMLButtonElement>('.game-tabs button');
     if (step.tab !== undefined && visible(tabs[0]?.parentElement ?? null)) tabs[step.tab]?.click(); // phones: one panel at a time
-    const target = step.sel ? document.querySelector(step.sel) : null;
-    target?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    const track = () => {
-      const el = step.sel ? document.querySelector(step.sel) : null;
-      if (visible(el)) {
-        const r = el.getBoundingClientRect();
-        // tall panels: light the top of it, the part you'd see first
-        const h = Math.min(r.height, innerHeight * 0.5);
-        setRect({ x: r.left - 8, y: Math.max(8, r.top - 8), w: r.width + 16, h: h + 16 });
-      } else setRect(null);
-      raf.current = requestAnimationFrame(track);
+    let el: HTMLElement | null = null;
+    const measure = () => {
+      if (!visible(el)) return setBox(null);
+      const r = el.getBoundingClientRect();
+      setBox({ x: r.left + scrollX - 8, y: r.top + scrollY - 8, w: r.width + 16, h: r.height + 16 });
     };
-    track();
-    return () => cancelAnimationFrame(raf.current);
+    const ro = new ResizeObserver(measure);
+    const f = requestAnimationFrame(() => {
+      el = step.sel ? document.querySelector<HTMLElement>(step.sel) : null;
+      measure();
+      if (visible(el)) {
+        ro.observe(el);
+        scrollTo({ top: el.getBoundingClientRect().top + scrollY - navH() - 24, behavior: 'smooth' });
+      }
+    });
+    addEventListener('resize', measure);
+    return () => { cancelAnimationFrame(f); ro.disconnect(); removeEventListener('resize', measure); };
   }, [on, phase, i]);
+
+  // the card's real height, once per step, to decide where it fits
+  useLayoutEffect(() => { if (card.current) setCh(card.current.offsetHeight); }, [i, phase]);
 
   useEffect(() => {
     if (!on) return;
@@ -90,7 +97,6 @@ export function CompanionTour() {
   if (!on) return null;
   const finish = () => {
     setPhase('end');
-    setRect(null);
     setTimeout(() => setPhase('reveal'), 1700);
     setTimeout(() => {
       setOn(false);
@@ -100,46 +106,53 @@ export function CompanionTour() {
   };
   const next = () => (i >= list.length - 1 ? finish() : setI(i + 1));
 
-  // the dark around the spotlight is one huge shadow; with no target it's a zero-size hole in the middle
-  const hole = phase === 'reveal'
-    ? { left: '50%', top: '50%', width: '300vmax', height: '300vmax', borderRadius: '50%', transform: 'translate(-50%, -50%)' }
-    : rect && phase === 'tour'
-      ? { left: `${rect.x}px`, top: `${rect.y}px`, width: `${rect.w}px`, height: `${rect.h}px` }
-      : { left: '50%', top: '50%', width: '0px', height: '0px' };
-  // under the spotlight if it fits, else above it; always kept on screen (it may then overlap a tall panel)
-  const ch = card.current?.offsetHeight ?? 240;
-  const top = rect ? (rect.y + rect.h + 14 + ch < innerHeight ? rect.y + rect.h + 14 : rect.y - 14 - ch) : 0;
-  const cardPos = rect && phase === 'tour'
-    ? { top: `${Math.min(Math.max(8, top), innerHeight - ch - 8)}px`, left: `${Math.min(Math.max(12, rect.x), innerWidth - Math.min(380, innerWidth - 24) - 12)}px` }
-    : null;
+  const lit = phase === 'tour' && box;
+  // the part and the card fit on screen together: card right under it (above it at the very bottom of the page).
+  // A part taller than that (a long wiki): the card docks to the bottom of the screen instead.
+  const fits = lit && box.h + ch + 14 < innerHeight - navH() - 24;
+  const pageBottom = document.documentElement.scrollHeight;
+  const cardStyle = fits
+    ? {
+        top: `${box.y + box.h + 14 + ch > pageBottom ? box.y - 14 - ch : box.y + box.h + 14}px`,
+        left: `${Math.min(Math.max(12, box.x), innerWidth - Math.min(380, innerWidth - 24) - 12)}px`,
+      }
+    : undefined;
+  const cardClass = !lit ? 'centered' : fits ? 'pinned' : 'docked';
+
+  const body = (
+    <div class={`tour-card card ${cardClass}`} style={cardStyle} key={i} ref={card}>
+      <div class="tour-top">
+        <span class="tour-step">Step 2 of 3 · {i + 1}/{list.length}</span>
+        <button class="tour-skip" onClick={finish} aria-label="Skip the descriptions" title="Skip">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l8 6-8 6zM12 6l8 6-8 6z" fill="currentColor" /></svg>
+        </button>
+      </div>
+      <h2 class="tour-title">{step.title}</h2>
+      <p class="tour-body">{step.body}</p>
+      <div class="tour-actions">
+        {i > 0 && <button class="btn btn-ghost btn-sm" onClick={() => setI(i - 1)}>Back</button>}
+        <button class="btn btn-primary btn-sm" onClick={next}>{i >= list.length - 1 ? 'Let’s play' : 'Next'}</button>
+      </div>
+    </div>
+  );
 
   return createPortal(
-    <div class={`tour tour-${phase}`} role="dialog" aria-modal="true" aria-label="Companion tour">
-      <div class={`tour-hole ${rect && phase === 'tour' ? 'has-target' : ''}`} style={hole} />
-      {phase === 'tour' && (
-        <div class={`tour-card card ${cardPos ? '' : 'centered'}`} style={cardPos ?? undefined} key={i} ref={card}>
-          <div class="tour-top">
-            <span class="tour-step">Step 2 of 3 · {i + 1}/{list.length}</span>
-            <button class="tour-skip" onClick={finish} aria-label="Skip the descriptions" title="Skip">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l8 6-8 6zM12 6l8 6-8 6z" fill="currentColor" /></svg>
-            </button>
+    <>
+      {/* blocks clicks on the page; the dark is the lit box's shadow, or a black screen while nothing is lit */}
+      <div class={`tour tour-${phase} ${lit ? 'has-lit' : ''}`} role="dialog" aria-modal="true" aria-label="Companion tour">
+        {!lit && <div class="tour-iris" />}
+        {phase === 'tour' && !fits && body}
+        {(phase === 'end' || phase === 'reveal') && (
+          <div class="tour-end">
+            <p class="tour-end-step">Step 3 of 3</p>
+            <p class="tour-end-title">Good gaming.</p>
+            <p class="tour-end-sub">Leave this open and play. It's all here when you need it.</p>
           </div>
-          <h2 class="tour-title">{step.title}</h2>
-          <p class="tour-body">{step.body}</p>
-          <div class="tour-actions">
-            {i > 0 && <button class="btn btn-ghost btn-sm" onClick={() => setI(i - 1)}>Back</button>}
-            <button class="btn btn-primary btn-sm" onClick={next}>{i >= list.length - 1 ? 'Let’s play' : 'Next'}</button>
-          </div>
-        </div>
-      )}
-      {(phase === 'end' || phase === 'reveal') && (
-        <div class="tour-end">
-          <p class="tour-end-step">Step 3 of 3</p>
-          <p class="tour-end-title">Good gaming.</p>
-          <p class="tour-end-sub">Leave this open and play. It's all here when you need it.</p>
-        </div>
-      )}
-    </div>,
+        )}
+      </div>
+      {lit && <div class="tour-hole" style={{ left: `${box.x}px`, top: `${box.y}px`, width: `${box.w}px`, height: `${box.h}px` }} />}
+      {phase === 'tour' && fits && body}
+    </>,
     document.body,
   );
 }

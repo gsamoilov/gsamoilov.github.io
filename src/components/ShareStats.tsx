@@ -71,7 +71,7 @@ export function ShareStats({ s, name, avatar, combined, onClose }: { s: OkStats;
               {CARD_LISTS.map((l) => <button class={`chip-tog ${o.lists.includes(l.id) ? 'on' : ''}`} aria-pressed={o.lists.includes(l.id)} onClick={() => toggle('lists', l.id)}>{l.label}</button>)}
             </div>
             <h3 class="sub-head">Colours</h3>
-            <div class="sc-themes" role="radiogroup" aria-label="Card colours">
+            <div class="sc-themes" role="radiogroup" aria-label="Card colours" style={{ gridTemplateColumns: `repeat(${1 + Math.ceil(themes.length / 2)}, minmax(0, 1fr))` }}>
               <button role="radio" aria-checked={!o.theme} class="sc-theme sc-theme-site" onClick={() => setO({ ...o, theme: '' })}>Site</button>
               {themes.map((t) => (
                 <button role="radio" aria-checked={o.theme === t.id} class="sc-theme" title={t.name} aria-label={t.name} onClick={() => setO({ ...o, theme: t.id })}

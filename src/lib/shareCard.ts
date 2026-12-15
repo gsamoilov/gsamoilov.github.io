@@ -291,7 +291,7 @@ export async function shareOrDownload(blob: Blob, filename = 'samoilov-gaming-st
   const file = new File([blob], filename, { type: 'image/png' });
   if (navigator.canShare?.({ files: [file] })) {
     try {
-      await navigator.share({ files: [file], title: 'My gaming stats' });
+      await navigator.share({ files: [file] }); // no title: some apps post it as a message next to the picture
       return 'shared';
     } catch (e) {
       if ((e as DOMException).name === 'AbortError') return 'shared';

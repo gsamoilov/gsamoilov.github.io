@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { useRoute } from 'preact-iso';
-import { IconClock, IconTrophy, IconUser, IconPlay, IconWarn, IconSteam, IconPencil, IconFlame, IconStar } from '../components/Icons';
+import { IconClock, IconTrophy, IconUser, IconPlay, IconWarn, IconSteam, IconPencil } from '../components/Icons';
 import { PlatformIcon } from '../components/PlatformBadges';
 import { Capsule } from '../components/Poster';
 import { AchievementList, StatNumbers, TopGames } from './Profile';
@@ -14,7 +14,7 @@ import { formatPlaytime, timeAgo } from '../lib/useAsync';
 import { badgeInfo, BADGES, SECRET_BADGE_IDS, type BadgeInfo } from '../lib/badges';
 import { Shelves, PlatMark, PlayTime } from '../components/Shelf';
 import { ModPanel } from '../components/ModPanel';
-import { BadgeIcon } from '../components/BadgeIcon';
+import { BadgeIcon, SYMBOLS, SymbolSvg } from '../components/BadgeIcon';
 
 /** Crown (owner) or shield (moderator) next to someone's name, with a label on hover/focus. */
 function StaffMark({ role }: { role: 'owner' | 'mod' }) {
@@ -150,27 +150,15 @@ function FavLine({ s }: { s: FavStats }) {
 
 /** The bio with its owner's custom emojis: ":name:" becomes the little picture (unknown names stay as text). */
 export function withEmojis(text: string, emojis: { n: string; d: string }[]) {
-  if (!emojis.length) return text;
   const by = new Map(emojis.map((e) => [e.n, e.d]));
   return text.split(/(:[a-z0-9_]{2,20}:)/g).map((part) => {
-    const src = /^:[a-z0-9_]+:$/.test(part) ? by.get(part.slice(1, -1)) : undefined;
-    return src ? <img class="bio-emoji" src={src} alt={part} title={part} width={22} height={22} /> : part;
+    if (!/^:[a-z0-9_]+:$/.test(part)) return part;
+    const n = part.slice(1, -1);
+    const src = by.get(n); // their own emoji wins over a site symbol with the same name
+    if (src) return <img class="bio-emoji" src={src} alt={part} title={part} width={22} height={22} />;
+    const d = SYMBOLS[n];
+    return d ? <span class="bio-emoji bio-symbol" title={part} role="img" aria-label={n}><SymbolSvg d={d} /></span> : part;
   });
-}
-
-/** A short bio leaves the box half empty next to the badges: a line of quick facts at the bottom fills it. */
-function BioFacts({ p }: { p: PublicProfile }) {
-  const st = p.stats?.state === 'ok' ? p.stats : null;
-  const top = st?.topGames[0];
-  const last = p.recent[0];
-  const c = p.combined;
-  const facts = [
-    last && <a class="bio-fact" href={`/game/${last.appid}`}><IconPlay class="ic" /> Lately <b>{last.name}</b></a>,
-    top && <a class="bio-fact" href={`/game/${top.appid}`}><IconFlame class="ic" /> Most played <b>{top.name}</b> · {formatPlaytime(top.minutes)}</a>,
-    c && c.minutes > 0 && <span class="bio-fact"><IconClock class="ic" /> <b>{formatPlaytime(c.minutes)}</b> played</span>,
-    c && c.perfect > 0 && <span class="bio-fact"><IconStar class="ic" /> <b>{c.perfect}</b> perfect {c.perfect === 1 ? 'game' : 'games'}</span>,
-  ].filter(Boolean);
-  return facts.length ? <div class="bio-facts">{facts}</div> : null;
 }
 
 /** One showcase on a public page (the owner picks which, and their order: Edit profile → Showcases). */
@@ -206,7 +194,6 @@ function Showcase({ id, p, mine, staff, privateNote, withBadges }: { id: Showcas
             <section class="card pad bio-box">
               <h2 class="bio-title">{p.bioTitle || 'About me'}</h2>
               <p class="bio-text">{withEmojis(p.bio, p.emojis ?? [])}</p>
-              <BioFacts p={p} />
             </section>
           )}
           {badges && <BadgeBox ids={ids} secrets={p.secretBadges ?? []} mine={mine} staff={staff} />}
@@ -266,7 +253,13 @@ function Showcase({ id, p, mine, staff, privateNote, withBadges }: { id: Showcas
     case 'achievements': {
       const picked = p.showcaseMode === 'showcase' && p.showcase.length ? p.showcase : undefined;
       if (stats && !picked && !stats.rarest.length) return null;
-      return statsSection(<><IconTrophy class="ic" /> {picked ? 'Achievement showcase' : 'Rarest achievements'}</>, stats && <AchievementList s={stats} picked={picked} />);
+      // picked by hand on the left, the rarest ones earned on the right (just the rarest when nothing's picked)
+      return statsSection(<><IconTrophy class="ic" /> {picked ? 'Achievements' : 'Rarest achievements'}</>, stats && (picked ? (
+        <div class="ach-split">
+          <div><h3 class="sub-head">Showcase</h3><AchievementList s={stats} picked={picked} /></div>
+          {stats.rarest.length > 0 && <div><h3 class="sub-head">Rarest</h3><AchievementList s={stats} /></div>}
+        </div>
+      ) : <AchievementList s={stats} />));
     }
     case 'top':
       if (stats && !stats.topGames.length) return null;

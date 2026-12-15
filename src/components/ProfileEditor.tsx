@@ -5,6 +5,7 @@ import { moveShowcase, readLayout, SHOWCASES, showcaseInfo, type ShowcaseId } fr
 import { crystalSvg } from '../lib/crystalIcon';
 import { checkHandle, getMyStats, saveProfile, searchGames, type FavoriteGame, type MyAchievement, type SearchHit } from '../platform/steamClient';
 import { IconTrophy } from './Icons';
+import { SYMBOLS, SymbolSvg } from './BadgeIcon';
 import { EmojiCropper } from './EmojiCropper';
 
 /** Search box + results with an action button; used for favorites and for picking a game's achievements. */
@@ -170,6 +171,14 @@ export function ProfileEditor({ me, userId, onClose }: { me: Profile; userId: st
               ))}
               {emojis.length < 10 && <li><button class="ed-emoji ed-emoji-add" aria-label="Add an emoji" onClick={() => setCropping(true)}>+</button></li>}
             </ul>
+            <details class="ed-symbols">
+              <summary>Site symbols <span class="muted small">badge icons and more, usable like emojis</span></summary>
+              <ul class="ed-emoji-list">
+                {Object.entries(SYMBOLS).map(([n, d]) => (
+                  <li><button class="ed-emoji ed-symbol" title={`:${n}:`} aria-label={`Insert :${n}:`} onClick={() => insertEmoji(n)}><SymbolSvg d={d} /></button></li>
+                ))}
+              </ul>
+            </details>
           </div>
           {cropping && <EmojiCropper taken={emojis.map((e) => e.n)} onClose={() => setCropping(false)} onDone={(e) => { setEmojis([...emojis, e]); setCropping(false); insertEmoji(e.n); }} />}
         </>

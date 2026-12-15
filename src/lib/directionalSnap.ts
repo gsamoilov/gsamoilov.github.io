@@ -29,8 +29,6 @@ export function attachDirectionalSnap(el: HTMLElement): () => void {
   let touching = false;
   let samples: { t: number; x: number }[] = [];
   let timer = 0;
-  // wheel / trackpad: we move the row ourselves towards a target the wheel pushes along
-  let wheelTarget: number | null = null;
   let wheelIdle = 0;
 
   const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -42,7 +40,6 @@ export function attachDirectionalSnap(el: HTMLElement): () => void {
   const stop = () => {
     cancelAnimationFrame(anim);
     programmatic = false;
-    wheelTarget = null;
   };
   /** Animate to target over ms with the given curve. */
   const run = (target: number, ms: number, ease: (x: number) => number) => {
@@ -69,7 +66,7 @@ export function attachDirectionalSnap(el: HTMLElement): () => void {
       samples.push({ t, x: el.scrollLeft });
       while (samples.length > 2 && t - samples[0].t > 100) samples.shift();
     }
-    if (!programmatic && !touching && wheelTarget === null) {
+    if (!programmatic && !touching && !gesture) {
       // something else moved it (keyboard, scrollbar, the arrows): settle softly once it stops
       clearTimeout(timer);
       timer = window.setTimeout(settle, 160);
@@ -90,81 +87,81 @@ export function attachDirectionalSnap(el: HTMLElement): () => void {
     });
   };
   const settle = () => {
-    if (programmatic || touching || wheelTarget !== null) return;
+    if (programmatic || touching || gesture) return;
     const cur = el.scrollLeft, pts = snapPoints();
     if (pts.some((p) => Math.abs(p - cur) < 2)) return;
     run(nearestPoint(pts, cur), glideMs(nearestPoint(pts, cur) - cur), easeOut);
   };
 
-  // sideways wheel / trackpad. While fingers move, the row follows them 1:1 (a light chase, no steps). Once the
-  // trackpad's own coasting kicks in (the deltas start shrinking), we work out where that coast would end and
-  // steer the same slowdown onto the item edge nearest it. A slow drag that just stops eases onto the nearest
-  // edge. A notched mouse wheel steps one item per notch.
-  let raw = 0, pos = 0, gesture = false, landing = false, prev = 0, shrinking = 0;
+  // sideways wheel / trackpad. While fingers move, the row follows them 1:1. Once the trackpad's own coasting kicks
+  // in (the deltas start shrinking), we work out where that coast would end and take over with one slowdown that
+  // starts at the same speed and ends on the item edge nearest it, so there's no lurch and no late snap. A slow drag
+  // that just stops glides softly onto the nearest edge. A notched mouse wheel steps one item per notch.
+  let raw = 0, gesture = false, landing = false, prev = 0, shrinking = 0, drops = 0, lastT = 0, notchTo: number | null = null;
   const pickEdge = (at: number, dir: number) => {
-    const pts = snapPoints();
+    const pts = snapPoints(), cur = el.scrollLeft;
     let aim = nearestPoint(pts, at);
-    if (dir > 0 && aim < pos - 0.5) aim = pts.find((q) => q > pos) ?? aim;
-    if (dir < 0 && aim > pos + 0.5) aim = [...pts].reverse().find((q) => q < pos) ?? aim;
+    if (dir > 0 && aim < cur - 0.5) aim = pts.find((q) => q > cur) ?? aim;
+    if (dir < 0 && aim > cur + 0.5) aim = [...pts].reverse().find((q) => q < cur) ?? aim;
     return aim;
   };
   const wheel = (e: WheelEvent) => {
     const dx = (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.shiftKey ? e.deltaY : 0) * (e.deltaMode === 1 ? 32 : 1);
     if (!dx || reduce()) return;
     e.preventDefault();
-    if (!gesture) {
+    const now = performance.now();
+    // a new swipe while we're still coasting from the last one: the deltas jump back up (or turn round)
+    const fresh = !gesture || (landing && notchTo === null && (Math.sign(dx) !== Math.sign(prev) || Math.abs(dx) > Math.abs(prev) + 4));
+    if (fresh) {
       cancelAnimationFrame(anim);
       programmatic = false;
       gesture = true;
       landing = false;
-      shrinking = 0;
+      shrinking = drops = 0;
       prev = 0;
-      raw = pos = el.scrollLeft;
+      notchTo = null;
+      raw = el.scrollLeft;
     }
     clearTimeout(wheelIdle);
     wheelIdle = window.setTimeout(() => {
       gesture = false;
-      if (!landing) { landing = true; wheelTarget = pickEdge(raw, 0); } // a slow drag that stopped
+      notchTo = null;
+      if (!landing) { // a slow drag that stopped
+        const to = pickEdge(raw, 0);
+        run(to, glideMs(to - raw), easeOut);
+      }
     }, 120);
-    if (Math.abs(dx) >= 60 && e.deltaMode !== 0 || (Math.abs(dx) >= 90 && Number.isInteger(dx) && !prev)) {
-      // a mouse-wheel notch: one item along
-      landing = true;
-      const base = wheelTarget ?? pos;
+    const dt = Math.max(8, Math.min(50, now - lastT));
+    lastT = now;
+    if (e.deltaMode !== 0 || (!prev && Number.isInteger(dx) && Math.abs(dx) >= 100) || notchTo !== null) {
+      // a mouse-wheel notch: one item along per notch
+      const base = notchTo ?? el.scrollLeft;
       const pts = snapPoints();
-      wheelTarget = dx > 0 ? pts.find((q) => q > base + 0.5) ?? base : [...pts].reverse().find((q) => q < base - 0.5) ?? base;
+      notchTo = dx > 0 ? pts.find((q) => q > base + 0.5) ?? base : [...pts].reverse().find((q) => q < base - 0.5) ?? base;
+      landing = true;
       prev = dx;
-      return startFollow();
+      return run(notchTo, 420, outCubic);
     }
-    if (landing) return; // the coast is already being steered onto an edge
+    if (landing) { prev = dx; return; } // the coast is already being steered onto an edge
     raw = Math.min(max(), Math.max(0, raw + dx));
-    shrinking = Math.sign(dx) === Math.sign(prev) && Math.abs(dx) < Math.abs(prev) ? shrinking + 1 : 0;
+    programmatic = true; // our own move: don't let onScroll start a settle
+    el.scrollLeft = raw;
+    programmatic = false;
+    // coasting: deltas that never grow and keep dropping (trackpads repeat whole numbers: 8, 8, 7, 7, 6…).
+    // A steady slow drag repeats too, but never drops, so it isn't mistaken for a coast.
+    if (Math.sign(dx) === Math.sign(prev) && Math.abs(dx) <= Math.abs(prev)) {
+      shrinking++;
+      if (Math.abs(dx) < Math.abs(prev)) drops++;
+    } else shrinking = drops = 0;
     prev = dx;
-    if (shrinking >= 3) {
+    if (shrinking >= 3 && drops >= 2) {
       // the coast: deltas fall off roughly geometrically (×0.95 per event), so about 19× the last one is left
       landing = true;
-      wheelTarget = pickEdge(raw + dx * 19, Math.sign(dx));
-    } else wheelTarget = raw;
-    startFollow();
-  };
-  const startFollow = () => {
-    if (programmatic && anim) return;
-    programmatic = true;
-    const step = () => {
-      if (wheelTarget === null) { programmatic = false; anim = 0; return; }
-      const d = wheelTarget - pos;
-      if (Math.abs(d) < 0.5 && landing) {
-        el.scrollLeft = pos = wheelTarget;
-        wheelTarget = null;
-        programmatic = false;
-        anim = 0;
-        return;
-      }
-      // following fingers: a quick chase; landing: a slower one, which reads as the coast easing out
-      pos += d * (landing ? 0.11 : 0.4);
-      el.scrollLeft = pos;
-      anim = requestAnimationFrame(step);
-    };
-    anim = requestAnimationFrame(step);
+      const v = Math.abs(dx) / dt; // px/ms right now
+      const to = pickEdge(raw + dx * 19, Math.sign(dx));
+      const ms = Math.min(1400, Math.max(260, (3 * Math.abs(to - raw)) / Math.max(v, 0.05))); // outCubic starts at 3·dist/ms
+      run(to, ms, outCubic);
+    }
   };
 
   el.addEventListener('scroll', onScroll, { passive: true });

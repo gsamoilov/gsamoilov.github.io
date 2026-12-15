@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { createStage, type Stage } from './stage';
+import { FLOATER_COUNT, makeFloater, moveFloater, type FloaterKind } from './floaters';
 import { debugState } from '../lib/debug';
 import type { CrystalLook, ShardShape } from '../lib/theme';
 import { EMBLEM, type Cmd } from '../lib/crystalIcon';
@@ -500,8 +501,6 @@ function hatchTexture(): THREE.CanvasTexture {
 }
 
 function shardGeometry(kind: ShardShape): THREE.BufferGeometry {
-  if (kind === 'sphere') return new THREE.SphereGeometry(0.11, 14, 14);
-  if (kind === 'tetra') return new THREE.TetrahedronGeometry(0.16, 0);
   if (kind === 'cube') return new THREE.BoxGeometry(0.16, 0.16, 0.16);
   const g = new THREE.OctahedronGeometry(0.12, 0);
   g.scale(1, 1.6, 1);
@@ -764,11 +763,17 @@ export function mountSaveCrystal(el: HTMLElement, onTap: () => void, look: Cryst
     // orbiting pieces live outside root so they keep circling while you spin the crystal
     const shardMat = look.sketch
       ? new THREE.MeshToonMaterial({ color: look.body, gradientMap: toonRamp(), map: hatchTexture() })
-      : look.shards === 'sphere'
-      ? new THREE.MeshPhysicalMaterial({ color: look.edge, transparent: true, opacity: 0.45, roughness: 0, clearcoat: 1 })
       : new THREE.MeshStandardMaterial({ color: look.body, emissive: look.emissive, flatShading: true, wireframe: !!look.wire });
-    const shards: THREE.Mesh[] = [];
-    for (let i = 0; i < (pylon ? 0 : 3); i++) {
+    const shards: THREE.Object3D[] = [];
+    const kind = look.shards in FLOATER_COUNT ? (look.shards as FloaterKind) : null;
+    const count = pylon ? 0 : kind ? FLOATER_COUNT[kind] : 3;
+    for (let i = 0; i < count; i++) {
+      if (kind) {
+        const f = makeFloater(kind, i);
+        s.scene.add(f);
+        shards.push(f);
+        continue;
+      }
       const shard = new THREE.Mesh(shardGeometry(look.shards), shardMat);
       if (look.sketch) {
         // the same inked outline as the main gem (back faces, slightly bigger, flat ink)
@@ -854,6 +859,7 @@ export function mountSaveCrystal(el: HTMLElement, onTap: () => void, look: Cryst
         }
 
         shards.forEach((sh, i) => {
+          if (kind) return moveFloater(kind, sh, i, count, t * motion, s.root.position.y);
           const a = t * 0.9 * motion + (i * Math.PI * 2) / 3;
           sh.position.set(Math.cos(a) * 1.6, Math.sin(a * 1.3) * 0.5 + s.root.position.y, Math.sin(a) * 1.6);
           sh.rotation.y = t * 2 * motion;

@@ -3,6 +3,7 @@ import { useTitle } from '../lib/useAsync';
 import { GamePicker } from '../components/ProfileEditor';
 import { companionHref, usePlaying } from '../lib/playing';
 import { useAuth } from '../lib/auth';
+import { Poster } from '../components/Poster';
 
 /**
  * /start, step 1 of the companion intro: pick the game you're playing, like a game's "new session" screen. Step 2
@@ -28,7 +29,7 @@ export function Start() {
             <div class="start-quick-row">
               {quick.map((g) => (
                 <button class="start-pick" onClick={() => go(companionHref(g.platform, g.game_id))}>
-                  {g.cover_url ? <img src={g.cover_url} alt="" width={36} height={48} loading="lazy" /> : null}
+                  <span class="start-pick-art"><Poster appid={g.platform === 'steam' ? Number(g.game_id) : 0} src={g.platform === 'steam' ? undefined : g.cover_url ?? ''} name={g.game_name} caption={false} /></span>
                   <span>{g.game_name}</span>
                 </button>
               ))}

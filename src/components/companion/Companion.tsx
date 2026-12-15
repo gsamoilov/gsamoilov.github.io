@@ -12,7 +12,8 @@ import {
   type ConsolePlatform,
 } from '../../platform/consoles';
 import { MissedList, PRIVACY_HELP } from '../Consoles';
-import { IconBook, IconNews, IconTrophy } from '../Icons';
+import { IconBook, IconNews, IconTrophy, IconSteam } from '../Icons';
+import { PlatformIcon } from '../PlatformBadges';
 import { NotesDock, NotesStrip } from './NotesDock';
 
 export type CompanionPlatform = 'pc' | ConsolePlatform;
@@ -130,8 +131,8 @@ export function CompanionLayout(props: {
           {(['pc', 'psn', 'xbox'] as CompanionPlatform[]).map((p) => {
             const a = props.available[p];
             return (
-              <button role="tab" aria-selected={props.platform === p} disabled={!a.ok} onClick={() => props.setPlatform(p)}>
-                {LABEL[p]}
+              <button role="tab" aria-selected={props.platform === p} disabled={!a.ok} onClick={() => props.setPlatform(p)} aria-label={LABEL[p]} title={LABEL[p]}>
+                <span class="pp-sym">{p === 'pc' ? <IconSteam class="plat-ic" /> : <PlatformIcon family={p === 'psn' ? 'playstation' : 'xbox'} />}</span>
                 {!a.ok && a.why && <small>{a.why}</small>}
               </button>
             );

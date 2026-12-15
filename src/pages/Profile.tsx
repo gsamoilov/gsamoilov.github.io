@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import { SteamButton } from '../components/SteamButton';
-import { IconClock, IconEye, IconPencil, IconPie, IconRefresh, IconShare, IconStar, IconSteam, IconTag, IconTrophy, IconUser, IconUsers } from '../components/Icons';
+import { IconClock, IconPencil, IconPie, IconRefresh, IconShare, IconStar, IconSteam, IconTag, IconTrophy, IconUser, IconUsers } from '../components/Icons';
 import { FriendsPlaying, SiteFriends } from '../components/Friends';
 import { PriceWatch } from '../components/Price';
 import { CurrencyPicker } from '../components/CurrencyPicker';
@@ -12,7 +12,7 @@ import { getProfileStats, type GamingStats, type ProfileStats } from '../platfor
 import { SplitValue } from '../components/PlatSplit';
 import { ShareStats } from '../components/ShareStats';
 import { openFeedback } from '../components/Feedback';
-import { IconShield, IconChat, IconGear } from '../components/Icons';
+import { IconShield, IconChat, IconGear, IconLogout } from '../components/Icons';
 
 type OkStats = Extract<ProfileStats, { state: 'ok' }>;
 
@@ -29,7 +29,7 @@ export function StatNumbers({ s, c }: { s: OkStats | null; c?: GamingStats }) {
       <div class="big-stat"><SplitValue by={g.minutesBy} fmt={formatPlaytime}><b class="grad">{formatPlaytime(g.minutes)}</b></SplitValue><span><IconClock class="ic" /> total playtime</span></div>
       <div class="big-stat"><b>{g.avgCompletion !== null ? `${Math.round(g.avgCompletion)}%` : '—'}</b><span><IconPie class="ic" /> avg completion</span></div>
       <div class="big-stat"><SplitValue by={g.achievementsBy} note={ONCE}><b>{g.achievements.toLocaleString()}</b></SplitValue><span><IconTrophy class="ic" /> achievements</span></div>
-      <div class="big-stat"><SplitValue by={g.perfectBy} note={ONCE}><b>{g.perfect}</b></SplitValue><span><IconStar class="ic" /> perfect games</span></div>
+      <div class="big-stat"><SplitValue by={g.perfectBy} note={ONCE} more={s?.games?.filter((x) => x.total > 0 && x.earned === x.total).map((x) => x.name)}><b>{g.perfect}</b></SplitValue><span><IconStar class="ic" /> perfect games</span></div>
     </div>
   );
 }
@@ -156,16 +156,18 @@ export function Profile() {
           </div>
         </div>
         <div class="me-actions">
-          <div class="me-main">
-            {profile && <button class="btn btn-primary btn-sm" onClick={() => setEditing(true)}><IconPencil class="ic" /> Edit profile</button>}
-            {profile && <a class="btn btn-ghost btn-sm" href={`/u/${profile.handle || profile.steamid}`}><IconEye class="ic" /> {profile.public_page === false ? 'Your page (private)' : 'View public page'}</a>}
-          </div>
+          {/* one button: your page, where the pencil opens the editor too */}
+          {profile && (
+            <a class="btn btn-primary btn-sm me-page" href={`/u/${profile.handle || profile.steamid}`}>
+              <IconPencil class="ic" /> {profile.public_page === false ? 'Your page (private)' : 'Your public profile'}
+            </a>
+          )}
           <nav class="me-links" aria-label="Account">
-            {profile?.profile_url && <a class="me-link" href={profile.profile_url} target="_blank" rel="noopener"><IconSteam class="ic" /> Steam profile</a>}
-            {(profile?.role === 'mod' || profile?.role === 'owner') && <a class="me-link" href="/staff"><IconShield class="ic" /> Staff panel</a>}
-            <button class="me-link" onClick={() => openFeedback()}><IconChat class="ic" /> Feedback</button>
-            <a class="me-link" href="/settings"><IconGear class="ic" /> Settings</a>
-            <button class="me-link me-signout" onClick={() => signOut()}>Sign out</button>
+            {profile?.profile_url && <a class="me-link has-tip" href={profile.profile_url} target="_blank" rel="noopener" aria-label="Steam profile"><IconSteam class="ic" /><span class="tip" role="tooltip">Steam profile</span></a>}
+            {(profile?.role === 'mod' || profile?.role === 'owner') && <a class="me-link has-tip" href="/staff" aria-label="Staff panel"><IconShield class="ic" /><span class="tip" role="tooltip">Staff panel</span></a>}
+            <button class="me-link has-tip" onClick={() => openFeedback()} aria-label="Feedback"><IconChat class="ic" /><span class="tip" role="tooltip">Feedback</span></button>
+            <a class="me-link has-tip" href="/settings" aria-label="Settings"><IconGear class="ic" /><span class="tip" role="tooltip">Settings</span></a>
+            <button class="me-link me-signout has-tip" onClick={() => signOut()} aria-label="Sign out"><IconLogout class="ic" /><span class="tip" role="tooltip">Sign out</span></button>
           </nav>
         </div>
       </div>

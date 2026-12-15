@@ -99,7 +99,7 @@ export function EmojiCropper({ taken, onDone, onClose }: { taken: string[]; onDo
             <label class="ec-zoom"><span>Zoom</span><input type="range" min={1} max={4} step={0.01} value={zoom} onInput={(e) => zoomTo(+(e.target as HTMLInputElement).value)} /></label>
             <label class="ec-name">
               <span>Name</span>
-              <span class="handle-input"><span class="muted">:</span><input class="text-input" maxLength={20} value={name} onInput={(e) => setName((e.target as HTMLInputElement).value.replace(/\s/g, '_'))} /><span class="muted">:</span></span>
+              <span class="handle-input"><span class="muted">:</span><input class="text-input" maxLength={20} value={name} style={{ width: `${Math.max(3, name.length) + 1}ch` }} onInput={(e) => setName((e.target as HTMLInputElement).value.replace(/\s/g, '_'))} /><span class="muted">:</span></span>
             </label>
             {nameErr && <p class="small form-err">{nameErr}</p>}
           </>

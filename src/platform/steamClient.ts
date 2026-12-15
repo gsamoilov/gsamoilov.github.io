@@ -201,6 +201,8 @@ export type ProfileStats =
       perfectGames: number;
       rarest: RareAchievement[];
       topGames: { appid: number; name: string; minutes: number }[];
+      /** every played game; earned/total only for the sampled ones */
+      games?: { appid: number; name: string; minutes: number; earned: number; total: number }[];
     };
 export interface FriendInGame {
   steamid: string;

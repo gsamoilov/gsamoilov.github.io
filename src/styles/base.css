@@ -107,7 +107,7 @@ main {
 .topnav {
   position: sticky;
   top: 0;
-  z-index: 30;
+  z-index: 35; /* above a section raised to 30 while its popup is open */
   height: var(--nav-h);
   background: rgba(var(--bg-rgb), 0.74);
   backdrop-filter: var(--blur);
@@ -171,7 +171,7 @@ main {
   left: 0;
   right: 0;
   bottom: 0;
-  z-index: 30;
+  z-index: 35;
   height: calc(var(--tab-h) + env(safe-area-inset-bottom));
   padding-bottom: env(safe-area-inset-bottom);
   display: grid;
@@ -238,6 +238,7 @@ main {
   transform: scale(0.97);
 }
 .btn-primary {
+  border: 1px solid transparent; /* same box as the bordered ghost buttons, so a row of them lines up */
   background: var(--acc);
   color: var(--accink);
   box-shadow: 0 6px 24px rgba(var(--acc-rgb), 0.22);
