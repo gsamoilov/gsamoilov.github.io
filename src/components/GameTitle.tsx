@@ -27,12 +27,17 @@ export function GameTitle({ appid, name }: { appid: number | null; name: string 
     let live = true;
     setSrc(undefined);
     (async () => {
-      let found: string | null = null;
-      for (const u of appid ? steamLogoUrls(appid) : []) if ((found = await loads(u))) break;
-      if (!found) found = await getLogo(appid ? { appid } : { name }).catch(() => null);
+      // Steam's logo first; a grey stand-in box (newer games) counts as none, then SteamGridDB
+      for (const u of appid ? steamLogoUrls(appid) : []) {
+        if (!(await loads(u))) continue;
+        const trimmed = await trimmedLogo(u);
+        if (trimmed === false) break;
+        return live && setSrc(trimmed ?? u);
+      }
+      const found = await getLogo(appid ? { appid } : { name }).catch(() => null);
       if (!found) return live && setSrc(null);
       const trimmed = await trimmedLogo(found);
-      if (live) setSrc(trimmed ?? found);
+      if (live) setSrc(trimmed || found);
     })();
     return () => void (live = false);
   }, [appid, name]);

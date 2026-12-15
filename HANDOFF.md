@@ -844,3 +844,12 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
 - Optimizations: `cached()` has a per-instance memory layer (≤60 s, 300 keys; `forget()` beside deletes) and writes the cache in the background (`EdgeRuntime.waitUntil`). Popular-games index (`search-index`, ~2000 IGDB games, rebuilt weekly by cache expiry; refuses to cache a short list) → `quickMatch` in the browser for instant suggestions; debounce 150 ms. Popup lift is a `.tip-up` class set in main.tsx instead of the `:has(:hover)` rule. Pages are lazy chunks (preact-iso `lazy`, reload once if a chunk is gone after a deploy; all pages warmed in the background 2.5 s after load). Main JS 165 → 136 kB gz.
 - Skipped on purpose: blur removal, pausing the backdrop while scrolling, smaller covers (IGDB t_cover_big is 264 px wide, below what retina needs at 150 px CSS), content-visibility.
 - Trial sent (not committed): mouse-move effects (Ragnarök / Afterglow / Overworld+Astral).
+
+## Round 35
+- Ragnarök: rime glitter on cursor movement (`glints` in norse.ts: sparse twinkling 4-point ice glints, capped at 40).
+- Afterglow: lens flare (`drawFlare` in coast.ts): anamorphic streak + core on the sun, hex ghosts / rings / dots along sun → cursor, eased position and strength (stronger near the sun), additive blend.
+- Overworld: brushing a crown fast (>5 px/frame) shakes the tree: it's lifted out of the ground canvas (`shaking` map, skipped in the ground draw) and drawn row by row with a sway growing to the top, 0.9 s, 2.5 s cooldown. 18% acorn (existing item -4), 12% squirrel that drops and hops off to the nearer edge. `treeSprite()` shared with felling.
+- Game page header on portrait screens: the banner shows at 180% width from the top with its own fade, instead of cover-cropping a thin zoomed slice (Silksong/GTA 6 looked like their covers).
+- Summit shadow twin: a smooth copy of the system arrow (macOS shape on Mac via navigator.platform, Windows elsewhere) at real cursor size, violet with a magenta rim and orange eyes; hair is a tapered stroke ribbon.
+- Logos: Steam answers a missing `logo.png` with a flat grey opaque 640×360 box. `trimmedLogo` returns `false` for it (`isStandIn`), and GameTitle moves on to SteamGridDB (Battlefield 6).
+- Known: Poster's 300-px-wide check also catches real 300×450 Steam covers (theHunter); harmless, one extra `art` lookup.

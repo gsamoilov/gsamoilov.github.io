@@ -205,6 +205,9 @@ export default function sandbox(colors: string[]): Effect {
   const treeHits = new Map<Tree, number>();
   let toppling: { img: HTMLCanvasElement; px: number; py: number; ox: number; oy: number; ang: number; av: number; dir: number; t: Tree; lie: number }[] = [];
   let regrow: { t: Tree; at: number }[] = [];
+  const shaking = new Map<Tree, { img: HTMLCanvasElement; ox: number; oy: number; H: number; t0: number }>();
+  const shakeCool = new Map<Tree, number>();
+  let squirrel: { x: number; y: number; vy: number; dir: number; onGround: boolean; hop: number } | null = null;
   // the secret: type "astrum" and an astral meteor crashes down; the infection spreads out from the crater
   // (a nod to a well-known mod's Astral Infection). Type it again and the world is cleansed.
   const CODE = 'astrum';
@@ -574,7 +577,7 @@ export default function sandbox(colors: string[]): Effect {
           if (hot > 0) (g.fillStyle = `rgba(150,40,10,${0.22 * hot})`), g.fillRect(x, y, B, B);
         }
       }
-    for (const t of trees) drawTree(g, t, t.c * B + 2, surf[t.c] * B);
+    for (const t of trees) if (!shaking.has(t)) drawTree(g, t, t.c * B + 2, surf[t.c] * B);
     // torch posts
     for (const o of torches) {
       g.fillStyle = '#6e4a2c';
@@ -635,12 +638,8 @@ export default function sandbox(colors: string[]): Effect {
     }
   }
 
-  /** Take a tree out of the ground and set it toppling, away from the side it was chopped from. */
-  function fell(tr: Tree, dir: number, t: number) {
-    treeHits.delete(tr);
-    trees = trees.filter((q) => q !== tr);
-    treeCols.delete(tr.c);
-    const bx = tr.c * B + 2, by = surf[tr.c] * B;
+  /** A tree drawn on its own (foot at ox, oy), with the same dusk the ground gets. */
+  function treeSprite(tr: Tree) {
     const W = tr.r * 4 + 30, H = tr.hgt + tr.r * 2 + 12;
     const img = document.createElement('canvas');
     img.width = W;
@@ -648,10 +647,37 @@ export default function sandbox(colors: string[]): Effect {
     const ox = Math.round(W / 2) - 2, oy = H - 1;
     const ig = img.getContext('2d')!;
     drawTree(ig, tr, ox, oy);
-    // the same dusk the ground gets
     ig.globalCompositeOperation = 'source-atop';
     ig.fillStyle = 'rgba(14,22,48,.38)';
     ig.fillRect(0, 0, W, H);
+    return { img, ox, oy, H };
+  }
+  const treeRows = (tr: Tree): [number, number] => [Math.floor((surf[tr.c] * B - tr.hgt - tr.r * 2 - 12) / B) - 1, surf[tr.c]];
+
+  /** Brush through a crown fast and the tree shakes (lifted out of the ground picture while it sways); now and
+   *  then an acorn drops out, or a squirrel bolts. */
+  function shake(tr: Tree, t: number) {
+    shaking.set(tr, { ...treeSprite(tr), t0: t });
+    shakeCool.set(tr, t + 2.5);
+    markDirty(...treeRows(tr));
+    const bx = tr.c * B + 4, cy = surf[tr.c] * B - tr.hgt - 4;
+    for (let i = 0; i < 5; i++) bits.push(bit({ x: bx + rand(-tr.r, tr.r), y: cy + rand(-tr.r * 0.6, tr.r * 0.4), vx: rand(-0.4, 0.4), vy: rand(-0.3, 0.4), decay: rand(0.012, 0.02), r: 1, c: Math.random() < 0.5 ? '#3ec44c' : '#27a03c' }));
+    const roll = Math.random();
+    if (roll < 0.18) items.push({ x: bx - 2 + rand(-tr.r * 0.5, tr.r * 0.5), y: cy, vx: rand(-0.4, 0.4), vy: -0.6, kind: -4, star: false, age: 0, landed: false });
+    else if (roll < 0.3 && !squirrel) {
+      const dir = bx < lw / 2 ? -1 : 1; // off to the nearer edge
+      squirrel = { x: bx, y: cy + tr.r * 0.3, vy: 0, dir, onGround: false, hop: 0 };
+    }
+  }
+
+  /** Take a tree out of the ground and set it toppling, away from the side it was chopped from. */
+  function fell(tr: Tree, dir: number, t: number) {
+    treeHits.delete(tr);
+    trees = trees.filter((q) => q !== tr);
+    treeCols.delete(tr.c);
+    shaking.delete(tr);
+    const bx = tr.c * B + 2, by = surf[tr.c] * B;
+    const { img, ox, oy, H } = treeSprite(tr);
     toppling.push({ img, px: bx + 2, py: by, ox: ox + 2, oy, ang: 0, av: 0.15, dir, t: tr, lie: 0 });
     markDirty(Math.floor((by - H) / B) - 1, Math.ceil(by / B));
     regrow.push({ t: tr, at: t + rand(40, 70) });
@@ -912,6 +938,58 @@ export default function sandbox(colors: string[]): Effect {
       // everything below lives in the world, so it moves with the view
       g.save();
       g.translate(0, -camY);
+      // brushing a crown fast shakes the tree
+      if (m.active && Math.hypot(m.vx, m.vy) > 5) {
+        for (const tr of trees) {
+          const bx = tr.c * B + 4, cy = surf[tr.c] * B - tr.hgt - 4;
+          if (Math.abs(mx - bx) > tr.r + 3 || my < cy - tr.r * 1.6 || my > cy + tr.r || shaking.has(tr) || t < (shakeCool.get(tr) ?? 0)) continue;
+          shake(tr, t);
+        }
+      }
+      // shaking trees: drawn row by row, each row pushed sideways by a sway that grows towards the top (stays crisp)
+      for (const [tr, sh] of shaking) {
+        const age = t - sh.t0;
+        if (age > 0.9) {
+          shaking.delete(tr);
+          markDirty(...treeRows(tr));
+          continue;
+        }
+        const sway = Math.sin(age * 22) * 3 * (1 - age / 0.9);
+        const px = tr.c * B + 2 - sh.ox, py = surf[tr.c] * B - sh.oy;
+        for (let y = 0; y < sh.H; y++) {
+          const k = 1 - y / sh.H;
+          g.drawImage(sh.img, 0, y, sh.img.width, 1, px + Math.round(sway * k * k), py + y, sh.img.width, 1);
+        }
+      }
+      // a squirrel that got shaken out: drops to the ground, then bolts off in little hops
+      if (squirrel) {
+        const q = squirrel;
+        if (!q.onGround) {
+          q.vy += dt * 260;
+          q.y += q.vy * dt;
+          const gy = groundY(q.x);
+          if (q.y >= gy) [q.y, q.onGround] = [gy, true];
+        } else {
+          q.x += q.dir * dt * 70;
+          q.hop += dt * 14;
+          q.y = groundY(q.x) - Math.abs(Math.sin(q.hop)) * 3;
+        }
+        if (q.x < -10 || q.x > lw + 10) squirrel = null;
+        else {
+          // body, head with an ear, a big curled tail behind (pixel art, facing where it runs)
+          const x = Math.round(q.x), y = Math.round(q.y), d = q.dir;
+          g.fillStyle = '#8a5a34';
+          g.fillRect(x - 2, y - 3, 5, 3);
+          g.fillRect(x + d * 3 - (d < 0 ? 1 : 0), y - 4, 2, 2);
+          g.fillStyle = '#6a4226';
+          g.fillRect(x + d * 3 + (d < 0 ? 0 : 1), y - 5, 1, 1);
+          g.fillStyle = '#a8784a';
+          g.fillRect(x - d * 3 - (d > 0 ? 1 : 0), y - 6, 2, 4);
+          g.fillRect(x - d * 4 - (d > 0 ? 0 : 1) + (d > 0 ? 0 : 0), y - 7, 2, 2);
+          g.fillStyle = '#1a1008';
+          g.fillRect(x + d * 4 - (d < 0 ? 1 : 0) + (d > 0 ? 0 : 1), y - 4, 1, 1);
+        }
+      }
       // felled trees: tip slowly, then faster, then crash down into wood
       toppling = toppling.filter((f) => {
         f.av += Math.sin(Math.abs(f.ang) + 0.08) * dt * 4.5;

@@ -63,6 +63,11 @@
 .game-hero-art img.loaded { opacity: .42; }
 .game-hero-art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(var(--bg-rgb),.35), rgba(var(--bg-rgb),.6)); }
 .game-hero-art { -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent); mask-image: linear-gradient(180deg, #000 55%, transparent); }
+/* tall, narrow screens: cover-cropping a wide banner zooms into a thin slice (often just a character, so it read as
+   the cover). Show the middle 55% of its width at the top instead, fading out under it */
+@media (max-aspect-ratio: 1/1) {
+  .game-hero-art img { width: 180%; max-width: none; height: auto; margin-left: -40%; -webkit-mask-image: linear-gradient(180deg, #000 45%, transparent); mask-image: linear-gradient(180deg, #000 45%, transparent); }
+}
 .game-head { display: flex; gap: clamp(14px, 3vw, 28px); align-items: flex-end; padding-top: clamp(28px, 7vw, 90px); padding-bottom: 22px; }
 .game-cover { width: clamp(96px, 22vw, 180px); flex: none; filter: drop-shadow(0 18px 30px rgba(0,0,0,.6)); }
 .game-cover .poster:hover { transform: none; }

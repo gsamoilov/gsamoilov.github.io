@@ -14,19 +14,6 @@
 import { artPixel, badgeEvent, bit, clamp, drawGlow, pixelDisc, rand, stepBits, type Bit, type Effect, pageCovers } from './kit';
 
 /** pixel sprites: one character per pixel */
-// a small arrow (7×10 cells; each cell is still one big art pixel)
-const ARROW = [
-  'X......',
-  'XX.....',
-  'XoX....',
-  'XooX...',
-  'XeoeX..',
-  'XooooX.',
-  'XooXXXX',
-  'XXoX...',
-  'X.XoX..',
-  '...XX..',
-];
 // a plump berry: a leafy crown with a stem, a shine top-left, shade bottom-right, rows of pale seeds
 const BERRY = [
   '....d....',
@@ -107,7 +94,11 @@ export default function summit(_colors: string[]): Effect {
   let placeTimer = 0;
 
   // colours after the dark twin: vivid magenta hair, deep violet jacket, hot orange eyes (saturated, not pastel)
-  const shadow = sprite(ARROW, { X: '#ff3db4', o: '#5b1fa8', e: '#ff6a00' });
+  // the twin copies your cursor: the macOS arrow on a Mac (fuller, thicker rim), the Windows one elsewhere
+  const mac = /Mac/.test(navigator.platform || navigator.userAgent) && !/iPhone|iPad/.test(navigator.userAgent);
+  const CUR = mac
+    ? { path: new Path2D('M1 1v16.5l4-3.9 2.7 6.2 2.6-1.1-2.7-6.1h5.6z'), rim: 1.6, eyes: [[2.6, 7.2], [5.2, 9.2]], hair: [3, 6] }
+    : { path: new Path2D('M1 1v15l3.6-3.4 2.5 5.6 2-.9-2.5-5.5h5z'), rim: 1.2, eyes: [[2.4, 6.6], [4.8, 8.4]], hair: [3, 5.5] };
   const HAIR = ['#ff3db4', '#e81f9c', '#c81288', '#a00c72'];
   const berry = sprite(BERRY, { g: '#5fd36e', G: '#2f9a4c', d: '#3f7a2e', r: '#e8344a', R: '#a81d3c', h: '#ff8a96', s: '#ffd9a0' }, '#4a0d2a');
   const berryGold = sprite(BERRY, { g: '#fff1a8', G: '#e8c860', d: '#c09a3a', r: '#ffc93a', R: '#d9902a', h: '#fff6c8', s: '#fffbe0' }, '#7a4a00');
@@ -636,9 +627,8 @@ export default function summit(_colors: string[]): Effect {
         ctx.globalAlpha = 1;
       }
 
-      // the shadow cursor, as pixel sprites at full size
+      // the shadow cursor, drawn at full resolution like a real one
       const s = Math.max(3, Math.round(P * 0.75));
-      const sw = ARROW[0].length * s, sh = ARROW.length * s;
       if (m.active) {
         const last = trail[trail.length - 1];
         if (!last || last.x !== m.x || last.y !== m.y || t - last.t > 0.05) trail.push({ x: m.x, y: m.y, t });
@@ -664,17 +654,40 @@ export default function summit(_colors: string[]): Effect {
       if (twin.alpha > 0.02 && trail.length > 2) {
         const p = at(t - DELAY);
         if (p) (twin.x = p.x), (twin.y = p.y);
-        // hair streaming behind: pixel blocks along the path it just took, getting smaller
-        for (let i = 7; i >= 1; i--) {
-          const q = at(t - DELAY - i * 0.035);
-          if (!q) continue;
-          const size = Math.max(s, Math.round(s * (3.3 - i * 0.33)));
-          ctx.globalAlpha = twin.alpha * (0.95 - i * 0.08);
-          ctx.fillStyle = HAIR[Math.min(HAIR.length - 1, Math.floor(i / 2))];
-          ctx.fillRect(Math.round(q.x + 2 * s - size / 2), Math.round(q.y + 4 * s - size / 2), size, size);
+        // hair streaming behind: a tapered ribbon along the path it just took, from the cursor's head
+        const hx = CUR.hair[0] * 1.2, hy = CUR.hair[1] * 1.2;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        let prev = { x: twin.x + hx, y: twin.y + hy };
+        for (let i = 1; i <= 8; i++) {
+          const q = at(t - DELAY - i * 0.03);
+          if (!q) break;
+          const pt = { x: q.x + hx, y: q.y + hy + Math.sin(t * 9 + i) * i * 0.25 };
+          ctx.globalAlpha = twin.alpha * 0.92; // one alpha for all: overlapping round ends would show as dots
+          ctx.strokeStyle = HAIR[Math.min(HAIR.length - 1, Math.floor((i - 1) / 2))];
+          ctx.lineWidth = Math.max(1, 6.5 - i * 0.7);
+          ctx.beginPath();
+          ctx.moveTo(prev.x, prev.y);
+          ctx.lineTo(pt.x, pt.y);
+          ctx.stroke();
+          prev = pt;
         }
+        // the twin: your own system's arrow, in its colours (deep violet, a magenta rim, orange eyes)
         ctx.globalAlpha = twin.alpha;
-        ctx.drawImage(shadow, Math.round(twin.x), Math.round(twin.y), sw, sh);
+        ctx.save();
+        ctx.translate(Math.round(twin.x), Math.round(twin.y));
+        ctx.scale(1.2, 1.2); // a real cursor's size
+        ctx.shadowColor = 'rgba(255,61,180,.55)';
+        ctx.shadowBlur = 6;
+        ctx.fillStyle = '#3a1670';
+        ctx.fill(CUR.path);
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = '#ff3db4';
+        ctx.lineWidth = CUR.rim;
+        ctx.stroke(CUR.path);
+        ctx.fillStyle = '#ff7a1a';
+        for (const [ex, ey] of CUR.eyes) ctx.fillRect(ex, ey, 1.6, 1.6);
+        ctx.restore();
         ctx.globalAlpha = 1;
       }
       // the dash: a white diamond flash and a quick pixel shockwave…

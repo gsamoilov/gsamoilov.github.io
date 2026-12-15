@@ -46,13 +46,19 @@ describe('slider glide', () => {
   });
 });
 
-import { opaqueBounds } from '../src/lib/trimImage';
+import { isStandIn, opaqueBounds } from '../src/lib/trimImage';
 describe('logo trimming', () => {
   it('finds the visible box inside transparent padding', () => {
     const w = 10, h = 6, d = new Uint8ClampedArray(w * h * 4);
     for (const [x, y] of [[3, 2], [6, 3], [4, 4]]) d[(y * w + x) * 4 + 3] = 255;
     expect(opaqueBounds(d, w, h)).toEqual({ x: 3, y: 2, w: 4, h: 3 });
     expect(opaqueBounds(new Uint8ClampedArray(w * h * 4), w, h)).toBeNull();
+  });
+  it("spots Steam's grey stand-in box, not real logos", () => {
+    const box = (f: (i: number) => [number, number, number, number]) => Uint8ClampedArray.from({ length: 40 * 4 }, (_, k) => f(k >> 2)[k & 3]);
+    expect(isStandIn(box((i) => [72 + (i % 9), 75, 80, 255]))).toBe(true); // flat grey, fully opaque
+    expect(isStandIn(box((i) => [i % 2 ? 250 : 20, 30, 30, 255]))).toBe(false); // opaque but has a picture
+    expect(isStandIn(box((i) => [76, 76, 76, i % 3 ? 255 : 0]))).toBe(false); // see-through parts: a cut-out logo
   });
 });
 

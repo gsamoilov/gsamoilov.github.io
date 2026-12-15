@@ -21,12 +21,26 @@ export function opaqueBounds(data: Uint8ClampedArray, w: number, h: number, minA
   return top < 0 ? null : { x: left, y: top, w: right - left + 1, h: bottom - top + 1 };
 }
 
-const memo = new Map<string, Promise<string | null>>();
+/** A flat, fully opaque box (Steam's grey stand-in for a missing logo.png), not a cut-out logo. */
+export function isStandIn(data: Uint8ClampedArray) {
+  let lo = 255, hi = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] < 200) return false;
+    const v = (data[i] + data[i + 1] + data[i + 2]) / 3;
+    if (v < lo) lo = v;
+    if (v > hi) hi = v;
+  }
+  return hi - lo < 24;
+}
 
-export function trimmedLogo(url: string, padFrac = 0.04): Promise<string | null> {
+const memo = new Map<string, Promise<string | null | false>>();
+
+/** The logo cropped to its visible part: a URL (the same one if already tight), null if it couldn't be read
+ *  (no CORS) or is empty, false if it's a stand-in box rather than a logo. */
+export function trimmedLogo(url: string, padFrac = 0.04): Promise<string | null | false> {
   let p = memo.get(url);
   if (p) return p;
-  p = new Promise<string | null>((resolve) => {
+  p = new Promise<string | null | false>((resolve) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.decoding = 'async';
@@ -42,7 +56,9 @@ export function trimmedLogo(url: string, padFrac = 0.04): Promise<string | null>
         m.height = mh;
         const mc = m.getContext('2d', { willReadFrequently: true })!;
         mc.drawImage(img, 0, 0, mw, mh);
-        const b = opaqueBounds(mc.getImageData(0, 0, mw, mh).data, mw, mh);
+        const data = mc.getImageData(0, 0, mw, mh).data;
+        if (isStandIn(data)) return resolve(false);
+        const b = opaqueBounds(data, mw, mh);
         if (!b) return resolve(null);
         const pad = Math.round(Math.max(b.w, b.h) / s * padFrac);
         const x = Math.max(0, Math.floor(b.x / s) - pad), y = Math.max(0, Math.floor(b.y / s) - pad);

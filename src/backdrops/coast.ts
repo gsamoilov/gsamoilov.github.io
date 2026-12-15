@@ -29,6 +29,67 @@ export default function coast(colors: string[]): Effect {
   let gulls: { x: number; y: number; vx: number; flap: number }[] = [];
   let stars: { x: number; y: number; life: number; delay: number }[] = [];
   const horizon = () => h * 0.6;
+  const flare = { x: 0, y: 0, a: 0 };
+  // [distance along sun→cursor (1 = at the cursor), radius × sun, colour, strength, shape]
+  const GHOSTS: [number, number, string, number, 'hex' | 'ring' | 'dot'][] = [
+    [0.22, 0.1, '255,214,150', 0.5, 'dot'],
+    [0.45, 0.34, '255,120,190', 0.16, 'hex'],
+    [0.62, 0.12, '110,235,225', 0.35, 'dot'],
+    [0.85, 0.55, '255,170,110', 0.1, 'ring'],
+    [1.12, 0.26, '120,200,255', 0.2, 'hex'],
+    [1.45, 0.07, '255,240,210', 0.55, 'dot'],
+    [1.7, 0.75, '255,90,170', 0.07, 'ring'],
+  ];
+  const hexPath = (g: CanvasRenderingContext2D, x: number, y: number, r: number) => {
+    g.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
+      g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+    }
+    g.closePath();
+  };
+  const drawFlare = (g: CanvasRenderingContext2D, lx: number, ly: number, cx: number, cy: number, a: number, sr: number) => {
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    // the anamorphic streak through the sun: a thin teal-pink line, wider as the camera nears it
+    const sw = sr * (2.5 + a * 3);
+    const st = g.createLinearGradient(lx - sw, 0, lx + sw, 0);
+    st.addColorStop(0, 'rgba(110,235,225,0)');
+    st.addColorStop(0.5, `rgba(255,225,240,${0.5 * a})`);
+    st.addColorStop(1, 'rgba(255,90,170,0)');
+    g.fillStyle = st;
+    g.fillRect(lx - sw, ly - 1.5, sw * 2, 3);
+    const core = g.createRadialGradient(lx, ly, 0, lx, ly, sr * 0.9);
+    core.addColorStop(0, `rgba(255,236,200,${0.35 * a})`);
+    core.addColorStop(1, 'rgba(255,236,200,0)');
+    g.fillStyle = core;
+    g.fillRect(lx - sr, ly - sr, sr * 2, sr * 2);
+    for (const [f, rk, col, k, shape] of GHOSTS) {
+      const x = lx + (cx - lx) * f, y = ly + (cy - ly) * f, r = sr * rk;
+      const al = k * a;
+      if (shape === 'ring') {
+        g.strokeStyle = `rgba(${col},${al})`;
+        g.lineWidth = Math.max(1.5, r * 0.06);
+        g.beginPath();
+        g.arc(x, y, r, 0, Math.PI * 2);
+        g.stroke();
+        continue;
+      }
+      const rg = g.createRadialGradient(x, y, 0, x, y, r);
+      rg.addColorStop(0, `rgba(${col},${shape === 'dot' ? al : al * 0.4})`);
+      rg.addColorStop(shape === 'dot' ? 0.35 : 0.8, `rgba(${col},${al * 0.6})`);
+      rg.addColorStop(1, `rgba(${col},0)`);
+      g.fillStyle = rg;
+      if (shape === 'hex') {
+        hexPath(g, x, y, r);
+        g.fill();
+        g.strokeStyle = `rgba(${col},${al * 0.8})`;
+        g.lineWidth = 1;
+        g.stroke();
+      } else g.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    g.restore();
+  };
   const roadY = () => h - Math.max(36, h * 0.07);
 
   const buildSky = () => {
@@ -406,7 +467,7 @@ export default function coast(colors: string[]): Effect {
       // the six stars, in a small arc above the spot
       for (let i = 0; i < 6; i++) stars.push({ x: x + (i - 2.5) * 28, y: y - 30 + Math.abs(i - 2.5) * 5, life: 1.4, delay: i * 0.08 });
     },
-    frame({ ctx, t }) {
+    frame({ ctx, t, mouse: m }) {
       if (sky) ctx.drawImage(sky, 0, 0);
       const hy = horizon();
       const sr = Math.min(w, h) * 0.16, sx = w * (h > w ? 0.5 : 0.6); // the sun (baked into the sky)
@@ -504,6 +565,18 @@ export default function coast(colors: string[]): Effect {
         ctx.rotate(Math.sin(t * 0.9 + p.seed) * 0.012);
         ctx.drawImage(p.img, -p.ox, -p.oy, p.img.width / Math.min(devicePixelRatio || 1, 1.5), p.img.height / Math.min(devicePixelRatio || 1, 1.5));
         ctx.restore();
+      }
+
+      // a lens flare: the cursor is where the camera points. Ghosts line up from the sun through it, stronger the
+      // nearer the cursor is to the sun; it eases in and out instead of snapping
+      {
+        const lx = sx, ly = hy - sr * 0.35; // the bright top of the half-set sun
+        if (flare.a < 0.01 && m.active) [flare.x, flare.y] = [m.x, m.y]; // appear where the cursor is, not glide in
+        flare.x += ((m.active ? m.x : flare.x) - flare.x) * 0.12;
+        flare.y += ((m.active ? m.y : flare.y) - flare.y) * 0.12;
+        const near = Math.max(0, 1 - Math.hypot(flare.x - lx, flare.y - ly) / (Math.max(w, h) * 0.75));
+        flare.a += ((m.active ? near : 0) - flare.a) * 0.06;
+        if (flare.a > 0.01) drawFlare(ctx, lx, ly, flare.x, flare.y, flare.a, sr);
       }
 
       // wanted stars

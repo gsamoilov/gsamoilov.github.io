@@ -27,6 +27,8 @@ export default function norse(colors: string[]): Effect {
   const easeOut = (p: number) => 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, Math.max(0, p)));
   let nextDraugr = rand(3, 6);
   let bits: Bit[] = [];
+  // rime glitter: a few tiny ice glints drop off the moving cursor and twinkle out
+  let glints: { x: number; y: number; vy: number; life: number; ph: number }[] = [];
   let axe: { phase: 'in' | 'stuck' | 'back'; t: number; sx: number; sy: number; tx: number; ty: number; x: number; y: number; rot: number; end: number; spin: number; hx: number; hy: number; trail: { x: number; y: number; rot: number }[] } | null = null;
   // cracks: jagged lines that grow out from the hit over a moment, then melt; plus a frost ring that spreads
   let frostMarks: { x: number; y: number; life: number; age: number; lines: [number, number][][] }[] = [];
@@ -618,6 +620,23 @@ export default function norse(colors: string[]): Effect {
           }
           drawAxe(ctx, a.x, a.y, a.rot, sc);
         }
+      }
+      if (m.active) {
+        const sp = Math.hypot(m.vx, m.vy);
+        if (Math.random() < sp / 30 && glints.length < 40) glints.push({ x: m.x + rand(-5, 5), y: m.y + rand(-5, 5), vy: rand(0.15, 0.45), life: 1, ph: rand(0, 6) });
+      }
+      for (let i = glints.length - 1; i >= 0; i--) {
+        const g = glints[i];
+        g.life -= 1 / 70;
+        g.y += g.vy;
+        if (g.life <= 0) {
+          glints.splice(i, 1);
+          continue;
+        }
+        const tw = Math.max(0, Math.sin(t * 12 + g.ph)); // the twinkle: a 4-point star that flares and shrinks
+        ctx.fillStyle = `rgba(215,245,255,${g.life * (0.3 + tw * 0.7)})`;
+        ctx.fillRect(g.x - 0.5, g.y - 3 * tw, 1, 6 * tw + 1);
+        ctx.fillRect(g.x - 3 * tw, g.y - 0.5, 6 * tw + 1, 1);
       }
       bits = stepBits(bits, 0.04, 0.96);
       for (const c of bits) {
