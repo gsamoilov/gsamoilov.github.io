@@ -13,6 +13,7 @@ import { Home } from './pages/Home';
 import { Game } from './pages/Game';
 import { Playing, About } from './pages/Simple';
 import { Settings } from './pages/Settings';
+import { Start } from './pages/Start';
 import { Profile } from './pages/Profile';
 import { ChartPage, IgdbCompanionPage, SearchPage } from './pages/Browse';
 import { IgdbLandingPage, SteamLandingPage } from './pages/Landing';
@@ -91,6 +92,7 @@ function App() {
           <Route path="/go" component={LinkHubPage} />
           <Route path="/about" component={About} />
           <Route path="/settings" component={Settings} />
+          <Route path="/start" component={Start} />
           <Route path="/staff" component={StaffPage} />
           <Route path="/auth/steam" component={AuthSteam} />
           <Route default component={NotFound} />

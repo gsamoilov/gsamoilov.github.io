@@ -190,12 +190,21 @@ export function unlockTheme(id: string): boolean {
 }
 /** Themes you can pick: not the /go-only ones, and secret ones only once unlocked. */
 export const menuThemes = () => THEMES.filter((t) => !t.hubOnly && (!t.secret || unlocked.has(t.id)));
-// the first time the infection spreads on the Overworld, Astral Infection becomes a theme you can keep
+// "astrum" on the Overworld: once the meteor has hit and the infection has had a moment to spread, the site
+// switches to the Astral Infection theme (unlocking it in the Vault). "astrum" again there cleanses it: back to
+// the Overworld.
 if (typeof window !== 'undefined')
   addEventListener('samoilov:astral', (e) => {
-    if ((e as CustomEvent<boolean>).detail && unlockTheme('astral'))
-      setTimeout(() => dispatchEvent(new CustomEvent('samoilov:toast', { detail: { title: 'Secret theme unlocked: Astral Infection', body: 'Find it in the Vault, at the top of the theme menu.', icon: '✦' } })), 2500);
+    if ((e as CustomEvent<boolean>).detail && shown().id === 'overworld') {
+      const fresh = unlockTheme('astral');
+      setTimeout(() => {
+        if (shown().id !== 'overworld') return; // they moved on
+        setTheme('astral');
+        dispatchEvent(new CustomEvent('samoilov:toast', { detail: { title: fresh ? 'Secret theme unlocked: Astral Infection' : 'Astral Infection', body: fresh ? 'It’s yours now, in the Vault. Type “astrum” again to cleanse it.' : 'Type “astrum” again to cleanse it.', icon: '✦' } }));
+      }, 3200);
+    }
   });
+if (typeof window !== 'undefined') addEventListener('samoilov:cleanse', () => shown().id === 'astral' && setTheme('overworld'));
 export function useMenuThemes(): Theme[] {
   const [, bump] = useState(0);
   useEffect(() => {

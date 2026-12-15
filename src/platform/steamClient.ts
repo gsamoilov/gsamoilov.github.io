@@ -118,6 +118,7 @@ export interface PublicProfile extends Person {
   modHidden: boolean;
   bio: string;
   bioTitle?: string | null;
+  emojis?: { n: string; d: string }[];
   favorites: (FavoriteGame & { stats?: FavStats })[];
   /** Steam + PlayStation + Xbox together (missing from older servers) */
   combined?: GamingStats;
@@ -145,7 +146,7 @@ export const getShelf = (id?: string) => callSteam<Shelf>('shelf', id ? { id } :
 export const modEdit = (id: string, op: string, extra: Record<string, unknown> = {}) => callSteam<{ ok: boolean }>('mod-edit', { id, op, ...extra });
 export const modRole = (id: string, role: 'mod' | 'user') => callSteam<{ ok: boolean }>('mod-role', { id, role });
 export const checkHandle = (handle: string) => callSteam<{ ok: boolean; reason?: string }>('handle-check', { handle });
-export interface ProfilePatch { handle?: string | null; bio?: string; bio_title?: string | null; favorites?: FavoriteGame[]; showcase_mode?: 'rarest' | 'showcase'; showcase?: { appid: number; apiname: string }[]; layout?: string[] | null }
+export interface ProfilePatch { handle?: string | null; bio?: string; bio_title?: string | null; emojis?: { n: string; d: string }[]; favorites?: FavoriteGame[]; showcase_mode?: 'rarest' | 'showcase'; showcase?: { appid: number; apiname: string }[]; layout?: string[] | null }
 export const saveProfile = (patch: ProfilePatch) => callSteam<{ saved: boolean }>('save-profile', { ...patch });
 
 /** Steam pictures at the newer hashed paths, for games whose plain cover/hero URL 404s. */

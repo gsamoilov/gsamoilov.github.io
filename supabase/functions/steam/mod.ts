@@ -39,7 +39,7 @@ async function targetOf(db: Db, key: string) {
 const log = (db: Db, actor: string, target: string, action: string, detail: Record<string, unknown> = {}) =>
   db.from('mod_log').insert({ actor, target, action, detail });
 
-export const MOD_ACTIONS = ['reset-handle', 'set-bio', 'clear-favorites', 'clear-showcase', 'clear-wishlist', 'remove-badges', 'hide', 'unhide'] as const;
+export const MOD_ACTIONS = ['reset-handle', 'set-bio', 'clear-favorites', 'clear-showcase', 'clear-wishlist', 'remove-badges', 'clear-emojis', 'hide', 'unhide'] as const;
 export type ModAction = typeof MOD_ACTIONS[number];
 
 export async function modEdit(db: Db, actorId: string, key: string, action: string, body: any) {
@@ -66,6 +66,9 @@ export async function modEdit(db: Db, actorId: string, key: string, action: stri
       break;
     case 'clear-showcase':
       await upd({ showcase: [], showcase_mode: 'rarest' });
+      break;
+    case 'clear-emojis':
+      await upd({ emojis: null });
       break;
     case 'clear-wishlist':
       await db.from('game_shelf').delete().eq('user_id', t.id).in('list', ['quest', 'played']);

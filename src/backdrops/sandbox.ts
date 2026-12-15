@@ -760,7 +760,12 @@ export default function sandbox(colors: string[]): Effect {
       typed = (typed + k).slice(-CODE.length);
       if (typed !== CODE) return;
       typed = '';
-      if (forever) return;
+      if (forever) {
+        // on the Astral Infection theme: cleanse it, back to the Overworld
+        dispatchEvent(new CustomEvent('samoilov:toast', { detail: { title: 'The world is cleansed', body: 'The Astral Infection recedes.', icon: '✧' } }));
+        dispatchEvent(new Event('samoilov:cleanse'));
+        return;
+      }
       if (astral && astral.want > 0) {
         astral.want = 0; // cleansed: it shrinks back
         dispatchEvent(new CustomEvent('samoilov:astral', { detail: false }));

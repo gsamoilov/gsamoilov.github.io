@@ -23,6 +23,8 @@ export interface PublicProfile extends Person {
   bio: string;
   /** the heading over the bio (null: "About me") */
   bioTitle: string | null;
+  /** custom bio emojis, used as :name: in the bio */
+  emojis: { n: string; d: string }[];
   favorites: { platform: 'steam' | 'igdb'; id: string; name: string; cover: string; stats: FavStats }[];
   /** Steam + PlayStation + Xbox together */
   combined: GamingStats;
@@ -68,7 +70,7 @@ export async function publicProfile(db: Db, key: string, viewerRole: 'user' | 'm
   const handle = key.trim().toLowerCase();
   if (!bySteamid && !/^[a-z0-9_-]{3,20}$/.test(handle)) throw new HttpError(400, 'bad steamid');
   const { data: p } = await db.from('profiles')
-    .select('id, steamid, persona_name, avatar_url, profile_url, public_page, page_theme, handle, bio, bio_title, favorite_games, showcase_mode, showcase, layout, role, mod_hidden')
+    .select('id, steamid, persona_name, avatar_url, profile_url, public_page, page_theme, handle, bio, bio_title, emojis, favorite_games, showcase_mode, showcase, layout, role, mod_hidden')
     .eq(bySteamid ? 'steamid' : 'handle', bySteamid ? key : handle).maybeSingle();
   // moderators can still open private/hidden pages (to review or undo); everyone else gets "not public"
   const visible = !!p && p.public_page && !p.mod_hidden;
@@ -89,7 +91,7 @@ export async function publicProfile(db: Db, key: string, viewerRole: 'user' | 'm
   const dates = await lastPlayed(db, steamid, rec6.map((g) => g.appid)).catch(() => ({} as Record<number, string>));
   return {
     steamid, name: p.persona_name, avatar: p.avatar_url, profileUrl: p.profile_url, theme: p.page_theme,
-    handle: p.handle ?? null, bio: p.bio ?? '', bioTitle: p.bio_title ?? null, favorites: favs.map((f, i) => ({ ...f, stats: favStats[i] })), showcaseMode: p.showcase_mode ?? 'rarest', showcase: p.showcase ?? [],
+    handle: p.handle ?? null, bio: p.bio ?? '', bioTitle: p.bio_title ?? null, emojis: Array.isArray(p.emojis) ? p.emojis : [], favorites: favs.map((f, i) => ({ ...f, stats: favStats[i] })), showcaseMode: p.showcase_mode ?? 'rarest', showcase: p.showcase ?? [],
     layout: Array.isArray(p.layout) ? p.layout : null,
     badges: [...(p.role === 'owner' ? ['owner'] : p.role === 'mod' ? ['mod'] : []), ...badges, ...statBadges(stats)],
     secretBadges: secretInfo(badges),

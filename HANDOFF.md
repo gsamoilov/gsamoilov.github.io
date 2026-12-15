@@ -798,3 +798,13 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
 - Welcome name: white with a soft accent glow (no gradient).
 - "Trending & more" back to the original grey label.
 - Sliders (`directionalSnap.ts`): no more stop-then-snap. Touch: on release we stop the browser's momentum and coast from the same speed (ease-out cubic) to the edge nearest where it would have stopped (`coast()`, tested). Sideways wheel/trackpad: the row chases (float position, 0.13/frame) an item edge that never sits behind the direction of travel; a small push moves one item. Other scrolls (keyboard) still settle with the sine glide.
+
+## Round 31
+- Sliders, wheel/trackpad: while fingers move the row follows the raw scroll 1:1 (float chase 0.4/frame, no snapping mid-drag). Once deltas shrink 3 in a row (momentum) it aims at the edge ahead of where the fling would end and eases there (0.11/frame); 120 ms idle without momentum settles on the nearest edge. Mouse-wheel notches step one item. Touch `coast()` unchanged.
+- Cyberpunk save point badge ("glitched") is much harder: spin must stay above `BADGE_SPIN` (30) for `BADGE_HOLD` (3 s) in a row; letting up drains 3× faster. The glitch tears harder as you get close.
+- Astrum on Overworld now unlocks Astral Infection in the Vault and switches to it after the infection plays (~3 s, toast). Typing astrum on Astral sends `samoilov:cleanse` and switches back to Overworld.
+- Custom bio emojis: up to 10 per profile (`profiles.emojis` jsonb, migration 31). Editor: "+" opens `EmojiCropper` (user pans/zooms a square, name `:name:`), saved as a 64px WebP/PNG data URL (≤12 KB, checked server-side incl. magic bytes in `cleanEmojis`). `:name:` in the bio renders the image inline (`withEmojis`). Mods: "Clear emojis".
+- Bio filler: quick facts row pinned to the bottom of About me (lately played, most played, total time, perfect games).
+- Share card: Numbers adds Games owned / Rarest achievement / Avg per game; Lists are multi-pick (Most played + Rarest); Colours (Site or any unlocked theme); Style: Rounded/Square/Pill × Glass/Solid/Outline.
+- Home: "All in the companion!" block with the features highlighted + Try it out → `/start` (Start.tsx: pick the game you're playing). Opens the companion with `?tour`: `CompanionTour.tsx` spotlights wiki, missed achievements, notes, patch notes, platform tabs (one by one, ⏩ skips, arrows/Enter/Esc), then "Good gaming." and the darkness opens up as a circle into the companion. Sets `samoilov:toured`.
+- Not done: Nintendo account linking (no public API; only the unofficial NSO app flow, against ToS). Floating save-point pieces per theme: trial only, waiting on picks.

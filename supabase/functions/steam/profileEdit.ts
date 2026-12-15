@@ -62,6 +62,29 @@ export function handleProblem(raw: string): string | null {
 }
 
 /** Bio: plain text, trimmed, max 600 characters, no control characters, at most 2 blank lines in a row. */
+/** Custom bio emojis: up to 10, names a-z 0-9 _, each a small PNG or WebP (checked by its first bytes). */
+export const EMOJI_MAX = 10;
+const EMOJI_BYTES = 12_000;
+export function cleanEmojis(raw: unknown): { n: string; d: string }[] {
+  if (!Array.isArray(raw) || raw.length > EMOJI_MAX) throw new HttpError(400, `Up to ${EMOJI_MAX} emojis.`);
+  const seen = new Set<string>();
+  return raw.map((e: any) => {
+    const n = String(e?.n ?? '').toLowerCase();
+    if (!/^[a-z0-9_]{2,20}$/.test(n) || seen.has(n)) throw new HttpError(400, 'Emoji names: 2–20 letters, numbers or _, each different.');
+    if (isOffensive(n)) throw new HttpError(400, 'That emoji name isn’t allowed here.');
+    seen.add(n);
+    const m = /^data:image\/(png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(e?.d ?? ''));
+    if (!m) throw new HttpError(400, 'Emojis must be PNG or WebP images.');
+    let bytes: Uint8Array;
+    try { bytes = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0)); } catch { throw new HttpError(400, 'Broken emoji image.'); }
+    if (bytes.length > EMOJI_BYTES) throw new HttpError(400, 'An emoji image is too big.');
+    const png = bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
+    const webp = String.fromCharCode(...bytes.slice(0, 4)) === 'RIFF' && String.fromCharCode(...bytes.slice(8, 12)) === 'WEBP';
+    if (m[1] === 'png' ? !png : !webp) throw new HttpError(400, 'Emojis must be PNG or WebP images.');
+    return { n, d: m[0] };
+  });
+}
+
 export function cleanBio(raw: string): string {
   return String(raw ?? '')
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u200b-\u200f\u202a-\u202e]/g, '')
@@ -146,6 +169,7 @@ export async function saveProfile(db: Db, userId: string, steamid: string, body:
     if (isOffensive(t)) throw new HttpError(400, 'Your heading has words that aren’t allowed here.');
     patch.bio_title = t || null;
   }
+  if (body.emojis !== undefined) patch.emojis = cleanEmojis(body.emojis);
   if (body.favorites !== undefined) patch.favorite_games = cleanFavorites(body.favorites);
   if (body.layout !== undefined) patch.layout = body.layout === null ? null : cleanLayout(body.layout);
   if (body.showcase_mode !== undefined) {

@@ -16,6 +16,10 @@ export interface CrystalControls {
 
 /** spinning faster than this (radians/second) makes the cyberpunk cube glitch */
 export const GLITCH_SPIN = 20; // a really hard flick
+/** the Glitched badge: keep it above this for BADGE_HOLD seconds without letting up (one flick dies away in well
+ *  under a second, so it takes yanking it round again and again) */
+export const BADGE_SPIN = 30;
+export const BADGE_HOLD = 3;
 
 /** Profiles for lathe-turned crystals: [radius, height] from bottom tip to top tip. */
 const PROFILES: Record<'hex' | 'icicle', [number, number][]> = {
@@ -754,6 +758,7 @@ export function mountSaveCrystal(el: HTMLElement, onTap: () => void, look: Cryst
       }
     }
     let glitch = 0;
+    let held = 0; // seconds spent above BADGE_SPIN in a row (it drains fast when you let up)
     let burst = 0;
 
     // orbiting pieces live outside root so they keep circling while you spin the crystal
@@ -842,7 +847,10 @@ export function mountSaveCrystal(el: HTMLElement, onTap: () => void, look: Cryst
           gem.visible = !(tearing && Math.random() < 0.08 * glitch);
           edgeMat.opacity = 0.35 + glitch * 0.5;
           el.classList.toggle('is-glitching', glitch > 0.5);
-          if (glitch > 0.5) dispatchEvent(new CustomEvent('samoilov:badge', { detail: 'glitched' }));
+          held = s.spin > BADGE_SPIN ? held + dt : Math.max(0, held - dt * 3);
+          // the longer you keep it up, the harder it tears, so you can feel it getting close
+          if (held > 0) glitch = Math.min(1, Math.max(glitch, 0.5 + (held / BADGE_HOLD) * 0.5));
+          if (held >= BADGE_HOLD) dispatchEvent(new CustomEvent('samoilov:badge', { detail: 'glitched' }));
         }
 
         shards.forEach((sh, i) => {

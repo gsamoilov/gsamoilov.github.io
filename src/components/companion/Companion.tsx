@@ -1,3 +1,4 @@
+import { CompanionTour } from './CompanionTour';
 import { useEffect, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { formatPlaytime, useAsync } from '../../lib/useAsync';
@@ -177,6 +178,7 @@ export function CompanionLayout(props: {
       </div>
 
       <NotesDock {...props.notes} />
+      <CompanionTour />
     </div>
   );
 }

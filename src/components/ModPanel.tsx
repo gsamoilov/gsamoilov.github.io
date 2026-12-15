@@ -41,6 +41,7 @@ export function ModPanel({ p, myRole, onChanged }: { p: PublicProfile; myRole: '
         <button class="btn btn-ghost btn-sm" disabled={busy} onClick={() => setEditingBio(!editingBio)}>Edit bio</button>
         {p.bio && <button class="btn btn-ghost btn-sm" disabled={busy} onClick={() => run('Bio cleared', () => modEdit(id, 'set-bio', { bio: '' }), 'Clear their bio?')}>Clear bio</button>}
         {p.favorites.length > 0 && <button class="btn btn-ghost btn-sm" disabled={busy} onClick={() => run('Favorites cleared', () => modEdit(id, 'clear-favorites'), 'Clear their favorite games?')}>Clear favorites</button>}
+        {(p.emojis?.length ?? 0) > 0 && <button class="btn btn-ghost btn-sm" disabled={busy} onClick={() => run('Emojis cleared', () => modEdit(id, 'clear-emojis'), 'Remove all their custom emojis?')}>Clear emojis</button>}
         {p.showcase.length > 0 && <button class="btn btn-ghost btn-sm" disabled={busy} onClick={() => run('Showcase cleared', () => modEdit(id, 'clear-showcase'), 'Clear their showcased achievements?')}>Clear showcase</button>}
         <button class="btn btn-ghost btn-sm" disabled={busy} onClick={() => run('Lists cleared', () => modEdit(id, 'clear-wishlist'), 'Clear their wishlist and hand-added games?')}>Clear wishlist &amp; added games</button>
         {removable.length > 0 && <button class="btn btn-ghost btn-sm" disabled={busy} onClick={() => run('Badges removed', () => modEdit(id, 'remove-badges', { badges: removable }), `Remove ${removable.map((b) => badgeInfo(b)?.name ?? b).join(', ')}?`)}>Remove fun badges</button>}

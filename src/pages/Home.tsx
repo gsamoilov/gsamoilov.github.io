@@ -12,7 +12,7 @@ import { getShelf, nameHref } from '../platform/steamClient';
 import { useAsync } from '../lib/useAsync';
 import { Countdown } from '../components/Countdown';
 import { SteamImg } from '../components/Poster';
-import { IconBook, IconNote, IconTrophy, IconNews, IconEye, IconEyeOff } from '../components/Icons';
+import { IconBook, IconNote, IconTrophy, IconNews, IconEye, IconEyeOff, IconArrow } from '../components/Icons';
 
 /**
  * A tiny, static sketch of the companion page (lines and boxes, no text), with the part a feature card talks about
@@ -278,6 +278,14 @@ export function Home() {
                 <p>{body}</p>
               </div>
             ))}
+          </div>
+          <div class="companion-cta">
+            <p>
+              <span class="hl"><IconBook class="ic" /> Wiki</span>, <span class="hl"><IconTrophy class="ic" /> missed achievements</span>,{' '}
+              <span class="hl"><IconNote class="ic" /> notes</span> and <span class="hl"><IconNews class="ic" /> patch notes</span>.{' '}
+              <strong class="cta-big">All in the companion!</strong> One page per game, open next to it.
+            </p>
+            <a class="btn btn-primary" href="/start">Try it out <IconArrow class="ic" /></a>
           </div>
         </section>
 

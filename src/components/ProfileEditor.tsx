@@ -5,6 +5,7 @@ import { moveShowcase, readLayout, SHOWCASES, showcaseInfo, type ShowcaseId } fr
 import { crystalSvg } from '../lib/crystalIcon';
 import { checkHandle, getMyStats, saveProfile, searchGames, type FavoriteGame, type MyAchievement, type SearchHit } from '../platform/steamClient';
 import { IconTrophy } from './Icons';
+import { EmojiCropper } from './EmojiCropper';
 
 /** Search box + results with an action button; used for favorites and for picking a game's achievements. */
 export function GamePicker({ steamOnly, label, onPick }: { steamOnly?: boolean; label: string; onPick: (h: SearchHit) => void }) {
@@ -64,6 +65,17 @@ export function ProfileEditor({ me, userId, onClose }: { me: Profile; userId: st
   const shown = layout.filter((x) => x !== 'badges');
   const setLayout = (v: ShowcaseId[]) => setLayoutRaw(badgesOn && v.includes('bio') ? [...v, 'badges'] : v);
   const [bioTitle, setBioTitle] = useState(me.bio_title ?? '');
+  const [emojis, setEmojis] = useState<{ n: string; d: string }[]>(me.emojis ?? []);
+  const [cropping, setCropping] = useState(false);
+  const bioRef = useRef<HTMLTextAreaElement>(null);
+  /** put :name: where the cursor is in the bio */
+  const insertEmoji = (n: string) => {
+    const ta = bioRef.current, tag = `:${n}:`;
+    const at = ta ? ta.selectionStart : bio.length;
+    const next = (bio.slice(0, at) + tag + bio.slice(ta ? ta.selectionEnd : at)).slice(0, 600);
+    setBio(next);
+    requestAnimationFrame(() => { ta?.focus(); ta?.setSelectionRange(at + tag.length, at + tag.length); });
+  };
   const [open, setOpen] = useState<ShowcaseId | null>(null);
   const [achGame, setAchGame] = useState<{ appid: number; name: string } | null>(null);
   const [achList, setAchList] = useState<MyAchievement[] | null>(null);
@@ -117,6 +129,7 @@ export function ProfileEditor({ me, userId, onClose }: { me: Profile; userId: st
         ...(h !== (me.handle ?? '') ? { handle: h || null } : {}),
         bio,
         bio_title: bioTitle.trim() || null,
+        emojis,
         favorites: favs,
         showcase_mode: mode,
         showcase: picks.map((p) => ({ appid: p.appid, apiname: p.apiname })),
@@ -144,8 +157,21 @@ export function ProfileEditor({ me, userId, onClose }: { me: Profile; userId: st
       return (
         <>
           <input class="text-input bio-title-input" maxLength={28} value={bioTitle} placeholder="About me" aria-label="Heading over your bio" onInput={(e) => setBioTitle((e.target as HTMLInputElement).value)} />
-          <textarea class="notes bio-input" maxLength={600} value={bio} placeholder="A few words about you and what you play." onInput={(e) => setBio((e.target as HTMLTextAreaElement).value)} />
+          <textarea ref={bioRef} class="notes bio-input" maxLength={600} value={bio} placeholder="A few words about you and what you play." onInput={(e) => setBio((e.target as HTMLTextAreaElement).value)} />
           <p class="muted small">Heading {bioTitle.length}/28 · bio {bio.length}/600</p>
+          <div class="ed-emojis">
+            <span class="ed-emojis-label">Your emojis <span class="muted small">{emojis.length}/10 · tap one to put it in your bio</span></span>
+            <ul class="ed-emoji-list">
+              {emojis.map((e) => (
+                <li>
+                  <button class="ed-emoji" title={`:${e.n}:`} aria-label={`Insert :${e.n}:`} onClick={() => insertEmoji(e.n)}><img src={e.d} alt="" width={28} height={28} /></button>
+                  <button class="ed-emoji-x" aria-label={`Delete :${e.n}:`} onClick={() => setEmojis(emojis.filter((x) => x !== e))}>✕</button>
+                </li>
+              ))}
+              {emojis.length < 10 && <li><button class="ed-emoji ed-emoji-add" aria-label="Add an emoji" onClick={() => setCropping(true)}>+</button></li>}
+            </ul>
+          </div>
+          {cropping && <EmojiCropper taken={emojis.map((e) => e.n)} onClose={() => setCropping(false)} onDone={(e) => { setEmojis([...emojis, e]); setCropping(false); insertEmoji(e.n); }} />}
         </>
       );
     }
