@@ -918,3 +918,7 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
 
 - `.wiki-bar` is `position: relative; z-index: 3`, so badge tooltips open over the wiki search box instead of under it.
 - Every wiki gets a badge with a tooltip: Official (green; IWB marks 135 of 723 wikis official), Independent (blue `.pill-indie`, a fixed colour because the accent is red on some themes), or ⚠ Fandom (red).
+
+## Round 44
+
+- d20: the number is picked only at (near) zero velocity. A counted roll still slows down normally, but below `HANDOFF_SPEED` it no longer pre-picks a face and slerps onto it. Instead, each frame it's pulled toward whichever face is nearest *now* (`TIP_PULL` 0.07 per 1/60 s, like gravity) while slowing faster (`TIP_DAMPING` 0.95). The face is read and reported only when the speed is below `REST_SPEED` (0.003) and it lies within 0.03 rad of flat. Gentle turns (not counted) still ease onto the nearest face as before. The 3 rolls tested landed in 2.5–3.8 s, and the reported number matched the front face each time.

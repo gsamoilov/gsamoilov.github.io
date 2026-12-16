@@ -23,7 +23,10 @@ const SETTLE_SECONDS = 0.5;
 const DAMPING = 0.965; // spin slowdown per 1/60 s when you just turn it
 const ROLL_DAMPING = 0.982; // and during a roll: it tumbles about twice as long
 const MIN_ROLL = 0.16; // a counted flick spins at least this fast (radians per 1/60 s)
-const HANDOFF_SPEED = 0.04; // a roll hands over to the landing at this speed (slow: the last tip-over only)
+const HANDOFF_SPEED = 0.04; // below this a roll starts tipping over onto its nearest face (the last tip-over only)
+const TIP_DAMPING = 0.95; // and slows down faster while it does
+const TIP_PULL = 0.07; // how hard the nearest face pulls it flat, per 1/60 s (like gravity on a real die)
+const REST_SPEED = 0.003; // the number is read only once it has all but stopped (radians per 1/60 s)
 
 /** Rotation that brings `face` to point at the camera (+Z) with its number upright. Exported for tests. */
 export function snapTarget(current: THREE.Quaternion, face: Face): THREE.Quaternion {
@@ -301,13 +304,30 @@ export function mountD20(
             tumble *= Math.pow(s.damping, k);
           }
           const w = Math.hypot(s.vel.x, s.vel.y) + tumble; // radians per 1/60 s
-          if (phase === 'rolling' && w < (counted ? HANDOFF_SPEED : SETTLE_SPEED)) {
-            // it tips onto whichever face it has nearly come to rest on, like a real die. That's still fair: every
-            // counted roll tumbles a good while round a random, wandering axis, so where it ends up can't be aimed.
+          if (phase === 'rolling' && counted && w < HANDOFF_SPEED) {
+            // the last tip-over: it rocks toward whichever face is nearest *right now* (that can still change while it
+            // moves), and the number is read only once it has stopped. Fair: every counted roll tumbles a good while
+            // round a random, wandering axis, so where it comes to rest can't be aimed.
+            s.damping = TIP_DAMPING;
+            const near = frontFace(s.root.quaternion, faces);
+            const goal = snapTarget(s.root.quaternion, near);
+            s.root.quaternion.slerp(goal, 1 - Math.pow(1 - TIP_PULL, dt * 60));
+            if (w < REST_SPEED && s.root.quaternion.angleTo(goal) < 0.03) {
+              s.root.quaternion.copy(goal);
+              tumble = 0;
+              s.vel.x = s.vel.y = 0;
+              s.damping = DAMPING;
+              face = near;
+              phase = 'rested';
+              landed(face.num);
+              onResult(face.num);
+            }
+          } else if (phase === 'rolling' && !counted && w < SETTLE_SPEED) {
+            // a gentle turn (not a roll) just eases onto the nearest face
             face = frontFace(s.root.quaternion, faces);
             from = s.root.quaternion.clone();
             target = snapTarget(from, face);
-            settleFor = counted ? Math.min(1.2, Math.max(0.45, (3 * from.angleTo(target)) / Math.max(w * 60, 0.5))) : SETTLE_SECONDS;
+            settleFor = SETTLE_SECONDS;
             tumble = 0;
             s.vel.x = s.vel.y = 0;
             s.damping = DAMPING;
