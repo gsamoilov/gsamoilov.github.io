@@ -105,7 +105,8 @@ function GameGrid({ games, card }: { games: ShelfGame[]; card: (g: ShelfGame) =>
  * hide) and the "Wishlist" (games you want to play). Editable on your own profile; read-only on public pages.
  */
 export function Shelves({ userId, publicId, part }: { userId?: string; publicId?: string; part?: 'played' | 'quest' }) {
-  const editable = !!userId && !publicId;
+  // your own shelves, on /profile or on your public page
+  const editable = !!userId;
   const [data, setData] = useState<ShelfData | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [adding, setAdding] = useState<'played' | 'quest' | null>(null);
@@ -120,7 +121,8 @@ export function Shelves({ userId, publicId, part }: { userId?: string; publicId?
   const write = async (fn: () => PromiseLike<{ error: unknown }>) => {
     if (!supabase) return;
     const { error } = await fn();
-    if (error) setErr('Couldn’t save that. Try again.');
+    setErr(error ? 'Couldn’t save that. Try again.' : null);
+    shelfCache.clear(); // your /profile and /u/ pages share these rows
     await load(true);
   };
   const add = (list: 'played' | 'quest', h: SearchHit) =>
@@ -177,6 +179,7 @@ export function Shelves({ userId, publicId, part }: { userId?: string; publicId?
             {data.hiddenCount > 0 && <button class="btn btn-ghost btn-sm" onClick={unhideAll}>Show {data.hiddenCount} hidden</button>}
           </div>
         )}
+        {err && <p class="muted small">{err}</p>}
         {adding === 'played' && <GamePicker label="Search for a game you've played…" onPick={(h) => add('played', h)} />}
       </section>}
 

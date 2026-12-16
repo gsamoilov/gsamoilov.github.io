@@ -204,7 +204,7 @@ main {
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: var(--acc);
+  background: var(--acc) border-box;
   color: var(--accink);
   box-shadow: 0 8px 24px rgba(var(--acc-rgb), 0.45), 0 0 0 4px rgba(var(--bg2-rgb), 0.95);
 }
@@ -239,7 +239,7 @@ main {
 }
 .btn-primary {
   border: 1px solid transparent; /* same box as the bordered ghost buttons, so a row of them lines up */
-  background: var(--acc);
+  background: var(--acc) border-box;
   color: var(--accink);
   box-shadow: 0 6px 24px rgba(var(--acc-rgb), 0.22);
 }

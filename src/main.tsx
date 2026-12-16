@@ -116,6 +116,7 @@ function App() {
       <main>
         <Announcement />
         <Router onRouteChange={() => window.scrollTo(0, 0)}>
+          {/* shortcut: fixed paths here are also copied to dist/<path>.html in package.json "build" so they answer 200, not 404; add new ones there. /game/:id, /u/:x etc. still answer 404 until the site moves to a host with rewrites */}
           <Route path="/" component={Home} />
           <Route path="/game/:appid" component={SteamLandingPage} />
           <Route path="/game/:appid/play" component={Game} />

@@ -193,6 +193,7 @@ export function withEmojis(text: string, emojis: { n: string; d: string }[]) {
 
 /** One showcase on a public page (the owner picks which, and their order: Edit profile → Showcases). */
 function Showcase({ id, p, mine, staff, privateNote, withBadges }: { id: ShowcaseId; p: PublicProfile; mine: boolean; staff: boolean; privateNote: boolean; withBadges: boolean }) {
+  const { session } = useAuth();
   const stats = p.stats?.state === 'ok' ? p.stats : null;
   const statsSection = (title: preact.ComponentChildren, body: preact.ComponentChildren) => {
     if (!stats) {
@@ -267,9 +268,9 @@ function Showcase({ id, p, mine, staff, privateNote, withBadges }: { id: Showcas
       ) : null;
     }
     case 'played':
-      return <Shelves publicId={p.handle || p.steamid} part="played" />;
+      return <Shelves publicId={p.handle || p.steamid} userId={mine ? session?.user.id : undefined} part="played" />;
     case 'wishlist':
-      return <Shelves publicId={p.handle || p.steamid} part="quest" />;
+      return <Shelves publicId={p.handle || p.steamid} userId={mine ? session?.user.id : undefined} part="quest" />;
     case 'stats':
       // with Steam private, still show what PlayStation / Xbox add up to
       if (!stats && p.combined?.games)

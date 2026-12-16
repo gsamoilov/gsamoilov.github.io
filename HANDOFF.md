@@ -863,3 +863,11 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
 - Icons: Favorite games → new `IconHeart`; Wishlist → `IconStar`; every "Gaming stats" heading → `IconPie` (was trophy/clock mixed). Trophy now means achievements only.
 - Audit norms (section titles = icon + label; one icon per meaning; toggle-on tint .14; empty "all done" text "100%. Nothing missed.") — deviations fixed: wishlist/stats icons, Consoles "Nothing missed" wording, `.chip-tog.on` tint .16→.14.
 - Known, not fixed: `Browse.tsx` is lazy in main.tsx but statically imported by Home.tsx, so it never splits (build warning).
+
+## Round 37
+
+- Gradient fills (`background: var(--acc)`) now use `border-box`: with a 1px border the gradient used to tile into the border, leaving a light streak on the left/right edges of primary buttons and switches. `.grad` text is left as is.
+- Shelves: editable whenever `userId` is passed, and your own public page passes it, so "Games" and "Wishlist" can be edited there too. Save errors now show under the Games section; before, they were only shown when nothing had loaded, so a failed save looked like nothing happened. Each write clears `shelfCache`, so /profile and /u/ don't show stale lists. The root cause of the "log a game I've played" failure is not confirmed: the client sends a correct insert in a mocked test, and the live DB has no hand-added played rows.
+- "+N more" tile: `var(--card-hi)` over `var(--pop-bg)` (solid) instead of translucent `--card`.
+- Icons: News, Heart, Chat, Megaphone and Flame are wrapped in a `<g translate>` so the drawn shape is centred (measured with getBBox; Star's sparkle is off-centre on purpose). `.ic` gets `vertical-align: -.2em` so icons inside text don't sit on the baseline. `.announce-ic` uses `display: grid`.
+- HTTP status: the build copies index.html to dist/<path>.html for each fixed route, so /trending, /about etc. now answer 200. Dynamic routes (/game/:id, /u/:x, /g/:id) still answer 404 from the 404.html fallback; fixing those needs a host with rewrites (Cloudflare Pages / Netlify).
