@@ -195,6 +195,7 @@ export function cleanArticleHtml(html: string, wiki: WikiEntry): string {
       );
     }
     img.setAttribute('loading', 'lazy');
+    img.setAttribute('referrerpolicy', 'no-referrer'); // Fandom's image CDN answers 404 to other sites' referrers
     img.setAttribute('decoding', 'async');
     img.removeAttribute('data-src');
     img.removeAttribute('data-srcset');

@@ -877,3 +877,11 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
 - Image mix-ups when a list shifts (add MW4 → every tile after it showed the next game's picture): `Poster` and `SteamImg` keep the art they found (hashed cover, fallbacks) as state, and unkeyed lists reuse instances. Both are now thin wrappers that render the real component with `key` = appid|src / appid|kind, so every list is fixed at once.
 - Games played: hand-added games without hours go at the end (`mergeShelf`), and a game that's both in a library and added by hand keeps the library entry (with hours). Deno test updated.
 - Fandom embedding: not done. Fandom answers with `X-Frame-Options: SAMEORIGIN` (seen on its Cloudflare bot check) and challenges server requests, so neither an iframe nor fetching its pages from the edge function is reliable.
+
+## Round 39
+
+- Hades wiki in the built-in reader (trial for Fandom). An iframe won't work: Fandom sends `X-Frame-Options: SAMEORIGIN` and article pages sit behind a Cloudflare check. Its `api.php` answers, though. New `_shared/extraWikis.ts` has hand-added wikis (`EXTRA_WIKIS`, `EXTRA_WIKI_HOSTS`): the client puts them ahead of the generated list (Wiki.tsx `loadWikis`), and `wiki()` in logic.ts allows their hosts. One entry, hades.fandom.com, keys Hades / Hades II.
+- Wiki images get `referrerpolicy="no-referrer"`: Fandom's image CDN (static.wikia.nocookie.net) answers 404 when the referrer is another site.
+- CSS: Fandom `.custom-tabs` get gaps; the `.wds-tabber` tab strip and its non-current panels are hidden, because they need Fandom's JS.
+- Tour text: Fandom is now "linked, or shown here without the ads when we can".
+- To add another Fandom wiki: append it to EXTRA_WIKIS (mainpage from `api.php?action=query&meta=siteinfo`).

@@ -251,6 +251,9 @@
 .wiki-content p { max-width: 75ch; }
 /* the article sits one level down (inside .mw-parser-output), so give its blocks their own rhythm */
 .wiki-content .mw-parser-output > * + *, .wiki-content .tooltip-content > * + * { margin-top: .85em; }
+/* Fandom: page tabs ("Overview Combat Quotes") need gaps; image tabbers need JS, so show only the first picture */
+.wiki-content .custom-tabs { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.wiki-content .wds-tabs__wrapper, .wiki-content .wds-tab__content:not(.wds-is-current) { display: none; }
 .wiki-content li > ul, .wiki-content li > ol { margin-top: .25em; }
 .wiki-content .mw-parser-output > :first-child { margin-top: 0; }
 .wiki-content .mw-parser-output::after { content: ''; display: block; clear: both; }

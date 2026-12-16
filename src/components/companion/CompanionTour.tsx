@@ -14,7 +14,7 @@ const steps = (game: string): Step[] => [
   },
   {
     sel: '.c-wiki', tab: 0, title: 'The wiki',
-    body: 'The game’s community wiki, shown clean. We skip Fandom when we can: its pages are full of ads and autoplay videos, they’re slow on phones, and many communities have moved to their own wikis, so the Fandom copy often goes stale. If Fandom is the only wiki a game has, we say so and link it.',
+    body: 'The game’s community wiki, shown clean. We skip Fandom when we can: its pages are full of ads and autoplay videos, they’re slow on phones, and many communities have moved to their own wikis, so the Fandom copy often goes stale. If Fandom is the only wiki a game has, we link it, or show it here without the ads when we can.',
   },
   {
     sel: '.c-ach', tab: 1, title: 'Missing achievements',
