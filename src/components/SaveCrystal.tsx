@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
 import { useLocation } from 'preact-iso';
 import { companionHref, usePlaying, type PlayingGame } from '../lib/playing';
-import { useAuth } from '../lib/auth';
 import { Poster } from './Poster';
 import type { CrystalControls } from '../three/saveCrystal';
 import { ASTRAL_PYLON, useTheme } from '../lib/theme';
@@ -52,12 +51,11 @@ function SavePicker({ games, onClose }: { games: PlayingGame[]; onClose: () => v
 export function SaveCrystal() {
   const el = useRef<HTMLDivElement>(null);
   const ctl = useRef<CrystalControls | null>(null);
-  const { session } = useAuth();
   const playing = usePlaying();
   const { route } = useLocation();
   const [picking, setPicking] = useState(false);
   const theme = useTheme();
-  const games = session ? playing.games : [];
+  const games = playing.games;
   const latest = useRef(games);
   latest.current = games;
   const active = games.length > 0;
@@ -107,7 +105,7 @@ export function SaveCrystal() {
 
   useEffect(() => ctl.current?.setActive(active), [active]);
 
-  const hint = games.length > 1 ? `Tap to continue (${games.length} saved games)` : games.length === 1 ? `Tap to continue ${games[0].game_name || 'your game'}` : 'Drag to spin';
+  const hint = games.length > 1 ? `Tap to continue (${games.length} saved games)` : games.length === 1 ? `Tap to continue ${games[0].game_name || 'your game'}` : 'Mark a game as Playing and it waits here';
   return (
     <>
       <div class={`crystal ${active ? 'is-active' : ''}`} ref={el} role="img" aria-label={`Save point. ${hint}`}>

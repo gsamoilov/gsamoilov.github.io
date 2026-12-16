@@ -136,7 +136,12 @@ export function ConsoleAccount({ platform, userId, hasGames, onChange }: { platf
     <div class="console-account">
       <div class="linked-head">
         <span class="pill pill-good">{acc.handle}</span>
-        {acc.verified === false && <span class="pill pill-warn">unverified</span>}
+        {acc.verified === false && (
+          <span class="has-tip" tabIndex={0}>
+            <span class="pill pill-warn">unverified</span>
+            <span role="tooltip" class="tip">Xbox gamertags link without a code, so we can’t confirm this one is yours. It only shows what Xbox already makes public. Visitors see a warning mark next to it.</span>
+          </span>
+        )}
         <button class="btn btn-ghost btn-sm" onClick={() => unlink(userId, platform)}>Unlink</button>
       </div>
       {!hasGames && <LibrarySummary platform={platform} userId={userId} />}

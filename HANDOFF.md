@@ -961,3 +961,12 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
 - Hero: note under the Steam button that PlayStation/Xbox link after; tagline "No ads, no tracking. Made by a gamer, for gamers. About".
 - Tour cards cut to one short sentence each. Nav links have hover hints; home Trending/Popular rows have a subtitle saying how they differ; the Playing page explains what it is before asking to sign in.
 - Credits: the line about who wrote the code is gone.
+
+## Round 52: selling it to signed-out visitors, trust, friend feedback
+
+- Playing works signed out: `src/lib/playing.ts` keeps a local list (`samoilov:playing-local`) and merges it into the account on sign-in. Every Playing button, the Playing page, NowPlaying and the save point crystal work without a session.
+- Hero (signed out): "no account needed" note, plus a lock line under the Steam button (Steam's own sign-in, public profile only, delete anytime) linking to `/privacy#steam`. "No ads, no tracking" sits under the wishlist countdown. While the hero search is on screen, the top bar's search and sign-in are hidden (`body.hero-search-on`).
+- New `/privacy` page (footer link, prerendered). Settings → Delete account: `delete-account` action in `profileEdit.ts` (owner refused; clears known_playtime + steam_cache rows for the steamid, then `auth.admin.deleteUser`; user tables cascade).
+- Software, mods and tools (Store API type 2/6/13, `nonGames` in `profile.ts`) are left out of profile stats (`profilestats3:`) and the most-played chart (`chart:mostplayed2`). The profile stats card shows the last cached copy instantly (`samoilov:stats:<id>`).
+- Small fixes: "Unverified" console pill has a tooltip; friends grammar for one private profile; crystal hint explains the save point; the themes bubble stops once the picker has been opened (`samoilov:themes-seen`); tab title matches the hero; ▲ badges have a title tooltip; coming-soon dates show the year when it isn't this year; "All-time low" pill on game prices; tour drops "Step N of 3" and the end card points at the save point.
+- Not done: 404 status / link previews (hosting, declined), similar-games quality, Terminal header / 1024 px / reduced-motion / keyboard crystal checks.

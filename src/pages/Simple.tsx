@@ -1,5 +1,4 @@
 import { useTitle } from '../lib/useAsync';
-import { SteamButton } from '../components/SteamButton';
 import { IconPlay } from '../components/Icons';
 import { useAuth } from '../lib/auth';
 import { companionHref, usePlaying } from '../lib/playing';
@@ -24,7 +23,7 @@ export function Playing() {
   if (!ready || (session && playing.status !== 'ok' && playing.status !== 'error') || only) {
     return <div class="wrap empty-page"><div class="spinner" aria-hidden="true" /></div>;
   }
-  if (session && playing.games.length >= 1) {
+  if (playing.games.length >= 1) {
     return (
       <div class="wrap playing-page">
         <NowPlaying />
@@ -40,9 +39,9 @@ export function Playing() {
         <p class="muted">
           Mark a game as Playing and it lives here and at the top of your home page, one tap from its companion: wiki,
           missing achievements, your notes and patch notes.{' '}
-          {session ? 'Tap “Playing” on a game below, or on any game page.' : 'Sign in through Steam to keep your list on any device.'}
+          {session ? 'Tap “Playing” on a game below, or on any game page.' : 'No account needed: open any game and tap “Mark as Playing”. Sign in later and the list comes with you.'}
         </p>
-        {session ? <a class="btn btn-ghost" href="/#popular">Browse games</a> : <SteamButton />}
+        <a class="btn btn-ghost" href="/#popular">Browse games</a>
       </div>
       <JumpBackIn />
     </div>
@@ -74,6 +73,56 @@ export function About() {
         </li>
         <li>Wiki articles belong to their wikis and editors. Each article shows its source and license (usually CC BY-SA) underneath.</li>
       </ul>
+    </div>
+  );
+}
+
+export function Privacy() {
+  useTitle('Privacy');
+  return (
+    <div class="wrap prose">
+      <p class="eyebrow">Privacy</p>
+      <h1>What we keep, and what we don't</h1>
+      <p>
+        <b>No ads, no tracking, no data selling.</b> There are no analytics or ad scripts on this site. Anything you
+        don't need an account for (notes, your Playing list, theme, settings) stays in your own browser.
+      </p>
+
+      <h2 id="steam">How signing in with Steam works</h2>
+      <ol>
+        <li>“Sign in through Steam” sends you to <b>steamcommunity.com</b>, Steam's own sign-in page. You type your password there, never here.</li>
+        <li>Steam sends you back with one thing: your <b>SteamID</b>, a public number that identifies your Steam profile, signed by Steam so it can't be faked. We never see your password or email.</li>
+        <li>With that SteamID we read what your Steam profile already shows publicly: name, picture, games and playtime, achievements, wishlist and friends list. If your game details are private on Steam, we can't see them either.</li>
+      </ol>
+
+      <h2>What we keep when you're signed in</h2>
+      <ul>
+        <li>Your profile: SteamID, Steam name and picture, and anything you add (custom link, bio, favorite games, shelves).</li>
+        <li>Your notes, Playing list, price watch, site badges, currency and linked PlayStation / Xbox names.</li>
+        <li>Short-lived copies of public Steam data, so pages load fast. They expire on their own.</li>
+        <li>A daily note of your recent playtime per game, so hours from shared Family Library games aren't lost after Steam's 2-week window.</li>
+      </ul>
+
+      <h2>What we don't</h2>
+      <ul>
+        <li>Your password, email, payment details or location. Your currency is guessed inside your browser from its time zone; nothing is sent.</li>
+        <li>No tracking cookies, no fingerprinting, nothing shared with advertisers.</li>
+      </ul>
+
+      <h2>How long, and deleting it</h2>
+      <p>
+        We keep your data until you delete it. <a href="/settings">Settings → Delete my account and data</a> removes all of
+        the above for good. Feedback you sent stays, with no name on it. Your Steam account isn't affected.
+      </p>
+
+      <h2>Who else is involved</h2>
+      <ul>
+        <li>Steam (sign-in and game data), and PlayStation / Xbox if you link them.</li>
+        <li>Supabase hosts our database and server code.</li>
+        <li>Prices come from CheapShark and exchange rates from Exchange Rate API; none of your data is sent to them.</li>
+        <li>Wiki articles and game images load from the wikis' and Steam's own servers, which see your browser's request like any website would.</li>
+      </ul>
+      <p>Questions? Use “Send feedback” at the bottom of any page.</p>
     </div>
   );
 }

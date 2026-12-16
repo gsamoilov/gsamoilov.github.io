@@ -9,11 +9,11 @@ import { GamePicker } from './ProfileEditor';
 
 const TAB_KEY = 'samoilov:playing-tab';
 
-function PlayingCard({ g, userId }: { g: PlayingGame; userId: string }) {
+function PlayingCard({ g, userId }: { g: PlayingGame; userId: string | null }) {
   const isSteam = g.platform === 'steam';
   const appid = isSteam ? Number(g.game_id) : 0;
   const href = companionHref(g.platform, g.game_id);
-  const me = useAsync(isSteam ? () => getMyStats(appid, userId) : null, [appid, userId]);
+  const me = useAsync(isSteam && userId ? () => getMyStats(appid, userId) : null, [appid, userId]);
   const stats = me.status === 'ok' ? me.data : null;
   const pct = stats && stats.achievementsTotal ? Math.round((stats.achievementsEarned / stats.achievementsTotal) * 100) : null;
   return (
@@ -105,7 +105,7 @@ function CoverCarousel({ games, current, choose }: { games: PlayingGame[]; curre
 }
 
 /** Edit sheet for the Playing list: reorder (arrows), remove, and add games. */
-function PlayingEditor({ userId, onClose }: { userId: string; onClose: () => void }) {
+function PlayingEditor({ userId, onClose }: { userId: string | null; onClose: () => void }) {
   const playing = usePlaying();
   const games = playing.games;
   const [err, setErr] = useState('');
@@ -175,7 +175,8 @@ export function NowPlaying() {
     if (games.length && !games.some((g) => g.game_id === sel)) setSel(games[0].game_id);
   }, [games, sel]);
 
-  if (!session || !games.length) return null;
+  if (!games.length) return null;
+  const userId = session?.user.id ?? null;
   const current = games.find((g) => g.game_id === sel) ?? games[0];
   const choose = (id: string) => {
     setSel(id);
@@ -200,8 +201,8 @@ export function NowPlaying() {
         )}
       </div>
       <CoverCarousel games={games} current={current} choose={choose} />
-      <PlayingCard key={current.game_id} g={current} userId={session.user.id} />
-      {editing && <PlayingEditor userId={session.user.id} onClose={() => setEditing(false)} />}
+      <PlayingCard key={current.game_id} g={current} userId={userId} />
+      {editing && <PlayingEditor userId={userId} onClose={() => setEditing(false)} />}
     </section>
   );
 }

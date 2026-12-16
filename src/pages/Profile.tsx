@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { SignInPreview } from '../components/SteamButton';
 import { IconClock, IconPencil, IconPie, IconRefresh, IconShare, IconStar, IconSteam, IconTag, IconTrophy, IconUser, IconUsers } from '../components/Icons';
 import { FriendsPlaying, SiteFriends } from '../components/Friends';
@@ -76,8 +76,20 @@ function StatsCard({ userId, name, avatar }: { userId: string; name: string; ava
   const [refreshTick, setRefreshTick] = useState(0);
   const stats = useAsync<ProfileStats & { combined?: GamingStats }>(() => getProfileStats(userId, refreshTick > 0), [userId, refreshTick]);
   const [sharing, setSharing] = useState(false);
+  // the last stats this device saw show straight away; fresh ones replace them when they arrive (first load is slow)
+  const memo = `samoilov:stats:${userId}`;
+  const [last] = useState<(ProfileStats & { combined?: GamingStats }) | null>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(memo) ?? 'null');
+    } catch {
+      return null;
+    }
+  });
+  useEffect(() => {
+    if (stats.status === 'ok') try { localStorage.setItem(memo, JSON.stringify(stats.data)); } catch { /* full */ }
+  }, [stats]);
 
-  if (stats.status === 'loading' || stats.status === 'idle') {
+  if ((stats.status === 'loading' || stats.status === 'idle') && !last) {
     return (
       <div class="stats-card card">
         <p class="muted small">Crunching your gaming stats… (the first time takes a few seconds)</p>
@@ -85,8 +97,8 @@ function StatsCard({ userId, name, avatar }: { userId: string; name: string; ava
       </div>
     );
   }
-  if (stats.status === 'error') return <div class="stats-card card"><p class="muted">{stats.error}</p></div>;
-  const s = stats.data;
+  if (stats.status === 'error' && !last) return <div class="stats-card card"><p class="muted">{stats.error}</p></div>;
+  const s = stats.status === 'ok' ? stats.data : last!;
   if (s.state === 'private' && !s.combined?.games) {
     return (
       <div class="stats-card card">

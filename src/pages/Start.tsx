@@ -19,7 +19,6 @@ export function Start() {
   return (
     <div class="wrap start-page">
       <div class="start-card card">
-        <p class="start-step">Step 1 of 3</p>
         <h1 class="start-title">What are you playing right now?</h1>
         <p class="start-lead">Pick the game, and we'll set up its companion: everything for it on one screen.</p>
         <GamePicker label="Search any game…" onPick={(h) => go(h.appid ? `/game/${h.appid}/play` : `/g/${h.igdbId}/play`)} />

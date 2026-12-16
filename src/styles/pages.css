@@ -24,6 +24,9 @@
 .grad { background: var(--acc); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .hero-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 26px; }
 .hero-cta-note { font-size: .8rem; color: var(--muted); }
+.hero-trust { flex-basis: 100%; display: flex; align-items: flex-start; gap: 6px; max-width: 62ch; font-size: .78rem; color: var(--muted); line-height: 1.45; }
+.hero-trust .ic { flex: none; width: 14px; height: 14px; margin-top: 2px; color: var(--acc-solid); }
+.hero-trust a { color: var(--ink-soft); text-decoration: underline; text-underline-offset: 3px; }
 .hero-tag { margin-top: 14px; font-size: .84rem; color: var(--ink-soft); }
 .hero-tag a { color: var(--muted); text-decoration: underline; text-underline-offset: 3px; margin-left: 4px; }
 .section-sub { margin-top: 2px; font-size: .84rem; color: var(--muted); }
@@ -1723,3 +1726,6 @@ body.hub-mode .nav-fade, body.gui-off .nav-fade { display: none; }
   .row-prev { left: -10px; }
   .row-next { right: -10px; }
 }
+
+/* home: the hero has its own search and sign-in, so the top bar's copies wait until it scrolls away */
+.hero-search-on .topnav .nav-search, .hero-search-on .topnav .btn-steam { visibility: hidden; }

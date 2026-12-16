@@ -5,7 +5,7 @@
  */
 import type { adminClient } from '../_shared/clients.ts';
 import { cached, forget } from '../_shared/steamApi.ts';
-import { mapLimit } from './profile.ts';
+import { mapLimit, nonGames } from './profile.ts';
 import { api, currentPlayers, getJson, HOUR, MIN, search as steamSearch } from './logic.ts';
 
 type Db = ReturnType<typeof adminClient>;
@@ -330,7 +330,7 @@ async function appNames(db: Db, appids: number[]): Promise<Record<number, string
 
 /** Steam's weekly most-played chart (top 100), with names. Cached 1 h. */
 export async function steamChart(db: Db): Promise<ChartEntry[]> {
-  return cached(db, 'chart:mostplayed', HOUR, async () => {
+  return cached(db, 'chart:mostplayed2', HOUR, async () => {
     const { status, body } = await getJson(api('ISteamChartsService/GetMostPlayedGames/v1/', {}, true));
     if (status !== 200) throw new Error(`charts ${status}`);
     const ranks = ((body?.response?.ranks ?? []) as any[]).map((r) => {
@@ -344,8 +344,11 @@ export async function steamChart(db: Db): Promise<ChartEntry[]> {
         change: lw > 0 ? lw - rank : null,
       };
     });
-    const names = await appNames(db, ranks.map((r) => r.appid));
-    return ranks.map((r) => ({ ...r, name: names[r.appid] ?? '' }));
+    // the chart counts software too (Wallpaper Engine): leave it out
+    const skip = await nonGames(ranks.map((r) => r.appid));
+    const games = ranks.filter((r) => !skip.has(r.appid));
+    const names = await appNames(db, games.map((r) => r.appid));
+    return games.map((r) => ({ ...r, name: names[r.appid] ?? '' }));
   });
 }
 

@@ -18,13 +18,6 @@ import { GameTitle } from '../components/GameTitle';
 export function PlayingToggle({ appid, name, userId }: { appid: number; name: string; userId: string | null }) {
   const playing = usePlaying();
   const [busy, setBusy] = useState(false);
-  if (!userId) {
-    return (
-      <button class="btn btn-ghost btn-sm" aria-disabled="true">
-        <IconPlay class="ic" /> Mark as Playing
-      </button>
-    );
-  }
   const on = playing.isPlaying(appid);
   const ready = playing.status === 'ok';
   return (

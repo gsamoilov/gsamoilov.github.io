@@ -53,7 +53,7 @@ function Body({ r, showGame, emptyText }: { r: Async<FriendsNow>; showGame: bool
       )}
       {d.privateCount > 0 && (
         <p class="muted small">
-          {d.privateCount} of your {d.total} friends have private profiles, so Steam doesn't show what they're playing.
+          {d.privateCount} of your {d.total} friends {d.privateCount === 1 ? 'has a private profile' : 'have private profiles'}, so Steam doesn't show what they're playing.
         </p>
       )}
     </>

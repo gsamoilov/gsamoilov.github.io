@@ -73,7 +73,7 @@ import { modEdit, roleOf, setRole } from './mod.ts';
 import { markSeen, sendFeedback, setAnnouncement, staffFeedback, staffFeedbackSet, staffHealth, staffLog, staffOverview, staffSecretBadges, staffUsers } from './staff.ts';
 import { saveHub, uploadHubImage } from './hub.ts';
 import { rates } from './rates.ts';
-import { awardBadge, badgesFor, handleCheck, mySecretBadges, saveProfile } from './profileEdit.ts';
+import { awardBadge, badgesFor, deleteAccount, handleCheck, mySecretBadges, saveProfile } from './profileEdit.ts';
 
 // ---------- router ----------
 
@@ -149,6 +149,8 @@ Deno.serve(async (req) => {
       case 'save-profile': {
         return json(req, await saveProfile(db, await userIdFor(db, req), body));
       }
+      case 'delete-account':
+        return json(req, await deleteAccount(db, await userIdFor(db, req)));
       case 'award-badge':
         return json(req, await awardBadge(db, await userIdFor(db, req), String(body.badge ?? '')));
       case 'my-badges':

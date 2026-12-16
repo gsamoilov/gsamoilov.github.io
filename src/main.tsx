@@ -26,6 +26,7 @@ addEventListener('load', () => setTimeout(() => sessionStorage.removeItem('samoi
 const Game = page(() => import('./pages/Game').then((m) => m.Game));
 const Playing = page(() => import('./pages/Simple').then((m) => m.Playing));
 const About = page(() => import('./pages/Simple').then((m) => m.About));
+const Privacy = page(() => import('./pages/Simple').then((m) => m.Privacy));
 const Settings = page(() => import('./pages/Settings').then((m) => m.Settings));
 const Start = page(() => import('./pages/Start').then((m) => m.Start));
 const Profile = page(() => import('./pages/Profile').then((m) => m.Profile));
@@ -130,6 +131,7 @@ function App() {
           <Route path="/u/:steamid" component={PublicProfilePage} />
           <Route path="/go" component={LinkHubPage} />
           <Route path="/about" component={About} />
+          <Route path="/privacy" component={Privacy} />
           <Route path="/settings" component={Settings} />
           <Route path="/start" component={Start} />
           <Route path="/staff" component={StaffPage} />

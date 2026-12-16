@@ -17,6 +17,7 @@
   .hero-cta { flex-direction: column; align-items: stretch; width: 100%; max-width: 420px; margin-inline: auto; }
   .hero-cta > *, .hero-cta .btn { width: 100%; justify-content: center; }
   .hero-cta-note, .hero-tag { text-align: center; }
+  .hero-trust { text-align: left; flex-basis: auto; }
   .hero-inner .search { max-width: 420px; margin-inline: auto; text-align: left; }
 
   /* "what you get": compact rows, icon on the left */

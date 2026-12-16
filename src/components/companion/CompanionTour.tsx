@@ -150,7 +150,7 @@ export function CompanionTour() {
   const body = (
     <div class={`tour-card card ${cardClass}`} style={cardStyle} key={i} ref={card}>
       <div class="tour-top">
-        <span class="tour-step">Step 2 of 3 · {i + 1}/{list.length}</span>
+        <span class="tour-step">{i + 1} of {list.length}</span>
         <button class="tour-skip" onClick={finish} aria-label="Skip the descriptions" title="Skip">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l8 6-8 6zM12 6l8 6-8 6z" fill="currentColor" /></svg>
         </button>
@@ -172,9 +172,8 @@ export function CompanionTour() {
         {phase === 'tour' && !fits && body}
         {(phase === 'end' || phase === 'reveal') && (
           <div class="tour-end">
-            <p class="tour-end-step">Step 3 of 3</p>
             <p class="tour-end-title">Good gaming.</p>
-            <p class="tour-end-sub">Leave this open and play. It's all here when you need it.</p>
+            <p class="tour-end-sub">Leave this open and play. Next time, mark it as Playing and the save point on the home page brings you straight back.</p>
           </div>
         )}
       </div>

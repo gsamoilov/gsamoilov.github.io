@@ -253,3 +253,19 @@ export async function badgesFor(db: Db, userId: string): Promise<string[]> {
   if ((p?.favorite_games ?? []).length >= 3) out.add('curator');
   return [...out];
 }
+
+/** Deletes the account and everything tied to it. The profile, notes, Playing list, shelves, badges, price watch
+ *  and linked consoles go with the sign-in (on delete cascade); playtime snapshots and cached Steam answers for
+ *  this SteamID are removed here. Feedback stays, with no name on it. */
+export async function deleteAccount(db: Db, userId: string) {
+  const { data: prof } = await db.from('profiles').select('steamid, role').eq('id', userId).maybeSingle();
+  if (prof?.role === 'owner') throw new HttpError(400, 'The owner account can’t be deleted from here.');
+  const sid = String(prof?.steamid ?? '');
+  if (/^7656119\d{10}$/.test(sid)) {
+    await db.from('known_playtime').delete().eq('steamid', sid);
+    await db.from('steam_cache').delete().like('key', `%${sid}%`);
+  }
+  const { error } = await db.auth.admin.deleteUser(userId);
+  if (error) throw new HttpError(500, 'Could not delete your account. Try again.');
+  return { ok: true };
+}

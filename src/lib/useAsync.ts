@@ -97,5 +97,5 @@ export const timeAgo = (unixSeconds: number) => {
 
 /** Sets the browser tab title while this page is shown. */
 export function useTitle(title: string) {
-  useEffect(() => void (document.title = title ? `${title} · samoilov.org` : 'samoilov.org · your game, one tap away'), [title]);
+  useEffect(() => void (document.title = title ? `${title} · samoilov.org` : 'samoilov.org · your save point for every game'), [title]);
 }

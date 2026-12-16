@@ -85,6 +85,25 @@ export function combinedStats(s: ProfileStats | null, psn: ConsoleLibrary, xbox:
   return combineStats({ steam: ok?.games ?? [], psn: con(psn), xbox: con(xbox) }, ok ? { steam: ok.totalMinutes } : undefined);
 }
 
+/** Steam store app types that aren't games: 2 mod (tModLoader), 6 software (Wallpaper Engine, Soundpad), 13 tool. */
+const NOT_GAME = new Set([2, 6, 13]);
+/** The apps among `appids` that Steam files as software, mods or tools (one store call per 50; unknown apps count as games). */
+export async function nonGames(appids: number[]): Promise<Set<number>> {
+  const chunks: number[][] = [];
+  for (let i = 0; i < appids.length; i += 50) chunks.push(appids.slice(i, i + 50));
+  const found = await mapLimit(chunks, 3, async (chunk) => {
+    try {
+      const input = { ids: chunk.map((appid) => ({ appid })), context: { language: 'english', country_code: 'US' }, data_request: {} };
+      const { status, body } = await getJson(api('IStoreBrowseService/GetItems/v1/', { input_json: JSON.stringify(input) }, true));
+      if (status !== 200) return [];
+      return ((body?.response?.store_items ?? []) as any[]).filter((it) => NOT_GAME.has(Number(it?.type))).map((it) => Number(it.appid));
+    } catch {
+      return []; // can't tell: keep them
+    }
+  });
+  return new Set(found.flat());
+}
+
 async function computeStats(db: Db, steamid: string): Promise<ProfileStats> {
   const { status, body } = await getJson(
     api('IPlayerService/GetOwnedGames/v1/', { steamid, include_appinfo: 1, include_played_free_games: 1 }, true),
@@ -92,12 +111,15 @@ async function computeStats(db: Db, steamid: string): Promise<ProfileStats> {
   if (status !== 200) throw new Error(`owned ${status}`);
   const r = body?.response ?? {};
   if (!('game_count' in r)) return { state: 'private' };
-  const games = ((r.games ?? []) as any[]).map((g) => ({
+  const all = ((r.games ?? []) as any[]).map((g) => ({
     appid: Number(g.appid),
     name: String(g.name ?? ''),
     minutes: Number(g.playtime_forever ?? 0),
     hasStats: !!g.has_community_visible_stats,
   }));
+  // software (Wallpaper Engine, Soundpad…) and mods aren't games: they'd top the playtime and rarity lists
+  const skip = await nonGames(all.map((g) => g.appid));
+  const games = all.filter((g) => !skip.has(g.appid));
   const played = games.filter((g) => g.minutes > 0).sort((a, b) => b.minutes - a.minutes);
   const sample = played.filter((g) => g.hasStats).slice(0, STATS_SAMPLE);
 
@@ -152,7 +174,7 @@ async function computeStats(db: Db, steamid: string): Promise<ProfileStats> {
 
 /** Cached 6 h. `refresh` recomputes if the cached copy is older than 10 minutes. */
 export async function profileStats(db: Db, steamid: string, refresh = false): Promise<ProfileStats> {
-  const key = `profilestats2:${steamid}`; // 2: added per-game lines
+  const key = `profilestats3:${steamid}`; // 2: added per-game lines; 3: software left out
   if (refresh) {
     const { data } = await db.from('steam_cache').select('fetched_at').eq('key', key).maybeSingle();
     if (!data || Date.now() - new Date(data.fetched_at).getTime() > 10 * MIN * 1000) {

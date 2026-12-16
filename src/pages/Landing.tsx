@@ -242,7 +242,7 @@ function LandingView({ d, appid, igdbId }: { d: Landing; appid: number | null; i
               </a>
               {appid ? (
                 <PlayingToggle appid={appid} name={d.name} userId={userId} />
-              ) : userId && igdbId ? (
+              ) : igdbId ? (
                 <button
                   class="btn btn-ghost btn-sm"
                   aria-pressed={playing.isPlayingGame('igdb', String(igdbId))}

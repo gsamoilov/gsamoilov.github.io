@@ -100,6 +100,7 @@ export function Footer() {
         {/* the not-affiliated-with-Valve note and credits live on the About page */}
         <span class="footer-links">
           <a href="/about">About &amp; credits</a>
+          <a href="/privacy">Privacy</a>
           <a href="/settings" class="footer-settings"><IconGear class="ic" /> Settings</a>
           <button class="footer-feedback" onClick={() => openFeedback()}><IconChat class="ic" /> Send feedback</button>
         </span>

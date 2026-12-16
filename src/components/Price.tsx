@@ -17,7 +17,9 @@ export function PriceSummary({ p }: { p: PriceInfo }) {
         <b>{money(p.best.price)}</b> at {p.best.store}
         {p.best.savings > 0 && <span class="price-cut">-{p.best.savings}%</span>}
       </a>
-      {p.lowestEver && <span class="muted"> · lowest ever {money(p.lowestEver.price)}</span>}
+      {p.lowestEver && (p.best.price <= p.lowestEver.price
+        ? <span class="pill pill-good"> All-time low</span>
+        : <span class="muted"> · lowest ever {money(p.lowestEver.price)}</span>)}
     </>
   );
 }

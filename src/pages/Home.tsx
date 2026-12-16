@@ -12,7 +12,7 @@ import { getShelf, nameHref } from '../platform/steamClient';
 import { useAsync } from '../lib/useAsync';
 import { Countdown } from '../components/Countdown';
 import { SteamImg } from '../components/Poster';
-import { IconBook, IconNote, IconTrophy, IconNews, IconEye, IconEyeOff, IconArrow } from '../components/Icons';
+import { IconBook, IconNote, IconTrophy, IconNews, IconEye, IconEyeOff, IconArrow, IconLock } from '../components/Icons';
 
 /**
  * A tiny, static sketch of the companion page (lines and boxes, no text), with the part a feature card talks about
@@ -221,6 +221,15 @@ export function Home() {
   useTitle('');
   const pin = useHeroPin();
   const { session, profile } = useAuth();
+  const heroSearch = useRef<HTMLDivElement>(null);
+  // while the hero's own search (and sign-in) is on screen, the top bar's copies are hidden: one of each
+  useEffect(() => {
+    const el = heroSearch.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => document.body.classList.toggle('hero-search-on', e.isIntersecting));
+    io.observe(el);
+    return () => { io.disconnect(); document.body.classList.remove('hero-search-on'); };
+  }, []);
 
   return (
     <>
@@ -245,12 +254,16 @@ export function Home() {
           {!session && (
             <div class="hero-cta">
               <SteamButton />
-              <span class="hero-cta-note">PlayStation and Xbox link after, on your profile</span>
+              <span class="hero-cta-note">Free, and no account needed to start: search a game below. PlayStation and Xbox link after.</span>
+              <p class="hero-trust">
+                <IconLock class="ic" />
+                <span>You sign in on Steam's own site, so we never see your password. We only read your public profile, and you can delete everything anytime. <a href="/privacy#steam">How it works</a></span>
+              </p>
             </div>
           )}
-          <GameSearch />
-          <p class="hero-tag">No ads, no tracking. Made by a gamer, for gamers. <a href="/about">About</a></p>
+          <div ref={heroSearch}><GameSearch /></div>
           {session && <WishCountdowns userId={session.user.id} />}
+          <p class="hero-tag">No ads, no tracking. Made by a gamer, for gamers. <a href="/about">About</a></p>
         </div>
         <a class="hero-more" href="#popular" aria-label="Scroll to trending games">
           <span>Trending &amp; more</span>

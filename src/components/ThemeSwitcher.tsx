@@ -36,6 +36,8 @@ export function ThemeSwitcher({ nudge }: { nudge: boolean }) {
   const [hover, setHover] = useState<string | null>(null);
   // the vault: the secret themes you've unlocked, a tap away at the top of the menu
   const [vault, setVault] = useState(false);
+  // the nudge goes away for good once the picker has been opened
+  const [seen, setSeen] = useState(() => !!localStorage.getItem('samoilov:themes-seen'));
   const timer = useRef(0);
   const peeked = useRef<string | null>(null);
 
@@ -75,6 +77,13 @@ export function ThemeSwitcher({ nudge }: { nudge: boolean }) {
     setOpen(false);
     setVault(false);
   };
+
+  useEffect(() => {
+    if (open && !seen) {
+      localStorage.setItem('samoilov:themes-seen', '1');
+      setSeen(true);
+    }
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -158,7 +167,7 @@ export function ThemeSwitcher({ nudge }: { nudge: boolean }) {
         <span class="theme-ico" aria-hidden="true" dangerouslySetInnerHTML={{ __html: crystalSvg(current, { glow: true }) }} />
       </button>
       {/* on the default theme, a nudge pointing at this button; gone as soon as another theme is picked */}
-      {nudge && !open && current.id === THEMES[0].id && (
+      {nudge && !open && !seen && current.id === THEMES[0].id && (
         <button type="button" class="theme-nudge" onClick={() => setOpen(true)}>
           Check out other themes!
         </button>

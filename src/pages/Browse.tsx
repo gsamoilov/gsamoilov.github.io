@@ -78,7 +78,7 @@ export const badgeExplain = (e: ChartEntry, kind: 'popular' | 'trending') =>
 function ChartBadge({ e, kind }: { e: ChartEntry; kind: 'popular' | 'trending' }) {
   const label = badgeExplain(e, kind);
   const text = kind === 'trending' ? (e.change === null ? 'NEW' : `▲ ${e.change}`) : `#${e.rank}`;
-  return <span class={`pill ${kind === 'trending' ? 'pill-good' : ''}`} aria-label={label}>{text}</span>;
+  return <span class={`pill ${kind === 'trending' ? 'pill-good' : ''}`} aria-label={label} title={label}>{text}</span>;
 }
 
 const chartMeta = (e: ChartEntry, kind: 'popular' | 'trending') =>
@@ -155,7 +155,7 @@ export function ComingSoonRow() {
               <div class="hit-card soon-card">
                 <Poster appid={0} src={g.cover} name={g.name} href={g.appid ? `/game/${g.appid}` : `/g/${g.igdbId}`}
                   badge={<span class="pill">{untilText(g.releaseAt)}</span>} />
-                <span class="hit-meta">{new Date(g.releaseAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}{g.platforms.length ? ` · ${g.platforms.slice(0, 3).join(' · ')}` : ''}</span>
+                <span class="hit-meta">{new Date(g.releaseAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(new Date(g.releaseAt).getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) })}{g.platforms.length ? ` · ${g.platforms.slice(0, 3).join(' · ')}` : ''}</span>
               </div>
             ))
           : Array.from({ length: 6 }, () => <div class="poster skel" />)}
@@ -214,8 +214,7 @@ export function IgdbCompanionPage() {
       stats={<ConsoleStats c={view} platform={consolePlatform} />}
       actions={
         <>
-          {userId ? (
-            <button
+          <button
               class="btn btn-ghost btn-sm"
               aria-pressed={on}
               disabled={playing.status !== 'ok'}
@@ -223,9 +222,6 @@ export function IgdbCompanionPage() {
             >
               <IconPlay class="ic" /> {on ? 'Playing' : 'Mark as Playing'}
             </button>
-          ) : (
-            <button class="btn btn-ghost btn-sm" aria-disabled="true"><IconPlay class="ic" /> Mark as Playing</button>
-          )}
           <a class="btn btn-ghost btn-sm" href={`/g/${id}`}>Game info</a>
         </>
       }
