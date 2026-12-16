@@ -2,7 +2,7 @@ import { countTowards } from '../../lib/badges';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { WikiEntry, WikiMatch } from '../../lib/wikiMatch';
 import { matchWiki } from '../../lib/wikiMatch';
-import { fetchArticle, searchWiki, wikiLicense, type WikiArticle, type WikiLicense, type WikiSearchHit } from '../../lib/wiki';
+import { fetchArticle, searchWiki, wikiLicense, wikiStyles, type WikiArticle, type WikiLicense, type WikiSearchHit } from '../../lib/wiki';
 import { IconArrow, IconSearch } from '../Icons';
 import { IconWarn } from '../Icons';
 import { getFandomWiki } from '../../platform/steamClient';
@@ -58,6 +58,15 @@ function FandomWarning({ gameName, url }: { gameName: string; url: string }) {
 function Article({ wiki, title, onNavigate }: { wiki: WikiEntry; title: string; onNavigate: (t: string) => void }) {
   const [state, set] = useState<{ s: 'loading' } | { s: 'ok'; a: WikiArticle } | { s: 'error'; e: string }>({ s: 'loading' });
   const ref = useRef<HTMLDivElement>(null);
+  // the wiki's own look (its MediaWiki CSS, scoped to this box)
+  const [css, setCss] = useState('');
+  useEffect(() => {
+    let live = true;
+    wikiStyles(wiki).then((c) => live && setCss(c));
+    return () => {
+      live = false;
+    };
+  }, [wiki.id]);
 
   useEffect(() => {
     let live = true;
@@ -118,7 +127,9 @@ function Article({ wiki, title, onNavigate }: { wiki: WikiEntry; title: string; 
   return (
     <article class="wiki-article">
       <h3 class="wiki-title">{state.a.title}</h3>
-      <div class="rich wiki-content" ref={ref} onClick={onClick} dangerouslySetInnerHTML={{ __html: state.a.html }} />
+      {/* a linked sheet, not <style>: its no-referrer policy covers the pictures it loads (Fandom's CDN 404s other sites) */}
+      {css && <link rel="stylesheet" href={css} referrerpolicy="no-referrer" />}
+      <div class="rich wiki-content wk-site" ref={ref} onClick={onClick} dangerouslySetInnerHTML={{ __html: state.a.html }} />
       <Attribution wiki={wiki} url={state.a.url} />
     </article>
   );

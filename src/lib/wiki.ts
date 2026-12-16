@@ -132,14 +132,13 @@ export function cleanArticleHtml(html: string, wiki: WikiEntry): string {
     RETURN_DOM_FRAGMENT: true,
   }) as DocumentFragment;
 
-  // keep only text alignment from the wiki's inline styles (so centred text stays centred); drop the rest
+  // keep the wiki's inline styles (its look), but nothing may pin itself over the page
   clean.querySelectorAll<HTMLElement>('[style]').forEach((el) => {
-    const align = el.style.textAlign;
-    const centredBlock = el.style.marginLeft === 'auto' && el.style.marginRight === 'auto';
-    el.removeAttribute('style');
-    if (align === 'center' || align === 'right' || align === 'left') el.style.textAlign = align;
-    if (centredBlock) el.classList.add('wk-center-block');
+    if (/fixed|sticky/.test(el.style.position)) el.style.removeProperty('position');
+    el.style.removeProperty('z-index');
   });
+  // wiki class names that clash with the site's own (".lightbox" is the site's full-screen picture viewer)
+  clean.querySelectorAll('.lightbox').forEach((el) => el.classList.remove('lightbox'));
 
   clean.querySelectorAll(REMOVE).forEach((el) => el.remove());
 
@@ -213,4 +212,95 @@ export function cleanArticleHtml(html: string, wiki: WikiEntry): string {
   const div = document.createElement('div');
   div.appendChild(clean);
   return div.innerHTML;
+}
+
+// ---------- the wiki's own look ----------
+
+// the <html>/<body> of the wiki's page (body classes are like .page-Main_Page, .ns-0): the article box stands in for it
+const PAGE = /^(?:html|body|:root|\.(?:mediawiki|skin-[\w-]+|theme-fandomdesktop-dark|view-dark|skin-theme-clientpref-night|rootpage-[A-Z][\w-]*|page-[A-Z][\w-]*|ns-\d+|ltr|rtl|client-js))(?=[\s.#:>[]|$)/;
+// boxes around the article: fine as ancestors ("#content .foo"), never as the target
+const WRAP = /^(?:\.(?:mw-body|mw-body-content|page-content|page__main|resizable-container|main-container)|#(?:content|mw-content-text|bodyContent|mw-content))(?=[\s.#:>[]|$)/;
+// rules only for the wiki's light theme (the site is always dark)
+const LIGHT = /\.(?:theme-fandomdesktop-light|view-light|skin-theme-clientpref-day)\b/;
+
+/**
+ * One selector of the wiki's CSS, moved inside the article box (`.wk-site`), or null to drop it. A rule on the page
+ * itself becomes plain `.wk-site` (scopeRules keeps only its variables). Exported for tests.
+ */
+export function scopeSelector(sel: string): string | null {
+  const parts: string[] = [];
+  let depth = 0, start = 0;
+  for (let i = 0; i < sel.length; i++) {
+    const c = sel[i];
+    if (c === '(') depth++;
+    else if (c === ')') depth--;
+    else if (c === ',' && depth === 0) (parts.push(sel.slice(start, i)), (start = i + 1));
+  }
+  parts.push(sel.slice(start));
+  const out = new Set<string>();
+  for (const raw of parts) {
+    let s = raw.trim();
+    if (!s || LIGHT.test(s)) continue;
+    // strip the page and its wrappers at the front: "body.skin-x .page-content .foo" -> ".foo"
+    let onlyPage = true;
+    for (let m = s.match(PAGE) ?? s.match(WRAP); m; m = s.match(PAGE) ?? s.match(WRAP)) {
+      if (!PAGE.test(s)) onlyPage = false;
+      s = s.slice(m[0].length).replace(/^\s*>?\s*/, '');
+    }
+    if (s) out.add(`.wk-site ${s}`);
+    else if (onlyPage) out.add('.wk-site');
+  }
+  return out.size ? [...out].join(', ') : null;
+}
+
+/** Rewrites a parsed sheet in place: scoped selectors, no pinning to the screen, urls made absolute. */
+function scopeRules(list: CSSRuleList, base: string) {
+  for (let i = list.length - 1; i >= 0; i--) {
+    const r = list[i];
+    if (r instanceof CSSStyleRule) {
+      const s = scopeSelector(r.selectorText);
+      if (!s) {
+        (r.parentRule as CSSGroupingRule | null ?? r.parentStyleSheet!).deleteRule(i);
+        continue;
+      }
+      r.selectorText = s;
+      // a rule on the wiki's page itself: only its variables (colours etc.), not its backgrounds or layout
+      if (s === '.wk-site') for (let j = r.style.length - 1; j >= 0; j--) if (!r.style[j].startsWith('--')) r.style.removeProperty(r.style[j]);
+      if (/fixed|sticky/.test(r.style.position)) r.style.removeProperty('position');
+      for (const prop of ['background', 'background-image', 'list-style-image', 'content', 'mask-image']) {
+        const v = r.style.getPropertyValue(prop);
+        if (v.includes('url(')) r.style.setProperty(prop, v.replace(/url\(\s*(['"]?)(?!https?:|data:)([^'")]+)\1\s*\)/g, (_, _q, u) => `url("${new URL(u, base).href}")`), r.style.getPropertyPriority(prop));
+      }
+    } else if (r instanceof CSSMediaRule || r instanceof CSSSupportsRule) scopeRules(r.cssRules, base);
+    else if (!(r instanceof CSSFontFaceRule || r instanceof CSSKeyframesRule)) (r.parentRule as CSSGroupingRule | null ?? r.parentStyleSheet!).deleteRule(i);
+  }
+}
+
+const styleCache = new Map<string, Promise<string>>();
+/**
+ * A blob: URL of the wiki's own stylesheet (MediaWiki:Common.css, Fandom's Fandomdesktop.css and the pages they @import), read
+ * through the API (Fandom blocks load.php) and scoped to the article box. '' when there's none.
+ */
+export function wikiStyles(wiki: WikiEntry): Promise<string> {
+  let p = styleCache.get(wiki.id);
+  if (!p) {
+    p = (async () => {
+      const read = async (titles: string[]) => {
+        const d = await apiGet(wiki, { action: 'query', prop: 'revisions', titles: titles.join('|'), rvprop: 'content', rvslots: 'main' });
+        return ((d?.query?.pages ?? []) as any[]).map((pg) => pg?.revisions?.[0]?.slots?.main?.content ?? '').join('\n');
+      };
+      let css = await read(['MediaWiki:Common.css', 'MediaWiki:Fandomdesktop.css']);
+      // one level of "@import url(/load.php?mode=articles&articles=A.css|B.css)"
+      const more = [...css.matchAll(/@import\s+url\(\s*["']?[^"')]*[?&]articles=([^&"')]+)/g)].flatMap((m) => decodeURIComponent(m[1]).split('|')).filter((t) => /^MediaWiki:[^|]+\.css$/.test(t));
+      if (more.length) css += '\n' + (await read(more.slice(0, 20)));
+      if (css.length > 600_000) return ''; // shortcut: very large sheets are skipped, not trimmed; revisit if a big wiki looks bare
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(css.replace(/@import[^;]*;/g, ''));
+      scopeRules(sheet.cssRules, wiki.base + '/');
+      const out = [...sheet.cssRules].map((r) => r.cssText).join('\n');
+      return out && URL.createObjectURL(new Blob([out], { type: 'text/css' }));
+    })().catch(() => '');
+    styleCache.set(wiki.id, p);
+  }
+  return p;
 }

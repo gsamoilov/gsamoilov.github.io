@@ -891,3 +891,16 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
 - Every game without an independent wiki now looks for its Fandom wiki and shows it in the built-in reader. New `steam/fandom.ts`: `fandomWiki(db, name)` searches `services.fandom.com/unified-search/community-search`, `pickFandom` picks a result (English games-hub wiki with at least 1000 page views, whose name or subdomain contains the game's first word or its 3-letter initials; the most viewed wins), then siteinfo gives the main page. Cached 30 days per name (`fandom:<name>`). New action `fandom`; tests in tests/deno/fandom.test.ts.
 - The `wiki()` allow-list now accepts any `*.fandom.com` host (exact host regex, https, `/api.php`). `_shared/extraWikis.ts` (the Round 39 Hades entry) is deleted, since Hades is now found by search.
 - Client: `useWikiMatch` calls `getFandomWiki` when `matchWiki` says fandom; `exact: false` shows the "Closest match" note (e.g. Silksong → Hollow Knight Wiki). With no Fandom hit, the old FandomWarning still shows.
+- Fix: Fandom video thumbnails have class `lightbox`, which hit the site's full-screen `.lightbox` overlay (the black block on Cyberpunk). `cleanArticleHtml` now drops that class.
+
+## Round 41
+
+- The wiki box now uses each wiki's own look. `wikiStyles(wiki)` in src/lib/wiki.ts reads MediaWiki:Common.css + MediaWiki:Fandomdesktop.css through the API (Fandom blocks load.php), plus one level of `@import ...articles=` pages. It parses them with a constructable CSSStyleSheet, and `scopeSelector` moves every selector under `.wk-site`:
+  - page/body classes (`body`, `.skin-*`, `.page-Main_Page`, `.ns-0`, dark-theme classes) become `.wk-site`, keeping only `--vars`;
+  - wrappers (`#mw-content-text`, `.page-content`…) are stripped as ancestors only;
+  - light-theme rules are dropped;
+  - fixed/sticky positions are removed, and relative url()s are made absolute.
+- It's served as a blob: `<link rel=stylesheet referrerpolicy=no-referrer>`, because CSS background images from Fandom's CDN 404 with our referrer, and an inline `<style>` can't change that.
+- `.wk-site` maps Fandom's `--theme-*` colour variables to the site theme, and has `contain: paint; isolation: isolate`, so wiki CSS can't escape the box.
+- Inline styles in articles are now kept (minus fixed/sticky positions and z-index). The old "text-align only" rule and `.wk-center-block` adding are gone; the CSS rule is left harmless.
+- Skipped: sheets over 600 kB (none seen; Terraria is ~400 kB). Tests: scopeSelector + inline style cases in tests/html.test.ts.

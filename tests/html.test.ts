@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { bbcodeExcerpt, bbcodeToHtml } from '../src/lib/bbcode';
-import { cleanArticleHtml, internalTitle } from '../src/lib/wiki';
+import { cleanArticleHtml, internalTitle, scopeSelector } from '../src/lib/wiki';
 import type { WikiEntry } from '../src/lib/wikiMatch';
 
 const terraria: WikiEntry = {
@@ -55,8 +55,8 @@ describe('cleanArticleHtml', () => {
       <div class="navbox">nav</div>
     </div>`;
   const out = cleanArticleHtml(raw, terraria);
-  it('strips scripts, styles, handlers, edit links and navboxes', () => {
-    expect(out).not.toMatch(/<script|<style|onerror|style=|\[edit\]|navbox/);
+  it('strips scripts, style tags, handlers, edit links and navboxes', () => {
+    expect(out).not.toMatch(/<script|<style|onerror|\[edit\]|navbox/);
   });
   it('turns internal links into in-panel links and external links into new tabs', () => {
     expect(out).toContain('data-wiki-title="Zenith"');
@@ -72,12 +72,25 @@ describe('cleanArticleHtml', () => {
   });
 });
 
-describe('cleanArticleHtml keeps centring', () => {
-  it('keeps text-align from inline styles but drops everything else', () => {
-    const out = cleanArticleHtml('<p style="text-align:center;color:red;background:url(x)">Title</p><center>Old</center><div style="margin-left:auto;margin-right:auto;width:300px">box</div>', terraria);
-    expect(out).toContain('style="text-align: center;"');
-    expect(out).not.toMatch(/color|background|width/);
-    expect(out).toContain('<center>Old</center>');
-    expect(out).toContain('class="wk-center-block"');
+describe('cleanArticleHtml keeps the wiki look, safely', () => {
+  it('keeps inline styles but nothing pinned over the page, and no class clashes', () => {
+    const out = cleanArticleHtml('<p style="text-align:center;color:red">Title</p><div style="position:fixed;z-index:999;inset:0">ad</div><a class="image lightbox" href="/wiki/File:x.png">v</a>', terraria);
+    expect(out).toContain('text-align:center');
+    expect(out).toContain('color:red');
+    expect(out).not.toMatch(/fixed|z-index|lightbox/);
+  });
+});
+
+describe('scopeSelector', () => {
+  it('moves page-wide selectors into the article box', () => {
+    expect(scopeSelector('.foo, .bar > a')).toBe('.wk-site .foo, .wk-site .bar > a');
+    expect(scopeSelector(':root')).toBe('.wk-site');
+    expect(scopeSelector('body.skin-fandomdesktop .page-content .infobox')).toBe('.wk-site .infobox');
+    expect(scopeSelector('.theme-fandomdesktop-dark .mw-parser-output a')).toBe('.wk-site .mw-parser-output a');
+    expect(scopeSelector('a:is(.x, .y)')).toBe('.wk-site a:is(.x, .y)');
+  });
+  it('drops rules for the wiki light theme', () => {
+    expect(scopeSelector('.theme-fandomdesktop-light .box')).toBeNull();
+    expect(scopeSelector('.theme-fandomdesktop-light .box, .x')).toBe('.wk-site .x');
   });
 });

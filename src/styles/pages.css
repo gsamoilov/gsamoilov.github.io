@@ -248,6 +248,13 @@
 /* ---------- wiki articles: laid out like a wiki page (infobox card beside the text, centred media, tidy tables) ---------- */
 .wiki-article { container-type: inline-size; }
 .wiki-content { font-size: .97rem; line-height: 1.7; }
+/* the wiki's own CSS is scoped to .wk-site (see wikiStyles): its theme colours map to the site's, and contain keeps it in the box */
+.wk-site { contain: paint; position: relative; isolation: isolate;
+  --theme-page-background-color: var(--bg-2); --theme-page-background-color--rgb: var(--bg2-rgb); --theme-page-background-color--secondary: var(--card-hi);
+  --theme-page-text-color: var(--ink); --theme-page-text-color--rgb: 240, 236, 245; --theme-page-text-mix-color: var(--ink-soft); --theme-page-text-mix-color-95: var(--card-hi);
+  --theme-link-color: var(--acc-solid); --theme-link-color--rgb: var(--acc-rgb); --theme-link-color--hover: var(--acc-solid);
+  --theme-accent-color: var(--acc-solid); --theme-accent-color--rgb: var(--acc-rgb); --theme-accent-label-color: var(--accink, #fff);
+  --theme-border-color: var(--bd); --theme-border-color--rgb: 255, 255, 255; --theme-page-headings-font: var(--font-head); }
 .wiki-content p { max-width: 75ch; }
 /* the article sits one level down (inside .mw-parser-output), so give its blocks their own rhythm */
 .wiki-content .mw-parser-output > * + *, .wiki-content .tooltip-content > * + * { margin-top: .85em; }
