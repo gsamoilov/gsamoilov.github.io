@@ -169,6 +169,8 @@
 .stat-row-inline { display: flex; flex-wrap: wrap; gap: 6px; }
 .pill-good { color: var(--good); border-color: rgba(143,220,157,.35); }
 .pill-warn { color: var(--warn); border-color: rgba(255,200,87,.35); }
+.pill-bad { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 40%, transparent); display: inline-flex; align-items: center; gap: 4px; }
+.pill-bad .ic { width: 12px; height: 12px; }
 .small { font-size: .85rem; margin-top: 10px; }
 /* small grey notes ("12 games · 40 h", captions, hints): a lighter grey than --muted so they read on every backdrop */
 .muted.small, .small .muted, .hit-meta, .cg-meta { color: color-mix(in srgb, var(--muted) 62%, var(--ink)); }
@@ -249,12 +251,17 @@
 .wiki-article { container-type: inline-size; }
 .wiki-content { font-size: .97rem; line-height: 1.7; }
 /* the wiki's own CSS is scoped to .wk-site (see wikiStyles): its theme colours map to the site's, and contain keeps it in the box */
-.wk-site { contain: paint; position: relative; isolation: isolate;
+.wk-site { contain: paint; position: relative; isolation: isolate; container: wk / inline-size;
   --theme-page-background-color: var(--bg-2); --theme-page-background-color--rgb: var(--bg2-rgb); --theme-page-background-color--secondary: var(--card-hi);
   --theme-page-text-color: var(--ink); --theme-page-text-color--rgb: 240, 236, 245; --theme-page-text-mix-color: var(--ink-soft); --theme-page-text-mix-color-95: var(--card-hi);
   --theme-link-color: var(--acc-solid); --theme-link-color--rgb: var(--acc-rgb); --theme-link-color--hover: var(--acc-solid);
   --theme-accent-color: var(--acc-solid); --theme-accent-color--rgb: var(--acc-rgb); --theme-accent-label-color: var(--accink, #fff);
   --theme-border-color: var(--bd); --theme-border-color--rgb: 255, 255, 255; --theme-page-headings-font: var(--font-head); }
+/* fallbacks for wikis whose skin sets colours as rgb triplets (rgb(var(--theme-accent))): the site's colours, until the wiki's own CSS says otherwise */
+.wk-site { --theme-accent: var(--acc-rgb); --theme-accent-hover: var(--acc-rgb); --theme-on-accent: 255, 255, 255; --theme-border: 255, 255, 255; --theme-red: 230, 80, 80; --theme-green: 90, 200, 120; --theme-yellow: 240, 200, 80; --theme-primary: var(--ink); --theme-secondary: var(--ink-soft); --font-headline: var(--font-head); }
+/* the page itself stays the site's: backgrounds and body text win over the wiki's (higher specificity than the wiki's .wk-site rules) */
+.wiki-content.wk-site { --theme-background: var(--bg2-rgb); --theme-background-secondary: var(--bg2-rgb); --theme-on-background: 240, 236, 245;
+  --theme-page-background-color: var(--bg-2); --theme-page-background-color--rgb: var(--bg2-rgb); --theme-page-text-color: var(--ink); --wiki-body-background-color: transparent; --wiki-content-background-color: transparent; --wiki-content-text-color: var(--ink); }
 .wiki-content p { max-width: 75ch; }
 /* the article sits one level down (inside .mw-parser-output), so give its blocks their own rhythm */
 .wiki-content .mw-parser-output > * + *, .wiki-content .tooltip-content > * + * { margin-top: .85em; }
@@ -262,6 +269,9 @@
 .wiki-content .custom-tabs { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .wiki-content .wds-tabs__wrapper, .wiki-content .wds-tab__content:not(.wds-is-current) { display: none; }
 .wiki-content li > ul, .wiki-content li > ol { margin-top: .25em; }
+/* custom collapsibles: the reader flips .mw-collapsed on click (Wiki.tsx); plain collapsibles stay open, there's no toggle for them */
+.wiki-content [id^='mw-customcollapsible-'].mw-collapsed > .mw-collapsible-content { display: none; }
+.wiki-content [class*='mw-customtoggle-'] { cursor: pointer; color: var(--acc-solid); }
 .wiki-content .mw-parser-output > :first-child { margin-top: 0; }
 .wiki-content .mw-parser-output::after { content: ''; display: block; clear: both; }
 /* headings start a new block beside the infobox, so their rule stops at it instead of running underneath */

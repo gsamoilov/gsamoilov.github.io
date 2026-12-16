@@ -904,3 +904,12 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
 - `.wk-site` maps Fandom's `--theme-*` colour variables to the site theme, and has `contain: paint; isolation: isolate`, so wiki CSS can't escape the box.
 - Inline styles in articles are now kept (minus fixed/sticky positions and z-index). The old "text-align only" rule and `.wk-center-block` adding are gone; the CSS rule is left harmless.
 - Skipped: sheets over 600 kB (none seen; Terraria is ~400 kB). Tests: scopeSelector + inline style cases in tests/html.test.ts.
+
+## Round 42
+
+- Wiki look for every wiki, not just Fandom. `wikiStyles` also reads Vector.css / Vector-2022.css / Citizen.css, plus every *default* gadget's CSS from `MediaWiki:Gadgets-definition` (not `rights=` ones). That's where e.g. hollowknight.wiki keeps its theme, grid and main-page layout. At most 50 extra pages; sheets over 900 kB are skipped.
+- Layout follows the box width: `serialize` + `boxQuery` turn width-only `@media` rules into `@container wk ...` (`.wk-site { container: wk / inline-size }`), unwrap `screen`/`all`, drop print, and keep other features as @media. So the wiki lays out as it would on a screen as wide as the box, and reflows with "Wide wiki".
+- Colours: `.wk-site` has rgb-triplet fallbacks (`--theme-accent` etc., the hollowknight.wiki style). `.wiki-content.wk-site` (higher specificity) forces page backgrounds and body text to the site theme, so wiki themes can't repaint the page; their boxes keep their own colours.
+- Fandom label: wikis with id `fandom:` show a red "⚠ Fandom" pill (`.pill-bad`) with a tooltip on the risks and why independent wikis come first. Independent wikis are always matched first; Fandom is only the fallback.
+- Custom collapsibles (`mw-customtoggle-X` / `#mw-customcollapsible-X`, e.g. the Hades patch notes' [Show]/[Hide]) now work: CSS hides the collapsed ones, and Wiki.tsx toggles them on click.
+- Tests: boxQuery cases in tests/html.test.ts.

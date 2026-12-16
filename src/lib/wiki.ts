@@ -276,6 +276,38 @@ function scopeRules(list: CSSRuleList, base: string) {
   }
 }
 
+/**
+ * A media query as the article box sees it: screen widths become the box's width (`@container wk`), so the wiki lays
+ * out as it would on a screen as wide as the box. 'drop' for print-only, '' for "always". Exported for tests.
+ */
+export function boxQuery(media: string): string | null | 'drop' {
+  const qs = media.split(',').map((q) => q.trim().toLowerCase()).filter(Boolean);
+  if (!qs.length) return '';
+  const out: string[] = [];
+  for (const q of qs) {
+    if (/^(not\s+)?(only\s+)?print\b/.test(q) || /^not\s/.test(q)) continue;
+    const rest = q.replace(/^(only\s+)?(screen|all)\s*(and\s*)?/, '').trim();
+    if (!rest) return ''; // plain "screen": always on
+    if (!/^\((min|max)-width:[^)]*\)(\s+and\s+\((min|max)-width:[^)]*\))*$/.test(rest)) return null; // other features: keep as a media query
+    out.push(rest);
+  }
+  return out.length ? out.map((q) => (out.length > 1 ? `(${q})` : q)).join(' or ') : 'drop';
+}
+
+function serialize(list: CSSRuleList): string {
+  let out = '';
+  for (const r of list) {
+    if (r instanceof CSSMediaRule) {
+      const q = boxQuery(r.media.mediaText);
+      if (q === 'drop') continue;
+      const inner = serialize(r.cssRules);
+      out += q === null ? `@media ${r.media.mediaText} {${inner}}\n` : q ? `@container wk ${q} {${inner}}\n` : inner;
+    } else if (r instanceof CSSSupportsRule) out += `@supports ${r.conditionText} {${serialize(r.cssRules)}}\n`;
+    else out += r.cssText + '\n';
+  }
+  return out;
+}
+
 const styleCache = new Map<string, Promise<string>>();
 /**
  * A blob: URL of the wiki's own stylesheet (MediaWiki:Common.css, Fandom's Fandomdesktop.css and the pages they @import), read
@@ -287,17 +319,25 @@ export function wikiStyles(wiki: WikiEntry): Promise<string> {
     p = (async () => {
       const read = async (titles: string[]) => {
         const d = await apiGet(wiki, { action: 'query', prop: 'revisions', titles: titles.join('|'), rvprop: 'content', rvslots: 'main' });
-        return ((d?.query?.pages ?? []) as any[]).map((pg) => pg?.revisions?.[0]?.slots?.main?.content ?? '').join('\n');
+        return new Map<string, string>(((d?.query?.pages ?? []) as any[]).map((pg) => [pg.title, pg?.revisions?.[0]?.slots?.main?.content ?? '']));
       };
-      let css = await read(['MediaWiki:Common.css', 'MediaWiki:Fandomdesktop.css']);
+      // the site-wide sheet, the skins wikis use, and the gadget list (missing pages just come back empty)
+      const first = await read(['MediaWiki:Common.css', 'MediaWiki:Fandomdesktop.css', 'MediaWiki:Vector.css', 'MediaWiki:Vector-2022.css', 'MediaWiki:Citizen.css', 'MediaWiki:Gadgets-definition']);
+      const defs = first.get('MediaWiki:Gadgets-definition') ?? '';
+      first.delete('MediaWiki:Gadgets-definition');
+      let css = [...first.values()].join('\n');
+      // gadgets everyone gets ("[ ... default ... ]", not editor-only): many wikis keep their theme and layouts there
+      const gadgets = defs.split('\n').filter((l) => /^\*\s*[^[|]+\[[^\]]*\bdefault\b[^\]]*\]/.test(l) && !/\brights\s*=/.test(l))
+        .flatMap((l) => l.split('|').slice(1).map((f) => f.trim()).filter((f) => /^[^\s|]+\.css$/.test(f)).map((f) => `MediaWiki:Gadget-${f}`));
       // one level of "@import url(/load.php?mode=articles&articles=A.css|B.css)"
-      const more = [...css.matchAll(/@import\s+url\(\s*["']?[^"')]*[?&]articles=([^&"')]+)/g)].flatMap((m) => decodeURIComponent(m[1]).split('|')).filter((t) => /^MediaWiki:[^|]+\.css$/.test(t));
-      if (more.length) css += '\n' + (await read(more.slice(0, 20)));
-      if (css.length > 600_000) return ''; // shortcut: very large sheets are skipped, not trimmed; revisit if a big wiki looks bare
+      const imports = [...css.matchAll(/@import\s+url\(\s*["']?[^"')]*[?&]articles=([^&"')]+)/g)].flatMap((m) => decodeURIComponent(m[1]).split('|')).filter((t) => /^MediaWiki:[^|]+\.css$/.test(t));
+      const more = [...new Set([...gadgets, ...imports])].slice(0, 50); // the API's limit per request
+      if (more.length) css += '\n' + [...(await read(more)).values()].join('\n');
+      if (css.length > 900_000) return ''; // shortcut: very large sheets are skipped, not trimmed; revisit if a big wiki looks bare
       const sheet = new CSSStyleSheet();
       sheet.replaceSync(css.replace(/@import[^;]*;/g, ''));
       scopeRules(sheet.cssRules, wiki.base + '/');
-      const out = [...sheet.cssRules].map((r) => r.cssText).join('\n');
+      const out = serialize(sheet.cssRules);
       return out && URL.createObjectURL(new Blob([out], { type: 'text/css' }));
     })().catch(() => '');
     styleCache.set(wiki.id, p);

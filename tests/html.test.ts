@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { bbcodeExcerpt, bbcodeToHtml } from '../src/lib/bbcode';
-import { cleanArticleHtml, internalTitle, scopeSelector } from '../src/lib/wiki';
+import { boxQuery, cleanArticleHtml, internalTitle, scopeSelector } from '../src/lib/wiki';
 import type { WikiEntry } from '../src/lib/wikiMatch';
 
 const terraria: WikiEntry = {
@@ -92,5 +92,19 @@ describe('scopeSelector', () => {
   it('drops rules for the wiki light theme', () => {
     expect(scopeSelector('.theme-fandomdesktop-light .box')).toBeNull();
     expect(scopeSelector('.theme-fandomdesktop-light .box, .x')).toBe('.wk-site .x');
+  });
+});
+
+describe('boxQuery', () => {
+  it('turns screen widths into the box width', () => {
+    expect(boxQuery('screen and (min-width: 982px)')).toBe('(min-width: 982px)');
+    expect(boxQuery('only screen and (max-width: 600px)')).toBe('(max-width: 600px)');
+    expect(boxQuery('(min-width: 600px) and (max-width: 900px), (min-width: 1400px)')).toBe('((min-width: 600px) and (max-width: 900px)) or ((min-width: 1400px))');
+  });
+  it('unwraps "always", drops print, keeps other features as media queries', () => {
+    expect(boxQuery('screen')).toBe('');
+    expect(boxQuery('print')).toBe('drop');
+    expect(boxQuery('(prefers-reduced-motion: reduce)')).toBeNull();
+    expect(boxQuery('screen and (orientation: portrait)')).toBeNull();
   });
 });

@@ -95,6 +95,13 @@ function Article({ wiki, title, onNavigate }: { wiki: WikiEntry; title: string; 
       box?.querySelector(`[id="${CSS.escape(tab.dataset.piTab!)}"]`)?.classList.add('current');
       return;
     }
+    // "[Show]" / "[Hide]" custom toggles: flip every box they name (the wiki's own script isn't here)
+    const toggle = (e.target as HTMLElement).closest<HTMLElement>('[class*="mw-customtoggle-"]');
+    const name = toggle && [...toggle.classList].find((c) => c.startsWith('mw-customtoggle-'))?.slice('mw-customtoggle-'.length);
+    if (name) {
+      ref.current?.querySelectorAll(`[id="mw-customcollapsible-${CSS.escape(name)}"]`).forEach((el) => el.classList.toggle('mw-collapsed'));
+      return;
+    }
     const a = (e.target as HTMLElement).closest('a');
     if (!a) return;
     const t = a.getAttribute('data-wiki-title');
@@ -212,6 +219,16 @@ export function Wiki({ gameName, match }: { gameName: string; match: WikiMatch |
         <span class="wiki-name">
           {w.name}
           {w.official && <span class="pill pill-good">Official</span>}
+          {w.id.startsWith('fandom:') && (
+            <span class="pill pill-bad has-tip" tabIndex={0}>
+              <IconWarn class="ic" /> Fandom
+              <span class="tip" role="tooltip">
+                We couldn’t find an independent wiki for this game, so this is its Fandom wiki, shown here without Fandom’s ads.
+                On fandom.com itself expect heavy ads, trackers and autoplay videos. Many communities have moved to their own
+                wikis since, so Fandom copies can be out of date. That’s why we always pick an independent wiki when there is one.
+              </span>
+            </span>
+          )}
         </span>
         <a class="wiki-open" href={w.base} target="_blank" rel="noopener">Open site ↗</a>
       </div>
