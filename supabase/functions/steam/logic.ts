@@ -147,23 +147,37 @@ export async function wiki(db: ReturnType<typeof adminClient>, apiUrl: string, p
 
 // ---------- signed-in ----------
 
+// one sign-in check (and one profile read) per request, however many actions a batched request runs
+const users = new WeakMap<Request, Promise<string>>();
+const steamids = new WeakMap<Request, Promise<string>>();
+
 /** The signed-in user's id from the Authorization header. */
-export async function userIdFor(db: ReturnType<typeof adminClient>, req: Request): Promise<string> {
-  const token = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
-  if (!token) throw new HttpError(401, 'Sign in to see this.');
-  const { data, error } = await db.auth.getUser(token);
-  if (error || !data?.user) throw new HttpError(401, 'Sign in to see this.');
-  return data.user.id;
+export function userIdFor(db: ReturnType<typeof adminClient>, req: Request): Promise<string> {
+  let p = users.get(req);
+  if (!p) {
+    p = (async () => {
+      const token = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
+      if (!token) throw new HttpError(401, 'Sign in to see this.');
+      const { data, error } = await db.auth.getUser(token);
+      if (error || !data?.user) throw new HttpError(401, 'Sign in to see this.');
+      return data.user.id;
+    })();
+    users.set(req, p);
+  }
+  return p;
 }
 
-export async function steamidFor(db: ReturnType<typeof adminClient>, req: Request): Promise<string> {
-  const token = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
-  if (!token) throw new HttpError(401, 'Sign in to see this.');
-  const { data, error } = await db.auth.getUser(token);
-  if (error || !data?.user) throw new HttpError(401, 'Sign in to see this.');
-  const { data: prof } = await db.from('profiles').select('steamid').eq('id', data.user.id).maybeSingle();
-  if (!prof?.steamid) throw new HttpError(401, 'No Steam account linked.');
-  return prof.steamid;
+export function steamidFor(db: ReturnType<typeof adminClient>, req: Request): Promise<string> {
+  let p = steamids.get(req);
+  if (!p) {
+    p = userIdFor(db, req).then(async (id) => {
+      const { data: prof } = await db.from('profiles').select('steamid').eq('id', id).maybeSingle();
+      if (!prof?.steamid) throw new HttpError(401, 'No Steam account linked.');
+      return String(prof.steamid);
+    });
+    steamids.set(req, p);
+  }
+  return p;
 }
 
 export interface SchemaAch {

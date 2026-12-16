@@ -1742,8 +1742,6 @@ body.hub-mode .nav-fade, body.gui-off .nav-fade { display: none; }
 .log-note { display: flex; gap: 6px; align-items: flex-start; font-size: .78rem; color: var(--muted); }
 .log-note .ic, .self-mark .ic { flex: none; width: 14px; height: 14px; color: var(--warn); }
 .self-mark { position: relative; display: inline-grid; place-items: center; vertical-align: -2px; cursor: help; }
-.unv { position: relative; display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; font-size: .72rem; color: var(--warn); cursor: help; }
-.unv .ic { width: 12px; height: 12px; }
 .log-game { grid-template-columns: minmax(0, 1fr); }
 .log-form { grid-template-columns: minmax(0, 1fr); min-width: 0; }
 .log-form .picker-head { min-width: 0; }
@@ -1788,3 +1786,8 @@ body.hub-mode .nav-fade, body.gui-off .nav-fade { display: none; }
 .sample-bar p { flex: 1; min-width: 200px; margin: 0; font-size: .88rem; color: var(--ink-soft); }
 .guest-avatar { display: block; border-radius: 50%; overflow: hidden; }
 .account-guest .guest-avatar { width: 32px; height: 32px; }
+.split-plat { display: inline-flex; align-items: center; }
+.split-plat svg { width: 15px; height: 15px; color: var(--ink-soft); }
+.split-warn { display: flex; gap: 6px; align-items: flex-start; margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,.1); font-size: .76rem; color: var(--ink-soft); }
+.split-warn .ic { flex: none; width: 13px; height: 13px; margin-top: 2px; color: var(--warn); }
+.tip-i.tip-warn { color: var(--warn); opacity: 1; }

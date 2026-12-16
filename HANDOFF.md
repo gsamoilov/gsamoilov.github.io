@@ -994,3 +994,11 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
 - Coming soon: platform marks along the cover's bottom (`Poster` `foot`), date only in the countdown popup.
 - Currency picker popup is drawn on <body> (page coordinates), so later sections can't cover it.
 - Visitors: top bar has "Profile" with a guest picture (`GuestAvatar`; phones use the tab bar). /profile → "Explore the example" shows `SampleProfile`: real showcases with made-up data, inert, with a sticky sign-in bar.
+
+## Round 55: fewer function calls, stats popups
+
+- `callSteam` batches: actions asked for within 12 ms go as one `batch` call (up to 25); the server runs each through the same router (`handle`) in parallel and answers `[{ status, body }]` in order; each promise still resolves/rejects on its own. A lone action is sent as itself. Test: `tests/callSteam.test.ts`.
+- `userIdFor` / `steamidFor` are memoised per Request (one auth check and one profile read per batch).
+- Hashed Steam art: `arts { appids }` (art.ts `steamArts`: one cache read, one GetItems per 50 misses, same `art:` cache rows); `getSteamArt` queues for 40 ms and asks together. Measured before: /popular 97 calls, / 22 calls (almost all `art`).
+- Stats: the "N verified" line is gone; when self-logged stats change a number, its ⓘ turns amber and the popup ends with "Includes stats typed in by hand. Verified: N" (`SplitValue` `warn`). Platform names in split popups are icons (Steam / PlayStation / Xbox marks, names for screen readers).
+- Trade-off: a batch answers when its slowest action is done (a first-time profile stats build can hold the shelf back for a few seconds).

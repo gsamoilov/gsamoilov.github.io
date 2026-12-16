@@ -37,6 +37,7 @@
  *   upcoming {}                 most anticipated games of the next 6 months (IGDB), soonest first
  *   charts { kind }             Steam most played: kind 'popular' (by rank) or 'trending' (climbers + new)
  *   art    { appid }            Steam cover/hero/header at Steam's hashed paths (when the plain URL 404s)
+ *   arts   { appids }           the same for many games at once (one call per page of posters)
  *   logo   { appid | name }      transparent game logo from SteamGridDB (null if none)
  *   wiki   { api, params }      MediaWiki proxy, only for wikis on the Indie Wiki Buddy list (used when a wiki blocks direct browser requests)
  * Signed-in actions (Authorization: Bearer <user session>):
@@ -57,7 +58,7 @@
  */
 import { fandomWiki } from './fandom.ts';
 import { adminClient } from '../_shared/clients.ts';
-import { steamArt } from './art.ts';
+import { steamArt, steamArts } from './art.ts';
 import { corsHeaders, json } from '../_shared/http.ts';
 import { appidOf, game, HttpError, me, news, recent, steamidFor, userIdFor, wiki } from './logic.ts';
 import { psnLibrary, psnLinkStart, psnLinkVerify, psnTrophies } from './psn.ts';
@@ -88,6 +89,23 @@ Deno.serve(async (req) => {
   }
 
   const db = adminClient();
+  // several actions in one call (the site sends what a page asks for at the same moment together): each runs as if
+  // sent alone, and the answers come back in order as { status, body }
+  if (body?.action === 'batch') {
+    const calls = Array.isArray(body.calls) ? body.calls.slice(0, MAX_BATCH) : [];
+    const out = await Promise.all(calls.map(async (c: any) => {
+      if (!c || typeof c !== 'object' || c.action === 'batch') return { status: 400, body: { error: 'bad call' } };
+      const r = await handle(req, db, c);
+      return { status: r.status, body: await r.json().catch(() => null) };
+    }));
+    return json(req, out);
+  }
+  return handle(req, db, body);
+});
+
+const MAX_BATCH = 25;
+
+async function handle(req: Request, db: ReturnType<typeof adminClient>, body: any): Promise<Response> {
   try {
     switch (body?.action) {
       case 'game':
@@ -174,6 +192,8 @@ Deno.serve(async (req) => {
         return json(req, body.kind === 'trending' ? await trending(db) : await popular(db));
       case 'art':
         return json(req, await steamArt(db, appidOf(body.appid)));
+      case 'arts': // a page's worth of posters in one call
+        return json(req, await steamArts(db, (Array.isArray(body.appids) ? body.appids : []).map(Number)));
       case 'logo':
         return json(req, await logo(db, body.appid ? { appid: appidOf(body.appid) } : { name: String(body.name ?? '') }));
       case 'fandom':
@@ -240,4 +260,4 @@ Deno.serve(async (req) => {
     console.error(body?.action, e);
     return json(req, { error: 'Steam is not responding right now. Try again in a minute.' }, 502);
   }
-});
+}

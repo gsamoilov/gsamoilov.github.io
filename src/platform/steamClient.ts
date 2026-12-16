@@ -3,9 +3,40 @@ import { createMemo, MIN } from '../lib/memo';
 import type { IndexRow } from '../lib/quickSearch';
 
 /** Calls the `steam` Edge Function. All Steam traffic goes through it (key + caching live there). */
-export async function callSteam<T>(action: string, args: Record<string, unknown> = {}): Promise<T> {
-  if (!supabase) throw new Error('Backend not configured.');
-  const { data, error } = await supabase.functions.invoke('steam', { body: { action, ...args } });
+/**
+ * One server action. Actions asked for within the same few milliseconds (everything a page needs as it opens) go
+ * to the server as one "batch" call: one function run instead of ten. Each still resolves or fails on its own.
+ */
+export function callSteam<T>(action: string, args: Record<string, unknown> = {}): Promise<T> {
+  if (!supabase) return Promise.reject(new Error('Backend not configured.'));
+  return new Promise<T>((resolve, reject) => {
+    queue.push({ body: { action, ...args }, resolve: resolve as (v: unknown) => void, reject });
+    if (queue.length >= MAX_BATCH) flush();
+    else if (queue.length === 1) timer = setTimeout(flush, BATCH_MS);
+  });
+}
+const BATCH_MS = 12;
+const MAX_BATCH = 25; // the server's limit too
+let queue: { body: Record<string, unknown>; resolve: (v: unknown) => void; reject: (e: unknown) => void }[] = [];
+let timer: ReturnType<typeof setTimeout> | undefined;
+function flush() {
+  clearTimeout(timer);
+  const calls = queue;
+  queue = [];
+  if (!calls.length) return;
+  if (calls.length === 1) return void invoke(calls[0].body).then(calls[0].resolve, calls[0].reject);
+  invoke<{ status: number; body: any }[]>({ action: 'batch', calls: calls.map((c) => c.body) }).then(
+    (out) => calls.forEach((c, i) => {
+      const r = out?.[i];
+      if (r && r.status < 400) c.resolve(r.body);
+      else c.reject(new Error(r?.body?.error ?? 'Something went wrong talking to Steam.'));
+    }),
+    (e) => calls.forEach((c) => c.reject(e)),
+  );
+}
+
+async function invoke<T>(body: Record<string, unknown>): Promise<T> {
+  const { data, error } = await supabase!.functions.invoke('steam', { body });
   if (error) {
     let msg = 'Something went wrong talking to Steam.';
     try {
@@ -160,7 +191,28 @@ export const saveProfile = (patch: ProfilePatch) => callSteam<{ saved: boolean }
 
 /** Steam pictures at the newer hashed paths, for games whose plain cover/hero URL 404s. */
 export interface SteamArtUrls { cover: string | null; hero: string | null; header: string | null; capsule: string | null }
-export const getSteamArt = (appid: number) => once(`art:${appid}`, STATIC, () => callSteam<SteamArtUrls>('art', { appid }));
+/**
+ * Art at Steam's hashed paths. Posters ask one by one as their plain picture fails; the asks of the same moment go
+ * to the server together (one "arts" call for a whole row or grid, not one per poster).
+ */
+export const getSteamArt = (appid: number) => once(`art:${appid}`, STATIC, () => new Promise<SteamArtUrls | null>((resolve, reject) => {
+  artQueue.set(appid, [...(artQueue.get(appid) ?? []), { resolve, reject }]);
+  clearTimeout(artTimer);
+  artTimer = setTimeout(flushArt, 40);
+}));
+const artQueue = new Map<number, { resolve: (a: SteamArtUrls | null) => void; reject: (e: unknown) => void }[]>();
+let artTimer: ReturnType<typeof setTimeout> | undefined;
+function flushArt() {
+  const all = [...artQueue];
+  artQueue.clear();
+  for (let i = 0; i < all.length; i += 100) { // the server takes up to 120 a call
+    const batch = new Map(all.slice(i, i + 100));
+    callSteam<Record<number, SteamArtUrls>>('arts', { appids: [...batch.keys()] }).then(
+      (r) => batch.forEach((ws, a) => ws.forEach((w) => w.resolve(r?.[a] ?? null))),
+      (e) => batch.forEach((ws) => ws.forEach((w) => w.reject(e))),
+    );
+  }
+}
 
 /** A transparent game logo from SteamGridDB (by Steam appid, or by name for non-Steam games). */
 export const getLogo = (q: { appid?: number; name?: string }) =>
