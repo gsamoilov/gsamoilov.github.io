@@ -954,3 +954,10 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
 ## Round 50 — secret-theme badges
 - New secret badges `astral` (Infected, ☄) and `realm` (Sunlit, ☀), ids = theme ids; line icons in `BadgeIcon.tsx`; names/how in `supabase/functions/steam/secretBadges.ts`; added to CLIENT_SIDE / CLIENT_BADGES / ModPanel REMOVABLE.
 - Signed-in only (`THEME_BADGES` in `badges.ts`): `earnBadge` ignores them while signed out (no toast, nothing stored); on sign-in `useBadgeSync` awards them for any of those themes already unlocked on the device. Triggers: the astral meteor landing in the Overworld (`theme.ts`), `unlockRealm()` on /go. `syncUnlockFromBadges` unlocks the themes on other devices from the badges.
+
+## Round 51 — first-visit feedback
+- Currency: first visit with no saved choice lazy-loads `src/lib/currencyGuess.ts` (6.5 kB chunk; generated from IANA zone.tab + tzdata links and CLDR territory currencies) and picks by time-zone city, else the locale's region; stored so it runs once. Account currency still wins. `CurrencyPicker` is now a popover with a search box (code or name; Enter picks the first; focuses only with a fine pointer).
+- Signed out: `SignInPreview` (in `SteamButton.tsx`) shows a blurred, inert made-up example with an "Example" tag and the sign-in button over it: missed achievements (companion) and profile stats.
+- Hero: note under the Steam button that PlayStation/Xbox link after; tagline "No ads, no tracking. Made by a gamer, for gamers. About".
+- Tour cards cut to one short sentence each. Nav links have hover hints; home Trending/Popular rows have a subtitle saying how they differ; the Playing page explains what it is before asking to sign in.
+- Credits: the line about who wrote the code is gone.

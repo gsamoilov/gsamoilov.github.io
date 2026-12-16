@@ -22,7 +22,19 @@
 @media (prefers-reduced-motion: no-preference) { .hero .eyebrow::before { animation: eyebrow-pulse 2.4s ease-in-out infinite; } }
 @keyframes eyebrow-pulse { 50% { opacity: .35; transform: scale(.7); } }
 .grad { background: var(--acc); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.hero-cta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
+.hero-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 26px; }
+.hero-cta-note { font-size: .8rem; color: var(--muted); }
+.hero-tag { margin-top: 14px; font-size: .84rem; color: var(--ink-soft); }
+.hero-tag a { color: var(--muted); text-decoration: underline; text-underline-offset: 3px; margin-left: 4px; }
+.section-sub { margin-top: 2px; font-size: .84rem; color: var(--muted); }
+
+/* signed out: a blurred example of what signing in gets you, the button over it */
+.signin-preview { display: grid; width: 100%; }
+/* stacked in one grid cell, so the box is as tall as whichever is taller */
+.signin-preview > * { grid-area: 1 / 1; }
+.signin-preview .sp-demo { align-self: center; filter: blur(5px) saturate(.8); opacity: .5; pointer-events: none; user-select: none; }
+.signin-preview .sp-over { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; padding: 16px; }
+.signin-preview .sp-over p { max-width: 40ch; font-weight: 600; }
 
 .features { display: grid; grid-template-columns: 1fr; gap: 12px; }
 @media (min-width: 640px) { .features { grid-template-columns: repeat(2, 1fr); } }
@@ -814,10 +826,20 @@ body:has(.announce) .theme-nudge { display: none; } /* never on top of an announ
 @media (prefers-reduced-motion: reduce) { .hero-more svg { animation: none; } }
 
 /* currency select (price line, profile) */
-.currency-pick select { appearance: none; -webkit-appearance: none; font: inherit; font-size: .78rem; font-weight: 700; letter-spacing: .04em; color: var(--ink-soft);
+.currency-pick { position: relative; display: inline-block; }
+.currency-btn { font: inherit; font-size: .78rem; font-weight: 700; letter-spacing: .04em; color: var(--ink-soft);
   background: var(--card-hi) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 9l6 6 6-6' fill='none' stroke='%23999' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 6px center / 12px;
   border: 1px solid var(--bd); border-radius: var(--pill); padding: 5px 22px 5px 10px; cursor: pointer; }
-.currency-pick select:hover { border-color: var(--acc-solid); }
+.currency-btn:hover, .currency-btn[aria-expanded='true'] { border-color: var(--acc-solid); }
+.currency-pop { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; width: min(280px, 86vw); padding: 8px;
+  background: var(--pop-bg); border: 1px solid var(--bd); border-radius: 12px; box-shadow: 0 14px 40px rgba(0,0,0,.45); }
+.currency-pop input { width: 100%; font: inherit; font-size: .88rem; color: var(--ink); background: var(--card); border: 1px solid var(--bd); border-radius: 8px; padding: 7px 10px; }
+.currency-pop input:focus { outline: none; border-color: var(--acc-solid); }
+.currency-pop ul { list-style: none; margin: 6px 0 0; padding: 0; max-height: 240px; overflow-y: auto; overscroll-behavior: contain; }
+.currency-pop li.muted { padding: 8px 10px; }
+.currency-pop li button { display: flex; gap: 8px; width: 100%; text-align: left; font: inherit; font-size: .86rem; color: var(--ink-soft); background: none; border: 0; border-radius: 7px; padding: 7px 10px; cursor: pointer; }
+.currency-pop li button b { min-width: 34px; color: var(--ink); }
+.currency-pop li button:hover, .currency-pop li button.on { background: var(--card-hi); color: var(--ink); }
 .price-note .currency-pick { margin-left: 4px; }
 .price-free { color: var(--good, #4ade80); }
 
@@ -1147,7 +1169,6 @@ input[type='color'] { width: 44px; height: 32px; padding: 0; border: 1px solid v
   .stats-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
   .big-stat b { font-size: 1.5rem; }
   /* currency picker: compact, never full width */
-  .currency-pick select { max-width: 92px; text-overflow: ellipsis; }
   .price-line { flex-wrap: wrap; row-gap: 8px; }
   /* bigger tap targets for small buttons */
   .btn-sm { min-height: 38px; }

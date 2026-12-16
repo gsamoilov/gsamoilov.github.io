@@ -122,7 +122,10 @@ export function ChartRow({ kind, count = 10 }: { kind: 'popular' | 'trending'; c
   return (
     <section class="section">
       <div class="section-head">
-        <h2>{kind === 'trending' ? 'Trending on Steam' : 'Popular on Steam'}</h2>
+        <div>
+          <h2>{kind === 'trending' ? 'Trending on Steam' : 'Popular on Steam'}</h2>
+          <p class="section-sub">{kind === 'trending' ? 'Climbing the most-played chart this week' : 'The most played right now'}</p>
+        </div>
         <a class="eyebrow" href={`/${kind}`}>See all →</a>
       </div>
       <PosterRow>

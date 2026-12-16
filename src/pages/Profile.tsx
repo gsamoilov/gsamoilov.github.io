@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { SteamButton } from '../components/SteamButton';
+import { SignInPreview } from '../components/SteamButton';
 import { IconClock, IconPencil, IconPie, IconRefresh, IconShare, IconStar, IconSteam, IconTag, IconTrophy, IconUser, IconUsers } from '../components/Icons';
 import { FriendsPlaying, SiteFriends } from '../components/Friends';
 import { PriceWatch } from '../components/Price';
@@ -17,6 +17,12 @@ import { IconShield, IconChat, IconGear, IconLogout } from '../components/Icons'
 type OkStats = Extract<ProfileStats, { state: 'ok' }>;
 
 type ShowcaseAch = { appid: number; game: string; name: string; icon: string; percent: number | null };
+
+// made up, for the signed-out preview
+const EXAMPLE_STATS: GamingStats = {
+  minutes: 74_880, minutesBy: { steam: 61_200, psn: 9_480, xbox: 4_200 }, games: 142, gamesBy: { steam: 118, psn: 16, xbox: 8 },
+  achievements: 1_312, achievementsBy: { steam: 1_040, psn: 198, xbox: 74 }, perfect: 9, perfectBy: { steam: 7, psn: 2, xbox: 0 }, avgCompletion: 37,
+};
 
 const ONCE = 'A game played on more than one platform counts once, at its best.';
 /** Gaming stats showcase: the four big numbers, Steam + PlayStation + Xbox together (ⓘ: the split by platform). */
@@ -132,8 +138,9 @@ export function Profile() {
       <div class="wrap empty-page">
         <span class="empty-ic"><IconUser /></span>
         <h1>Your profile</h1>
-        <p class="muted">Total playtime, completion, your rarest achievements, friends online and price alerts. Sign in through Steam to see them.</p>
-        <SteamButton />
+        <SignInPreview text="Your playtime, completion and achievements across Steam, PlayStation and Xbox, plus friends online and price alerts.">
+          <StatNumbers s={null} c={EXAMPLE_STATS} />
+        </SignInPreview>
       </div>
     );
   }

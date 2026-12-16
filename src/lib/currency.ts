@@ -34,6 +34,15 @@ let code = (typeof localStorage !== 'undefined' && localStorage.getItem(KEY)) ||
 const listeners = new Set<(c: string) => void>();
 const emit = () => listeners.forEach((l) => l(code));
 
+// nothing chosen yet: start from the currency where the device is (and keep it, so this runs once)
+if (typeof localStorage !== 'undefined' && !localStorage.getItem(KEY))
+  void import('./currencyGuess').then(({ guessCurrency }) => {
+    if (localStorage.getItem(KEY)) return;
+    const g = guessCurrency() ?? 'USD';
+    localStorage.setItem(KEY, code);
+    setCurrency(g, false);
+  });
+
 export function setCurrency(c: string, saveToAccount = true) {
   if (!/^[A-Z]{3}$/.test(c) || c === code) return;
   code = c;

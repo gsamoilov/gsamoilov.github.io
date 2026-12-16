@@ -242,8 +242,14 @@ export function Home() {
             <li><IconNote class="ic" /> Where you left off</li>
             <li><IconNews class="ic" /> Patch notes</li>
           </ul>
-          {!session && <div class="hero-cta"><SteamButton /></div>}
+          {!session && (
+            <div class="hero-cta">
+              <SteamButton />
+              <span class="hero-cta-note">PlayStation and Xbox link after, on your profile</span>
+            </div>
+          )}
           <GameSearch />
+          <p class="hero-tag">No ads, no tracking. Made by a gamer, for gamers. <a href="/about">About</a></p>
           {session && <WishCountdowns userId={session.user.id} />}
         </div>
         <a class="hero-more" href="#popular" aria-label="Scroll to trending games">

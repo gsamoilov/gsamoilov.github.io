@@ -36,11 +36,11 @@ export function Playing() {
     <div class="wrap playing-page">
       <div class="empty-page">
         <span class="empty-ic"><IconPlay /></span>
-        <h1>Nothing marked as Playing</h1>
+        <h1>The games you're playing</h1>
         <p class="muted">
-          {session
-            ? 'Tap “Playing” on a game below, or on any game page. It then shows up at the top of your home page.'
-            : 'Sign in, open a game and tap “Mark as Playing”. It will show up at the top of your home page.'}
+          Mark a game as Playing and it lives here and at the top of your home page, one tap from its companion: wiki,
+          missing achievements, your notes and patch notes.{' '}
+          {session ? 'Tap “Playing” on a game below, or on any game page.' : 'Sign in through Steam to keep your list on any device.'}
         </p>
         {session ? <a class="btn btn-ghost" href="/#popular">Browse games</a> : <SteamButton />}
       </div>
@@ -68,9 +68,6 @@ export function About() {
           (MIT License), the community list of independent wikis. Thank you!
         </li>
         <li>
-            Designed by the owner; the code was written by <a href="https://claude.ai" target="_blank" rel="noopener">Claude</a> (Anthropic's AI), every line of it.
-          </li>
-          <li>
           Prices come from <a href="https://www.cheapshark.com" target="_blank" rel="noopener">CheapShark</a> (in US dollars).
           Other currencies are converted with <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">Rates By Exchange Rate API</a>.
           Deal links go through CheapShark.

@@ -13,9 +13,9 @@ import { IconChat, IconGear } from './Icons';
 
 const NAV = [
   { href: '/', label: 'Home', Icon: IconHome, match: (p: string) => p === '/' },
-  { href: '/trending', label: 'Trending', Icon: IconTrend, match: (p: string) => p === '/trending' },
-  { href: '/popular', label: 'Popular', Icon: IconFlame, match: (p: string) => p === '/popular' },
-  { href: '/playing', label: 'Playing', Icon: IconPlay, match: (p: string) => p.endsWith('/play') || p === '/playing' },
+  { href: '/trending', label: 'Trending', hint: 'Climbing Steam’s charts this week', Icon: IconTrend, match: (p: string) => p === '/trending' },
+  { href: '/popular', label: 'Popular', hint: 'Most played on Steam right now', Icon: IconFlame, match: (p: string) => p === '/popular' },
+  { href: '/playing', label: 'Playing', hint: 'Games you’re playing, one tap from their companion', Icon: IconPlay, match: (p: string) => p.endsWith('/play') || p === '/playing' },
   { href: '/profile', label: 'Profile', Icon: IconUser, match: (p: string) => p.startsWith('/profile') },
 ];
 
@@ -32,7 +32,7 @@ export function TopNav() {
         </a>
         <nav class="links" aria-label="Main">
           {NAV.map((n) => (
-            <a href={n.href} aria-current={n.match(path) ? 'page' : undefined}>{n.label}</a>
+            <a href={n.href} title={'hint' in n ? n.hint : undefined} aria-current={n.match(path) ? 'page' : undefined}>{n.label}</a>
           ))}
         </nav>
         <div class="spacer" />

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'preact/hooks';
 import type { Async } from '../../lib/useAsync';
 import type { MyAchievement, MyGameStats } from '../../platform/steamClient';
-import { SteamButton } from '../SteamButton';
+import { SignInPreview } from '../SteamButton';
 import { IconEye } from '../Icons';
 import { IconTrophy } from '../Icons';
 
@@ -35,6 +35,14 @@ function Row({ a }: { a: MyAchievement }) {
   );
 }
 
+// made up, for the signed-out preview
+const EXAMPLE: MyAchievement[] = [
+  { id: 'a', name: 'Second Wind', description: 'Win a fight with 1 HP left', icon: '', hidden: false, achieved: false, globalPercent: 41 },
+  { id: 'b', name: 'Cartographer', description: 'Uncover every region of the map', icon: '', hidden: false, achieved: false, globalPercent: 18 },
+  { id: 'c', name: 'Untouchable', description: 'Beat a boss without taking a hit', icon: '', hidden: false, achieved: false, globalPercent: 6.2 },
+  { id: 'd', name: '', description: '', icon: '', hidden: true, achieved: false, globalPercent: 0.8 },
+];
+
 /** Add ?debug to the game page URL to see what Steam answered (no secrets in here). */
 export function Diagnostics({ me }: { me: Async<MyGameStats> }) {
   if (!new URLSearchParams(location.search).has('debug') || me.status !== 'ok') return null;
@@ -53,10 +61,10 @@ export function Achievements({ signedIn, me }: { signedIn: boolean; me: Async<My
 
   if (!signedIn) {
     return (
-      <div class="panel-empty">
-        <p>Sign in to see which achievements you're still missing.</p>
-        <SteamButton small />
-      </div>
+      <SignInPreview small text="Sign in to see which achievements you're still missing.">
+        <p class="panel-note">4 of 38 left · most common first</p>
+        <ul class="ach-list">{EXAMPLE.map((a) => <Row key={a.id} a={a} />)}</ul>
+      </SignInPreview>
     );
   }
   if (me.status === 'loading' || me.status === 'idle') {

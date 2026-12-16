@@ -10,27 +10,27 @@ interface Step { sel?: string; tab?: number; title: string; body: string }
 const steps = (game: string): Step[] => [
   {
     title: 'Your second screen',
-    body: `Keep this open while you play, on a second monitor or in a tab you flip to. The wiki, the achievements you're missing, your notes and the latest patch for ${game || 'your game'} are all on this one page.`,
+    body: `Keep this open while you play. Everything for ${game || 'your game'} is on this one page.`,
   },
   {
     sel: '.c-wiki', tab: 0, title: 'The wiki',
-    body: 'The game’s community wiki, shown clean. We skip Fandom when we can: its pages are full of ads and autoplay videos, they’re slow on phones, and many communities have moved to their own wikis, so the Fandom copy often goes stale. If Fandom is the only wiki a game has, we link it, or show it here without the ads when we can.',
+    body: 'The community wiki, without the ads. Independent wikis first; Fandom only when there’s nothing else.',
   },
   {
     sel: '.c-ach', tab: 1, title: 'Missing achievements',
-    body: 'Only the ones you haven’t unlocked yet. Hidden ones stay blurred until you tap them, so nothing gets spoiled.',
+    body: 'Only the ones you haven’t got yet. Hidden ones stay blurred until you tap.',
   },
   {
     sel: '.notes-strip', title: 'Notes',
-    body: 'Where you left off, what to try next, that door code. Notes save as you type and are still here next time, even after you close the site. Sign in and they come with you to any device.',
+    body: 'Where you left off, that door code. Saves as you type, no account needed.',
   },
   {
     sel: '.c-news', tab: 2, title: 'Patch notes',
-    body: 'The game’s latest updates, so you know what changed before you load in.',
+    body: 'What changed in the latest update.',
   },
   {
     sel: '.platform-picker', title: 'Where you play',
-    body: 'Pick PC, PlayStation or Xbox and the achievements switch with it. Link your accounts on your profile and they fill in by themselves.',
+    body: 'PC, PlayStation or Xbox: the achievements follow.',
   },
 ];
 
