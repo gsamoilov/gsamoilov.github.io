@@ -947,3 +947,6 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
 - On the Astral theme (`forever`) the sandbox now defers some drawing past the tint via `paintLate` (falling-star trails, stars, coins, worm loot) and draws its own things in `astralFrame` (after the sky compositing): click `burst` (pixel ring + shards orange→cyan + sparks, Celeste-dash-like), `gbits`, and the worm.
 - The Astral Devourer (original art, inspired by a mod's flying worm boss; `makeWormArt`): spawns every 18–35 s (then 60–180 s) while the view is up in the sky; segments follow at `WORM_GAP * ws` (ws = 2 when lw ≥ 300). Phase 1 drifts across waypoints and leaves; 5 hits wake it (toast, quake), phase 2 hunts the cursor with a capped turn rate (swooping loops), 18 hits kill it (bursts tail→head), loses interest after 30 s unhit. Loot: Star Soot (kind -5), Celestial Shard (-6, four colours), coins. Dev hook `window.__worm` (summon/get).
 - Touch screens: background clicks don't reach the scene (as before), so the fight is mouse-only.
+
+## Round 49
+- Astral theme: sky clicks no longer drop a Fallen Star; the click burst skips clicks on solid blocks (mining keeps just its chips).

@@ -11,7 +11,7 @@
  * - now and then a slime hops across; click it and it pops
  * - now and then a suspicious looking eye flies over: a few clicks scare it off; keep clicking and it spins, grows a
  *   mouth and dashes about until it's beaten (a few coins)
- * - on the Astral Infection theme: a click pops a little pixel ring and a burst of shards (orange, cooling to cyan as
+ * - on the Astral Infection theme: no falling stars; a click on anything but a block pops a little pixel ring and a burst of shards (orange, cooling to cyan as
  *   they slow, after a well-known climbing game's dash); and now and then an astral sky-worm snakes across the sky:
  *   a few hits wake it, then it hunts the cursor in swooping loops until it's beaten, bursting apart segment by
  *   segment and dropping Star Soot, Celestial Shards and coins
@@ -1225,7 +1225,9 @@ export default function sandbox(colors: string[]): Effect {
       if (!lo) return;
       const ax = x / P, ay = y / P + camY;
       if (forever) {
-        burst(ax, ay, false);
+        // (not when mining: digging has its own chips)
+        const bc = Math.floor(ax / B), br = Math.floor(ay / B);
+        if (!(bc >= 0 && bc < cols && br >= 0 && br < rows && solid(br, bc))) burst(ax, ay, false);
         // the sky-worm: a few hits wake it; then it's a fight
         if (worm && worm.dying < 0) {
           const sg = worm.segs.find((q) => Math.hypot(ax - q.x, ay - q.y) < 7 * ws);
@@ -1304,8 +1306,8 @@ export default function sandbox(colors: string[]): Effect {
       const c = Math.floor(ax / B), r = Math.floor(ay / B);
       if (c < 0 || c >= cols || r < 0 || r >= rows) return;
       if (solid(r, c)) return dig(r, c, f.t);
-      // open sky: a star falls to the ground near here
-      if (r < surf[c] && falling.length + items.filter((i) => i.star).length < 3) {
+      // open sky: a star falls to the ground near here (not on the astral theme: there a click just bursts)
+      if (!forever && r < surf[c] && falling.length + items.filter((i) => i.star).length < 3) {
         const dir = Math.random() < 0.5 ? -1 : 1;
         const sx = ax - dir * rand(80, 140);
         falling.push({ x: sx, y: -6, vx: dir * 2.2, vy: 0, trail: [] });
