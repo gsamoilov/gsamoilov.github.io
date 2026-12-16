@@ -65,14 +65,15 @@ export function mergeShelf(auto: ShelfGame[], manual: ShelfGame[], hidden: Set<s
   const key = (g: { platform: string; id: string }) => `${g.platform}:${g.id}`;
   const seen = new Set<string>();
   const out: ShelfGame[] = [];
-  for (const g of [...manual, ...auto]) {
+  for (const g of [...auto, ...manual]) { // a game in both keeps its library hours
     const k = key(g);
     if (hidden.has(k) || seen.has(k)) continue;
     seen.add(k);
     out.push(g);
   }
-  // most played first; hand-added ones without hours keep their place at the front
-  return out.sort((a, b) => (a.source === 'manual' && a.minutes === null ? -1 : 0) - (b.source === 'manual' && b.minutes === null ? -1 : 0) || (b.minutes ?? 0) - (a.minutes ?? 0));
+  // most played first; hand-added ones without hours go at the end
+  const byHand = (g: ShelfGame) => (g.source === 'manual' && g.minutes === null ? 1 : 0);
+  return out.sort((a, b) => byHand(a) - byHand(b) || (b.minutes ?? 0) - (a.minutes ?? 0));
 }
 
 export async function shelf(db: Db, userId: string, steamid: string) {

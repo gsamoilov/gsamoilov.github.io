@@ -871,3 +871,9 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
 - "+N more" tile: `var(--card-hi)` over `var(--pop-bg)` (solid) instead of translucent `--card`.
 - Icons: News, Heart, Chat, Megaphone and Flame are wrapped in a `<g translate>` so the drawn shape is centred (measured with getBBox; Star's sparkle is off-centre on purpose). `.ic` gets `vertical-align: -.2em` so icons inside text don't sit on the baseline. `.announce-ic` uses `display: grid`.
 - HTTP status: the build copies index.html to dist/<path>.html for each fixed route, so /trending, /about etc. now answer 200. Dynamic routes (/game/:id, /u/:x, /g/:id) still answer 404 from the 404.html fallback; fixing those needs a host with rewrites (Cloudflare Pages / Netlify).
+
+## Round 38
+
+- Image mix-ups when a list shifts (add MW4 → every tile after it showed the next game's picture): `Poster` and `SteamImg` keep the art they found (hashed cover, fallbacks) as state, and unkeyed lists reuse instances. Both are now thin wrappers that render the real component with `key` = appid|src / appid|kind, so every list is fixed at once.
+- Games played: hand-added games without hours go at the end (`mergeShelf`), and a game that's both in a library and added by hand keeps the library entry (with hours). Deno test updated.
+- Fandom embedding: not done. Fandom answers with `X-Frame-Options: SAMEORIGIN` (seen on its Cloudflare bot check) and challenges server requests, so neither an iframe nor fetching its pages from the edge function is reliable.

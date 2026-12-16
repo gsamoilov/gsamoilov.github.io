@@ -9,8 +9,8 @@ Deno.test('games played: auto + added, minus hidden, no duplicates, most played 
   const auto = [g('steam', 'a', 50), g('steam', 'b', 500), g('psn', 'c', 100), g('steam', 'hide-me', 999)];
   const manual = [g('igdb', 'old-favourite', null, 'manual'), g('steam', 'a', null, 'manual')];
   const out = mergeShelf(auto, manual, new Set(['steam:hide-me']));
-  // hand-added games without hours first, then by playtime; 'a' appears once
-  assertEquals(out.map((x) => x.id), ['old-favourite', 'a', 'b', 'c']);
+  // by playtime, then hand-added games without hours at the end; 'a' appears once
+  assertEquals(out.map((x) => x.id), ['b', 'c', 'a', 'old-favourite']);
 });
 
 Deno.test('stat badges', () => {

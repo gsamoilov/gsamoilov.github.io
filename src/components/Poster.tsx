@@ -20,7 +20,9 @@ interface Props {
 const hashed = new Set<number>();
 
 /** 2:3 cover art with a designed fallback tile (Steam has no portrait art for some games). */
-export function Poster({ appid, name, tint = ['#1a1f2e', '#0a0c12'], href, caption = true, badge, eager, src }: Props) {
+// keyed by game: the pictures a tile found (hashed art, fallbacks) are state, and must not stay with the tile when a list shifts
+export const Poster = (p: Props) => <PosterArt key={`${p.appid}|${p.src}`} {...p} />;
+function PosterArt({ appid, name, tint = ['#1a1f2e', '#0a0c12'], href, caption = true, badge, eager, src }: Props) {
   const [state, setState] = useState<'loading' | 'ok' | 'failed'>(src === '' ? 'failed' : 'loading');
   // newer Steam games only have their cover at a hashed path: ask the server for it once the plain one fails
   const [alt, setAlt] = useState<string | null>(null);
@@ -58,7 +60,9 @@ export function Poster({ appid, name, tint = ['#1a1f2e', '#0a0c12'], href, capti
  * A Steam picture (hero banner or small capsule) that tries Steam's hashed path when the plain URL 404s,
  * then shows `fallback` (or nothing) if neither exists.
  */
-export function SteamImg({ appid, kind, fallback = null, ...img }: { appid: number; kind: 'hero' | 'capsule' | 'header'; fallback?: ComponentChildren } & Record<string, unknown>) {
+type SteamImgProps = { appid: number; kind: 'hero' | 'capsule' | 'header'; fallback?: ComponentChildren } & Record<string, unknown>;
+export const SteamImg = (p: SteamImgProps) => <SteamImgArt key={`${p.appid}|${p.kind}`} {...p} />;
+function SteamImgArt({ appid, kind, fallback = null, ...img }: SteamImgProps) {
   const plain = kind === 'capsule' ? `https://cdn.akamai.steamstatic.com/steam/apps/${appid}/capsule_184x69.jpg` : steamArt(appid)[kind];
   const [url, setUrl] = useState<string | null>(hashed.has(appid) ? null : plain);
   const [tried, setTried] = useState(false);
