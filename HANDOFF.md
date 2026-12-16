@@ -922,3 +922,11 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
 ## Round 44
 
 - d20: the number is picked only at (near) zero velocity. A counted roll still slows down normally, but below `HANDOFF_SPEED` it no longer pre-picks a face and slerps onto it. Instead, each frame it's pulled toward whichever face is nearest *now* (`TIP_PULL` 0.07 per 1/60 s, like gravity) while slowing faster (`TIP_DAMPING` 0.95). The face is read and reported only when the speed is below `REST_SPEED` (0.003) and it lies within 0.03 rad of flat. Gentle turns (not counted) still ease onto the nearest face as before. The 3 rolls tested landed in 2.5–3.8 s, and the reported number matched the front face each time.
+
+## Round 45
+
+- d20, take two: nothing is "picked" any more. Below `HANDOFF_SPEED` a counted roll:
+  - loses speed to constant friction (`FRICTION` 0.0006 per 1/60 s), so it really stops instead of an exponential creep;
+  - is rocked by gravity: a damped spring toward whichever face is nearest *at that instant* (`SPRING` 0.01 × angle off-flat, fading in as it slows; `ROCK_DAMP` 0.9, about one small overshoot). The spring is integrated as a world-space angular velocity, `rock`.
+  - The number is read only when speed + rocking < `STILL` (0.0015 rad per 1/60 s, ~0.3–1% of the roll's speed) and it lies within `FLAT` (0.01 rad) of the face. Then the last sub-degree is closed.
+- Measured on 3 button rolls: the tip zone takes ~1.8 s, the whole roll 2.9–3.4 s, and it's read at speed ≈0.001 with 0.01 rad off. `rock` is reset on grab and on `roll()`.

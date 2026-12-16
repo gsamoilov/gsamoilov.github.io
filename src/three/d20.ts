@@ -23,10 +23,12 @@ const SETTLE_SECONDS = 0.5;
 const DAMPING = 0.965; // spin slowdown per 1/60 s when you just turn it
 const ROLL_DAMPING = 0.982; // and during a roll: it tumbles about twice as long
 const MIN_ROLL = 0.16; // a counted flick spins at least this fast (radians per 1/60 s)
-const HANDOFF_SPEED = 0.04; // below this a roll starts tipping over onto its nearest face (the last tip-over only)
-const TIP_DAMPING = 0.95; // and slows down faster while it does
-const TIP_PULL = 0.07; // how hard the nearest face pulls it flat, per 1/60 s (like gravity on a real die)
-const REST_SPEED = 0.003; // the number is read only once it has all but stopped (radians per 1/60 s)
+const HANDOFF_SPEED = 0.04; // below this, gravity starts to matter (radians per 1/60 s)
+const FRICTION = 0.0006; // ...and it loses speed steadily, so it comes to a real stop instead of creeping forever
+const SPRING = 0.01; // gravity rocking it onto the nearest face: angular pull per radian off-flat, per 1/60 s
+const ROCK_DAMP = 0.9; // the rocking dies down (a little overshoot, like a die rocking on its edge)
+const STILL = 0.0015; // the number is read only once it's this still (about 1% of a roll's speed)...
+const FLAT = 0.01; // ...and lying this flat (radians, ~0.6°)
 
 /** Rotation that brings `face` to point at the camera (+Z) with its number upright. Exported for tests. */
 export function snapTarget(current: THREE.Quaternion, face: Face): THREE.Quaternion {
@@ -200,6 +202,9 @@ export function mountD20(
   let from = new THREE.Quaternion();
   let target = new THREE.Quaternion();
   let face: Face | null = null;
+  const rock = new THREE.Vector3(); // gravity's rocking, as a world-space angular velocity (radians per 1/60 s)
+  const axis = new THREE.Vector3();
+  const spin = new THREE.Quaternion();
   let landed: (n: number) => void = () => {};
 
   let crit = 0; // > 0 for a moment after a natural 20 or 1
@@ -238,6 +243,7 @@ export function mountD20(
       return {
         onGrab() {
           phase = 'idle';
+          rock.set(0, 0, 0);
           s.damping = DAMPING;
           s.idleSpin = 0;
         },
@@ -308,13 +314,28 @@ export function mountD20(
             // the last tip-over: it rocks toward whichever face is nearest *right now* (that can still change while it
             // moves), and the number is read only once it has stopped. Fair: every counted roll tumbles a good while
             // round a random, wandering axis, so where it comes to rest can't be aimed.
-            s.damping = TIP_DAMPING;
+            const k = dt * 60;
+            // friction: a steady loss of speed, so it stops for real
+            tumble = Math.max(0, tumble - FRICTION * k);
+            const v = Math.hypot(s.vel.x, s.vel.y);
+            const keep = v > 0 ? Math.max(0, v - FRICTION * k) / v : 0;
+            s.vel.x *= keep;
+            s.vel.y *= keep;
+            // gravity: a spring toward whichever face is nearest *now*, stronger as it slows; nothing is picked
             const near = frontFace(s.root.quaternion, faces);
             const goal = snapTarget(s.root.quaternion, near);
-            s.root.quaternion.slerp(goal, 1 - Math.pow(1 - TIP_PULL, dt * 60));
-            if (w < REST_SPEED && s.root.quaternion.angleTo(goal) < 0.03) {
+            const dq = goal.clone().multiply(s.root.quaternion.clone().invert());
+            if (dq.w < 0) dq.set(-dq.x, -dq.y, -dq.z, -dq.w);
+            const off = 2 * Math.acos(Math.min(1, dq.w));
+            if (off > 1e-6) rock.addScaledVector(axis.set(dq.x, dq.y, dq.z).normalize(), off * SPRING * (1 - w / HANDOFF_SPEED) * k);
+            rock.multiplyScalar(Math.pow(ROCK_DAMP, k));
+            const r = rock.length();
+            if (r > 1e-7) s.root.quaternion.premultiply(spin.setFromAxisAngle(axis.copy(rock).divideScalar(r), r * k));
+            if (w + r < STILL && off < FLAT) {
+              // it has stopped on this face: the last sub-degree is invisible
               s.root.quaternion.copy(goal);
               tumble = 0;
+              rock.set(0, 0, 0);
               s.vel.x = s.vel.y = 0;
               s.damping = DAMPING;
               face = near;
@@ -359,6 +380,7 @@ export function mountD20(
       stage.vel.x = Math.cos(angle) * speed;
       stage.vel.y = Math.sin(angle) * speed;
       stage.idleSpin = 0;
+      rock.set(0, 0, 0);
       counted = true;
       phase = 'rolling';
       onRolling();
