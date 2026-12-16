@@ -913,3 +913,8 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
 - Fandom label: wikis with id `fandom:` show a red "⚠ Fandom" pill (`.pill-bad`) with a tooltip on the risks and why independent wikis come first. Independent wikis are always matched first; Fandom is only the fallback.
 - Custom collapsibles (`mw-customtoggle-X` / `#mw-customcollapsible-X`, e.g. the Hades patch notes' [Show]/[Hide]) now work: CSS hides the collapsed ones, and Wiki.tsx toggles them on click.
 - Tests: boxQuery cases in tests/html.test.ts.
+
+## Round 43
+
+- `.wiki-bar` is `position: relative; z-index: 3`, so badge tooltips open over the wiki search box instead of under it.
+- Every wiki gets a badge with a tooltip: Official (green; IWB marks 135 of 723 wikis official), Independent (blue `.pill-indie`, a fixed colour because the accent is red on some themes), or ⚠ Fandom (red).

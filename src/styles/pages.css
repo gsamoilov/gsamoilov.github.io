@@ -169,6 +169,7 @@
 .stat-row-inline { display: flex; flex-wrap: wrap; gap: 6px; }
 .pill-good { color: var(--good); border-color: rgba(143,220,157,.35); }
 .pill-warn { color: var(--warn); border-color: rgba(255,200,87,.35); }
+.pill-indie { color: #8ec5ff; border-color: rgba(142, 197, 255, .4); } /* its own colour: the accent is red on some themes, like the Fandom warning */
 .pill-bad { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 40%, transparent); display: inline-flex; align-items: center; gap: 4px; }
 .pill-bad .ic { width: 12px; height: 12px; }
 .small { font-size: .85rem; margin-top: 10px; }
@@ -239,7 +240,7 @@
 .rich caption { padding: 6px; font-weight: 600; color: var(--ink); }
 
 /* wiki panel */
-.wiki-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: -4px 0 12px; }
+.wiki-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: -4px 0 12px; position: relative; z-index: 3; } /* its badge tips open over the search box below */
 .wiki-name { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 1.02rem; }
 .wiki-name .pill { height: 22px; font-size: .72rem; }
 .wiki-open { font-size: .82rem; color: var(--muted); }

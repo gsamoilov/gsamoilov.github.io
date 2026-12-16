@@ -218,7 +218,18 @@ export function Wiki({ gameName, match }: { gameName: string; match: WikiMatch |
       <div class="wiki-bar">
         <span class="wiki-name">
           {w.name}
-          {w.official && <span class="pill pill-good">Official</span>}
+          {/* every wiki says what it is: official, independent, or Fandom (the fallback) */}
+          {w.official ? (
+            <span class="pill pill-good has-tip" tabIndex={0}>
+              Official
+              <span class="tip" role="tooltip">The game’s official wiki, endorsed by its developers, run by the community without a big ad network.</span>
+            </span>
+          ) : !w.id.startsWith('fandom:') && (
+            <span class="pill pill-indie has-tip" tabIndex={0}>
+              Independent
+              <span class="tip" role="tooltip">A community-run wiki, independent of Fandom: fewer ads, and usually where the game’s editors work today.</span>
+            </span>
+          )}
           {w.id.startsWith('fandom:') && (
             <span class="pill pill-bad has-tip" tabIndex={0}>
               <IconWarn class="ic" /> Fandom
