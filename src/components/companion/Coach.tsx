@@ -19,15 +19,27 @@ export function Coach({ sel, title, children, step }: { sel: string; title: stri
       const r = el.getBoundingClientRect();
       setBox({ x: r.left + scrollX - 8, y: r.top + scrollY - 8, w: r.width + 16, h: r.height + 16 });
     };
-    // the button may appear a moment after the page (once the Playing list loads)
-    const t = setInterval(() => { measure(); if (el) clearInterval(t); }, 150);
-    const f = requestAnimationFrame(() => {
+    // follows the button as it changes ("Mark as Playing" → "Playing") and as the page moves under it (a logo
+    // loading above it): its own size and the page's height are watched
+    const ro = new ResizeObserver(() => measure());
+    let watched: HTMLElement | null = null;
+    const track = () => {
       measure();
+      if (el && el !== watched) {
+        if (watched) ro.unobserve(watched);
+        ro.observe((watched = el));
+      }
+    };
+    ro.observe(document.body);
+    // the button may appear a moment after the page (once the Playing list loads), or be re-drawn
+    const t = setInterval(track, 300);
+    const f = requestAnimationFrame(() => {
+      track();
       el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
     });
     addEventListener('resize', measure);
     addEventListener('scroll', measure, { passive: true });
-    return () => { clearInterval(t); cancelAnimationFrame(f); removeEventListener('resize', measure); removeEventListener('scroll', measure); };
+    return () => { clearInterval(t); cancelAnimationFrame(f); ro.disconnect(); removeEventListener('resize', measure); removeEventListener('scroll', measure); };
   }, [sel]);
   if (!box) return null;
   const below = box.y + box.h - scrollY < innerHeight * 0.6;

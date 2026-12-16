@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { debugAwards, debugState, setDebugAwards } from '../lib/debug';
+import { debugAwards, debugGuest, debugState, setDebugAwards, setDebugGuest } from '../lib/debug';
 import { badgeInfo } from '../lib/badges';
 
 /** The ?debug panel: save point spin speed vs the glitch threshold, badge triggers, award on/off. */
@@ -41,6 +41,10 @@ export function DebugPanel() {
           <label class="small switch-row">
             <input type="checkbox" checked={award} onChange={(e) => { const v = (e.target as HTMLInputElement).checked; setAward(v); setDebugAwards(v); }} />
             <span class="switch" aria-hidden="true" /><span>Actually award badges</span>
+          </label>
+          <label class="small switch-row">
+            <input type="checkbox" checked={debugGuest()} onChange={(e) => { setDebugGuest((e.target as HTMLInputElement).checked); location.reload(); }} />
+            <span class="switch" aria-hidden="true" /><span>View as a visitor (you stay signed in)</span>
           </label>
           <button class="btn btn-ghost btn-sm" onClick={() => { localStorage.removeItem('samoilov:badges'); setLog([]); }}>Forget badges on this device</button>
           <ul class="debug-log">

@@ -219,10 +219,9 @@ function WishCountdowns({ userId }: { userId: string }) {
 }
 
 /** A hero chip: glide down to its card in "What you get" and open its preview (as a tap on the card would). */
-function showFeature(e: MouseEvent) {
-  const el = document.getElementById((e.currentTarget as HTMLAnchorElement).hash.slice(1));
+function showFeature(id: string) {
+  const el = document.getElementById(id);
   if (!el) return;
-  e.preventDefault();
   el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
   el.focus({ preventScroll: true });
 }
@@ -256,7 +255,7 @@ export function Home() {
           </h1>
           <ul class="hero-chips" aria-label="What you get">
             {([['wiki', IconBook, 'Wiki'], ['ach', IconTrophy, 'Missed achievements'], ['notes', IconNote, 'Where you left off'], ['news', IconNews, 'Patch notes']] as const).map(([id, Icon, label]) => (
-              <li><a href={`#f-${id}`} onClick={showFeature}><Icon class="ic" /> {label}</a></li>
+              <li><button type="button" onClick={() => showFeature(`f-${id}`)}><Icon class="ic" /> {label}</button></li>
             ))}
           </ul>
           {!session && (

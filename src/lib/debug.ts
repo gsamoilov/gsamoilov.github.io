@@ -14,6 +14,10 @@ export function initDebug() {
 export const isDebug = () => typeof sessionStorage !== 'undefined' && sessionStorage.getItem(ON) === '1';
 export const debugAwards = () => localStorage.getItem(AWARD) === '1';
 export const setDebugAwards = (on: boolean) => localStorage.setItem(AWARD, on ? '1' : '0');
+/** In debug mode the site shows itself as to a visitor (no account), without signing you out; on unless switched off. */
+const GUEST = 'samoilov:debug-guest';
+export const debugGuest = () => isDebug() && localStorage.getItem(GUEST) !== '0';
+export const setDebugGuest = (on: boolean) => localStorage.setItem(GUEST, on ? '1' : '0');
 
 /** Live numbers the 3D save point publishes while debugging. */
 export const debugState = { spin: 0, glitchAt: 20, canGlitch: false };

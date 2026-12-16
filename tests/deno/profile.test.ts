@@ -1,6 +1,6 @@
 // Run: deno test tests/deno/ — profile stats, friends and prices against canned Steam / CheapShark responses
 import { assertEquals } from 'jsr:@std/assert@1';
-import { friendsNow, friendsOnSite, mapLimit, prices, profileStats } from '../../supabase/functions/steam/profile.ts';
+import { friendsNow, friendsOnSite, mapLimit, priceFromOverview, prices, profileStats } from '../../supabase/functions/steam/profile.ts';
 
 Deno.env.set('STEAM_API_KEY', 'TESTKEY');
 
@@ -131,4 +131,10 @@ Deno.test('friendsOnSite: only friends who signed in to samoilov, in-game first'
   if (r.state !== 'ok') throw new Error('expected ok');
   // the stub answers every GetPlayerSummaries with all three; the site list is filtered to members by the profiles query
   assertEquals(r.friends.filter((f) => ['2', '3'].includes(f.steamid)).map((f) => [f.name, f.inGame?.game ?? null]), [['Cat', 'Dota 2'], ['Bob', null]]);
+});
+
+Deno.test('priceFromOverview: Steam cents to dollars, US only', () => {
+  assertEquals(priceFromOverview({ currency: 'USD', initial: 6999, final: 5249, discount_percent: 25 }), { price: 52.49, retail: 69.99, savings: 25 });
+  assertEquals(priceFromOverview({ currency: 'EUR', initial: 6999, final: 6999 }), null);
+  assertEquals(priceFromOverview(undefined), null);
 });

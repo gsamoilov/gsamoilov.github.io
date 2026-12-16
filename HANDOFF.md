@@ -1003,3 +1003,12 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
 - Stats: the "N verified" line is gone; when self-logged stats change a number, its ⓘ turns amber and the popup ends with "Includes stats typed in by hand. Verified: N" (`SplitValue` `warn`). Platform names in split popups are icons (Steam / PlayStation / Xbox marks, names for screen readers).
 - Charts carry each game's hashed `cover` (`chart:mostplayed4`, from `steamArts`); posters use it directly. `getLanding` / `getGame` also ask for price and art at once so they join the same batch (art queue 8 ms, under callSteam's 12 ms).
 - Trade-off: a batch answers when its slowest action is done (a first-time profile stats build can hold the shelf back for a few seconds).
+
+## Round 56
+
+- Debug panel: "View as a visitor (you stay signed in)". `debugGuest()` in `src/lib/debug.ts` makes `useAuth` return a signed-out state; the real session is untouched.
+- Hero chips (wiki, achievements…) are plain buttons that scroll to and focus the matching feature card, not links.
+- FloatTip fades in with opacity only (`tip-fade`); the old `fadein` translateY overrode translateX(-50%) and made it slide in from the side.
+- Coach highlight follows size changes: ResizeObserver on body + target, plus a 300 ms poll (button text "Mark as playing" → "Playing", logo load).
+- Tour end screen keeps the long "Leave this open and play…" text.
+- Prices: games CheapShark lacks (Battlefield 6) fall back to Steam appdetails USD price (`steamPrice`, `priceFromOverview` in `profile.ts`, cached 1h).

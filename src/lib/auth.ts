@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { debugGuest } from './debug';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 import { markSeen } from '../platform/steamClient';
@@ -144,6 +145,8 @@ if (supabase) {
   });
 }
 
+const GUEST_VIEW: AuthState = { ready: true, session: null, profile: null };
+
 export function useAuth(): AuthState {
   const [s, set] = useState(state);
   useEffect(() => {
@@ -151,5 +154,6 @@ export function useAuth(): AuthState {
     set(state);
     return () => void listeners.delete(set);
   }, []);
-  return s;
+  // ?debug: the page as a visitor sees it; the real session stays (switch it back in the debug panel)
+  return debugGuest() ? GUEST_VIEW : s;
 }

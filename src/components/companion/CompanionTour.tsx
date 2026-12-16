@@ -186,6 +186,7 @@ export function CompanionTour() {
         {(phase === 'end' || phase === 'reveal') && (
           <div class="tour-end">
             <p class="tour-end-title">Good<br />gaming.</p>
+            <p class="tour-end-sub">Leave this open and play. Next time, mark it as Playing and the save point on the home page brings you straight back.</p>
             <p class="tour-end-tap">Tap to continue</p>
           </div>
         )}

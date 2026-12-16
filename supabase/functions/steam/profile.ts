@@ -281,7 +281,7 @@ export async function prices(db: Db, appids: number[]): Promise<PriceInfo[]> {
   );
   const stores = await storeNames(db).catch(() => ({} as Record<string, string>));
 
-  return mapLimit(ids, 4, async (appid) => {
+  const out = await mapLimit(ids, 4, async (appid) => {
     const ref = csIds[ids.indexOf(appid)];
     const empty: PriceInfo = { appid, title: ref.title, best: null, steam: null, lowestEver: null };
     if (!ref.id) return empty;
@@ -315,6 +315,27 @@ export async function prices(db: Db, appids: number[]): Promise<PriceInfo[]> {
       return empty;
     }
   });
+  // games CheapShark doesn't track (EA's, like Battlefield 6): Steam's own US price, so there's still a number
+  return mapLimit(out, 4, async (p) => {
+    if (p.best) return p;
+    const s = await steamPrice(db, p.appid).catch(() => null);
+    if (!s) return p;
+    return { ...p, steam: s, best: { store: 'Steam', ...s, url: `https://store.steampowered.com/app/${p.appid}/` } };
+  });
+}
+
+/** Steam's own US price for one game (null: free, not sold, or unknown), cached an hour. Exported for tests. */
+export const steamPrice = (db: Db, appid: number) =>
+  cached(db, `steamprice:${appid}`, HOUR, async () => {
+    const { status, body } = await getJson(`https://store.steampowered.com/api/appdetails?appids=${appid}&cc=us&filters=price_overview`);
+    if (status !== 200) throw new Error(`appdetails ${status}`);
+    return priceFromOverview(body?.[appid]?.data?.price_overview);
+  });
+
+/** Steam's price_overview (cents) as dollars. Exported for tests. */
+export function priceFromOverview(o: any): { price: number; retail: number; savings: number } | null {
+  if (!o || typeof o.final !== 'number' || o.currency !== 'USD') return null;
+  return { price: o.final / 100, retail: (o.initial ?? o.final) / 100, savings: Number(o.discount_percent ?? 0) };
 }
 
 // ---------------------------------------------------------------- friends who also use samoilov

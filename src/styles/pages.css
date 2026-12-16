@@ -1688,6 +1688,7 @@ body.hub-mode .nav-fade, body.gui-off .nav-fade { display: none; }
 .tour-end { position: fixed; inset: 0; display: grid; place-content: center; gap: 4vh; text-align: center; padding: 24px; pointer-events: none; }
 /* the end card fills the screen: the words as big as the screen allows */
 .tour-end-title { margin: 0; color: #fff; font-family: var(--font-head); font-weight: 800; line-height: .95; font-size: min(19vw, 26vh); letter-spacing: -.02em; animation: tour-title 1.3s cubic-bezier(.2, .8, .2, 1) both; text-shadow: 0 0 40px rgba(var(--acc-rgb), .6); will-change: transform, opacity; }
+.tour-end-sub { margin: 0 auto; max-width: 34ch; color: rgba(255, 255, 255, .85); font-size: clamp(1.05rem, 2.4vw, 1.4rem); line-height: 1.5; animation: tour-in .8s .6s cubic-bezier(.2, .8, .2, 1) both; }
 .tour-end-tap { margin: 0; color: rgba(255, 255, 255, .7); font-size: .95rem; letter-spacing: .14em; text-transform: uppercase; animation: tour-tap 1s 2s ease both, tour-blink 2.4s 3s ease-in-out infinite; }
 .tour-end { pointer-events: auto; cursor: pointer; }
 @keyframes tour-tap { from { opacity: 0; } to { opacity: 1; } }
@@ -1763,15 +1764,16 @@ body.hub-mode .nav-fade, body.gui-off .nav-fade { display: none; }
 .self-mark .tip::after { content: ''; position: absolute; left: 0; right: 0; top: -10px; height: 10px; }
 .self-bits { display: block; margin-bottom: 4px; }
 .self-edit { margin-top: 8px; width: 100%; justify-content: center; }
-.hero-chips a { display: inline-flex; align-items: center; gap: 8px; color: inherit; text-decoration: underline dotted rgba(var(--acc-rgb), .5); text-underline-offset: 6px; transition: color .2s; }
-.hero-chips a:hover { color: var(--acc-solid); text-decoration-style: solid; }
+.hero-chips button { display: inline-flex; align-items: center; gap: 8px; font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 /* the tutorial before the companion: one real button lit, the rest dimmed but still there */
 .coach-hole { z-index: 60; }
 .coach-card { position: absolute; z-index: 61; width: min(340px, calc(100vw - 24px)); }
 .coach-card .tour-body { display: grid; gap: 10px; }
 .coach-card .btn { justify-self: start; }
 .float-tip-host { display: inline-flex; cursor: help; }
-.tip.float-tip { position: fixed; z-index: 90; opacity: 1; visibility: visible; transform: translateX(-50%); animation: fadein .15s; }
+.tip.float-tip { position: fixed; z-index: 90; opacity: 1; visibility: visible; transform: translateX(-50%); animation: tip-fade .15s; }
+/* opacity only: the shared fadein moves on transform, which would drop the centring and slide the popup in from the side */
+@keyframes tip-fade { from { opacity: 0; } }
 .poster-foot { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; padding: 18px 8px 7px; background: linear-gradient(transparent, rgba(0, 0, 0, .75)); pointer-events: none; }
 .poster-plats { display: flex; gap: 7px; color: #fff; }
 .poster-plats .plat-ic { width: 14px; height: 14px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .8)); }
