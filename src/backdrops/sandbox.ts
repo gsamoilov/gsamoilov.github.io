@@ -11,6 +11,10 @@
  * - now and then a slime hops across; click it and it pops
  * - now and then a suspicious looking eye flies over: a few clicks scare it off; keep clicking and it spins, grows a
  *   mouth and dashes about until it's beaten (a few coins)
+ * - on the Astral Infection theme: a click pops a little pixel ring and a burst of shards (orange, cooling to cyan as
+ *   they slow, after a well-known climbing game's dash); and now and then an astral sky-worm snakes across the sky:
+ *   a few hits wake it, then it hunts the cursor in swooping loops until it's beaten, bursting apart segment by
+ *   segment and dropping Star Soot, Celestial Shards and coins
  * - the world goes deep: scroll the page and the view sinks with it, through dirt and caves (torch-lit, a chest
  *   or two to open), stone caverns with richer ore, down to an underworld of ash, hellstone and lava
  * Calm on purpose: dim colours, slow movement, nothing flashes.
@@ -23,6 +27,7 @@ const hash = (n: number) => {
 };
 
 const B = 8; // art pixels per block
+const WORM_GAP = 9; // art px between the sky-worm's segments
 
 // block kinds
 const AIR = 0, GRASS = 1, DIRT = 2, STONE = 3, COPPER = 4, GOLD = 5, GEM = 6, ASH = 7, HELL = 8, ASTRAL = 9;
@@ -204,7 +209,7 @@ export default function sandbox(colors: string[]): Effect {
   let surf: number[] = [];
   const dmg = new Map<string, { hits: number; at: number }>();
   let mined: { r: number; c: number; at: number }[] = [];
-  type Tree = { c: number; hgt: number; r: number; branches: { y: number; side: number }[] };
+  type Tree = { c: number; hgt: number; r: number; branches: { y: number; side: number }[]; /** leaf pixels (dx, dy pairs from the trunk's foot), for the astral glints */ leaves?: number[] };
   let trees: Tree[] = [];
   // felling: hits on a trunk's foot, then the tree topples over (a sprite rotating round its foot) and grows back
   const treeHits = new Map<Tree, number>();
@@ -235,6 +240,19 @@ export default function sandbox(colors: string[]): Effect {
   let bits: Bit[] = [];
   const tally: Record<string, number> = {};
   let par = 0, parY = 0; // smoothed parallax
+  // Astral Infection theme only: the click burst, and the sky-worm (all drawn after the tint, so they keep their colour)
+  const late: (() => void)[] = [];
+  const paintLate = (fn: () => void) => (forever ? late.push(fn) : fn());
+  let rings: { x: number; y: number; age: number; big: boolean }[] = [];
+  let shards: { x: number; y: number; vx: number; vy: number; age: number; max: number; spark: boolean }[] = [];
+  let gbits: Bit[] = [];
+  type Seg = { x: number; y: number; a: number; hurt: number };
+  let worm: { segs: Seg[]; h: number; v: number; phase: number; hits: number; tx: number; ty: number; way: number; leaving: boolean; dying: number; lastHit: number; retarget: number } | null = null;
+  let nextWorm = rand(18, 35);
+  let ws = 1; // the worm's scale: its art is drawn at 2× on bigger screens, so it reads as a big beast
+  let wormArt: { head: HTMLCanvasElement; body: HTMLCanvasElement; tail: HTMLCanvasElement } | null = null;
+  // dev builds only: lets a test summon the worm and find it
+  if (import.meta.env.DEV) (window as any).__worm = { summon: () => (nextWorm = 0), get: () => worm && { phase: worm.phase, hits: worm.hits, segs: worm.segs.map((q) => [q.x, q.y - camY]), P } };
   let slime: { x: number; y: number; vx: number; vy: number; dir: number; air: boolean; wait: number; squash: number } | null = null;
   let nextSlime = rand(12, 25);
   // the suspicious looking eye: flies across the sky now and then. A few clicks and it flees; keep at it and it spins,
@@ -276,6 +294,278 @@ export default function sandbox(colors: string[]): Effect {
   };
 
   // ---------- building the world ----------
+
+  /** The astral theme's own things, after the tint (world coordinates): the sky-worm, click bursts, their sparks. */
+  function astralFrame(g: CanvasRenderingContext2D, t: number, dt: number, mx: number, my: number, cursor: boolean) {
+    // the sky-worm comes now and then, while the view is up in the sky
+    nextWorm -= dt;
+    if (!worm && nextWorm <= 0 && camY < lh * 0.3) {
+      const dir = Math.random() < 0.5 ? 1 : -1, n = ws > 1 ? 12 : 11, y = lh * rand(0.12, 0.3), x0 = dir > 0 ? -14 * ws : lw + 14 * ws;
+      worm = {
+        segs: Array.from({ length: n }, (_, i) => ({ x: x0 - dir * i * WORM_GAP * ws, y, a: dir > 0 ? 0 : Math.PI, hurt: 0 })),
+        h: dir > 0 ? 0 : Math.PI, v: 34, phase: 1, hits: 0, tx: lw / 2 + dir * lw * 0.15, ty: lh * rand(0.1, 0.3), way: 3, leaving: false, dying: -1, lastHit: t, retarget: 0,
+      };
+    }
+    if (worm) {
+      const wv = worm, hd = wv.segs[0];
+      if (wv.dying >= 0) {
+        // beaten: it bursts apart from the tail up, and the head drops the loot
+        wv.dying += dt;
+        while (wv.segs.length && wv.dying > 0.07) {
+          wv.dying -= 0.07;
+          const q = wv.segs.pop()!;
+          rings.push({ x: q.x, y: q.y, age: 0, big: false });
+          for (let i = 0; i < 12; i++) gbits.push(bit({ x: q.x, y: q.y, vx: rand(-2, 2), vy: rand(-2.4, 0.6), decay: rand(0.015, 0.03), r: 1, c: ['#5fe8ff', '#ff9a45', '#4d4670', '#ffffff', '#ff5a3c'][i % 5] }));
+          if (!wv.segs.length) {
+            const drop = (kind: number, k: number) => {
+              for (let i = 0; i < k; i++) items.push({ x: q.x, y: q.y, vx: rand(-1.4, 1.4), vy: rand(-2.6, -0.8), kind, star: false, age: 0, landed: false });
+            };
+            drop(-5, 7);
+            drop(-6, 3);
+            drop(-2, 5);
+            quake = Math.max(quake, 0.7);
+            dispatchEvent(new CustomEvent('samoilov:toast', { detail: { title: 'The Astral Devourer has been defeated!', body: 'It dropped Star Soot, Celestial Shards and a few coins.', icon: '✦' } }));
+            worm = null;
+            nextWorm = rand(90, 180);
+          }
+        }
+      } else {
+        if (wv.phase === 1) {
+          // drifts across the sky by a few waypoints, then leaves the way it's heading
+          if (!wv.leaving && Math.hypot(wv.tx - hd.x, wv.ty - hd.y) < 14) {
+            if (--wv.way <= 0) {
+              wv.leaving = true;
+              wv.tx = Math.cos(wv.h) > 0 ? lw + 300 : -300;
+              wv.ty = lh * rand(0.05, 0.3);
+            } else {
+              let tx = rand(lw * 0.12, lw * 0.88);
+              if (Math.abs(tx - hd.x) < lw * 0.25) tx = hd.x < lw / 2 ? hd.x + lw * 0.3 : hd.x - lw * 0.3;
+              wv.tx = tx;
+              wv.ty = lh * rand(0.08, 0.34);
+            }
+          }
+          wv.v = 34 * (ws > 1 ? 1.3 : 1);
+        } else {
+          // awake: hunts the cursor in swooping passes (it can't turn sharply, so it overshoots and loops back)
+          wv.v = (64 + Math.sin(t * 0.9) * 10) * (ws > 1 ? 1.25 : 1);
+          wv.retarget -= dt;
+          if (wv.retarget <= 0 || Math.hypot(wv.tx - hd.x, wv.ty - hd.y) < 10) {
+            const chase = cursor && my < camY + lh && Math.random() < 0.7;
+            wv.tx = chase ? mx : rand(20, lw - 20);
+            wv.ty = clamp(chase ? my : lh * rand(0.05, 0.4), 6, lh * 0.5);
+            wv.retarget = rand(1, 1.6);
+          }
+          // left alone long enough, it loses interest
+          if (t - wv.lastHit > 30) Object.assign(wv, { phase: 1, way: 0, leaving: true, tx: Math.cos(wv.h) > 0 ? lw + 300 : -300 });
+        }
+        let da = Math.atan2(wv.ty - hd.y, wv.tx - hd.x) - wv.h;
+        da = Math.atan2(Math.sin(da), Math.cos(da));
+        const turn = (wv.phase === 2 ? 2.4 : 1.3) * dt;
+        wv.h += clamp(da, -turn, turn);
+        const hs = wv.h + Math.sin(t * 3) * 0.22; // a slither
+        hd.x += Math.cos(hs) * wv.v * dt;
+        hd.y += Math.sin(hs) * wv.v * dt;
+        hd.a = hs;
+        // each segment follows the one in front at a fixed distance
+        for (let i = 1; i < wv.segs.length; i++) {
+          const p = wv.segs[i - 1], q = wv.segs[i], dx = p.x - q.x, dy = p.y - q.y, d = Math.hypot(dx, dy) || 1;
+          if (d > WORM_GAP * ws) (q.x = p.x - (dx / d) * WORM_GAP * ws), (q.y = p.y - (dy / d) * WORM_GAP * ws);
+          q.a = Math.atan2(dy, dx);
+        }
+        // the thruster sheds embers
+        const tl = wv.segs[wv.segs.length - 1];
+        if (Math.random() < 0.4) gbits.push(bit({ x: tl.x - Math.cos(tl.a) * 7 * ws, y: tl.y - Math.sin(tl.a) * 7 * ws, vx: -Math.cos(tl.a) * 0.6 + rand(-0.2, 0.2), vy: -Math.sin(tl.a) * 0.6 + rand(-0.2, 0.2), decay: rand(0.04, 0.07), r: 1, c: Math.random() < 0.5 ? '#ff9a45' : '#ffd08a' }));
+        if (wv.leaving && wv.segs.every((q) => q.x < -30 * ws || q.x > lw + 30 * ws || q.y < -30 * ws)) (worm = null), (nextWorm = rand(60, 120));
+      }
+      if (worm) {
+        wormArt ??= makeWormArt();
+        for (let i = worm.segs.length - 1; i >= 0; i--) {
+          const q = worm.segs[i];
+          const img = i === 0 ? wormArt.head : i === worm.segs.length - 1 && worm.dying < 0 ? wormArt.tail : wormArt.body;
+          g.save();
+          g.translate(Math.round(q.x), Math.round(q.y));
+          g.rotate(q.a);
+          g.scale(ws, Math.cos(q.a) < 0 ? -ws : ws); // never upside down
+          const ox = -Math.round(img.width / 2) - (i === 0 ? 1 : 0), oy = -Math.round(img.height / 2);
+          g.drawImage(img, ox, oy);
+          if (q.hurt > 0) {
+            g.globalCompositeOperation = 'lighter';
+            g.globalAlpha = 0.7;
+            g.drawImage(img, ox, oy);
+          }
+          g.restore();
+          q.hurt = Math.max(0, q.hurt - dt);
+        }
+      }
+    }
+    // click rings: a chunky pixel circle popping outwards
+    rings = rings.filter((r) => {
+      r.age += dt;
+      const life = r.big ? 0.6 : 0.42, k = r.age / life;
+      if (k >= 1) return false;
+      const rad = (r.big ? 4 : 3) + (r.big ? 20 : 11) * (1 - (1 - k) * (1 - k) * (1 - k));
+      // a two-pixel band that thins to one as it fades
+      g.globalAlpha = 1 - k * k;
+      const n = Math.max(10, Math.round(rad * 6));
+      for (const [dr, col] of k < 0.5 ? ([[0, k < 0.2 ? '#ffffff' : '#c8fbff'], [-1, '#5fe8ff']] as const) : ([[0, '#5fe8ff']] as const)) {
+        g.fillStyle = col;
+        for (let i = 0; i < n; i++) g.fillRect(Math.round(r.x + Math.cos((i / n) * Math.PI * 2) * (rad + dr)), Math.round(r.y + Math.sin((i / n) * Math.PI * 2) * (rad + dr)), 1, 1);
+      }
+      // the flash at the centre: a white diamond, then a cross
+      if (r.age < 0.1) {
+        g.globalAlpha = 1;
+        g.fillStyle = '#ffffff';
+        const cx = Math.round(r.x), cy = Math.round(r.y), e = r.age < 0.05 ? 2 : 1;
+        g.fillRect(cx - e, cy, e * 2 + 1, 1);
+        g.fillRect(cx, cy - e, 1, e * 2 + 1);
+        if (e > 1) g.fillRect(cx - 1, cy - 1, 3, 3);
+      }
+      return true;
+    });
+    // shards: fast and orange, cooling to cyan as they slow; a few little twinkling sparks drift up
+    shards = shards.filter((sh) => {
+      sh.age += dt;
+      if (sh.age >= sh.max) return false;
+      const drag = Math.exp(-dt * (sh.spark ? 1.5 : 5.5));
+      sh.vx *= drag;
+      sh.vy *= drag;
+      sh.x += sh.vx * dt;
+      sh.y += sh.vy * dt;
+      const k = sh.age / sh.max, x = Math.round(sh.x), y = Math.round(sh.y);
+      g.globalAlpha = 1 - k * k;
+      if (sh.spark) {
+        g.fillStyle = Math.sin(sh.age * 18) > 0 ? '#ffffff' : '#9ff6ff';
+        g.fillRect(x, y, 1, 1);
+        if (k < 0.5) g.fillRect(x - 1, y, 3, 1), g.fillRect(x, y - 1, 1, 3);
+      } else {
+        const sp = Math.hypot(sh.vx, sh.vy);
+        g.fillStyle = sp > 70 ? '#ffe0a8' : sp > 25 ? '#ff9a45' : '#5fe8ff';
+        g.fillRect(x, y, 1, 1);
+        // a short streak behind it while it's fast
+        if (sp > 25) g.fillRect(Math.round(sh.x - (sh.vx / sp) * 1.5), Math.round(sh.y - (sh.vy / sp) * 1.5), 1, 1);
+        if (sp > 70) (g.fillStyle = '#ff9a45'), g.fillRect(Math.round(sh.x - (sh.vx / sp) * 3), Math.round(sh.y - (sh.vy / sp) * 3), 1, 1);
+      }
+      return true;
+    });
+    gbits = stepBits(gbits, 0.06, 0.97);
+    for (const b of gbits) {
+      g.globalAlpha = clamp(b.life * 1.5, 0, 1);
+      g.fillStyle = b.c;
+      g.fillRect(Math.round(b.x), Math.round(b.y), 1, 1);
+    }
+    g.globalAlpha = 1;
+  }
+
+  /** A click on the astral theme: a chunky pixel ring pops, shards fly out and cool from orange to cyan. */
+  function burst(x: number, y: number, big: boolean) {
+    rings.push({ x, y, age: 0, big });
+    const n = big ? 32 : 20;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + rand(-0.2, 0.2), sp = rand(70, 170) * (big ? 1.6 : 1);
+      shards.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, age: 0, max: rand(0.45, 0.8), spark: false });
+    }
+    for (let i = 0; i < 3; i++) shards.push({ x: x + rand(-3, 3), y: y + rand(-3, 3), vx: rand(-12, 12), vy: rand(-26, -10), age: 0, max: rand(0.9, 1.4), spark: true });
+  }
+
+  /** The sky-worm's pieces, facing right (+x), pixel by pixel: an armoured head with forward prongs and a burning
+   *  maw, body plates with an ember core and swept-back cyan fins, a tapering tail with a forked fin and a thruster. */
+  function makeWormArt() {
+    const make = (W: number, H: number, draw: (px: (x: number, y: number, c: string) => void) => void) => {
+      const c = document.createElement('canvas');
+      c.width = W;
+      c.height = H;
+      const g = c.getContext('2d')!;
+      draw((x, y, col) => ((g.fillStyle = col), g.fillRect(Math.round(x), Math.round(y), 1, 1)));
+      return c;
+    };
+    const shell = (px: (x: number, y: number, c: string) => void, cx: number, cy: number, rx: number, ry: number) => {
+      for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++)
+        for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) {
+          const nx = (x - cx) / rx, ny = (y - cy) / ry, d = nx * nx + ny * ny;
+          if (d > 1) continue;
+          px(x, y, d > 0.72 ? '#14111f' : ny < -0.3 ? '#4d4670' : ny > 0.4 ? '#221d36' : '#342e50');
+        }
+    };
+    const line = (px: (x: number, y: number, c: string) => void, x0: number, y0: number, x1: number, y1: number, col: (k: number) => string) => {
+      const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
+      for (let k = 0; k <= n; k++) px(x0 + ((x1 - x0) * k) / n, y0 + ((y1 - y0) * k) / n, col(k / n));
+    };
+    const fin = (k: number) => (k > 0.75 ? '#c8fffb' : k > 0.3 ? '#3fe0e6' : '#1c8a96');
+    // a curved blade: along a bend from the shoulder, thick at the root, thinning to a pale tip
+    const blade = (px: (x: number, y: number, c: string) => void, x0: number, y0: number, x1: number, y1: number, x2: number, y2: number) => {
+      for (let i = 0; i <= 24; i++) {
+        const k = i / 24, u = 1 - k;
+        const x = u * u * x0 + 2 * u * k * x1 + k * k * x2, y = u * u * y0 + 2 * u * k * y1 + k * k * y2;
+        px(x, y, fin(k));
+        if (k < 0.55) px(x + 1, y, k < 0.25 ? '#1c8a96' : '#2bb8c4');
+        if (k < 0.3) px(x, y + Math.sign(y2 - y0), '#14646e');
+      }
+    };
+    const body = make(14, 21, (px) => {
+      // fins first (behind the plate): crescent blades swept back from the shoulder
+      for (const sg of [1, -1]) blade(px, 9, 10 + sg * 3, 7, 10 + sg * 10, 1, 10 + sg * 9);
+      shell(px, 7, 10, 5.6, 5);
+      // a pale dorsal ridge, plate seams, a dark collar at the front
+      for (let x = 4; x <= 9; x++) px(x, 6, '#6a6290');
+      for (const x of [4, 10]) for (let y = 7; y <= 13; y++) px(x, y, '#1a1629');
+      for (let y = 8; y <= 12; y++) px(12, y, '#0e0c18');
+      // the ember core
+      px(7, 10, '#ffd08a');
+      px(8, 10, '#ff7a2a');
+      px(7, 9, '#ff5a3c');
+      px(7, 11, '#ff5a3c');
+      px(6, 10, '#c8332a');
+      // small claws forward
+      px(12, 6, '#5a5280');
+      px(13, 5, '#8a82b0');
+      px(12, 14, '#5a5280');
+      px(13, 15, '#8a82b0');
+    });
+    const head = make(22, 23, (px) => {
+      for (const sg of [1, -1]) {
+        blade(px, 8, 11 + sg * 3, 5, 11 + sg * 12, -1, 11 + sg * 10);
+        // the prongs: long and forward, cyan at the tips
+        // the prongs: long and forward, curving in, cyan at the tips
+        blade(px, 12, 11 + sg * 4, 19, 11 + sg * 9, 21, 11 + sg * 3);
+        line(px, 12, 11 + sg * 3, 18, 11 + sg * 5, () => '#3a3456');
+      }
+      shell(px, 8.5, 11, 7.5, 6.2);
+      for (let x = 5; x <= 11; x++) px(x, 6, '#6a6290');
+      // the prow, narrowing forward
+      for (let x = 14; x <= 19; x++) {
+        const hh = Math.max(0, Math.round(2.6 - (x - 14) * 0.45));
+        for (let y = 11 - hh; y <= 11 + hh; y++) px(x, y, y === 11 - hh ? '#5a5280' : '#2a2540');
+      }
+      // eye slits, the burning maw, and a few cracks in the carapace
+      px(11, 8, '#ff9a45');
+      px(12, 8, '#ffd08a');
+      px(11, 14, '#ff9a45');
+      px(12, 14, '#ffd08a');
+      px(14, 10, '#ff7a2a');
+      px(14, 12, '#ff7a2a');
+      px(15, 11, '#ffe0a0');
+      px(14, 11, '#ffb35a');
+      for (const [x, y] of [[6, 8], [7, 9], [9, 14], [10, 13], [4, 11]]) px(x, y, '#ff9a45');
+    });
+    const tail = make(16, 13, (px) => {
+      for (const sg of [1, -1]) blade(px, 7, 6 + sg * 2, 3, 6 + sg * 6, 0, 6 + sg * 6);
+      for (let x = 3; x <= 14; x++) {
+        const hh = Math.min(4.5, 0.8 + (x - 3) * 0.4);
+        for (let y = Math.round(6 - hh); y <= Math.round(6 + hh); y++) {
+          const ny = (y - 6) / hh;
+          px(x, y, Math.abs(ny) > 0.8 ? '#14111f' : ny < -0.3 ? '#4d4670' : ny > 0.4 ? '#221d36' : '#342e50');
+        }
+      }
+      px(10, 6, '#ff7a2a');
+      px(9, 6, '#c8332a');
+      // the thruster
+      px(2, 6, '#ffd08a');
+      px(1, 6, '#ff9a45');
+      px(2, 5, '#ff7a2a');
+      px(2, 7, '#ff7a2a');
+    });
+    return { head, body, tail };
+  }
 
   /** The astral sky this frame: the painted sky, coloured stars twinkling, now and then a shooting star. */
   function drawSkyNow(c: HTMLCanvasElement, t: number, dt: number) {
@@ -720,6 +1010,7 @@ export default function sandbox(colors: string[]): Effect {
   /** One tree, its trunk's foot at (bx, by): drawn into the ground canvas, or into a sprite when it's felled. */
   function drawTree(g: CanvasRenderingContext2D, t: Tree, bx: number, by: number) {
     // trees: a tall trunk with bark lines and flared roots, a few branches with leaf tufts, a big lobed crown
+    const rec = t.leaves ? null : (t.leaves = [] as number[]);
     const leaf = (cx: number, cy: number, rr: number, seed: number) => {
       for (let dy = -rr; dy <= rr; dy++)
         for (let dx = -rr - 1; dx <= rr + 1; dx++) {
@@ -729,6 +1020,7 @@ export default function sandbox(colors: string[]): Effect {
           const n = hash(dx * 5.1 + dy * 9.3 + seed);
           g.fillStyle = lit ? (n > 0.5 ? '#4fd85a' : '#3ec44c') : shade ? '#17702c' : n > 0.85 ? '#3ec44c' : '#27a03c';
           g.fillRect(cx + dx, cy + dy, 1, 1);
+          rec?.push(cx + dx - bx, cy + dy - by);
         }
     };
     {
@@ -866,7 +1158,7 @@ export default function sandbox(colors: string[]): Effect {
   }
 
   function collect(it: (typeof items)[number]) {
-    const name = it.star ? 'Fallen Star' : it.kind === -2 ? 'Gold Coin' : it.kind === -3 ? 'Wood' : it.kind === -4 ? 'Acorn' : it.kind < 0 ? 'Gel' : NAME[it.kind];
+    const name = it.star ? 'Fallen Star' : it.kind === -2 ? 'Gold Coin' : it.kind === -3 ? 'Wood' : it.kind === -4 ? 'Acorn' : it.kind === -5 ? 'Star Soot' : it.kind === -6 ? 'Celestial Shard' : it.kind < 0 ? 'Gel' : NAME[it.kind];
     tally[name] = (tally[name] ?? 0) + 1;
     pops.push({ x: it.x * P, y: (it.y - 5) * P, text: tally[name] > 1 ? `${name} (${tally[name]})` : name, life: 1 });
     for (let i = 0; i < 5; i++) bits.push(bit({ x: it.x + 2, y: it.y + 2, vx: rand(-0.5, 0.5), vy: rand(-0.8, -0.1), decay: 0.05, r: 1, c: it.star ? '#fff0a0' : '#ffffff' }));
@@ -882,6 +1174,7 @@ export default function sandbox(colors: string[]): Effect {
       P = artPixel('sandbox', w, h);
       lw = Math.ceil(w / P);
       lh = Math.ceil(h / P);
+      ws = lw >= 300 ? 2 : 1;
       lo = document.createElement('canvas');
       lo.width = lw;
       lo.height = lh + 1; // one spare row: the view slides by part of an art px
@@ -931,6 +1224,31 @@ export default function sandbox(colors: string[]): Effect {
     click(x, y, f) {
       if (!lo) return;
       const ax = x / P, ay = y / P + camY;
+      if (forever) {
+        burst(ax, ay, false);
+        // the sky-worm: a few hits wake it; then it's a fight
+        if (worm && worm.dying < 0) {
+          const sg = worm.segs.find((q) => Math.hypot(ax - q.x, ay - q.y) < 7 * ws);
+          if (sg) {
+            const wv = worm;
+            sg.hurt = 0.12;
+            wv.hits++;
+            wv.lastHit = f.t;
+            pops.push({ x: sg.x * P, y: (sg.y - 9) * P, text: String(Math.round(rand(18, 42))), life: 1 });
+            for (let i = 0; i < 8; i++) gbits.push(bit({ x: sg.x, y: sg.y, vx: rand(-1.4, 1.4), vy: rand(-1.6, 0.4), decay: rand(0.03, 0.05), r: 1, c: ['#5fe8ff', '#ff9a45', '#ffffff', '#ff5a3c'][i % 4] }));
+            if (wv.phase === 1 && wv.hits >= 5) {
+              Object.assign(wv, { phase: 2, hits: 0, leaving: false, retarget: 0 });
+              quake = Math.max(quake, 0.5);
+              burst(wv.segs[0].x, wv.segs[0].y, true);
+              dispatchEvent(new CustomEvent('samoilov:toast', { detail: { title: 'The Astral Devourer has awoken!', body: 'Keep hitting it.', icon: '✦' } }));
+            } else if (wv.phase === 2 && wv.hits >= 18) {
+              wv.dying = 0;
+              quake = Math.max(quake, 0.6);
+            }
+            return;
+          }
+        }
+      }
       // the eye: flinch; three hits and it flees, seven and it turns, ten more and it's beaten
       if (eye && eye.spin === 0 && Math.hypot(ax - eye.x, ay - eye.y) < 11) {
         const e = eye;
@@ -1022,6 +1340,7 @@ export default function sandbox(colors: string[]): Effect {
       const mx = m.active ? m.x / P : -999, my = m.active ? m.y / P + camY : -999;
       const top = camY, bottom = camY + lh; // what's on screen, in world art px
 
+      late.length = 0;
       if (forever) g.clearRect(0, 0, lw, lh + 1);
       else g.drawImage(sky, 0, 0);
       for (const s of forever ? [] : twinkles) {
@@ -1364,10 +1683,14 @@ export default function sandbox(colors: string[]): Effect {
         if (s.trail.length > 12) s.trail.shift();
         s.x += s.vx;
         s.y += s.vy;
-        s.trail.forEach((p, i) => {
-          g.fillStyle = i > 8 ? '#fff0a0' : i > 4 ? 'rgba(255,190,140,.7)' : 'rgba(255,140,190,.35)';
-          g.fillRect(Math.round(p.x), Math.round(p.y), 1, 1);
-        });
+        const trail = s.trail.map((p) => ({ ...p }));
+        paintLate(() =>
+          trail.forEach((p, i) => {
+            // (on the astral theme: a cyan head with an orange tail)
+            g.fillStyle = forever ? (i > 8 ? '#e9fbff' : i > 4 ? 'rgba(95,232,255,.75)' : 'rgba(255,154,69,.45)') : i > 8 ? '#fff0a0' : i > 4 ? 'rgba(255,190,140,.7)' : 'rgba(255,140,190,.35)';
+            g.fillRect(Math.round(p.x), Math.round(p.y), 1, 1);
+          }),
+        );
         if (s.y >= groundY(s.x) - 3) {
           items.push({ x: s.x - 1, y: groundY(s.x) - 4, vx: 0, vy: -1, kind: 0, star: true, age: 0, landed: false });
           for (let i = 0; i < 10; i++) bits.push(bit({ x: s.x, y: s.y, vx: rand(-1, 1), vy: rand(-1.4, -0.2), decay: rand(0.03, 0.05), r: 1, c: i % 2 ? '#fff0a0' : '#ffb0d0' }));
@@ -1408,6 +1731,8 @@ export default function sandbox(colors: string[]): Effect {
         // no cursor (a tap, or it wandered off): picked up by itself after a while
         if (it.age > (m.active ? 25 : 2.5)) return collect(it), false;
         const bob = it.landed ? Math.round(Math.sin(t * 2.2 + it.x) * 0.6) : 0;
+        const ix = it.x, iy = it.y;
+        const draw = () => {
         if (it.star) {
           g.fillStyle = '#fff0a0';
           // a five-pointed star
@@ -1424,6 +1749,22 @@ export default function sandbox(colors: string[]): Effect {
           g.fillRect(cx + (wide ? 0 : 1), cy, wide ? 3 : 1, 4);
           g.fillStyle = '#ffe07a';
           g.fillRect(cx + 1, cy + 1, 1, 1);
+        } else if (it.kind === -5) {
+          // Star Soot: a little heap of dark dust with a glint in it
+          const gx = Math.round(ix), gy = Math.round(iy) + bob + 2;
+          g.fillStyle = '#2a2440';
+          g.fillRect(gx, gy + 1, 5, 2);
+          g.fillRect(gx + 1, gy, 3, 1);
+          g.fillStyle = Math.sin(t * 5 + ix) > 0 ? '#5fe8ff' : '#ff9a45';
+          g.fillRect(gx + 1 + (Math.floor(t * 2 + ix) % 3), gy + 1, 1, 1);
+        } else if (it.kind === -6) {
+          // a Celestial Shard, in one of four colours
+          const gx = Math.round(ix) + 1, gy = Math.round(iy) + bob;
+          g.fillStyle = ['#ff6ad5', '#6ad8ff', '#ffb35a', '#9dff8a'][Math.floor(hash(Math.floor(ix * 7)) * 4)];
+          g.fillRect(gx + 1, gy, 1, 5);
+          g.fillRect(gx, gy + 1, 3, 3);
+          g.fillStyle = '#ffffff';
+          g.fillRect(gx + 1, gy + 1, 1, 1);
         } else if (it.kind === -3) {
           // a log of wood
           const gx = Math.round(it.x), gy = Math.round(it.y) + bob + 1;
@@ -1452,6 +1793,10 @@ export default function sandbox(colors: string[]): Effect {
         } else {
           g.drawImage(tiles[it.kind][0], 0, 0, B, B, Math.round(it.x), Math.round(it.y) + bob, 6, 6);
         }
+        };
+        // stars, coins and the worm's loot keep their colour on the astral theme
+        if (it.star || it.kind === -2 || it.kind <= -5) paintLate(draw);
+        else draw();
         return true;
       });
 
@@ -1601,23 +1946,27 @@ export default function sandbox(colors: string[]): Effect {
             if (reach > 0.9) (g.fillStyle = '#4fe6ff'), g.fillRect(Math.round(sp.x + sp.lean * hh) - 1, base - hh, 2, 1);
           }
           // infected trees: cyan crystal leaves in the crown, orange glints in the bark
+          // (only on the crown's own leaf pixels, and swaying with it when it's shaken)
           for (const tr of trees) {
             const bx = tr.c * B + 2;
-            if (bx < x0 || bx > x1) continue;
-            const by = surf[tr.c] * B - camY, cy = by - tr.hgt - 4;
-            if (by < -10 || cy - tr.r * 2 > lh) continue;
-            for (let i = 0; i < 26; i++) {
-              const a = hash(tr.c * 3.1 + i * 7.7) * Math.PI * 2, d = Math.sqrt(hash(tr.c + i * 1.3)) * (tr.r + 2);
-              const px = Math.round(bx + 2 + Math.cos(a) * d * 1.1), py = Math.round(cy + Math.sin(a) * d - (i % 3 === 0 ? tr.r * 0.5 : 0));
+            if (bx < x0 || bx > x1 || !tr.leaves?.length) continue;
+            const by = surf[tr.c] * B - camY;
+            if (by < -10 || by - tr.hgt - tr.r * 3 > lh) continue;
+            const sh = shaking.get(tr), age = sh ? t - sh.t0 : 0;
+            const sway = sh ? Math.sin(age * 22) * 3 * (1 - age / 0.9) : 0;
+            const off = (up: number) => (sh ? Math.round(sway * ((up + 1) / sh.H) ** 2) : 0);
+            const n = tr.leaves.length / 2;
+            for (let i = 0; i < 24; i++) {
+              const j = Math.floor(hash(tr.c * 3.1 + i * 7.7) * n), dx = tr.leaves[j * 2], dy = tr.leaves[j * 2 + 1];
               g.globalAlpha = 0.55 + 0.45 * Math.max(0, Math.sin(t * 1.6 + i * 2.3 + tr.c));
               g.fillStyle = i % 5 === 0 ? '#e9fbff' : '#4fe6ff';
-              g.fillRect(px, py, 2, 1);
-              g.fillRect(px + (i % 2), py - 1, 1, 1);
+              g.fillRect(bx + dx + off(-dy), by + dy, 1, 1);
             }
             g.fillStyle = '#ff9a3c';
             for (let i = 0; i < 4; i++) {
+              const up = Math.round(tr.hgt * (0.2 + i * 0.2));
               g.globalAlpha = 0.5 + 0.5 * Math.max(0, Math.sin(t * 2.2 + i * 1.9 + tr.c));
-              g.fillRect(bx + 1 + (i % 2), Math.round(by - tr.hgt * (0.2 + i * 0.2)), 1, 2);
+              g.fillRect(bx + 1 + (i % 2) + off(up), by - up, 1, 2);
             }
             g.globalAlpha = 1;
           }
@@ -1635,6 +1984,8 @@ export default function sandbox(colors: string[]): Effect {
       }
       g.save();
       g.translate(0, -camY);
+      for (const fn of late) fn();
+      if (forever) astralFrame(g, t, dt, mx, my, m.active);
       motes = motes.filter((mo) => {
         mo.y += mo.vy * dt;
         mo.x += Math.sin(t * 2 + mo.y * 0.1) * 0.15;
@@ -1653,7 +2004,12 @@ export default function sandbox(colors: string[]): Effect {
       ctx.drawImage(lo, Math.round((Math.random() - 0.5) * 10 * quake), Math.round((Math.random() - 0.5) * 8 * quake - camFrac * P), lw * P, (lh + 1) * P);
       ctx.save();
       ctx.translate(0, -(camY + camFrac) * P);
-      drawGlow(ctx, lw * 0.8 * P, lh * 0.17 * P + camY * P, 16 * P * 0.55, '#d8e4ff', 0.12);
+      drawGlow(ctx, lw * 0.8 * P, lh * 0.17 * P + camY * P, 16 * P * 0.55, forever ? '#b48cff' : '#d8e4ff', 0.12);
+      if (worm) {
+        const hd = worm.segs[0], tl = worm.segs[worm.segs.length - 1];
+        if (hd) drawGlow(ctx, (hd.x + Math.cos(hd.a) * 6 * ws) * P, (hd.y + Math.sin(hd.a) * 6 * ws) * P, 9 * ws * P, '#ff8a3c', 0.22);
+        if (tl && worm.dying < 0) drawGlow(ctx, (tl.x - Math.cos(tl.a) * 7 * ws) * P, (tl.y - Math.sin(tl.a) * 7 * ws) * P, 6 * ws * P, '#ffb35a', 0.2);
+      }
       for (const o of torches) if (o.y > top - 20 && o.y - 30 < bottom) drawGlow(ctx, (o.x + 0.5) * P, (o.y - 10) * P, (o.y > (surf[0] + 6) * B ? 18 : 8) * P * (1 + Math.sin(t * 9 + o.x) * 0.05), '#ffb347', o.y > (surf[0] + 6) * B ? 0.3 : 0.22);
       // underground, the cursor carries a little light of its own
       if (m.active) {
