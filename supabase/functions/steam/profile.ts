@@ -3,6 +3,7 @@ import type { adminClient } from '../_shared/clients.ts';
 import { cached, forget, getPlayerSummaries } from '../_shared/steamApi.ts';
 import { api, getJson, HOUR, loadGlobalPercents, loadSchema, MIN, UA } from './logic.ts';
 import { combineStats, type GamingStats, type PlatGame } from '../_shared/gamingStats.ts';
+import { selfRatio, type SelfStats } from './shelf.ts';
 import type { ConsoleLibrary } from './psn.ts';
 
 type Db = ReturnType<typeof adminClient>;
@@ -78,11 +79,12 @@ export const slimStats = (s: ProfileStats | null): ProfileStats | null => {
 };
 
 /** Steam stats plus linked PlayStation / Xbox libraries, merged (see combineStats). */
-export function combinedStats(s: ProfileStats | null, psn: ConsoleLibrary, xbox: ConsoleLibrary): GamingStats {
+export function combinedStats(s: ProfileStats | null, psn: ConsoleLibrary, xbox: ConsoleLibrary, self: (SelfStats & { name: string })[] = []): GamingStats {
   const con = (lib: ConsoleLibrary): PlatGame[] =>
     lib.state === 'ok' ? lib.games.map((g) => ({ name: g.name, minutes: g.minutes ?? 0, earned: g.trophies?.earned ?? 0, total: g.trophies?.total ?? 0 })) : [];
   const ok = s?.state === 'ok' ? s : null;
-  return combineStats({ steam: ok?.games ?? [], psn: con(psn), xbox: con(xbox) }, ok ? { steam: ok.totalMinutes } : undefined);
+  const own = self.map((g) => ({ name: g.name, minutes: g.minutes ?? 0, ratio: selfRatio(g) }));
+  return combineStats({ steam: ok?.games ?? [], psn: con(psn), xbox: con(xbox) }, ok ? { steam: ok.totalMinutes } : undefined, own);
 }
 
 /** Steam store app types that aren't games: 2 mod (tModLoader), 6 software (Wallpaper Engine, Soundpad), 13 tool. */

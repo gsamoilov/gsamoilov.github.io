@@ -23,6 +23,32 @@ export interface ShelfGame {
   source: 'auto' | 'manual';
   /** wishlist only: when it comes out, if that's still ahead and known to the day */
   releaseAt?: number | null;
+  /** played, added by hand: the stats its owner typed in (unverified) */
+  self?: SelfStats;
+}
+
+export interface SelfStats {
+  minutes: number | null;
+  /** achievements as a fraction, or as a percentage; at most one of the two */
+  got: number | null;
+  total: number | null;
+  pct: number | null;
+  device: string | null;
+  beaten: boolean;
+}
+
+const SELF_COLS = 'minutes, ach_got, ach_total, ach_pct, device, beaten';
+const selfOf = (r: any): SelfStats => ({
+  minutes: r.minutes ?? null, got: r.ach_got ?? null, total: r.ach_total ?? null,
+  pct: r.ach_pct === null || r.ach_pct === undefined ? null : Number(r.ach_pct), device: r.device ?? null, beaten: !!r.beaten,
+});
+/** Achievement progress as 0..1, or null when none was typed in. */
+export const selfRatio = (s: SelfStats) => (s.got !== null && s.total ? Math.min(1, s.got / s.total) : s.pct !== null ? s.pct / 100 : null);
+
+/** Someone's self-logged games (added by hand, with stats typed in), for their profile totals and favourites. */
+export async function selfLogged(db: Db, userId: string): Promise<(SelfStats & { platform: string; id: string; name: string })[]> {
+  const { data } = await db.from('game_shelf').select(`platform, game_id, name, ${SELF_COLS}`).eq('user_id', userId).eq('list', 'played');
+  return ((data ?? []) as any[]).map((r) => ({ platform: r.platform, id: r.game_id, name: r.name, ...selfOf(r) }));
 }
 
 /** Release times for wishlisted games that aren't out yet (Steam store dates; IGDB for the rest). */
@@ -82,10 +108,14 @@ export async function shelf(db: Db, userId: string, steamid: string) {
     quiet(steamPlayed(db, steamid), [] as ShelfGame[]),
     quiet(psnLibrary(db, userId), { state: 'unlinked' } as ConsoleLibrary),
     quiet(xboxLibrary(db, userId), { state: 'unlinked' } as ConsoleLibrary),
-    db.from('game_shelf').select('list, platform, game_id, name, cover, added_at').eq('user_id', userId).order('added_at', { ascending: false }),
+    db.from('game_shelf').select(`list, platform, game_id, name, cover, added_at, ${SELF_COLS}`).eq('user_id', userId).order('added_at', { ascending: false }),
   ]);
   const own = (rows.data ?? []) as any[];
-  const row = (r: any): ShelfGame => ({ platform: r.platform, id: r.game_id, name: r.name, cover: r.cover, minutes: null, source: 'manual' });
+  const row = (r: any): ShelfGame => {
+    const g: ShelfGame = { platform: r.platform, id: r.game_id, name: r.name, cover: r.cover, minutes: r.minutes ?? null, source: 'manual' };
+    if (r.list === 'played') g.self = selfOf(r);
+    return g;
+  };
   const hidden = new Set(own.filter((r) => r.list === 'hidden').map((r) => `${r.platform}:${r.game_id}`));
   return {
     played: mergeShelf([...steam, ...fromConsole('psn', psn), ...fromConsole('xbox', xbox)], own.filter((r) => r.list === 'played').map(row), hidden),

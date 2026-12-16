@@ -107,7 +107,12 @@ const once = <T>(key: string, ttl: number, f: () => Promise<T>) => memo.once(key
 export interface FavoriteGame { platform: 'steam' | 'igdb'; id: string; name: string; cover: string }
 type PlatKey = 'steam' | 'psn' | 'xbox';
 /** A favourite's playtime and achievements on each platform it's been played on (public pages). */
-export interface FavStats { minutes: Partial<Record<PlatKey, number>>; ach: Partial<Record<PlatKey, { earned: number; total: number }>> }
+export interface FavStats {
+  minutes: Partial<Record<PlatKey, number>>;
+  ach: Partial<Record<PlatKey, { earned: number; total: number }>>;
+  /** typed in by the player: shown with an "added by hand" mark */
+  self?: { minutes: number | null; pct: number | null; got: number | null; total: number | null };
+}
 export type { GamingStats } from '../../supabase/functions/_shared/gamingStats';
 import type { GamingStats } from '../../supabase/functions/_shared/gamingStats';
 export interface ShowcaseAch { appid: number; game: string; apiname: string; name: string; icon: string; percent: number | null }
@@ -141,7 +146,9 @@ export interface PublicProfile extends Person {
 export const getPublicProfile = (id: string) => callSteam<PublicProfile>('public-profile', { id });
 export interface UpcomingGame { igdbId: number; appid: number | null; name: string; cover: string; releaseAt: number; platforms: string[]; hypes: number }
 export const getUpcoming = () => once('upcoming', DAILY, () => callSteam<UpcomingGame[]>('upcoming'));
-export interface ShelfGame { platform: 'steam' | 'igdb' | 'psn' | 'xbox'; id: string; name: string; cover: string; minutes: number | null; source: 'auto' | 'manual'; releaseAt?: number | null }
+/** Stats typed in by hand for a game added to "Games played" (unverified). Achievements: a fraction or a %, not both. */
+export interface SelfStats { minutes: number | null; got: number | null; total: number | null; pct: number | null; device: string | null; beaten: boolean }
+export interface ShelfGame { platform: 'steam' | 'igdb' | 'psn' | 'xbox'; id: string; name: string; cover: string; minutes: number | null; source: 'auto' | 'manual'; releaseAt?: number | null; self?: SelfStats }
 export interface Shelf { played: ShelfGame[]; quest: ShelfGame[]; hiddenCount: number }
 export const getShelf = (id?: string) => callSteam<Shelf>('shelf', id ? { id } : {});
 export const modEdit = (id: string, op: string, extra: Record<string, unknown> = {}) => callSteam<{ ok: boolean }>('mod-edit', { id, op, ...extra });
@@ -227,6 +234,8 @@ export interface PriceInfo {
   lowestEver: { price: number; date: number } | null;
 }
 
+/** After self-logged stats change: the next stats read asks the server again (no Steam refresh needed). */
+export const forgetProfileStats = (userId: string) => memo.drop(`profile:${userId}`);
 export const getProfileStats = (userId: string, refresh = false) => {
   if (refresh) memo.drop(`profile:${userId}`);
   return once(`profile:${userId}`, DAILY, () => callSteam<ProfileStats & { combined?: GamingStats }>('profile', refresh ? { refresh: true } : {}));

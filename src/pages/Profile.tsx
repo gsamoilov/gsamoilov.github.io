@@ -12,7 +12,7 @@ import { getProfileStats, type GamingStats, type ProfileStats } from '../platfor
 import { SplitValue } from '../components/PlatSplit';
 import { ShareStats } from '../components/ShareStats';
 import { openFeedback } from '../components/Feedback';
-import { IconShield, IconChat, IconGear, IconLogout } from '../components/Icons';
+import { IconShield, IconChat, IconGear, IconLogout, IconWarn } from '../components/Icons';
 
 type OkStats = Extract<ProfileStats, { state: 'ok' }>;
 
@@ -25,6 +25,18 @@ const EXAMPLE_STATS: GamingStats = {
 };
 
 const ONCE = 'A game played on more than one platform counts once, at its best.';
+
+/** Under a big number that self-logged games changed: the verified number, and a popup saying why. */
+function Unverified({ v, now, fmt }: { v: number | null | undefined; now: number | null; fmt: (n: number | null) => string }) {
+  if (v === undefined || v === now) return null;
+  return (
+    <span class="unv has-tip" tabIndex={0}>
+      <IconWarn class="ic" /> {fmt(v)} verified
+      <span role="tooltip" class="tip">Unverified stats affect this number: it includes games added by hand with typed-in stats. From Steam, PlayStation and Xbox alone it's {fmt(v)}.</span>
+    </span>
+  );
+}
+const pctText = (n: number | null) => (n === null ? '—' : `${Math.round(n)}%`);
 /** Gaming stats showcase: the four big numbers, Steam + PlayStation + Xbox together (ⓘ: the split by platform). */
 export function StatNumbers({ s, c }: { s: OkStats | null; c?: GamingStats }) {
   // an older server sends Steam only
@@ -32,10 +44,10 @@ export function StatNumbers({ s, c }: { s: OkStats | null; c?: GamingStats }) {
   if (!g) return null;
   return (
     <div class="stats-grid">
-      <div class="big-stat"><SplitValue by={g.minutesBy} fmt={formatPlaytime}><b class="grad">{formatPlaytime(g.minutes)}</b></SplitValue><span><IconClock class="ic" /> total playtime</span></div>
-      <div class="big-stat"><b>{g.avgCompletion !== null ? `${Math.round(g.avgCompletion)}%` : '—'}</b><span><IconPie class="ic" /> avg completion</span></div>
+      <div class="big-stat"><SplitValue by={g.minutesBy} fmt={formatPlaytime}><b class="grad">{formatPlaytime(g.minutes)}</b></SplitValue><span><IconClock class="ic" /> total playtime</span><Unverified v={c?.verified?.minutes} now={g.minutes} fmt={(n) => formatPlaytime(n ?? 0)} /></div>
+      <div class="big-stat"><b>{pctText(g.avgCompletion)}</b><span><IconPie class="ic" /> avg completion</span><Unverified v={c?.verified?.avgCompletion} now={g.avgCompletion} fmt={pctText} /></div>
       <div class="big-stat"><SplitValue by={g.achievementsBy} note={ONCE}><b>{g.achievements.toLocaleString()}</b></SplitValue><span><IconTrophy class="ic" /> achievements</span></div>
-      <div class="big-stat"><SplitValue by={g.perfectBy} note={ONCE} more={c?.perfectNames ?? s?.games?.filter((x) => x.total > 0 && x.earned === x.total).map((x) => x.name)}><b>{g.perfect}</b></SplitValue><span><IconStar class="ic" /> perfect games</span></div>
+      <div class="big-stat"><SplitValue by={g.perfectBy} note={ONCE} more={c?.perfectNames ?? s?.games?.filter((x) => x.total > 0 && x.earned === x.total).map((x) => x.name)}><b>{g.perfect}</b></SplitValue><span><IconStar class="ic" /> perfect games</span><Unverified v={c?.verified?.perfect} now={g.perfect} fmt={(n) => String(n ?? 0)} /></div>
     </div>
   );
 }

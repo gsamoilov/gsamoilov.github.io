@@ -19,4 +19,19 @@ describe('combineStats', () => {
   it('takes a known platform total over the sum of its games', () => {
     expect(combineStats({ steam: [], psn: [], xbox: [] }, { steam: 5000 }).minutes).toBe(5000);
   });
+  it('adds self-logged games and reports the verified numbers they changed', () => {
+    const by = { steam: [{ name: 'Celeste', minutes: 300, earned: 16, total: 32 }], psn: [], xbox: [] };
+    const s = combineStats(by, undefined, [
+      { name: 'Zelda', minutes: 6000, ratio: 1 },
+      { name: 'Celeste', minutes: 999, ratio: 1 }, // already on Steam: Steam's record wins
+      { name: 'Metroid', minutes: 0, ratio: null }, // nothing typed in: not counted
+    ]);
+    expect(s.minutes).toBe(6300);
+    expect(s.games).toBe(2);
+    expect(s.perfect).toBe(1);
+    expect(s.achievements).toBe(16);
+    expect(s.avgCompletion).toBe(75);
+    expect(s.verified).toEqual({ minutes: 300, games: 1, perfect: 0, avgCompletion: 50 });
+    expect(combineStats(by, undefined, [{ name: 'Celeste', minutes: 5, ratio: 1 }]).verified).toBeUndefined();
+  });
 });

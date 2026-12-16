@@ -17,6 +17,7 @@ import { FriendsHere } from '../components/Friends';
 import { ConsoleProgress } from '../components/Consoles';
 import { IconArrow, IconPlay } from '../components/Icons';
 import { PlayingToggle } from './Game';
+import { PlayedButton } from '../components/Shelf';
 import { GameTitle } from '../components/GameTitle';
 import { NotFound } from './NotFound';
 import { IconThumb } from '../components/Icons';
@@ -252,6 +253,7 @@ function LandingView({ d, appid, igdbId }: { d: Landing; appid: number | null; i
                   <IconPlay class="ic" /> {playing.isPlayingGame('igdb', String(igdbId)) ? 'Playing' : 'Mark as Playing'}
                 </button>
               ) : null}
+              {(appid || igdbId) && <PlayedButton game={appid ? { platform: 'steam', id: String(appid), name: d.name, cover: '' } : { platform: 'igdb', id: String(igdbId), name: d.name, cover: d.cover }} />}
               {appid && <a class="btn btn-ghost btn-sm" href={steamStoreUrl(appid)} target="_blank" rel="noopener">Steam store</a>}
             </div>
             {appid && <PriceLine appid={appid} name={d.name} userId={userId} isFree={!!d.steam?.isFree} />}

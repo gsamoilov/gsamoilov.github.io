@@ -68,7 +68,7 @@ import { igdbGame, popular, searchGames, searchIndex, trending, upcoming } from 
 import { igdbLanding, steamLanding } from './landing.ts';
 import { logo } from './logos.ts';
 import { publicProfile, resolvePublic, searchPeople } from './people.ts';
-import { shelf } from './shelf.ts';
+import { selfLogged, shelf } from './shelf.ts';
 import { modEdit, roleOf, setRole } from './mod.ts';
 import { markSeen, sendFeedback, setAnnouncement, staffFeedback, staffFeedbackSet, staffHealth, staffLog, staffOverview, staffSecretBadges, staffUsers } from './staff.ts';
 import { saveHub, uploadHubImage } from './hub.ts';
@@ -193,12 +193,13 @@ Deno.serve(async (req) => {
         // Steam stats, plus everything merged with linked PlayStation / Xbox libraries
         const [steamid, uid] = await Promise.all([steamidFor(db, req), userIdFor(db, req)]);
         const unlinked = { state: 'unlinked' } as ConsoleLibrary;
-        const [s, psn, xbox] = await Promise.all([
+        const [s, psn, xbox, self] = await Promise.all([
           profileStats(db, steamid, body.refresh === true),
           psnLibrary(db, uid).catch(() => unlinked),
           xboxLibrary(db, uid).catch(() => unlinked),
+          selfLogged(db, uid).catch(() => []),
         ]);
-        return json(req, { ...slimStats(s), combined: combinedStats(s, psn, xbox) });
+        return json(req, { ...slimStats(s), combined: combinedStats(s, psn, xbox, self) });
       }
       case 'site-friends':
         return json(req, await friendsOnSite(db, await steamidFor(db, req)));

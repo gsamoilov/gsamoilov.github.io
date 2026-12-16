@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { useRoute } from 'preact-iso';
 import { IconClock, IconTrophy, IconHeart, IconPie, IconUser, IconPlay, IconWarn, IconSteam, IconPencil } from '../components/Icons';
+import { SelfMark } from '../components/LogGame';
 import { PlatformIcon } from '../components/PlatformBadges';
 import { Capsule } from '../components/Poster';
 import { AchievementList, StatNumbers, TopGames } from './Profile';
@@ -161,7 +162,17 @@ function BadgeBox({ ids, secrets, mine, staff }: { ids: string[]; secrets: Badge
 
 /** A favourite's numbers: playtime on every platform together, and achievements (each counted once, at the best
  *  platform); ⓘ splits them by platform. */
-function FavLine({ s }: { s: FavStats }) {
+function FavLine({ s, mine }: { s: FavStats; mine?: boolean }) {
+  if (s.self) {
+    const prog = s.self.got !== null && s.self.total ? `${s.self.got}/${s.self.total}` : s.self.pct !== null ? `${Math.round(s.self.pct)}%` : null;
+    return (
+      <span class="fav-line">
+        {!!s.self.minutes && <span class="play-time"><IconClock class="ic" /><b>{formatPlaytime(s.self.minutes)}</b></span>}
+        {prog && <span class="fav-ach"><IconTrophy class="ic" /><b>{prog}</b></span>}
+        <SelfMark mine={mine} />
+      </span>
+    );
+  }
   const mins = Object.values(s.minutes).reduce((a, b) => a + (b ?? 0), 0);
   const ach = Object.values(s.ach);
   const best = ach.reduce<{ earned: number; total: number } | null>((b, a) => (!a ? b : !b || a.earned / a.total > b.earned / b.total ? a : b), null);
@@ -240,7 +251,7 @@ function Showcase({ id, p, mine, staff, privateNote, withBadges }: { id: Showcas
           <div class="capsule-grid" style={{ '--n': Math.min(Math.max(p.favorites.length, 3), 5) }}>
             {p.favorites.map((f) => (
               <Capsule appid={f.platform === 'steam' ? Number(f.id) : 0} src={f.platform === 'steam' ? undefined : f.cover} name={f.name} href={f.platform === 'steam' ? `/game/${f.id}` : `/g/${f.id}`}>
-                {f.stats && <FavLine s={f.stats} />}
+                {f.stats && <FavLine s={f.stats} mine={mine} />}
               </Capsule>
             ))}
           </div>

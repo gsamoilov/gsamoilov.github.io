@@ -1729,3 +1729,26 @@ body.hub-mode .nav-fade, body.gui-off .nav-fade { display: none; }
 
 /* home: the hero has its own search and sign-in, so the top bar's copies wait until it scrolls away */
 .hero-search-on .topnav .nav-search, .hero-search-on .topnav .btn-steam { visibility: hidden; }
+
+/* "I have played this": self-logged stats */
+.log-form { display: grid; gap: 14px; }
+.log-row { display: grid; gap: 6px; font-size: .88rem; font-weight: 600; }
+.log-check { display: flex; align-items: center; gap: 8px; font-size: .88rem; flex-wrap: wrap; }
+.log-check input { width: 18px; height: 18px; accent-color: var(--acc-solid); }
+.log-note { display: flex; gap: 6px; align-items: flex-start; font-size: .78rem; color: var(--muted); }
+.log-note .ic, .self-mark .ic { flex: none; width: 14px; height: 14px; color: var(--warn); }
+.self-mark { position: relative; display: inline-grid; place-items: center; vertical-align: -2px; cursor: help; }
+.self-line { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: .8rem; color: var(--ink-soft); }
+.shelf-edit { font-size: .75rem; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; justify-self: start; }
+.shelf-edit:hover { color: var(--ink); }
+.unv { position: relative; display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; font-size: .72rem; color: var(--warn); cursor: help; }
+.unv .ic { width: 12px; height: 12px; }
+.log-game { grid-template-columns: minmax(0, 1fr); }
+.log-form { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.log-form .picker-head { min-width: 0; }
+.log-form .picker-head h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.log-form select.text-input { color: var(--ink); background-color: var(--bg-2); }
+.log-ach { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; }
+.log-ach > .text-input { min-width: 0; }
+.log-frac { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: center; min-width: 0; }
+.log-frac .text-input { width: 100%; }

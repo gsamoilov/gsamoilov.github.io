@@ -97,7 +97,7 @@ export function Privacy() {
 
       <h2>What we keep when you're signed in</h2>
       <ul>
-        <li>Your profile: SteamID, Steam name and picture, and anything you add (custom link, bio, favorite games, shelves).</li>
+        <li>Your profile: SteamID, Steam name and picture, and anything you add (custom link, bio, favorite games, shelves, and stats you log by hand for games we can't see).</li>
         <li>Your notes, Playing list, price watch, site badges, currency and linked PlayStation / Xbox names.</li>
         <li>Short-lived copies of public Steam data, so pages load fast. They expire on their own.</li>
         <li>A daily note of your recent playtime per game, so hours from shared Family Library games aren't lost after Steam's 2-week window.</li>

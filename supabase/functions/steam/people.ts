@@ -9,6 +9,7 @@ import { badgesFor } from './profileEdit.ts';
 import { secretInfo, type SecretBadge } from './secretBadges.ts';
 import { psnLibrary } from './psn.ts';
 import { xboxLibrary } from './xbox.ts';
+import { selfLogged, selfRatio, type SelfStats } from './shelf.ts';
 import type { ConsoleLibrary } from './psn.ts';
 
 type Db = ReturnType<typeof adminClient>;
@@ -77,16 +78,17 @@ export async function publicProfile(db: Db, key: string, viewerRole: 'user' | 'm
   if (!p || (!visible && viewerRole === 'user')) throw new HttpError(404, 'This profile isn’t public.');
   const steamid = String(p.steamid);
   const quiet = (p: Promise<ConsoleLibrary>) => p.catch(() => ({ state: 'unlinked' }) as ConsoleLibrary);
-  const [stats, rec, links, badges, psn, xbox] = await Promise.all([
+  const [stats, rec, links, badges, psn, xbox, self] = await Promise.all([
     profileStats(db, steamid).catch(() => null),
     recent(db, steamid).catch(() => []),
     db.from('linked_accounts').select('platform, handle, verified').eq('user_id', p.id),
     badgesFor(db, p.id).catch(() => [] as string[]),
     quiet(psnLibrary(db, p.id)),
     quiet(xboxLibrary(db, p.id)),
+    selfLogged(db, p.id).catch(() => []),
   ]);
   const favs = (p.favorite_games ?? []) as PublicProfile['favorites'];
-  const favStats = await favoriteStats(db, steamid, favs, stats, psn, xbox).catch(() => favs.map(() => ({ minutes: {}, ach: {} }) as FavStats));
+  const favStats = await favoriteStats(db, steamid, favs, stats, psn, xbox, self).catch(() => favs.map(() => ({ minutes: {}, ach: {} }) as FavStats));
   const rec6 = (rec as any[]).slice(0, 6);
   const dates = await lastPlayed(db, steamid, rec6.map((g) => g.appid)).catch(() => ({} as Record<number, string>));
   return {
@@ -99,7 +101,7 @@ export async function publicProfile(db: Db, key: string, viewerRole: 'user' | 'm
     hidden: !visible,
     modHidden: !!p.mod_hidden,
     stats: slimStats(stats),
-    combined: combinedStats(stats, psn, xbox),
+    combined: combinedStats(stats, psn, xbox, self),
     recent: rec6.map((g) => ({ appid: g.appid, name: g.name, minutes2Weeks: g.minutes2Weeks, lastPlayed: dates[g.appid] ?? '' })),
     consoles: ((links.data ?? []) as any[]).map((l) => ({ platform: l.platform, handle: l.handle, verified: l.verified !== false })),
     consoleRecent: [...recentFromLibrary('psn', psn), ...recentFromLibrary('xbox', xbox)]
@@ -109,10 +111,16 @@ export async function publicProfile(db: Db, key: string, viewerRole: 'user' | 'm
 
 type PlatKey = 'steam' | 'psn' | 'xbox';
 /** A favourite's playtime and achievements on each platform it's been played on. */
-export interface FavStats { minutes: Partial<Record<PlatKey, number>>; ach: Partial<Record<PlatKey, { earned: number; total: number }>> }
+export interface FavStats {
+  minutes: Partial<Record<PlatKey, number>>;
+  ach: Partial<Record<PlatKey, { earned: number; total: number }>>;
+  /** typed in by the player (a game added by hand): shown with an "added by you" mark */
+  self?: { minutes: number | null; pct: number | null; got: number | null; total: number | null };
+}
 
 /** Matches each favourite to the player's Steam / PlayStation / Xbox games (by Steam app id, else by name). */
-async function favoriteStats(db: Db, steamid: string, favs: PublicProfile['favorites'], stats: ProfileStats | null, psn: ConsoleLibrary, xbox: ConsoleLibrary): Promise<FavStats[]> {
+async function favoriteStats(db: Db, steamid: string, favs: PublicProfile['favorites'], stats: ProfileStats | null, psn: ConsoleLibrary, xbox: ConsoleLibrary, self: (SelfStats & { platform: string; id: string })[] = []): Promise<FavStats[]> {
+  const mine = new Map(self.map((s) => [`${s.platform}:${s.id}`, s]));
   const steam: SteamGameStat[] = stats?.state === 'ok' ? stats.games ?? [] : [];
   const byApp = new Map(steam.map((g) => [g.appid, g]));
   const byName = new Map(steam.map((g) => [normName(g.name), g]));
@@ -133,6 +141,11 @@ async function favoriteStats(db: Db, steamid: string, favs: PublicProfile['favor
       if (!g) continue;
       if (g.minutes) r.minutes[key] = g.minutes;
       if (g.trophies?.total) r.ach[key] = { earned: g.trophies.earned, total: g.trophies.total };
+    }
+    // nothing from a linked library: what they typed in, if anything
+    const own = mine.get(`${f.platform}:${f.id}`);
+    if (own && !Object.keys(r.minutes).length && !Object.keys(r.ach).length && (own.minutes || selfRatio(own) !== null)) {
+      r.self = { minutes: own.minutes, pct: own.pct, got: own.got, total: own.total };
     }
     return r;
   });

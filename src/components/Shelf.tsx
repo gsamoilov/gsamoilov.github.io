@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { useAuth } from '../lib/auth';
 import { supabase } from '../lib/supabase';
 import { getPrices, getShelf, nameHref, type PriceInfo, type SearchHit, type Shelf as ShelfData, type ShelfGame } from '../platform/steamClient';
 import { formatPlaytime, useAsync } from '../lib/useAsync';
@@ -9,6 +10,7 @@ import { GamePicker } from './ProfileEditor';
 import { IconClock, IconPlay, IconStar, IconSteam } from './Icons';
 import { PlatformIcon } from './PlatformBadges';
 import { ConsoleAccount } from './Consoles';
+import { LogGameSheet, SelfLine, type LogTarget } from './LogGame';
 
 const href = (g: ShelfGame) => (g.platform === 'steam' ? `/game/${g.id}` : g.platform === 'igdb' ? `/g/${g.id}` : nameHref(g.name));
 type Plat = ShelfGame['platform'];
@@ -30,11 +32,12 @@ export function PlayTime({ minutes, note }: { minutes: number | null | undefined
   return <span class="play-time"><IconClock class="ic" /><b>{formatPlaytime(minutes)}</b>{note && <small>{note}</small>}</span>;
 }
 
-function Card({ g, onRemove, removeLabel }: { g: ShelfGame; onRemove?: () => void; removeLabel?: string }) {
+function Card({ g, onRemove, removeLabel, onEdit, mine }: { g: ShelfGame; onRemove?: () => void; removeLabel?: string; onEdit?: () => void; mine?: boolean }) {
   return (
     <div class="hit-card shelf-card">
       <Poster appid={g.platform === 'steam' ? Number(g.id) : 0} src={g.platform === 'steam' ? undefined : g.cover} name={g.name} href={href(g)} badge={<PlatMark platform={g.platform} />} />
-      {g.minutes ? <PlayTime minutes={g.minutes} /> : g.platform === 'igdb' && <span class="hit-meta">Added by hand</span>}
+      {g.self ? <SelfLine s={g.self} mine={mine} /> : g.minutes ? <PlayTime minutes={g.minutes} /> : g.platform === 'igdb' && <span class="hit-meta">Added by hand</span>}
+      {onEdit && <button class="shelf-edit" onClick={onEdit}>{g.self && (g.self.minutes || g.self.pct !== null || g.self.got !== null) ? 'Edit my stats' : 'Add my stats'}</button>}
       {onRemove && <button class="shelf-x" aria-label={`${removeLabel} ${g.name}`} onClick={onRemove}>✕</button>}
     </div>
   );
@@ -50,7 +53,7 @@ function WishPrice({ p }: { p?: PriceInfo }) {
 
 // one request per page even when "Games played" and "Wishlist" are separate showcases
 const shelfCache = new Map<string, Promise<ShelfData>>();
-const fetchShelf = (publicId: string | undefined, fresh = false) => {
+export const fetchShelf = (publicId: string | undefined, fresh = false) => {
   const key = publicId ?? '';
   if (fresh || !shelfCache.has(key)) {
     const p = getShelf(publicId);
@@ -111,6 +114,7 @@ export function Shelves({ userId, publicId, part }: { userId?: string; publicId?
   const [err, setErr] = useState<string | null>(null);
   const [adding, setAdding] = useState<'played' | 'quest' | null>(null);
   const [split, setSplit] = useState(false);
+  const [logging, setLogging] = useState<{ game: LogTarget; initial?: ShelfGame['self'] } | null>(null);
   // wishlist prices (Steam games; CheapShark, cached a day)
   const wishIds = (data?.quest ?? []).filter((g) => g.platform === 'steam').map((g) => Number(g.id));
   const prices = useAsync(wishIds.length ? () => getPrices(wishIds) : null, [wishIds.join(',')]);
@@ -139,7 +143,13 @@ export function Shelves({ userId, publicId, part }: { userId?: string; publicId?
 
   if (err && !data) return <p class="muted small">{err}</p>;
   if (!data) return <div class="poster-grid recent-grid">{[0, 1, 2, 3, 4].map(() => <div class="poster skel" />)}</div>;
-  const card = (g: ShelfGame) => <Card g={g} onRemove={editable ? () => remove('played', g) : undefined} removeLabel={g.source === 'auto' ? 'Hide' : 'Remove'} />;
+  const card = (g: ShelfGame) => (
+    <Card
+      g={g} mine={editable}
+      onRemove={editable ? () => remove('played', g) : undefined} removeLabel={g.source === 'auto' ? 'Hide' : 'Remove'}
+      onEdit={editable && g.source === 'manual' && (g.platform === 'steam' || g.platform === 'igdb') ? () => setLogging({ game: { platform: g.platform as 'steam' | 'igdb', id: g.id, name: g.name, cover: g.cover }, initial: g.self }) : undefined}
+    />
+  );
   const groups = ([['steam', 'Steam'], ['psn', 'PlayStation'], ['xbox', 'Xbox'], ['igdb', 'Added by hand']] as const)
     .map(([k, name]) => ({ k, name, games: data.played.filter((g) => g.platform === k) }))
     // your own page lists PlayStation and Xbox even when empty, so you can link them there
@@ -180,7 +190,11 @@ export function Shelves({ userId, publicId, part }: { userId?: string; publicId?
           </div>
         )}
         {err && <p class="muted small">{err}</p>}
-        {adding === 'played' && <GamePicker label="Search for a game you've played…" onPick={(h) => add('played', h)} />}
+        {adding === 'played' && <GamePicker label="Search for a game you've played…" onPick={(h) => {
+          setAdding(null);
+          setLogging({ game: { platform: h.appid ? 'steam' : 'igdb', id: String(h.appid ?? h.igdbId), name: h.name, cover: h.appid ? '' : h.cover } });
+        }} />}
+        {logging && <LogGameSheet game={logging.game} initial={logging.initial} onClose={() => setLogging(null)} onSaved={() => { shelfCache.clear(); void load(true); }} />}
       </section>}
 
       {part !== 'played' && <section class="profile-section">
@@ -203,6 +217,31 @@ export function Shelves({ userId, publicId, part }: { userId?: string; publicId?
         {editable && <GamePicker label="Add a game to your wishlist…" onPick={(h) => add('quest', h)} />}
         {err && <p class="form-err">{err}</p>}
       </section>}
+    </>
+  );
+}
+
+const plain = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '');
+
+/**
+ * Game page: "I have played this" when the game isn't on your Games played (no Steam/PlayStation/Xbox hours for it:
+ * Nintendo, or played somewhere we can't see), "Edit my stats" once you've logged it. Nothing for games your
+ * linked libraries already count.
+ */
+export function PlayedButton({ game }: { game: LogTarget }) {
+  const { session } = useAuth();
+  const [data, setData] = useState<ShelfData | null>(null);
+  const [open, setOpen] = useState(false);
+  const uid = session?.user.id;
+  useEffect(() => void (uid && fetchShelf(undefined).then(setData, () => {})), [uid]);
+  if (!uid || !data) return null;
+  const n = plain(game.name);
+  const have = data.played.find((g) => (g.platform === game.platform && g.id === game.id) || (n && plain(g.name) === n));
+  if (have?.source === 'auto') return null;
+  return (
+    <>
+      <button class="btn btn-ghost btn-sm" onClick={() => setOpen(true)}>{have ? 'Edit my stats' : 'I have played this'}</button>
+      {open && <LogGameSheet game={game} initial={have?.self} onClose={() => setOpen(false)} onSaved={() => { shelfCache.clear(); void fetchShelf(undefined).then(setData, () => {}); }} />}
     </>
   );
 }
