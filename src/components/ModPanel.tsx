@@ -4,7 +4,7 @@ import { badgeInfo } from '../lib/badges';
 import { askConfirm } from './Dialog';
 
 const RANK = { user: 0, mod: 1, owner: 2 } as const;
-const REMOVABLE = ['glitched', 'snack', 'nat20', 'theme-hopper', 'wiki-reader', 'explorer', 'night-owl', 'konami', 'sharpshooter', 'golden-berry'];
+const REMOVABLE = ['glitched', 'snack', 'nat20', 'theme-hopper', 'wiki-reader', 'explorer', 'night-owl', 'konami', 'sharpshooter', 'golden-berry', 'astral', 'realm'];
 
 /**
  * Moderation tools on a public page, for mods and the owner (the server checks again and logs every action).

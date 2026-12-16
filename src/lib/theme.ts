@@ -198,6 +198,7 @@ if (typeof window !== 'undefined')
   addEventListener('samoilov:astral', (e) => {
     if ((e as CustomEvent<boolean>).detail && shown().id === 'overworld') {
       const fresh = unlockTheme('astral');
+      dispatchEvent(new CustomEvent('samoilov:badge', { detail: 'astral' })); // (signed in only; see badges.ts)
       setTimeout(() => {
         if (shown().id !== 'overworld') return; // they moved on
         setTheme('astral');

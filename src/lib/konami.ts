@@ -69,4 +69,6 @@ export function listenForKonami() {
 /** A Cheat code badge on your account (or earned here) means Terminal is unlocked on this device too. */
 export function syncUnlockFromBadges(badges: string[]) {
   if (badges.includes('konami') && !isUnlocked('terminal')) unlockTheme('terminal');
+  // and the secret-theme badges bring their themes along
+  for (const id of ['astral', 'realm']) if (badges.includes(id) && !isUnlocked(id)) unlockTheme(id);
 }

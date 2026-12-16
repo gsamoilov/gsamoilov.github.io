@@ -12,6 +12,8 @@ const SECRET: Record<string, Omit<SecretBadge, 'id'>> = {
   konami: { name: 'Cheat code', how: 'Entered the Konami code and found the Terminal theme', icon: '↑' },
   sharpshooter: { name: 'Sharpshooter', how: 'Hit six bottles with one cylinder in the Western', icon: '⌖' },
   'golden-berry': { name: 'Golden', how: 'Found every strawberry on the Summit, then the golden one', icon: '🍓' },
+  astral: { name: 'Infected', how: 'Typed “astrum” in the Overworld and called down the Astral Infection', icon: '☄' },
+  realm: { name: 'Sunlit', how: 'Found the Sunlit Realm by visiting samoilov.org/go', icon: '☀' },
 };
 
 export const SECRET_IDS = Object.keys(SECRET);

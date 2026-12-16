@@ -9,6 +9,7 @@ const PENDING = 'samoilov:realm-toast';
 
 /** Call on /go once signed in. */
 export function unlockRealm() {
+  dispatchEvent(new CustomEvent('samoilov:badge', { detail: 'realm' }));
   if (!unlockTheme('realm')) return;
   try { localStorage.setItem(PENDING, '1'); } catch { /* blocked: no message, still unlocked */ }
 }

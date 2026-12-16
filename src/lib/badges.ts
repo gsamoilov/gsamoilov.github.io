@@ -7,6 +7,7 @@ import { callSteam } from '../platform/steamClient';
 import { useAuth } from './auth';
 import { useEffect } from 'preact/hooks';
 import { syncUnlockFromBadges } from './konami';
+import { isUnlocked } from './theme';
 
 export interface BadgeInfo { id: string; name: string; how: string; icon: string }
 /** Badges anyone can read about. Secret ones are below: only their ids are in the site's code. */
@@ -45,7 +46,7 @@ export function countTowards(badge: string, key: string, goal: number) {
  * Secret badges: their names and how to get them are kept on the server (supabase/functions/steam/secretBadges.ts)
  * and only sent once you've earned one. Locked, they show as a blurred "?" with no text.
  */
-export const SECRET_BADGE_IDS = ['glitched', 'snack', 'night-owl', 'konami', 'sharpshooter', 'golden-berry'];
+export const SECRET_BADGE_IDS = ['glitched', 'snack', 'night-owl', 'konami', 'sharpshooter', 'golden-berry', 'astral', 'realm'];
 export const isSecretBadge = (id: string) => SECRET_BADGE_IDS.includes(id);
 
 const SECRET_KEY = 'samoilov:secret-badges';
@@ -84,7 +85,10 @@ async function upload(id: string, announce: boolean) {
 
 const KEY = 'samoilov:badges';
 /** Badges the browser hands out (the server works the others out itself). Same list as CLIENT_BADGES on the server. */
-const CLIENT_SIDE = ['glitched', 'snack', 'nat20', 'theme-hopper', 'wiki-reader', 'explorer', 'night-owl', 'konami', 'sharpshooter', 'golden-berry'];
+const CLIENT_SIDE = ['glitched', 'snack', 'nat20', 'theme-hopper', 'wiki-reader', 'explorer', 'night-owl', 'konami', 'sharpshooter', 'golden-berry', 'astral', 'realm'];
+/** Badges for finding a secret theme. Signed-in only: signed out nothing shows (and nothing is kept); once you
+ *  sign in, any of these themes already unlocked on this device earns its badge. Badge id = theme id. */
+const THEME_BADGES = ['astral', 'realm'];
 const PENDING = 'samoilov:badges-pending';
 const read = (k: string): string[] => {
   try {
@@ -97,6 +101,7 @@ let signedIn = false;
 
 /** Earn a badge (only the first time does anything): shows a toast and saves it. */
 export function earnBadge(id: string) {
+  if (THEME_BADGES.includes(id) && !signedIn) return;
   const have = read(KEY);
   if (have.includes(id)) return;
   localStorage.setItem(KEY, JSON.stringify([...have, id]));
@@ -126,6 +131,7 @@ export function useBadgeSync() {
     signedIn = !!session;
     syncUnlockFromBadges(read(KEY));
     if (!session) return;
+    for (const id of THEME_BADGES) if (isUnlocked(id)) earnBadge(id);
     const pending = read(PENDING);
     localStorage.setItem(PENDING, '[]');
     // secret badges found while signed out get their real name now

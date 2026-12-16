@@ -950,3 +950,7 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
 
 ## Round 49
 - Astral theme: sky clicks no longer drop a Fallen Star; the click burst skips clicks on solid blocks (mining keeps just its chips).
+
+## Round 50 — secret-theme badges
+- New secret badges `astral` (Infected, ☄) and `realm` (Sunlit, ☀), ids = theme ids; line icons in `BadgeIcon.tsx`; names/how in `supabase/functions/steam/secretBadges.ts`; added to CLIENT_SIDE / CLIENT_BADGES / ModPanel REMOVABLE.
+- Signed-in only (`THEME_BADGES` in `badges.ts`): `earnBadge` ignores them while signed out (no toast, nothing stored); on sign-in `useBadgeSync` awards them for any of those themes already unlocked on the device. Triggers: the astral meteor landing in the Overworld (`theme.ts`), `unlockRealm()` on /go. `syncUnlockFromBadges` unlocks the themes on other devices from the badges.

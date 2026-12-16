@@ -23,6 +23,10 @@ const D: Record<string, string> = {
   'night-owl': 'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z',
   konami: 'M12 19V5M5 12l7-7 7 7',
   sharpshooter: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 1v4M12 19v4M1 12h4M19 12h4',
+  // a meteor with a couple of craters, three streaks behind
+  astral: 'M15 4.8a4.2 4.2 0 1 0 0 8.4 4.2 4.2 0 0 0 0-8.4zM13.6 7.8h.01M16.4 10.2h.01M12 12 4 20M11.2 8.8 5.5 14.5M15.2 13.2 9.5 18.9',
+  // the sun coming up over the horizon
+  realm: 'M3 17.5h18M7 17.5a5 5 0 0 1 10 0M12 6.5v3M5.6 10.9l1.8 1.4M18.4 10.9l-1.8 1.4M2.5 14h2M19.5 14h2',
   'golden-berry': 'M12 7c4.5 0 7 2.5 6 6.5S14.5 21 12 21s-5-3.5-6-7.5S7.5 7 12 7zM9 3l3 4 3-4M10 12h.01M14 12h.01M12 15.5h.01',
 };
 
