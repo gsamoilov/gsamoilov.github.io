@@ -55,6 +55,7 @@
  *
  * Every Steam response is cached in public.steam_cache. The Steam Web API key never leaves this function.
  */
+import { fandomWiki } from './fandom.ts';
 import { adminClient } from '../_shared/clients.ts';
 import { steamArt } from './art.ts';
 import { corsHeaders, json } from '../_shared/http.ts';
@@ -173,6 +174,8 @@ Deno.serve(async (req) => {
         return json(req, await steamArt(db, appidOf(body.appid)));
       case 'logo':
         return json(req, await logo(db, body.appid ? { appid: appidOf(body.appid) } : { name: String(body.name ?? '') }));
+      case 'fandom':
+        return json(req, await fandomWiki(db, String(body.name ?? '')));
       case 'wiki':
         return json(req, await wiki(db, String(body.api ?? ''), body.params));
       case 'me': {

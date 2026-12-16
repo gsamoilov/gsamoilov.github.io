@@ -5,11 +5,11 @@ import { matchWiki } from '../../lib/wikiMatch';
 import { fetchArticle, searchWiki, wikiLicense, type WikiArticle, type WikiLicense, type WikiSearchHit } from '../../lib/wiki';
 import { IconArrow, IconSearch } from '../Icons';
 import { IconWarn } from '../Icons';
-import { EXTRA_WIKIS } from '../../../supabase/functions/_shared/extraWikis';
+import { getFandomWiki } from '../../platform/steamClient';
 
 /** Loads the Indie Wiki Buddy map lazily (only game pages need it). */
 let wikisPromise: Promise<WikiEntry[]> | null = null;
-const loadWikis = () => (wikisPromise ??= import('../../data/wikis.json').then((m) => [...EXTRA_WIKIS, ...(m.default.wikis as WikiEntry[])]));
+const loadWikis = () => (wikisPromise ??= import('../../data/wikis.json').then((m) => m.default.wikis as WikiEntry[]));
 
 export function useWikiMatch(gameName: string | null, appid: number): WikiMatch | null {
   const [m, set] = useState<WikiMatch | null>(null);
@@ -17,7 +17,12 @@ export function useWikiMatch(gameName: string | null, appid: number): WikiMatch 
     set(null);
     if (!gameName) return;
     let live = true;
-    loadWikis().then((w) => live && set(matchWiki(gameName, appid, w)));
+    loadWikis().then(async (w) => {
+      const m = matchWiki(gameName, appid, w);
+      // no independent wiki: read the game's Fandom wiki here instead, when Fandom has one
+      const f = m.kind === 'fandom' ? (await getFandomWiki(gameName).catch(() => null))?.wiki : null;
+      if (live) set(f ? { kind: 'independent', wiki: { ...f, keys: [], official: false }, exact: f.exact } : m);
+    });
     return () => {
       live = false;
     };

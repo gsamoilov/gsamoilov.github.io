@@ -2,7 +2,6 @@
 import type { adminClient } from '../_shared/clients.ts';
 import { cached, steamKey } from '../_shared/steamApi.ts';
 import { WIKI_HOSTS } from '../_shared/wikiHosts.ts';
-import { EXTRA_WIKI_HOSTS } from '../_shared/extraWikis.ts';
 
 export const MIN = 60;
 export const HOUR = 3600;
@@ -128,7 +127,7 @@ export async function wiki(db: ReturnType<typeof adminClient>, apiUrl: string, p
   } catch {
     throw new HttpError(400, 'bad wiki url');
   }
-  if (u.protocol !== 'https:' || !(WIKI_HOSTS.has(u.host) || EXTRA_WIKI_HOSTS.has(u.host)) || !u.pathname.endsWith('/api.php')) {
+  if (u.protocol !== 'https:' || !(WIKI_HOSTS.has(u.host) || /^[a-z0-9-]+\.fandom\.com$/.test(u.host)) || !u.pathname.endsWith('/api.php')) {
     throw new HttpError(403, 'wiki not on the allow-list');
   }
   if (!params || typeof params !== 'object' || !WIKI_ACTIONS.has(params.action)) throw new HttpError(400, 'unsupported wiki action');

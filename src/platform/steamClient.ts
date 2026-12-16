@@ -171,6 +171,9 @@ export interface SearchResponse {
 }
 /** The popular-games list for instant matches (the server rebuilds it weekly by itself). */
 export const getSearchIndex = () => once('search-index', 24 * 60 * MIN, () => callSteam<IndexRow[]>('search-index'));
+/** A game's Fandom wiki, for games with no independent one (server picks it from Fandom's search; cached a month). */
+export const getFandomWiki = (name: string) =>
+  once(`fandom:${name.toLowerCase()}`, STATIC, () => callSteam<{ wiki: { id: string; name: string; host: string; base: string; api: string; article: string; main: string; exact: boolean } | null }>('fandom', { name }));
 export const searchGames = (term: string) => once(`search:${term.toLowerCase()}`, STATIC, () => callSteam<SearchResponse>('search', { term }));
 
 export interface RecentGame {

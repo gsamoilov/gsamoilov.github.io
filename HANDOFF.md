@@ -885,3 +885,9 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
 - CSS: Fandom `.custom-tabs` get gaps; the `.wds-tabber` tab strip and its non-current panels are hidden, because they need Fandom's JS.
 - Tour text: Fandom is now "linked, or shown here without the ads when we can".
 - To add another Fandom wiki: append it to EXTRA_WIKIS (mainpage from `api.php?action=query&meta=siteinfo`).
+
+## Round 40
+
+- Every game without an independent wiki now looks for its Fandom wiki and shows it in the built-in reader. New `steam/fandom.ts`: `fandomWiki(db, name)` searches `services.fandom.com/unified-search/community-search`, `pickFandom` picks a result (English games-hub wiki with at least 1000 page views, whose name or subdomain contains the game's first word or its 3-letter initials; the most viewed wins), then siteinfo gives the main page. Cached 30 days per name (`fandom:<name>`). New action `fandom`; tests in tests/deno/fandom.test.ts.
+- The `wiki()` allow-list now accepts any `*.fandom.com` host (exact host regex, https, `/api.php`). `_shared/extraWikis.ts` (the Round 39 Hades entry) is deleted, since Hades is now found by search.
+- Client: `useWikiMatch` calls `getFandomWiki` when `matchWiki` says fandom; `exact: false` shows the "Closest match" note (e.g. Silksong → Hollow Knight Wiki). With no Fandom hit, the old FandomWarning still shows.
