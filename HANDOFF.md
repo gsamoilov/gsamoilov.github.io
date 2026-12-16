@@ -930,3 +930,8 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
   - is rocked by gravity: a damped spring toward whichever face is nearest *at that instant* (`SPRING` 0.01 × angle off-flat, fading in as it slows; `ROCK_DAMP` 0.9, about one small overshoot). The spring is integrated as a world-space angular velocity, `rock`.
   - The number is read only when speed + rocking < `STILL` (0.0015 rad per 1/60 s, ~0.3–1% of the roll's speed) and it lies within `FLAT` (0.01 rad) of the face. Then the last sub-degree is closed.
 - Measured on 3 button rolls: the tip zone takes ~1.8 s, the whole roll 2.9–3.4 s, and it's read at speed ≈0.001 with 0.01 rad off. `rock` is reset on grab and on `roll()`.
+
+## Round 46 — d20 looks
+- `src/three/d20.ts`: rounded (chamfered) icosahedron via `chamferedIco` with clearcoat physical material; outline drawn on the bevel ridges.
+- Result highlight (winner label brighter + 1.28×, others dimmed, fades over ~1.6 s), contact shadow (canvas ellipse, tightens as spin drops), clack (squash + additive ring on landing and each rock through flat, scaled by rock speed), motion trail (3 additive ghost outlines from a 10-frame quaternion ring buffer, only when spin > 3), glint point light.
+- All extra meshes live in `s.scene`, so stage `rebuild` cleans them up.
