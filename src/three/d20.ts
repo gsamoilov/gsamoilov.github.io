@@ -56,75 +56,6 @@ export function frontFace(current: THREE.Quaternion, faces: Face[]): Face {
   return best;
 }
 
-/**
- * An icosahedron with rounded (chamfered) edges and corners, like a real resin die. Each face is inset; the strips
- * between neighbouring faces and the little pentagons at the corners blend the face normals, so light rolls round
- * the edges. Also returns the ridge lines along the middle of each rounded edge, for the glowing outline.
- */
-function chamferedIco(radius: number, inset: number): { mesh: THREE.BufferGeometry; ridges: THREE.BufferGeometry } {
-  const src = new THREE.IcosahedronGeometry(radius, 0).toNonIndexed().attributes.position;
-  // the 12 corners, and each face as three corner indices
-  const corners: THREE.Vector3[] = [];
-  const cornerOf = (v: THREE.Vector3) => {
-    let i = corners.findIndex((c) => c.distanceToSquared(v) < 1e-6);
-    if (i < 0) i = corners.push(v.clone()) - 1;
-    return i;
-  };
-  const faces: { ids: number[]; n: THREE.Vector3; ins: Map<number, THREE.Vector3> }[] = [];
-  for (let i = 0; i < src.count; i += 3) {
-    const vs = [0, 1, 2].map((j) => new THREE.Vector3().fromBufferAttribute(src, i + j));
-    const centre = vs[0].clone().add(vs[1]).add(vs[2]).divideScalar(3);
-    const n = new THREE.Vector3().subVectors(vs[1], vs[0]).cross(new THREE.Vector3().subVectors(vs[2], vs[0])).normalize();
-    const ids = vs.map(cornerOf);
-    faces.push({ ids, n, ins: new Map(ids.map((id, j) => [id, vs[j].clone().lerp(centre, inset)])) });
-  }
-  const pos: number[] = [], nor: number[] = [];
-  // a triangle, wound to face outwards
-  const tri = (a: THREE.Vector3, na: THREE.Vector3, b: THREE.Vector3, nb: THREE.Vector3, c: THREE.Vector3, nc: THREE.Vector3) => {
-    const out = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a)).dot(a.clone().add(b).add(c)) < 0;
-    for (const [v, n] of out ? [[a, na], [c, nc], [b, nb]] : [[a, na], [b, nb], [c, nc]]) (pos.push(v.x, v.y, v.z), nor.push(n.x, n.y, n.z));
-  };
-  for (const f of faces) tri(f.ins.get(f.ids[0])!, f.n, f.ins.get(f.ids[1])!, f.n, f.ins.get(f.ids[2])!, f.n);
-  const ridge: number[] = [];
-  for (let fi = 0; fi < faces.length; fi++) {
-    for (let gi = fi + 1; gi < faces.length; gi++) {
-      const f = faces[fi], g = faces[gi];
-      const shared = f.ids.filter((id) => g.ids.includes(id));
-      if (shared.length !== 2) continue;
-      const [i, j] = shared;
-      const fi_ = f.ins.get(i)!, fj = f.ins.get(j)!, gi_ = g.ins.get(i)!, gj = g.ins.get(j)!;
-      tri(fi_, f.n, fj, f.n, gj, g.n);
-      tri(fi_, f.n, gj, g.n, gi_, g.n);
-      const a = fi_.clone().add(gi_).multiplyScalar(0.5), b = fj.clone().add(gj).multiplyScalar(0.5);
-      // the ridge sits on the rounded edge's crown, a touch outside the chord
-      const lift = (v: THREE.Vector3) => v.addScaledVector(f.n.clone().add(g.n).normalize(), 0.012);
-      lift(a); lift(b);
-      ridge.push(a.x, a.y, a.z, b.x, b.y, b.z);
-    }
-  }
-  corners.forEach((c, ci) => {
-    const around = faces.filter((f) => f.ids.includes(ci));
-    const tip = c.clone().normalize();
-    const mid = around.reduce((m, f) => m.add(f.ins.get(ci)!), new THREE.Vector3()).divideScalar(around.length);
-    mid.addScaledVector(tip, 0.02); // a slight dome
-    // order the five inset points round the corner
-    const u = new THREE.Vector3().subVectors(around[0].ins.get(ci)!, mid).normalize();
-    const w = new THREE.Vector3().crossVectors(tip, u);
-    const ring = around.map((f) => ({ p: f.ins.get(ci)!, n: f.n, a: Math.atan2(new THREE.Vector3().subVectors(f.ins.get(ci)!, mid).dot(w), new THREE.Vector3().subVectors(f.ins.get(ci)!, mid).dot(u)) }))
-      .sort((x, y) => x.a - y.a);
-    ring.forEach((r, k) => {
-      const q = ring[(k + 1) % ring.length];
-      tri(mid, tip, r.p, r.n, q.p, q.n);
-    });
-  });
-  const mesh = new THREE.BufferGeometry();
-  mesh.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  mesh.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  const ridges = new THREE.BufferGeometry();
-  ridges.setAttribute('position', new THREE.Float32BufferAttribute(ridge, 3));
-  return { mesh, ridges };
-}
-
 /** Twenty faces with numbers; opposite faces add up to 21 like a real die. */
 export function buildD20(root: THREE.Object3D, look: { body: number; edge: number; num: string } = { body: 0x5c0f22, edge: 0xd9445f, num: '#ffd6de' }): Face[] {
   const geo = new THREE.IcosahedronGeometry(1.25, 0).toNonIndexed();
@@ -133,14 +64,13 @@ export function buildD20(root: THREE.Object3D, look: { body: number; edge: numbe
   core.name = 'core';
   core.renderOrder = 0;
   root.add(core);
-  const round = chamferedIco(1.25, 0.09);
-  const shell = new THREE.Mesh(round.mesh, new THREE.MeshPhysicalMaterial({
-    color: look.body, emissive: look.body, emissiveIntensity: 0.3, roughness: 0.16, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.06,
-    transparent: true, opacity: 0.86, envMapIntensity: 1.4,
+  const shell = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({
+    color: look.body, emissive: look.body, emissiveIntensity: 0.3, roughness: 0.18, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.08,
+    transparent: true, opacity: 0.86, flatShading: true,
   }));
   shell.renderOrder = 1;
   root.add(shell);
-  const edges = new THREE.LineSegments(round.ridges, new THREE.LineBasicMaterial({ color: look.edge, transparent: true, opacity: 0.75 }));
+  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: look.edge, transparent: true, opacity: 0.9 }));
   edges.name = 'edges';
   edges.renderOrder = 2;
   root.add(edges);
@@ -277,10 +207,9 @@ export function mountD20(
   const axis = new THREE.Vector3();
   const spin = new THREE.Quaternion();
   let landed: (n: number) => void = () => {};
-  let kick: (amp: number) => void = () => {};
-  let lastOff = 0;
-  let shown: Face | null = null; // the face just rolled, lit up for a moment
+  let shown: Face | null = null; // the face just rolled, lit up until the next roll
   let glow = 0;
+  let lit = 0;
 
   let crit = 0; // > 0 for a moment after a natural 20 or 1
   let critKind: 'twenty' | 'one' | null = null;
@@ -314,15 +243,6 @@ export function mountD20(
       shadow.position.set(0, -1.45, -0.8);
       shadow.renderOrder = -1;
       s.scene.add(shadow);
-      // the clack: each time it rocks down flat it squashes a touch and a ring of light runs out from it
-      const ring = new THREE.Mesh(new THREE.RingGeometry(0.97, 1, 72), new THREE.MeshBasicMaterial({ color: edgeColor, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
-      ring.position.z = 0.3;
-      s.scene.add(ring);
-      let clack = 0, clackAmp = 0;
-      kick = (amp) => {
-        clack = 1;
-        clackAmp = Math.max(0.25, Math.min(1, amp));
-      };
       // a motion trail: fading copies of the outline where the die was a few frames ago, while it spins hard
       const outline = s.root.getObjectByName('edges') as THREE.LineSegments;
       const ghosts = [3, 6, 9].map((back) => {
@@ -341,7 +261,6 @@ export function mountD20(
         }
       };
       landed = (n) => {
-        kick(1);
         shown = faces.find((f) => f.num === n) ?? null;
         glow = 1;
         if (n === 20) {
@@ -359,11 +278,11 @@ export function mountD20(
       const tumbleAxis = new THREE.Vector3();
       let spinAcc = 0;
       return {
+        canGrab: () => phase !== 'rolling' && phase !== 'settling',
         onGrab() {
           phase = 'idle';
           rock.set(0, 0, 0);
           glow = 0;
-          lastOff = 0;
           s.damping = DAMPING;
           s.idleSpin = 0;
         },
@@ -385,14 +304,8 @@ export function mountD20(
         },
         tick(t, dt) {
           const sat = 1 - Math.min(1, s.spin / 6); // 1 = sitting still
-          shadow.scale.setScalar(0.75 + 0.25 * sat + 0.06 * clack * clackAmp);
+          shadow.scale.setScalar(0.75 + 0.25 * sat);
           (shadow.material as THREE.MeshBasicMaterial).opacity = 0.3 + 0.55 * sat;
-          // clack
-          clack = Math.max(0, clack - dt / 0.4);
-          const squash = Math.sin(clack * Math.PI) * clackAmp;
-          if (crit === 0) s.root.scale.set(1 + 0.025 * squash, 1 - 0.045 * squash, 1 + 0.025 * squash);
-          ring.scale.setScalar(1.25 + (1 - clack) * 0.9);
-          (ring.material as THREE.MeshBasicMaterial).opacity = clack * clack * 0.55 * clackAmp;
           // trail
           past.unshift(s.root.quaternion.clone());
           if (past.length > 10) past.pop();
@@ -405,8 +318,8 @@ export function mountD20(
             g.visible = fast > 0;
           }
           // the result: its number brightens and swells, the others dim, then all settle back
-          glow = Math.max(0, glow - dt / 1.6);
-          const lit = glow > 0.6 ? 1 : glow / 0.6;
+          // eases in, then stays lit until the next roll or grab
+          lit += ((glow ? 1 : 0) - lit) * Math.min(1, dt * 10);
           for (const f of faces) {
             const m = f.label.material as THREE.MeshBasicMaterial;
             const me = f === shown;
@@ -477,9 +390,6 @@ export function mountD20(
             const dq = goal.clone().multiply(s.root.quaternion.clone().invert());
             if (dq.w < 0) dq.set(-dq.x, -dq.y, -dq.z, -dq.w);
             const off = 2 * Math.acos(Math.min(1, dq.w));
-            // rocking down through flat makes a little clack, softer each time
-            if (lastOff > 0.035 && off <= 0.035 && rock.length() > 0.004) kick(rock.length() / 0.03);
-            lastOff = off;
             if (off > 1e-6) rock.addScaledVector(axis.set(dq.x, dq.y, dq.z).normalize(), off * SPRING * (1 - w / HANDOFF_SPEED) * k);
             rock.multiplyScalar(Math.pow(ROCK_DAMP, k));
             const r = rock.length();
@@ -534,6 +444,7 @@ export function mountD20(
       stage.vel.y = Math.sin(angle) * speed;
       stage.idleSpin = 0;
       rock.set(0, 0, 0);
+      glow = 0;
       counted = true;
       phase = 'rolling';
       onRolling();

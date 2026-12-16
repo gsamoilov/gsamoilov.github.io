@@ -935,3 +935,9 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
 - `src/three/d20.ts`: rounded (chamfered) icosahedron via `chamferedIco` with clearcoat physical material; outline drawn on the bevel ridges.
 - Result highlight (winner label brighter + 1.28×, others dimmed, fades over ~1.6 s), contact shadow (canvas ellipse, tightens as spin drops), clack (squash + additive ring on landing and each rock through flat, scaled by rock speed), motion trail (3 additive ghost outlines from a 10-frame quaternion ring buffer, only when spin > 3), glint point light.
 - All extra meshes live in `s.scene`, so stage `rebuild` cleans them up.
+
+## Round 47 — d20 trims, Astral Infection polish
+- d20: rounded edges and clack removed (flat icosahedron again). Result highlight stays on until the next roll/grab. New `StageHooks.canGrab`; d20 refuses grabs while `rolling`/`settling`.
+- Astral theme (`forever` in `sandbox.ts`): own sky via `paintAstralSky` (violet gradient, value-noise nebula with cyan wisps and dust lanes, coloured stars, cracked astral moon, small cyan world) plus `drawSkyNow` (coloured twinkles, shooting stars). The world is drawn on a cleared canvas, tinted, masked (`destination-in` with a pre-tint copy) and the sky goes behind (`destination-over`), so the tint no longer greys the sky. No clouds on that theme.
+- `[data-theme='astral']` now has its own violet bg/ink/muted/pop-bg (it was using the overworld's teal-navy and greenish greys); hero gradient gets a violet middle (was a muddy beige); metaColor `#141224`.
+- Astral pylon crystal deeper violet; base rocks violet-tinted instead of neutral grey.

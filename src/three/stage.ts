@@ -13,6 +13,8 @@ export interface StageHooks {
   /** called every frame */
   tick?(t: number, dt: number, s: Stage): void;
   onGrab?(): void;
+  /** return false to ignore a press (e.g. while a roll is still moving) */
+  canGrab?(): boolean;
   /** speed = last drag velocity (radians/frame) */
   onRelease?(speed: number): void;
   /** a click/tap without dragging */
@@ -458,6 +460,7 @@ export function createStage(
     if (e.button > 0) return;
     // let taps on buttons/links inside the drag area behave normally
     if ((e.target as HTMLElement).closest('a, button, input')) return;
+    if (hooks.canGrab?.() === false) return;
     stage.dragging = true;
     last = [e.clientX, e.clientY];
     downAt = performance.now();

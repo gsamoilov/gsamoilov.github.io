@@ -28,8 +28,8 @@ export interface CrystalLook {
 }
 
 /** What the overworld pylon looks like while the astral infection is out. */
-// steel-lavender crystal with an orange core and cyan edges: the Astral Infection's colours
-export const ASTRAL_PYLON: CrystalLook = { shape: 'pylon', shards: 'cube', body: 0x8290b8, emissive: 0x1c2640, core: '#ffa94d', edge: 0x6ff3ff, light: 0x5ff0ff, opacity: 0.9, astral: true, fx: 'pixel' };
+// astral-violet crystal with an orange core and cyan edges: the Astral Infection's colours
+export const ASTRAL_PYLON: CrystalLook = { shape: 'pylon', shards: 'cube', body: 0x7b6cc9, emissive: 0x2a1d5c, core: '#ffa94d', edge: 0x6ff3ff, light: 0x5ff0ff, opacity: 0.9, astral: true, fx: 'pixel' };
 
 export interface Theme {
   id: string;
@@ -138,7 +138,7 @@ export const THEMES: Theme[] = [
     backdrop: { kind: 'sandbox', colors: ['#6fcf4a', '#e8c04a', '#7fb8ff'] },
   },
   {
-    id: 'astral', name: 'Astral Infection', secret: true, blurb: 'The pixel world after the meteor. Grey-mauve ground, cyan veins, dark monoliths', swatch: ['#141224', '#ff9a45', '#5fe8ff'], metaColor: '#0d1822',
+    id: 'astral', name: 'Astral Infection', secret: true, blurb: 'The pixel world after the meteor. Grey-mauve ground, cyan veins, dark monoliths', swatch: ['#141224', '#ff9a45', '#5fe8ff'], metaColor: '#141224',
     crystal: ASTRAL_PYLON,
     die: { body: 0x1c1a2c, edge: 0x5fe8ff, num: '#ffb35a' },
     backdrop: { kind: 'sandbox', colors: ['#ff9a45', '#5fe8ff', 'astral'] },

@@ -190,6 +190,11 @@ export default function sandbox(colors: string[]): Effect {
   let chests: { r: number; c: number; open: number }[] = [];
   let lo: HTMLCanvasElement | null = null;
   let sky: HTMLCanvasElement | null = null;
+  // the Astral Infection theme draws the world on clear glass, tints it, then lays the sky (and what moves in it) behind
+  let skyNow: HTMLCanvasElement | null = null;
+  const mask = document.createElement('canvas');
+  let shooting: { x: number; y: number; vx: number; vy: number; life: number } | null = null;
+  let nextShoot = 3;
   let hills: HTMLCanvasElement[] = [];
   let ground: HTMLCanvasElement | null = null;
   let dirtyFrom = 0, dirtyTo = -1; // rows of the ground canvas that need repainting
@@ -272,6 +277,37 @@ export default function sandbox(colors: string[]): Effect {
 
   // ---------- building the world ----------
 
+  /** The astral sky this frame: the painted sky, coloured stars twinkling, now and then a shooting star. */
+  function drawSkyNow(c: HTMLCanvasElement, t: number, dt: number) {
+    const g = c.getContext('2d')!;
+    g.drawImage(sky!, 0, 0);
+    for (const s of twinkles) {
+      const a = Math.max(0, Math.sin(t * 0.8 + s.ph));
+      if (a < 0.3) continue;
+      g.fillStyle = s.ph % 1 > 0.5 ? `rgba(150,240,255,${(a - 0.3) * 1.1})` : `rgba(255,200,140,${(a - 0.3) * 1.1})`;
+      g.fillRect(s.x, s.y, 1, 1);
+      if (a > 0.85) g.fillRect(s.x - 1, s.y, 3, 1), g.fillRect(s.x, s.y - 1, 1, 3);
+    }
+    if (!shooting && (nextShoot -= dt) <= 0) {
+      const dir = Math.random() < 0.5 ? -1 : 1;
+      shooting = { x: rand(lw * 0.2, lw * 0.8), y: rand(lh * 0.03, lh * 0.25), vx: dir * rand(110, 160), vy: rand(35, 60), life: 1 };
+      nextShoot = rand(4, 9);
+    }
+    if (shooting) {
+      const sh = shooting;
+      sh.x += sh.vx * dt;
+      sh.y += sh.vy * dt;
+      sh.life -= dt / 0.9;
+      // an orange tail fading behind a cyan head
+      for (let k = 0; k < 14; k++) {
+        g.fillStyle = k < 2 ? `rgba(200,250,255,${sh.life})` : `rgba(255,${170 - k * 5},80,${sh.life * (1 - k / 14) * 0.8})`;
+        g.fillRect(Math.round(sh.x - (sh.vx / 140) * k), Math.round(sh.y - (sh.vy / 140) * k), 1, 1);
+      }
+      if (sh.life <= 0) shooting = null;
+    }
+    return c;
+  }
+
   function paintSky() {
     sky = document.createElement('canvas');
     sky.width = lw;
@@ -315,6 +351,92 @@ export default function sandbox(colors: string[]): Effect {
     g.fillStyle = '#d2ccb5';
     for (const [cx, cy, r] of [[-5, -4, 3], [5, 3, 2], [2, -9, 2], [-2, 7, 2], [8, -5, 1]] as const)
       for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (x * x + y * y <= r * r) g.fillRect(mx + cx + x, my + cy + y, 1, 1);
+  }
+
+  /** The Astral Infection's own sky (that theme only): a deep violet night with a nebula across it, coloured stars,
+   *  a small cyan world and a dark astral moon cracked with orange. Drawn behind the tinted world, so it keeps its colour. */
+  function paintAstralSky() {
+    sky = document.createElement('canvas');
+    sky.width = lw;
+    sky.height = lh + 1;
+    const g = sky.getContext('2d')!;
+    const bands = [[9, 6, 20], [13, 8, 28], [19, 11, 38], [26, 15, 48], [35, 20, 58], [46, 26, 66], [60, 33, 72], [76, 42, 76], [92, 52, 78]];
+    // smooth value noise from the hash, a few octaves
+    const vn = (x: number, y: number) => {
+      const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+      const sx = xf * xf * (3 - 2 * xf), sy = yf * yf * (3 - 2 * yf);
+      const at = (a: number, b: number) => hash(a * 57.3 + b * 311.7 + 0.5);
+      const top = at(xi, yi) + (at(xi + 1, yi) - at(xi, yi)) * sx, bot = at(xi, yi + 1) + (at(xi + 1, yi + 1) - at(xi, yi + 1)) * sx;
+      return top + (bot - top) * sy;
+    };
+    const fbm = (x: number, y: number) => vn(x, y) * 0.55 + vn(x * 2.1, y * 2.1) * 0.3 + vn(x * 4.3, y * 4.3) * 0.15;
+    const img = g.createImageData(lw, lh + 1);
+    const horizon = lh * 0.8;
+    for (let y = 0; y <= lh; y++) {
+      const f = clamp(y / horizon, 0, 0.999) * (bands.length - 1);
+      const i = Math.floor(f), frac = f - i;
+      for (let x = 0; x < lw; x++) {
+        const d = ((x + y * 2) % 4) / 4;
+        const c = [...bands[Math.min(bands.length - 1, frac > 0.75 + d * 0.25 ? i + 1 : i)]];
+        // the nebula: a soft river of violet light running across the sky, wisps of cyan along its edges,
+        // dark dust lanes through it; stepped into a few dithered levels so it stays pixel art
+        const mid = lh * 0.26 + (x - lw / 2) * 0.22 + Math.sin(x / 37) * lh * 0.05;
+        const band = Math.exp(-(((y - mid) / (lh * 0.13)) ** 2));
+        const n = fbm(x / 34, y / 22);
+        const v = band * clamp((n - 0.3) * 2.2, 0, 1);
+        const lv = Math.floor(clamp(v * 3.6 + (d - 0.4) * 0.5, 0, 3));
+        const add = [[0, 0, 0], [22, 10, 34], [44, 20, 62], [78, 40, 98]][lv];
+        const wisp = band * clamp((fbm(x / 18 + 9, y / 12) - 0.55) * 4, 0, 1);
+        const cy = wisp > 0.35 + d * 0.3 ? 1 : 0;
+        const dust = band > 0.3 && fbm(x / 14 + 3, y / 9 + 7) > 0.66 ? 0.6 : 1;
+        const o = (y * lw + x) * 4;
+        img.data[o] = (c[0] + add[0] + cy * 6) * dust;
+        img.data[o + 1] = (c[1] + add[1] + cy * 34) * dust;
+        img.data[o + 2] = (c[2] + add[2] + cy * 40) * dust;
+        img.data[o + 3] = 255;
+      }
+    }
+    g.putImageData(img, 0, 0);
+    // stars: more than the overworld's, in the infection's colours
+    const tints = ['rgba(255,250,240,.85)', 'rgba(170,240,255,.7)', 'rgba(255,190,120,.7)', 'rgba(230,180,255,.6)', 'rgba(200,200,255,.35)'];
+    for (let i = 0; i < (lw * lh) / 150; i++) {
+      const x = Math.floor(hash(i * 3.1) * lw), y = Math.floor(hash(i * 7.7) ** 1.4 * lh * 0.66);
+      g.fillStyle = tints[Math.floor(hash(i * 1.3) * tints.length)];
+      g.fillRect(x, y, 1, 1);
+      if (hash(i * 5.9) > 0.975) g.fillRect(x - 1, y, 3, 1), g.fillRect(x, y - 1, 1, 3);
+    }
+    const disc = (cx: number, cy: number, R: number, paint: (x: number, y: number, d: number) => string | null) => {
+      for (let y = -R; y <= R; y++)
+        for (let x = -R; x <= R; x++) {
+          const d = Math.hypot(x, y);
+          if (d > R + 0.3) continue;
+          const col = paint(x, y, d);
+          if (col) (g.fillStyle = col), g.fillRect(cx + x, cy + y, 1, 1);
+        }
+    };
+    // a small far-off cyan world
+    disc(Math.round(lw * 0.14), Math.round(lh * 0.12), 4, (x, y) => (x + y > 2 ? '#2a7f99' : x + y > -2 ? '#4fc6de' : '#9af2ff'));
+    // the dark astral moon: violet-grey rock, a cyan rim where it's lit, glowing orange cracks; a faint halo round it
+    const mx = Math.round(lw * 0.8), my = Math.round(lh * 0.17), R = 17;
+    for (let k = 0; k < 3; k++) disc(mx, my, R + 6 - k * 2, (x, y, d) => (d > R + 4 - k * 2 && (x + y + k) % 2 === 0 ? `rgba(160,120,220,${0.06 + k * 0.04})` : null));
+    disc(mx, my, R, (x, y, d) => {
+      const lit = (x - 6) * (x - 6) + (y + 5) * (y + 5) < (R + 3) * (R + 3);
+      if (d > R - 1) return lit && x - y < 0 ? '#7af0ff' : '#3a3150';
+      return lit ? (hash(x * 13 + y * 7) > 0.85 ? '#4a4166' : '#544a72') : hash(x * 13 + y * 7) > 0.85 ? '#2a2340' : '#332a4a';
+    });
+    g.fillStyle = '#ff9a45';
+    for (const [x0, y0, len, dir] of [[-9, -3, 12, 0.4], [-2, 4, 10, -0.5], [3, -10, 8, 1.3], [-6, 8, 7, -1.1]] as const) {
+      let x = x0, y = y0, a = dir;
+      for (let k = 0; k < len; k++) {
+        if (x * x + y * y < (R - 2) * (R - 2)) {
+          g.fillStyle = k % 3 === 0 ? '#ffd08a' : '#ff9a45';
+          g.fillRect(mx + Math.round(x), my + Math.round(y), 1, 1);
+        }
+        a += (hash(x0 * 31 + k * 7) - 0.5) * 1.2;
+        x += Math.cos(a);
+        y += Math.sin(a);
+      }
+    }
   }
 
   /** a puffy cloud: overlapping round lumps, lit on top */
@@ -763,7 +885,12 @@ export default function sandbox(colors: string[]): Effect {
       lo = document.createElement('canvas');
       lo.width = lw;
       lo.height = lh + 1; // one spare row: the view slides by part of an art px
-      paintSky();
+      if (forever) {
+        paintAstralSky();
+        skyNow = document.createElement('canvas');
+        skyNow.width = mask.width = lw;
+        skyNow.height = mask.height = lh + 1;
+      } else paintSky();
       buildWorld();
       hills = [
         hillLayer(lh * 0.58, 14, '#1f3354', '#1c3050', rand(0, 9), 18),
@@ -771,8 +898,9 @@ export default function sandbox(colors: string[]): Effect {
         hillLayer(lh * 0.73, 9, '#10223a', '#0e2034', rand(0, 9), 11),
       ];
       flies = Array.from({ length: Math.round(clamp((lw * lh) / 3200, 6, 16)) }, () => ({ x: rand(0, lw), y: rand(lh * 0.45, lh * 0.75), vx: 0, vy: 0, ph: rand(0, 9) }));
-      clouds = Array.from({ length: 5 }, (_, i) => ({ x: rand(0, lw), y: lh * (0.08 + i * 0.08) + rand(-6, 6), img: cloudSprite(40 + Math.floor(rand(0, 50))), v: rand(2, 4) }));
-      twinkles = Array.from({ length: 7 }, () => ({ x: Math.floor(rand(0, lw)), y: Math.floor(rand(0, lh * 0.45)), ph: rand(0, 9) }));
+      // (the astral sky has its nebula instead of clouds)
+      clouds = Array.from({ length: forever ? 0 : 5 }, (_, i) => ({ x: rand(0, lw), y: lh * (0.08 + i * 0.08) + rand(-6, 6), img: cloudSprite(40 + Math.floor(rand(0, 50))), v: rand(2, 4) }));
+      twinkles = Array.from({ length: forever ? 22 : 7 }, () => ({ x: Math.floor(rand(0, lw)), y: Math.floor(rand(0, lh * 0.45)), ph: rand(0, 9) }));
       items = [];
       falling = [];
       slime = null;
@@ -894,8 +1022,9 @@ export default function sandbox(colors: string[]): Effect {
       const mx = m.active ? m.x / P : -999, my = m.active ? m.y / P + camY : -999;
       const top = camY, bottom = camY + lh; // what's on screen, in world art px
 
-      g.drawImage(sky, 0, 0);
-      for (const s of twinkles) {
+      if (forever) g.clearRect(0, 0, lw, lh + 1);
+      else g.drawImage(sky, 0, 0);
+      for (const s of forever ? [] : twinkles) {
         const a = Math.max(0, Math.sin(t * 0.8 + s.ph));
         if (a > 0.3) {
           g.fillStyle = `rgba(255,250,220,${(a - 0.3) * 0.9})`;
@@ -1394,6 +1523,7 @@ export default function sandbox(colors: string[]): Effect {
         astral.rad = clamp(astral.rad, 0, lw * 1.3);
         if (!astral.meteor && astral.rad > 1) {
           const x0 = Math.max(0, astral.x - astral.rad), x1 = Math.min(lw, astral.x + astral.rad);
+          if (forever) mask.getContext('2d')!.clearRect(0, 0, lw, lh + 1), mask.getContext('2d')!.drawImage(lo, 0, 0);
           g.save();
           g.globalCompositeOperation = 'color';
           g.fillStyle = '#7d7396';
@@ -1409,6 +1539,13 @@ export default function sandbox(colors: string[]): Effect {
           g.globalAlpha = 1;
           g.fillStyle = sk;
           g.fillRect(x0, 0, x1 - x0, lh);
+          if (forever && skyNow) {
+            // keep the tint on the world only, then put the sky behind it
+            g.globalCompositeOperation = 'destination-in';
+            g.drawImage(mask, 0, 0);
+            g.globalCompositeOperation = 'destination-over';
+            g.drawImage(drawSkyNow(skyNow, t, dt), 0, 0);
+          }
           g.restore();
           // astral ore and glowing specks in the infected ground stay bright over the tint
           const firstR = Math.max(0, Math.floor(camY / B)), lastR = Math.min(rows - 1, Math.ceil((camY + lh) / B));

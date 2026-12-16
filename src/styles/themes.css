@@ -83,6 +83,16 @@ html.astral[data-theme='overworld'], [data-theme='astral'] {
   --hero-a: #2a2238; --tint: #3a3352;
 }
 
+/* the theme itself (not the overworld's passing infection) gets its own violet night instead of the overworld's
+   teal-navy, so the nav, cards and inputs match the sky */
+[data-theme='astral'] {
+  --bg: #141224; --bg-rgb: 20, 18, 36;
+  --bg-2: #1c1932; --bg2-rgb: 28, 25, 50;
+  --ink: #f1eefa; --ink-soft: #d8d2ea; --muted: #a39cc0; --faint: #5c5679;
+  --pop-bg: #1b1730; --good: #8ff0e0;
+  --acc: linear-gradient(100deg, #ffb35a, #ff8a3c 30%, #c98cff 64%, #5fe8ff);
+}
+
 [data-theme='summit'] {
   --bg: #1a1233; --bg-rgb: 26, 18, 51;
   --bg-2: #241a45; --bg2-rgb: 36, 26, 69;
