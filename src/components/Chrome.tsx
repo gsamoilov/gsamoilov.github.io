@@ -9,7 +9,7 @@ import { GameSearch } from './GameSearch';
 import { IconSearch } from './Icons';
 import { useState } from 'preact/hooks';
 import { openFeedback } from './Feedback';
-import { IconChat, IconGear } from './Icons';
+import { GuestAvatar, IconChat, IconGear, IconHeart, IconShield } from './Icons';
 
 const NAV = [
   { href: '/', label: 'Home', Icon: IconHome, match: (p: string) => p === '/' },
@@ -66,7 +66,17 @@ function NavSearch() {
 function AccountChip() {
   const { ready, session, profile } = useAuth();
   if (!ready) return <span class="avatar skel" aria-hidden="true" />;
-  if (!session) return <SteamButton small />;
+  // visitors get both: sign in, and a look at what a profile is (an example one)
+  if (!session)
+    return (
+      <>
+        <SteamButton small />
+        <a class="account account-guest" href="/profile" aria-label="Profile (example)">
+          <GuestAvatar />
+          <span class="account-name">Profile</span>
+        </a>
+      </>
+    );
   const name = profile?.persona_name || 'Profile';
   return (
     <a class="account" href="/profile" aria-label={`${name}: your profile`}>
@@ -85,8 +95,8 @@ export function TabBar() {
     <nav class="tabbar" aria-label="Main">
       <a href={home.href} aria-label="Home" aria-current={home.match(path) ? 'page' : undefined}><IconHome /></a>
       <a class="tab-main" href={playing.href} aria-label="Playing" aria-current={playing.match(path) ? 'page' : undefined}><span><IconPlay /></span></a>
-      <a href={me.href} aria-label={session ? 'Your profile' : 'Profile (sign in)'} aria-current={me.match(path) ? 'page' : undefined}>
-        {session && profile?.avatar_url ? <img class="tab-avatar" src={profile.avatar_url} alt="" width={30} height={30} /> : <IconUser />}
+      <a href={me.href} aria-label={session ? 'Your profile' : 'Profile (example)'} aria-current={me.match(path) ? 'page' : undefined}>
+        {session && profile?.avatar_url ? <img class="tab-avatar" src={profile.avatar_url} alt="" width={30} height={30} /> : session ? <IconUser /> : <GuestAvatar class="tab-avatar" size={30} />}
       </a>
     </nav>
   );
@@ -99,8 +109,8 @@ export function Footer() {
         <b class="footer-brand">samoilov.org</b>
         {/* the not-affiliated-with-Valve note and credits live on the About page */}
         <span class="footer-links">
-          <a href="/about">About &amp; credits</a>
-          <a href="/privacy">Privacy</a>
+          <a href="/about"><IconHeart class="ic" /> About &amp; credits</a>
+          <a href="/privacy"><IconShield class="ic" /> Privacy</a>
           <a href="/settings" class="footer-settings"><IconGear class="ic" /> Settings</a>
           <button class="footer-feedback" onClick={() => openFeedback()}><IconChat class="ic" /> Send feedback</button>
         </span>

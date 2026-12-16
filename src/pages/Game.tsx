@@ -22,7 +22,7 @@ export function PlayingToggle({ appid, name, userId }: { appid: number; name: st
   const ready = playing.status === 'ok';
   return (
     <button
-      class="btn btn-ghost btn-sm"
+      class="btn btn-ghost btn-sm playing-btn"
       aria-pressed={on}
       disabled={!ready || busy || !name}
       onClick={async () => {
@@ -70,7 +70,7 @@ export function Game() {
   const pct = stats && stats.achievementsTotal ? Math.round((stats.achievementsEarned / stats.achievementsTotal) * 100) : null;
   const dash = <span class="muted">—</span>;
   const playtimeLabel = !userId
-    ? 'sign in'
+    ? 'hours played'
     : !stats || stats.owned || !stats.profileVisible
       ? 'your playtime'
       : stats.familyOrBorrowed
@@ -79,7 +79,9 @@ export function Game() {
   const seenOn = stats?.playtimeSeenAt
     ? new Date(stats.playtimeSeenAt).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })
     : '';
-  const playtimeTip: string | null = !stats
+  const playtimeTip: string | null = !userId
+    ? 'Sign in through Steam to see your hours in this game.'
+    : !stats
     ? null
     : !stats.profileVisible
       ? "Your Steam game details are private, so Steam doesn't share your playtime. You can change this in Steam's privacy settings."
@@ -109,10 +111,20 @@ export function Game() {
           <span>{playtimeLabel}</span>
         </div>
       )}
-      <div class="stat">
-        <b>{pct !== null ? `${pct}%` : dash}</b>
-        <span>{stats ? `${stats.achievementsEarned}/${stats.achievementsTotal} achievements` : 'complete'}</span>
-      </div>
+      {userId ? (
+        <div class="stat">
+          <b>{pct !== null ? `${pct}%` : dash}</b>
+          <span>{stats ? `${stats.achievementsEarned}/${stats.achievementsTotal} achievements` : '% complete'}</span>
+        </div>
+      ) : (
+        <div class="stat has-tip">
+          <button type="button" class="tip-trigger" aria-describedby="complete-tip">
+            <b>{dash}</b>
+            <span>% complete <i class="tip-i" aria-hidden="true">i</i></span>
+          </button>
+          <div role="tooltip" id="complete-tip" class="tip">Sign in through Steam to see how many of this game's achievements you have.</div>
+        </div>
+      )}
     </div>
   );
 

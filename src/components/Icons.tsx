@@ -44,3 +44,20 @@ export const IconSteam = (p: P) => (
 );
 export const IconTrend = (p: P) => (<svg {...base} {...p}><path d="M3 17l6-6 4 4 8-8" /><path d="M14 7h7v7" /></svg>);
 export const IconFlame = (p: P) => (<svg {...base} {...p}><g transform="translate(0 -1.5)"><path d="M12 22c4 0 7-3 7-7 0-4-3-6-4-10-2 2-3 4-3 6-1-1-2-2-2-4-2 2-5 5-5 8 0 4 3 7 7 7z" /></g></svg>);
+
+/** The stand-in profile picture for visitors (no Steam picture yet): a player silhouette in the theme's colours,
+ *  with a little save-point gem on the chest. */
+export const GuestAvatar = ({ class: cls = 'avatar', size = 32 }: { class?: string; size?: number }) => (
+  <svg class={`${cls} guest-avatar`} viewBox="0 0 40 40" width={size} height={size} aria-hidden="true">
+    <defs>
+      <linearGradient id="guest-bg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="rgba(var(--acc-rgb), .55)" />
+        <stop offset="1" stop-color="var(--bg-2)" />
+      </linearGradient>
+    </defs>
+    <rect width="40" height="40" fill="url(#guest-bg)" />
+    <circle cx="20" cy="15.5" r="6.5" fill="rgba(255,255,255,.85)" />
+    <path d="M6 40c1.5-8.5 7-13 14-13s12.5 4.5 14 13z" fill="rgba(255,255,255,.85)" />
+    <path d="M20 30.5l2.6 3.6-2.6 3.6-2.6-3.6z" fill="var(--acc-solid)" />
+  </svg>
+);

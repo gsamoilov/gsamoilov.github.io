@@ -978,3 +978,19 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
 - Opened from: Games played "+ Add a game I've played" (picking a game now opens the sheet), "Add/Edit my stats" under hand-added cards, and `PlayedButton` on game pages (`Landing.tsx`): "I have played this" when the game isn't on your Games played, "Edit my stats" when it's hand-added, nothing when a linked library already counts it (matched by platform+id or name).
 - Stats: `combineStats(by, minutesBy, self)` adds self-logged hours, played games, completion and perfect games (never achievement counts; a game already in a linked library ignores the typed-in copy). When they change a number it returns `verified` (the linked-only numbers); `StatNumbers` shows "⚠ N verified" with a popup under total playtime, avg completion and perfect games only when affected. Own (`profile` action) and public profiles both pass `selfLogged()` rows. Favourites with no library data show the typed-in hours/progress with the ⚠ mark.
 - Not done: the share card uses the combined numbers (includes self-logged); the "veteran"/"perfectionist" badges still come from Steam alone.
+
+## Round 54: feedback batch
+
+- Hero: the safety note is now a round lock button next to "Sign in through Steam" (dashed ring, popup with the text and "How it works"; opens leftwards on phones). Top bar search and sign-in are back on the home page.
+- Software: charts and the played shelf keep software/mods/tools, marked `software` (cache keys `chart:mostplayed3`, `played2:`); the site hides them unless "Include software" is on (`src/lib/software.tsx`, one switch, localStorage). `chartWithout` recounts ranks and last-week ranks among games (no #4 → #6 gap); Trending keeps only games that still climbed. Profile stats still leave software out.
+- Wishlist art: `shelf` marks Steam wishlist games whose art is only at the hashed path (`hashedArt`, from `steamArt`); the client calls `markHashed` so the header goes straight there (Battlefield 6's plain header is a grey stand-in of the same size).
+- Self-logged cards: hours as usual + one small ⚠ (`SelfMark`) whose popup lists progress/beaten/device and has the Edit button.
+- `FloatTip`: site-style popup drawn on <body>, for badges inside clipped posters (chart ▲/# badges, coming-soon countdowns, wishlist `Countdown`).
+- Hero chips link to their "What you get" card (`#f-wiki`…) and open its preview.
+- Tour end: "Good gaming." fills the screen; "Tap to continue" fades in after 2 s; the tap (or Enter/Space/Esc) opens the page.
+- Privacy: TL;DR card at the top. Page icons: About (heart), Privacy (shield), Settings (gear), Feedback (chat), also in the footer.
+- Tutorial: /start → game page `?tour=play` (Coach highlights Mark as Playing, then "Show me") → `/?tour=crystal` (Coach on the save point; sets `samoilov:tour-next`) → the companion opened from the crystal plays its tour ("Tutorial · 4 of 4"). `Coach` in `companion/Coach.tsx`.
+- Companion signed out: "hours played" and "% complete" with ⓘ popups saying to sign in.
+- Coming soon: platform marks along the cover's bottom (`Poster` `foot`), date only in the countdown popup.
+- Currency picker popup is drawn on <body> (page coordinates), so later sections can't cover it.
+- Visitors: top bar has "Profile" with a guest picture (`GuestAvatar`; phones use the tab bar). /profile → "Explore the example" shows `SampleProfile`: real showcases with made-up data, inert, with a sticky sign-in bar.

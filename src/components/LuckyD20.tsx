@@ -28,8 +28,8 @@ export function LuckyD20() {
             if (n === 20) dispatchEvent(new CustomEvent('samoilov:badge', { detail: 'nat20' }));
             let list: ChartEntry[] = [];
             try {
-              list = await getCharts('trending');
-              if (list.length < 5) list = await getCharts('popular');
+              list = (await getCharts('trending')).filter((e) => !e.software);
+              if (list.length < 5) list = (await getCharts('popular')).filter((e) => !e.software);
             } catch {
               /* show the number without a game */
             }

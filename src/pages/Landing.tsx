@@ -18,6 +18,7 @@ import { ConsoleProgress } from '../components/Consoles';
 import { IconArrow, IconPlay } from '../components/Icons';
 import { PlayingToggle } from './Game';
 import { PlayedButton } from '../components/Shelf';
+import { Coach } from '../components/companion/Coach';
 import { GameTitle } from '../components/GameTitle';
 import { NotFound } from './NotFound';
 import { IconThumb } from '../components/Icons';
@@ -215,9 +216,23 @@ function LandingView({ d, appid, igdbId }: { d: Landing; appid: number | null; i
   const heroSrc = appid ? steamArt(appid).hero : d.background;
   useEffect(() => void (document.title = `${d.name} · samoilov.org`), [d.name]);
   useEffect(() => countTowards('explorer', d.name, 25), [d.name]);
+  // the tutorial (from /start): mark it as Playing, then on to the save point
+  const { route } = useLocation();
+  const tour = new URLSearchParams(location.search).get('tour') === 'play';
+  const marked = appid ? playing.isPlaying(appid) : !!igdbId && playing.isPlayingGame('igdb', String(igdbId));
 
   return (
     <>
+      {tour && playing.status === 'ok' && (marked ? (
+        <Coach sel=".playing-btn" step="Tutorial · 2 of 4" title="Saved to your save point">
+          <p>{d.name} is on your Playing list now. Next time, you won't need to search for it.</p>
+          <button class="btn btn-primary btn-sm" onClick={() => route('/?tour=crystal')}>Show me <IconArrow class="ic" /></button>
+        </Coach>
+      ) : (
+        <Coach sel=".playing-btn" step="Tutorial · 1 of 4" title="Mark it as Playing">
+          <p>Tap the button. It puts {d.name} on your save point, so it's one tap away from now on.</p>
+        </Coach>
+      ))}
       <section class="game-hero land-hero">
         <div class="game-hero-art" aria-hidden="true">
           {appid ? (
@@ -245,7 +260,7 @@ function LandingView({ d, appid, igdbId }: { d: Landing; appid: number | null; i
                 <PlayingToggle appid={appid} name={d.name} userId={userId} />
               ) : igdbId ? (
                 <button
-                  class="btn btn-ghost btn-sm"
+                  class="btn btn-ghost btn-sm playing-btn"
                   aria-pressed={playing.isPlayingGame('igdb', String(igdbId))}
                   disabled={playing.status !== 'ok'}
                   onClick={() => setPlayingGame(userId, { platform: 'igdb', id: String(igdbId), name: d.name, cover: d.cover }, !playing.isPlayingGame('igdb', String(igdbId)))}

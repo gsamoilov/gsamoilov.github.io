@@ -297,6 +297,8 @@ export interface ChartEntry {
   current?: number | null;
   lastWeekRank: number | null; // null = new on the chart this week
   change: number | null; // positive = climbed
+  /** software, a mod or a tool (Wallpaper Engine) */
+  software?: boolean;
 }
 
 async function appNames(db: Db, appids: number[]): Promise<Record<number, string>> {
@@ -330,7 +332,7 @@ async function appNames(db: Db, appids: number[]): Promise<Record<number, string
 
 /** Steam's weekly most-played chart (top 100), with names. Cached 1 h. */
 export async function steamChart(db: Db): Promise<ChartEntry[]> {
-  return cached(db, 'chart:mostplayed2', HOUR, async () => {
+  return cached(db, 'chart:mostplayed3', HOUR, async () => {
     const { status, body } = await getJson(api('ISteamChartsService/GetMostPlayedGames/v1/', {}, true));
     if (status !== 200) throw new Error(`charts ${status}`);
     const ranks = ((body?.response?.ranks ?? []) as any[]).map((r) => {
@@ -344,11 +346,10 @@ export async function steamChart(db: Db): Promise<ChartEntry[]> {
         change: lw > 0 ? lw - rank : null,
       };
     });
-    // the chart counts software too (Wallpaper Engine): leave it out
-    const skip = await nonGames(ranks.map((r) => r.appid));
-    const games = ranks.filter((r) => !skip.has(r.appid));
-    const names = await appNames(db, games.map((r) => r.appid));
-    return games.map((r) => ({ ...r, name: names[r.appid] ?? '' }));
+    // the chart counts software too (Wallpaper Engine): marked, and hidden on the site unless asked for
+    const sw = await nonGames(ranks.map((r) => r.appid));
+    const names = await appNames(db, ranks.map((r) => r.appid));
+    return ranks.map((r) => ({ ...r, name: names[r.appid] ?? '', ...(sw.has(r.appid) && { software: true }) }));
   });
 }
 

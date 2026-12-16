@@ -11,6 +11,8 @@ interface Props {
   href?: string;
   caption?: boolean;
   badge?: ComponentChildren;
+  /** along the cover's bottom edge (platform marks) */
+  foot?: ComponentChildren;
   eager?: boolean;
   /** explicit cover image (non-Steam games); default is the Steam cover for `appid` */
   src?: string;
@@ -18,11 +20,13 @@ interface Props {
 
 /** games whose plain Steam art turned out to be a grey stand-in: their other pictures go straight to the hashed paths */
 const hashed = new Set<number>();
+/** The server knows this game's plain art is a stand-in (wishlist): go straight to the hashed paths. */
+export const markHashed = (appid: number) => void hashed.add(appid);
 
 /** 2:3 cover art with a designed fallback tile (Steam has no portrait art for some games). */
 // keyed by game: the pictures a tile found (hashed art, fallbacks) are state, and must not stay with the tile when a list shifts
 export const Poster = (p: Props) => <PosterArt key={`${p.appid}|${p.src}`} {...p} />;
-function PosterArt({ appid, name, tint = ['#1a1f2e', '#0a0c12'], href, caption = true, badge, eager, src }: Props) {
+function PosterArt({ appid, name, tint = ['#1a1f2e', '#0a0c12'], href, caption = true, badge, foot, eager, src }: Props) {
   const [state, setState] = useState<'loading' | 'ok' | 'failed'>(src === '' ? 'failed' : 'loading');
   // newer Steam games only have their cover at a hashed path: ask the server for it once the plain one fails
   const [alt, setAlt] = useState<string | null>(null);
@@ -34,6 +38,7 @@ function PosterArt({ appid, name, tint = ['#1a1f2e', '#0a0c12'], href, caption =
     <>
       <div class="poster" style={{ background: `linear-gradient(160deg, ${tint[0]}, ${tint[1]})` }}>
         {badge && <div class="badge">{badge}</div>}
+        {foot && <div class="poster-foot">{foot}</div>}
         {state !== 'ok' && <div class="fallback" aria-hidden="true">{name}</div>}
         {state !== 'failed' && (
           <img

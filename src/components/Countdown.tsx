@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { FloatTip } from './FloatTip';
 
 /** "12d 4h", "4h 12m", "12m 05s": time left until `at`, ticking live (every second in the last hour). */
 export function untilLabel(ms: number): string {
@@ -17,5 +18,5 @@ export function Countdown({ at, class: cls = 'countdown' }: { at: number; class?
     return () => clearInterval(id);
   }, [left < 3600_000]);
   const date = new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
-  return <span class={cls} title={`Out ${date}`}><span class="cd-dot" aria-hidden="true" />{untilLabel(left)}</span>;
+  return <FloatTip tip={`Out ${date}`}><span class={cls}><span class="cd-dot" aria-hidden="true" />{untilLabel(left)}</span></FloatTip>;
 }

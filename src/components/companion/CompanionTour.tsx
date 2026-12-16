@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
+import { TOUR_NEXT } from './Coach';
 
 /**
  * The companion intro, steps 2 and 3 (step 1 is /start). Opened with ?tour on a companion page: the page dims, and
@@ -48,12 +49,21 @@ function due() {
     return Date.now() - last > WEEK;
   } catch { return false; }
 }
+/** you got here by tapping the save point in the tutorial (once) */
+function fromSavePoint() {
+  try {
+    const yes = sessionStorage.getItem(TOUR_NEXT) === '1';
+    sessionStorage.removeItem(TOUR_NEXT);
+    return yes;
+  } catch { return false; }
+}
 /** the "Replay tutorial" button at the bottom of the companion */
 export const replayTour = () => dispatchEvent(new Event('samoilov:tour'));
 
 export function CompanionTour() {
   const game = /· companion ·/.test(document.title) ? document.title.split(' · ')[0] : '';
-  const [on, setOn] = useState(() => new URLSearchParams(location.search).has('tour') || due());
+  const [tutorial] = useState(fromSavePoint);
+  const [on, setOn] = useState(() => tutorial || new URLSearchParams(location.search).has('tour') || due());
   const hole = useRef<HTMLDivElement>(null);
   const [i, setI] = useState(0);
   const [phase, setPhase] = useState<'enter' | 'tour' | 'end' | 'reveal'>('enter');
@@ -114,6 +124,7 @@ export function CompanionTour() {
   useEffect(() => {
     if (!on) return;
     const key = (e: KeyboardEvent) => {
+      if (phase === 'end' && (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape')) return open();
       if (phase !== 'tour') return;
       if (e.key === 'ArrowRight' || e.key === 'Enter') next();
       else if (e.key === 'ArrowLeft') setI((n) => Math.max(0, n - 1));
@@ -124,13 +135,15 @@ export function CompanionTour() {
   });
 
   if (!on) return null;
-  const finish = () => {
-    setPhase('end');
-    setTimeout(() => setPhase('reveal'), 1700);
+  // the end card stays until you tap ("Tap to continue" fades in after 2 s); the tap opens the page
+  const finish = () => setPhase('end');
+  const open = () => {
+    if (phase !== 'end') return;
+    setPhase('reveal');
     setTimeout(() => {
       setOn(false);
       history.replaceState(history.state, '', location.pathname);
-    }, 1700 + 1300);
+    }, 1300);
   };
   const next = () => (i >= list.length - 1 ? finish() : setI(i + 1));
 
@@ -150,7 +163,7 @@ export function CompanionTour() {
   const body = (
     <div class={`tour-card card ${cardClass}`} style={cardStyle} key={i} ref={card}>
       <div class="tour-top">
-        <span class="tour-step">{i + 1} of {list.length}</span>
+        <span class="tour-step">{tutorial ? 'Tutorial · 4 of 4 · ' : ''}{i + 1} of {list.length}</span>
         <button class="tour-skip" onClick={finish} aria-label="Skip the descriptions" title="Skip">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l8 6-8 6zM12 6l8 6-8 6z" fill="currentColor" /></svg>
         </button>
@@ -167,13 +180,13 @@ export function CompanionTour() {
   return createPortal(
     <>
       {/* blocks clicks on the page; the dark is the lit box's shadow, or a black screen while nothing is lit */}
-      <div class={`tour tour-${phase} ${lit ? 'has-lit' : ''}`} role="dialog" aria-modal="true" aria-label="Companion tour">
+      <div class={`tour tour-${phase} ${lit ? 'has-lit' : ''}`} role="dialog" aria-modal="true" aria-label="Companion tour" onClick={open}>
         {!lit && <div class="tour-shade" />}
         {phase === 'tour' && !fits && body}
         {(phase === 'end' || phase === 'reveal') && (
           <div class="tour-end">
-            <p class="tour-end-title">Good gaming.</p>
-            <p class="tour-end-sub">Leave this open and play. Next time, mark it as Playing and the save point on the home page brings you straight back.</p>
+            <p class="tour-end-title">Good<br />gaming.</p>
+            <p class="tour-end-tap">Tap to continue</p>
           </div>
         )}
       </div>

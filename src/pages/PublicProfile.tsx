@@ -203,7 +203,7 @@ export function withEmojis(text: string, emojis: { n: string; d: string }[]) {
 }
 
 /** One showcase on a public page (the owner picks which, and their order: Edit profile → Showcases). */
-function Showcase({ id, p, mine, staff, privateNote, withBadges }: { id: ShowcaseId; p: PublicProfile; mine: boolean; staff: boolean; privateNote: boolean; withBadges: boolean }) {
+export function Showcase({ id, p, mine, staff, privateNote, withBadges }: { id: ShowcaseId; p: PublicProfile; mine: boolean; staff: boolean; privateNote: boolean; withBadges: boolean }) {
   const { session } = useAuth();
   const stats = p.stats?.state === 'ok' ? p.stats : null;
   const statsSection = (title: preact.ComponentChildren, body: preact.ComponentChildren) => {

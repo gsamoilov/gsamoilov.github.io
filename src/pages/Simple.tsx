@@ -1,5 +1,5 @@
 import { useTitle } from '../lib/useAsync';
-import { IconPlay } from '../components/Icons';
+import { IconHeart, IconPlay, IconShield } from '../components/Icons';
 import { useAuth } from '../lib/auth';
 import { companionHref, usePlaying } from '../lib/playing';
 import { JumpBackIn, NowPlaying } from '../components/NowPlaying';
@@ -52,7 +52,7 @@ export function About() {
   useTitle('About');
   return (
     <div class="wrap prose">
-      <p class="eyebrow">About</p>
+      <p class="eyebrow page-ic-line"><IconHeart class="ic" /> About</p>
       <h1>samoilov.org</h1>
       <p>
         A gaming companion: open it on your phone while you play and you get the wiki, your missed achievements, your notes and
@@ -81,8 +81,17 @@ export function Privacy() {
   useTitle('Privacy');
   return (
     <div class="wrap prose">
-      <p class="eyebrow">Privacy</p>
+      <p class="eyebrow page-ic-line"><IconShield class="ic" /> Privacy</p>
       <h1>What we keep, and what we don't</h1>
+      <div class="card tldr">
+        <b>TL;DR</b>
+        <ul>
+          <li>No ads, no trackers, nothing sold.</li>
+          <li>You sign in on Steam's site: we never see your password, only your public Steam profile.</li>
+          <li>Notes, your Playing list and settings stay in your browser until you sign in.</li>
+          <li>Delete everything anytime in <a href="/settings">Settings</a>.</li>
+        </ul>
+      </div>
       <p>
         <b>No ads, no tracking, no data selling.</b> There are no analytics or ad scripts on this site. Anything you
         don't need an account for (notes, your Playing list, theme, settings) stays in your own browser.

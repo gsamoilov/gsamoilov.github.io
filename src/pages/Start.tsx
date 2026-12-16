@@ -6,15 +6,15 @@ import { useAuth } from '../lib/auth';
 import { Poster } from '../components/Poster';
 
 /**
- * /start, step 1 of the companion intro: pick the game you're playing, like a game's "new session" screen. Step 2
- * (the tour) and step 3 run on that game's companion page (CompanionTour, opened with ?tour).
+ * /start, the tutorial: pick the game you're playing (like a game's "new session" screen). Then its page (?tour=play:
+ * mark it as Playing), the home page (?tour=crystal: tap the save point), and the companion's own tour.
  */
 export function Start() {
   useTitle('Start a session');
   const { route } = useLocation();
   const { session } = useAuth();
   const playing = usePlaying();
-  const go = (href: string) => route(`${href}?tour`);
+  const go = (href: string) => route(`${href.replace(/\/play$/, '')}?tour=play`);
   const quick = session && playing.status === 'ok' ? playing.games.slice(0, 4) : [];
   return (
     <div class="wrap start-page">

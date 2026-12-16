@@ -1,4 +1,8 @@
 import { getUpcoming } from '../platform/steamClient';
+import { chartWithout, SoftwareToggle, useShowSoftware } from '../lib/software';
+import { FloatTip } from '../components/FloatTip';
+import { PlatformIcon } from '../components/PlatformBadges';
+import { groupPlatforms } from '../lib/platforms';
 import { untilText } from '../lib/time';
 import { useEffect, useState } from 'preact/hooks';
 import { useLocation, useRoute } from 'preact-iso';
@@ -78,8 +82,17 @@ export const badgeExplain = (e: ChartEntry, kind: 'popular' | 'trending') =>
 function ChartBadge({ e, kind }: { e: ChartEntry; kind: 'popular' | 'trending' }) {
   const label = badgeExplain(e, kind);
   const text = kind === 'trending' ? (e.change === null ? 'NEW' : `▲ ${e.change}`) : `#${e.rank}`;
-  return <span class={`pill ${kind === 'trending' ? 'pill-good' : ''}`} aria-label={label} title={label}>{text}</span>;
+  return (
+    <FloatTip tip={label}>
+      <span class={`pill ${kind === 'trending' ? 'pill-good' : ''}`} aria-label={label}>{text}</span>
+    </FloatTip>
+  );
 }
+
+/** What a chart shows: software left out unless asked for; Trending keeps only games that still climbed. */
+const shownChart = (data: ChartEntry[], kind: 'popular' | 'trending', sw: boolean) =>
+  chartWithout(data, sw).filter((e) => kind === 'popular' || e.change === null || e.change > 0);
+
 
 const chartMeta = (e: ChartEntry, kind: 'popular' | 'trending') =>
   kind === 'trending'
@@ -89,11 +102,14 @@ const chartMeta = (e: ChartEntry, kind: 'popular' | 'trending') =>
 /** /trending and /popular — Steam's weekly most-played chart, two views. */
 export function ChartPage({ kind }: { kind: 'popular' | 'trending' }) {
   const chart = useAsync(() => getCharts(kind), [kind]);
+  const [sw] = useShowSoftware();
+  const list = chart.status === 'ok' ? shownChart(chart.data, kind, sw) : [];
+  const swCount = chart.status === 'ok' ? chart.data.filter((e) => e.software).length : 0;
   const title = kind === 'trending' ? 'Trending on Steam' : 'Popular on Steam';
   useEffect(() => void (document.title = `${title} · samoilov.org`), [title]);
   return (
     <div class="wrap browse-page">
-      <h1 class="page-title">{title}</h1>
+      <div class="section-head"><h1 class="page-title">{title}</h1><SoftwareToggle count={swCount} /></div>
       <p class="page-lead">
         {kind === 'trending'
           ? 'Climbing Steam’s weekly top 100. ▲ 12 = up 12 places since last week, NEW = just entered.'
@@ -103,7 +119,7 @@ export function ChartPage({ kind }: { kind: 'popular' | 'trending' }) {
       {chart.status === 'error' && <p class="muted">{chart.error}</p>}
       {chart.status === 'ok' && (
         <div class="poster-grid">
-          {chart.data.map((e) => (
+          {list.map((e) => (
             <div class="hit-card">
               <Poster appid={e.appid} name={e.name || `Steam app ${e.appid}`} href={`/game/${e.appid}`} badge={<ChartBadge e={e} kind={kind} />} />
               <span class="hit-meta">{chartMeta(e, kind)}</span>
@@ -118,6 +134,7 @@ export function ChartPage({ kind }: { kind: 'popular' | 'trending' }) {
 /** Home page row: first few of a chart, with "See all". */
 export function ChartRow({ kind, count = 10 }: { kind: 'popular' | 'trending'; count?: number }) {
   const chart = useAsync(() => getCharts(kind), [kind]);
+  const [sw] = useShowSoftware();
   if (chart.status === 'error') return null;
   return (
     <section class="section">
@@ -126,16 +143,30 @@ export function ChartRow({ kind, count = 10 }: { kind: 'popular' | 'trending'; c
           <h2>{kind === 'trending' ? 'Trending on Steam' : 'Popular on Steam'}</h2>
           <p class="section-sub">{kind === 'trending' ? 'Climbing the most-played chart this week' : 'The most played right now'}</p>
         </div>
-        <a class="eyebrow" href={`/${kind}`}>See all →</a>
+        <span class="section-acts">
+          <SoftwareToggle count={chart.status === 'ok' ? chart.data.slice(0, count).filter((e) => e.software).length : 0} />
+          <a class="eyebrow" href={`/${kind}`}>See all →</a>
+        </span>
       </div>
       <PosterRow>
         {chart.status === 'ok'
-          ? chart.data.slice(0, count).map((e, i) => (
+          ? shownChart(chart.data, kind, sw).slice(0, count).map((e, i) => (
               <Poster appid={e.appid} name={e.name || `Steam app ${e.appid}`} href={`/game/${e.appid}`} eager={i < 4} badge={<ChartBadge e={e} kind={kind} />} />
             ))
           : Array.from({ length: 6 }, () => <div class="poster skel" />)}
       </PosterRow>
     </section>
+  );
+}
+
+/** A cover's bottom edge: one small mark per platform family (PC, PlayStation, Xbox, Switch…), names in the label. */
+function PlatIcons({ platforms }: { platforms: string[] }) {
+  const groups = groupPlatforms(platforms);
+  if (!groups.length) return null;
+  return (
+    <span class="poster-plats" role="img" aria-label={`On ${groups.map((g) => g.label).join(', ')}`}>
+      {groups.map((g) => (g.family === 'other' ? null : <PlatformIcon family={g.family} />))}
+    </span>
   );
 }
 
@@ -154,8 +185,8 @@ export function ComingSoonRow() {
           ? list.data.map((g) => (
               <div class="hit-card soon-card">
                 <Poster appid={0} src={g.cover} name={g.name} href={g.appid ? `/game/${g.appid}` : `/g/${g.igdbId}`}
-                  badge={<span class="pill">{untilText(g.releaseAt)}</span>} />
-                <span class="hit-meta">{new Date(g.releaseAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(new Date(g.releaseAt).getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) })}{g.platforms.length ? ` · ${g.platforms.slice(0, 3).join(' · ')}` : ''}</span>
+                  badge={<FloatTip tip={`Out ${new Date(g.releaseAt).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })}`}><span class="pill">{untilText(g.releaseAt)}</span></FloatTip>}
+                  foot={<PlatIcons platforms={g.platforms} />} />
               </div>
             ))
           : Array.from({ length: 6 }, () => <div class="poster skel" />)}

@@ -17,7 +17,12 @@
   .hero-cta { flex-direction: column; align-items: stretch; width: 100%; max-width: 420px; margin-inline: auto; }
   .hero-cta > *, .hero-cta .btn { width: 100%; justify-content: center; }
   .hero-cta-note, .hero-tag { text-align: center; }
-  .hero-trust { text-align: left; flex-basis: auto; }
+  .hero-signin { width: 100%; }
+  .hero-signin .btn-steam { flex: 1; }
+  .hero-signin > .hero-lock { width: 40px; }
+  /* the lock sits at the right edge: its popup opens leftwards */
+  .hero-lock .tip, .hero-lock:hover .tip, .hero-lock:focus-within .tip { left: auto; right: -4px; transform: none; }
+  .hero-lock .tip::before { left: auto; right: 14px; transform: rotate(45deg); }
   .hero-inner .search { max-width: 420px; margin-inline: auto; text-align: left; }
 
   /* "what you get": compact rows, icon on the left */
@@ -101,4 +106,8 @@
   .tabbar a svg { width: 22px; height: 22px; }
   .tabbar .tab-main span { width: 46px; height: 46px; margin-top: -14px; }
   .tab-avatar { width: 26px; height: 26px; }
+}
+@media (max-width: 859px) {
+  /* phones: the tab bar already has Profile */
+  .account-guest { display: none; }
 }

@@ -5,12 +5,13 @@ import { getPrices, getShelf, nameHref, type PriceInfo, type SearchHit, type She
 import { formatPlaytime, useAsync } from '../lib/useAsync';
 import { useMoney } from '../lib/currency';
 import { Countdown } from './Countdown';
-import { Capsule, Poster } from './Poster';
+import { Capsule, markHashed, Poster } from './Poster';
+import { SoftwareToggle, useShowSoftware } from '../lib/software';
 import { GamePicker } from './ProfileEditor';
 import { IconClock, IconPlay, IconStar, IconSteam } from './Icons';
 import { PlatformIcon } from './PlatformBadges';
 import { ConsoleAccount } from './Consoles';
-import { LogGameSheet, SelfLine, type LogTarget } from './LogGame';
+import { LogGameSheet, SelfMark, type LogTarget } from './LogGame';
 
 const href = (g: ShelfGame) => (g.platform === 'steam' ? `/game/${g.id}` : g.platform === 'igdb' ? `/g/${g.id}` : nameHref(g.name));
 type Plat = ShelfGame['platform'];
@@ -36,8 +37,12 @@ function Card({ g, onRemove, removeLabel, onEdit, mine }: { g: ShelfGame; onRemo
   return (
     <div class="hit-card shelf-card">
       <Poster appid={g.platform === 'steam' ? Number(g.id) : 0} src={g.platform === 'steam' ? undefined : g.cover} name={g.name} href={href(g)} badge={<PlatMark platform={g.platform} />} />
-      {g.self ? <SelfLine s={g.self} mine={mine} /> : g.minutes ? <PlayTime minutes={g.minutes} /> : g.platform === 'igdb' && <span class="hit-meta">Added by hand</span>}
-      {onEdit && <button class="shelf-edit" onClick={onEdit}>{g.self && (g.self.minutes || g.self.pct !== null || g.self.got !== null) ? 'Edit my stats' : 'Add my stats'}</button>}
+      {g.self ? (
+        <span class="self-row">
+          {g.self.minutes ? <PlayTime minutes={g.self.minutes} /> : <span class="hit-meta">Added by hand</span>}
+          <SelfMark s={g.self} mine={mine} onEdit={onEdit} />
+        </span>
+      ) : g.minutes ? <PlayTime minutes={g.minutes} /> : g.platform === 'igdb' && <span class="hit-meta">Added by hand</span>}
       {onRemove && <button class="shelf-x" aria-label={`${removeLabel} ${g.name}`} onClick={onRemove}>✕</button>}
     </div>
   );
@@ -114,6 +119,7 @@ export function Shelves({ userId, publicId, part }: { userId?: string; publicId?
   const [err, setErr] = useState<string | null>(null);
   const [adding, setAdding] = useState<'played' | 'quest' | null>(null);
   const [split, setSplit] = useState(false);
+  const [showSw] = useShowSoftware();
   const [logging, setLogging] = useState<{ game: LogTarget; initial?: ShelfGame['self'] } | null>(null);
   // wishlist prices (Steam games; CheapShark, cached a day)
   const wishIds = (data?.quest ?? []).filter((g) => g.platform === 'steam').map((g) => Number(g.id));
@@ -143,6 +149,10 @@ export function Shelves({ userId, publicId, part }: { userId?: string; publicId?
 
   if (err && !data) return <p class="muted small">{err}</p>;
   if (!data) return <div class="poster-grid recent-grid">{[0, 1, 2, 3, 4].map(() => <div class="poster skel" />)}</div>;
+  // software (Wallpaper Engine, Soundpad) only when asked for
+  const swCount = data.played.filter((g) => g.software).length;
+  const played = showSw ? data.played : data.played.filter((g) => !g.software);
+  for (const g of data.quest) if (g.hashedArt) markHashed(Number(g.id));
   const card = (g: ShelfGame) => (
     <Card
       g={g} mine={editable}
@@ -151,14 +161,15 @@ export function Shelves({ userId, publicId, part }: { userId?: string; publicId?
     />
   );
   const groups = ([['steam', 'Steam'], ['psn', 'PlayStation'], ['xbox', 'Xbox'], ['igdb', 'Added by hand']] as const)
-    .map(([k, name]) => ({ k, name, games: data.played.filter((g) => g.platform === k) }))
+    .map(([k, name]) => ({ k, name, games: played.filter((g) => g.platform === k) }))
     // your own page lists PlayStation and Xbox even when empty, so you can link them there
     .filter((x) => x.games.length > 0 || (editable && (x.k === 'psn' || x.k === 'xbox')));
   return (
     <>
       {part !== 'quest' && <section class="profile-section">
         <div class="games-head">
-          <h2 class="section-title"><IconPlay class="ic" /> Games <span class="muted small">({data.played.length})</span></h2>
+          <h2 class="section-title"><IconPlay class="ic" /> Games <span class="muted small">({played.length})</span></h2>
+          <SoftwareToggle count={swCount} />
           {groups.length > 1 && (
             <button class="btn btn-ghost btn-sm games-split" aria-expanded={split} onClick={() => setSplit(!split)}>
               {split ? 'All together' : <>By platform <span class="games-split-ics" aria-hidden="true"><IconSteam /><PlatformIcon family="playstation" /><PlatformIcon family="xbox" /></span></>}
@@ -166,7 +177,7 @@ export function Shelves({ userId, publicId, part }: { userId?: string; publicId?
           )}
         </div>
         {!split ? (
-          data.played.length ? <GameGrid games={data.played} card={card} /> : <p class="muted small">{editable ? 'Nothing yet. Games you play on Steam (and linked PlayStation/Xbox) show up here, or add some below.' : 'No games to show.'}</p>
+          played.length ? <GameGrid games={played} card={card} /> : <p class="muted small">{editable ? 'Nothing yet. Games you play on Steam (and linked PlayStation/Xbox) show up here, or add some below.' : 'No games to show.'}</p>
         ) : (
           groups.map((x) => (
             <div class="plat-group">

@@ -3,7 +3,6 @@ import { createPortal } from 'preact/compat';
 import { supabase } from '../lib/supabase';
 import { reloadProfile, useAuth } from '../lib/auth';
 import { forgetProfileStats, saveProfile, type FavoriteGame, type SelfStats } from '../platform/steamClient';
-import { formatPlaytime } from '../lib/useAsync';
 import { IconWarn } from './Icons';
 
 /** A game to log by hand: a Steam app or an IGDB game (Nintendo, or played somewhere we can't read). */
@@ -15,22 +14,22 @@ const deviceName = (d: string | null) => DEVICES.find(([k]) => k === d)?.[1] ?? 
 /** Achievement progress typed in, as "12/40" or "30%"; null when none. */
 export const selfProgress = (s: SelfStats) => (s.got !== null && s.total ? `${s.got}/${s.total}` : s.pct !== null ? `${Math.round(s.pct)}%` : null);
 
-/** The ⚠ mark next to numbers someone typed in themselves, with a popup saying so. */
-export function SelfMark({ mine }: { mine?: boolean }) {
+/**
+ * The small ⚠ next to numbers someone typed in themselves. Its popup (hover, or tap) says so, lists the rest of what
+ * they logged (progress, beaten, where), and on your own cards has the Edit button.
+ */
+export function SelfMark({ s, mine, onEdit }: { s?: SelfStats; mine?: boolean; onEdit?: () => void }) {
+  const bits = s ? [selfProgress(s) && `${selfProgress(s)} achievements`, s.beaten ? 'Beaten' : null, deviceName(s.device) && `on ${deviceName(s.device)}`].filter(Boolean) : [];
   return (
-    <span class="has-tip self-mark" tabIndex={0} role="img" aria-label="Added by hand, unverified">
+    <span class="has-tip self-mark" tabIndex={0} aria-label="Added by hand, unverified">
       <IconWarn class="ic" />
-      <span role="tooltip" class="tip">{mine ? 'You' : 'The player'} typed these in by hand. They don't come from Steam, PlayStation or Xbox, so nobody has checked them.</span>
+      <span role="tooltip" class="tip">
+        {bits.length > 0 && <b class="self-bits">{bits.join(' · ')}</b>}
+        {mine ? 'You' : 'The player'} typed {s ? 'this' : 'these'} in by hand. It doesn't come from Steam, PlayStation or Xbox, so nobody has checked it.
+        {onEdit && <button type="button" class="btn btn-ghost btn-sm self-edit" onClick={onEdit}>Edit</button>}
+      </span>
     </span>
   );
-}
-
-/** Self-logged stats on a card: hours, progress, where and whether it's beaten, with the ⚠ mark. */
-export function SelfLine({ s, mine }: { s: SelfStats; mine?: boolean }) {
-  const prog = selfProgress(s);
-  const bits = [s.minutes ? formatPlaytime(s.minutes) : null, prog, s.beaten ? 'Beaten' : null, deviceName(s.device)].filter(Boolean);
-  if (!bits.length) return <span class="hit-meta">Added by hand</span>;
-  return <span class="self-line">{bits.join(' · ')} <SelfMark mine={mine} /></span>;
 }
 
 const num = (v: string) => (v.trim() === '' ? null : Number(v));

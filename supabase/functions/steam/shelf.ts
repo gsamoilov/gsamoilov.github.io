@@ -9,6 +9,8 @@ import { releaseTime } from '../_shared/dates.ts';
 import { igdbConfigured, igdbQuery } from './catalog.ts';
 import { psnLibrary, type ConsoleLibrary } from './psn.ts';
 import { xboxLibrary } from './xbox.ts';
+import { steamArt } from './art.ts';
+import { nonGames } from './profile.ts';
 
 type Db = ReturnType<typeof adminClient>;
 
@@ -23,6 +25,10 @@ export interface ShelfGame {
   source: 'auto' | 'manual';
   /** wishlist only: when it comes out, if that's still ahead and known to the day */
   releaseAt?: number | null;
+  /** wishlist, Steam: the art only exists at Steam's hashed paths (the plain header is a grey stand-in) */
+  hashedArt?: boolean;
+  /** played, Steam: software, a mod or a tool (Wallpaper Engine, Soundpad), hidden unless asked for */
+  software?: boolean;
   /** played, added by hand: the stats its owner typed in (unverified) */
   self?: SelfStats;
 }
@@ -55,8 +61,10 @@ export async function selfLogged(db: Db, userId: string): Promise<(SelfStats & {
 async function withRelease(db: Db, quest: ShelfGame[]): Promise<ShelfGame[]> {
   const now = Date.now();
   const igdbIds = quest.filter((g) => g.platform === 'igdb' && /^\d+$/.test(g.id)).map((g) => g.id);
-  const [steam, igdb] = await Promise.all([
+  const [steam, art, igdb] = await Promise.all([
     Promise.all(quest.map((g) => (g.platform === 'steam' ? appDetails(db, Number(g.id)).then((d) => (d ? releaseTime(d.releaseDate) : null), () => null) : null))),
+    // newer games' plain header is a grey stand-in the browser can't tell apart: say which ones need the hashed path
+    Promise.all(quest.map((g) => (g.platform === 'steam' ? steamArt(db, Number(g.id)).then((a) => !!a.header && !a.header.includes(`/apps/${g.id}/header`), () => false) : false))),
     igdbIds.length && igdbConfigured()
       ? cached(db, `igdbrelease:${[...igdbIds].sort().join(',')}`, 24 * HOUR, () =>
         igdbQuery(db, 'games', `fields first_release_date; where id = (${igdbIds.join(',')}); limit 50;`)
@@ -65,19 +73,20 @@ async function withRelease(db: Db, quest: ShelfGame[]): Promise<ShelfGame[]> {
   ]);
   return quest.map((g, i) => {
     const at = g.platform === 'steam' ? steam[i] : (igdb as Record<string, number | null>)[g.id] ?? null;
-    return { ...g, releaseAt: at && at > now ? at : null };
+    return { ...g, releaseAt: at && at > now ? at : null, ...(art[i] && { hashedArt: true }) };
   });
 }
 
 /** Steam games with any playtime, most played first (cached 6 h). */
 async function steamPlayed(db: Db, steamid: string): Promise<ShelfGame[]> {
-  return cached(db, `played:${steamid}`, 6 * HOUR, async () => {
+  return cached(db, `played2:${steamid}`, 6 * HOUR, async () => { // 2: software marked
     const { status, body } = await getJson(api('IPlayerService/GetOwnedGames/v1/', { steamid, include_appinfo: 1, include_played_free_games: 1 }, true));
     if (status !== 200) throw new Error(`owned ${status}`);
-    return ((body?.response?.games ?? []) as any[])
-      .filter((g) => Number(g.playtime_forever ?? 0) > 0)
+    const played = ((body?.response?.games ?? []) as any[]).filter((g) => Number(g.playtime_forever ?? 0) > 0);
+    const sw = await nonGames(played.map((g) => Number(g.appid)));
+    return played
       .sort((a, b) => b.playtime_forever - a.playtime_forever)
-      .map((g) => ({ platform: 'steam', id: String(g.appid), name: String(g.name ?? ''), cover: '', minutes: Number(g.playtime_forever), source: 'auto' }) as ShelfGame);
+      .map((g) => ({ platform: 'steam', id: String(g.appid), name: String(g.name ?? ''), cover: '', minutes: Number(g.playtime_forever), source: 'auto', ...(sw.has(Number(g.appid)) && { software: true }) }) as ShelfGame);
   });
 }
 

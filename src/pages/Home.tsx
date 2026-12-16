@@ -6,6 +6,7 @@ import { GameSearch } from '../components/GameSearch';
 import { JumpBackIn } from '../components/NowPlaying';
 import { ChartRow, ComingSoonRow } from './Browse';
 import { SaveCrystal } from '../components/SaveCrystal';
+import { Coach, TOUR_NEXT } from '../components/companion/Coach';
 import { LuckyD20 } from '../components/LuckyD20';
 import { useAuth } from '../lib/auth';
 import { getShelf, nameHref } from '../platform/steamClient';
@@ -217,23 +218,31 @@ function WishCountdowns({ userId }: { userId: string }) {
   );
 }
 
+/** A hero chip: glide down to its card in "What you get" and open its preview (as a tap on the card would). */
+function showFeature(e: MouseEvent) {
+  const el = document.getElementById((e.currentTarget as HTMLAnchorElement).hash.slice(1));
+  if (!el) return;
+  e.preventDefault();
+  el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+  el.focus({ preventScroll: true });
+}
+
 export function Home() {
   useTitle('');
   const pin = useHeroPin();
   const { session, profile } = useAuth();
-  const heroSearch = useRef<HTMLDivElement>(null);
-  // while the hero's own search (and sign-in) is on screen, the top bar's copies are hidden: one of each
-  useEffect(() => {
-    const el = heroSearch.current;
-    if (!el) return;
-    const io = new IntersectionObserver(([e]) => document.body.classList.toggle('hero-search-on', e.isIntersecting));
-    io.observe(el);
-    return () => { io.disconnect(); document.body.classList.remove('hero-search-on'); };
-  }, []);
+  // the tutorial, step 3: tap the save point; the companion it opens plays its own tour
+  const tour = new URLSearchParams(location.search).get('tour') === 'crystal';
+  useEffect(() => void (tour && sessionStorage.setItem(TOUR_NEXT, '1')), [tour]);
 
   return (
     <>
       <GuiToggle />
+      {tour && (
+        <Coach sel=".crystal" step="Tutorial · 3 of 4" title="Your save point">
+          <p>Whatever you're playing waits in this crystal. Tap it to jump straight back in.</p>
+        </Coach>
+      )}
       <div class="hero-pin" ref={pin}>
       <section class="hero hero-full">
         <div class="hero-glow" aria-hidden="true" />
@@ -246,22 +255,25 @@ export function Home() {
             <span class="grad">for every game.</span>
           </h1>
           <ul class="hero-chips" aria-label="What you get">
-            <li><IconBook class="ic" /> Wiki</li>
-            <li><IconTrophy class="ic" /> Missed achievements</li>
-            <li><IconNote class="ic" /> Where you left off</li>
-            <li><IconNews class="ic" /> Patch notes</li>
+            {([['wiki', IconBook, 'Wiki'], ['ach', IconTrophy, 'Missed achievements'], ['notes', IconNote, 'Where you left off'], ['news', IconNews, 'Patch notes']] as const).map(([id, Icon, label]) => (
+              <li><a href={`#f-${id}`} onClick={showFeature}><Icon class="ic" /> {label}</a></li>
+            ))}
           </ul>
           {!session && (
             <div class="hero-cta">
-              <SteamButton />
+              <span class="hero-signin">
+                <SteamButton />
+                <span class="has-tip hero-lock" tabIndex={0} aria-label="Is signing in safe?">
+                  <IconLock class="ic" />
+                  <span role="tooltip" class="tip">
+                    You sign in on Steam's own site, so we never see your password. We only read your public profile, and you can delete everything anytime. <a href="/privacy#steam">How it works</a>
+                  </span>
+                </span>
+              </span>
               <span class="hero-cta-note">Free, and no account needed to start: search a game below. PlayStation and Xbox link after.</span>
-              <p class="hero-trust">
-                <IconLock class="ic" />
-                <span>You sign in on Steam's own site, so we never see your password. We only read your public profile, and you can delete everything anytime. <a href="/privacy#steam">How it works</a></span>
-              </p>
             </div>
           )}
-          <div ref={heroSearch}><GameSearch /></div>
+          <GameSearch />
           {session && <WishCountdowns userId={session.user.id} />}
           <p class="hero-tag">No ads, no tracking. Made by a gamer, for gamers. <a href="/about">About</a></p>
         </div>
@@ -290,7 +302,7 @@ export function Home() {
           <div class="features">
             {FEATURES.map(({ Icon, peek, title, body }) => (
               // tabIndex: a tap focuses the card, which shows the preview on touch screens
-              <div class="feature card" tabIndex={0}>
+              <div class="feature card" tabIndex={0} id={`f-${peek}`}>
                 <FeaturePeek kind={peek} />
                 <span class="feature-ic"><Icon /></span>
                 <h3>{title}</h3>

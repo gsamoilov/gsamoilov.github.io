@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { createPortal } from 'preact/compat';
 import { CURRENCIES, currencyName, POPULAR, setCurrency, useCurrency } from '../lib/currency';
 
 /** Currency picker with a search box; your choice is saved to your account (or this device when signed out). */
@@ -8,11 +9,16 @@ export function CurrencyPicker() {
   const [q, setQ] = useState('');
   const box = useRef<HTMLSpanElement>(null);
   const field = useRef<HTMLInputElement>(null);
+  const pop = useRef<HTMLDivElement>(null);
+  // drawn on <body> (in page coordinates, so it scrolls along): sections after the button can't cover it
+  const [at, setAt] = useState({ x: 0, y: 0 });
   useEffect(() => {
     if (!open) return;
+    const r = box.current!.getBoundingClientRect();
+    setAt({ x: Math.max(8, Math.min(r.left, innerWidth - Math.min(280, innerWidth * 0.86) - 8)) + scrollX, y: r.bottom + 6 + scrollY });
     // straight into the search with a mouse; on touch screens the keyboard would cover the list, so wait for a tap
     if (matchMedia('(pointer: fine)').matches) field.current?.focus();
-    const off = (e: Event) => !box.current?.contains(e.target as Node) && setOpen(false);
+    const off = (e: Event) => !box.current?.contains(e.target as Node) && !pop.current?.contains(e.target as Node) && setOpen(false);
     addEventListener('pointerdown', off);
     return () => removeEventListener('pointerdown', off);
   }, [open]);
@@ -31,8 +37,8 @@ export function CurrencyPicker() {
       <button type="button" class="currency-btn" aria-haspopup="listbox" aria-expanded={open} aria-label={`Show prices in: ${currencyName(c)}`} onClick={() => setOpen(!open)}>
         {c}
       </button>
-      {open && (
-        <div class="currency-pop">
+      {open && createPortal(
+        <div class="currency-pop" ref={pop} style={{ left: `${at.x}px`, top: `${at.y}px` }}>
           <input
             type="search"
             placeholder="Search, e.g. euro or EUR"
@@ -55,7 +61,8 @@ export function CurrencyPicker() {
             ))}
             {!list.length && <li class="muted small">No match</li>}
           </ul>
-        </div>
+        </div>,
+        document.body,
       )}
     </span>
   );

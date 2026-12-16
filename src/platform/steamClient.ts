@@ -94,6 +94,7 @@ export interface ChartEntry {
   current?: number | null;
   lastWeekRank: number | null;
   change: number | null;
+  software?: boolean;
 }
 
 // in-memory cache so switching pages doesn't refetch; entries expire so a long session sees fresh data
@@ -148,7 +149,7 @@ export interface UpcomingGame { igdbId: number; appid: number | null; name: stri
 export const getUpcoming = () => once('upcoming', DAILY, () => callSteam<UpcomingGame[]>('upcoming'));
 /** Stats typed in by hand for a game added to "Games played" (unverified). Achievements: a fraction or a %, not both. */
 export interface SelfStats { minutes: number | null; got: number | null; total: number | null; pct: number | null; device: string | null; beaten: boolean }
-export interface ShelfGame { platform: 'steam' | 'igdb' | 'psn' | 'xbox'; id: string; name: string; cover: string; minutes: number | null; source: 'auto' | 'manual'; releaseAt?: number | null; self?: SelfStats }
+export interface ShelfGame { platform: 'steam' | 'igdb' | 'psn' | 'xbox'; id: string; name: string; cover: string; minutes: number | null; source: 'auto' | 'manual'; releaseAt?: number | null; self?: SelfStats; hashedArt?: boolean; software?: boolean }
 export interface Shelf { played: ShelfGame[]; quest: ShelfGame[]; hiddenCount: number }
 export const getShelf = (id?: string) => callSteam<Shelf>('shelf', id ? { id } : {});
 export const modEdit = (id: string, op: string, extra: Record<string, unknown> = {}) => callSteam<{ ok: boolean }>('mod-edit', { id, op, ...extra });

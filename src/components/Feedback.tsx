@@ -76,7 +76,7 @@ function FeedbackSheet({ initial, onClose }: { initial: FeedbackKind; onClose: (
       <div class="picker feedback-sheet" role="dialog" aria-modal="true" aria-labelledby="fb-title">
       <form class="feedback-form" onSubmit={submit}>
         <div class="picker-head">
-          <h2 id="fb-title">{state === 'sent' ? 'Thank you!' : 'Send feedback'}</h2>
+          <h2 id="fb-title" class="page-ic-line"><IconChat class="ic" /> {state === 'sent' ? 'Thank you!' : 'Send feedback'}</h2>
           <button type="button" class="picker-x" aria-label="Close" onClick={onClose}>✕</button>
         </div>
         {state === 'sent' ? (

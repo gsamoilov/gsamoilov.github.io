@@ -1,0 +1,52 @@
+import { useEffect, useState } from 'preact/hooks';
+import { createPortal } from 'preact/compat';
+import type { ComponentChildren } from 'preact';
+
+/** After the home page's save point step: the next companion page you open plays its tour (CompanionTour reads this). */
+export const TOUR_NEXT = 'samoilov:tour-next';
+
+/**
+ * The tutorial's steps before the companion: everything dims except one thing on the page (`sel`), which you use
+ * for real (the "Mark as Playing" button, the save point). A small card next to it says what to do.
+ */
+export function Coach({ sel, title, children, step }: { sel: string; title: string; children: ComponentChildren; step: string }) {
+  const [box, setBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  useEffect(() => {
+    let el: HTMLElement | null = null;
+    const measure = () => {
+      el = document.querySelector<HTMLElement>(sel);
+      if (!el || !el.offsetParent) return setBox(null);
+      const r = el.getBoundingClientRect();
+      setBox({ x: r.left + scrollX - 8, y: r.top + scrollY - 8, w: r.width + 16, h: r.height + 16 });
+    };
+    // the button may appear a moment after the page (once the Playing list loads)
+    const t = setInterval(() => { measure(); if (el) clearInterval(t); }, 150);
+    const f = requestAnimationFrame(() => {
+      measure();
+      el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    });
+    addEventListener('resize', measure);
+    addEventListener('scroll', measure, { passive: true });
+    return () => { clearInterval(t); cancelAnimationFrame(f); removeEventListener('resize', measure); removeEventListener('scroll', measure); };
+  }, [sel]);
+  if (!box) return null;
+  const below = box.y + box.h - scrollY < innerHeight * 0.6;
+  return createPortal(
+    <>
+      <div class="tour-hole coach-hole" style={{ left: `${box.x}px`, top: `${box.y}px`, width: `${box.w}px`, height: `${box.h}px` }} />
+      <div
+        class="tour-card card coach-card"
+        role="status"
+        style={{
+          left: `${Math.min(Math.max(12, box.x + box.w / 2 - 170), innerWidth - Math.min(340, innerWidth - 24) - 12)}px`,
+          ...(below ? { top: `${box.y + box.h + 14}px` } : { top: `${box.y - 14}px`, transform: 'translateY(-100%)' }),
+        }}
+      >
+        <span class="tour-step">{step}</span>
+        <h2 class="tour-title">{title}</h2>
+        <div class="tour-body">{children}</div>
+      </div>
+    </>,
+    document.body,
+  );
+}

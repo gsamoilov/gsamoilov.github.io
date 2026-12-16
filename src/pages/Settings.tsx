@@ -4,6 +4,7 @@ import { CurrencyPicker } from '../components/CurrencyPicker';
 import { askConfirm } from '../components/Dialog';
 import { signOut, useAuth } from '../lib/auth';
 import { callSteam } from '../platform/steamClient';
+import { IconGear } from '../components/Icons';
 
 /** Every device setting the site keeps (themes live in the theme picker). Keys are the ones the features read. */
 function Toggle({ k, title, help }: { k: string; title: string; help: string }) {
@@ -22,7 +23,7 @@ export function Settings() {
   const [annDone, setAnnDone] = useState(() => !localStorage.getItem('samoilov:announcement-closed'));
   return (
     <div class="wrap settings-page">
-      <h1 class="page-title">Settings</h1>
+      <h1 class="page-title page-ic-line"><IconGear class="ic" /> Settings</h1>
       <section class="card set-card">
         <div class="set-row">
           <span><b>Currency</b><span class="set-help">Prices and deals show in this. Saved to your account when signed in.</span></span>
