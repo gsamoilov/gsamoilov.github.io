@@ -1001,4 +1001,5 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
 - `userIdFor` / `steamidFor` are memoised per Request (one auth check and one profile read per batch).
 - Hashed Steam art: `arts { appids }` (art.ts `steamArts`: one cache read, one GetItems per 50 misses, same `art:` cache rows); `getSteamArt` queues for 40 ms and asks together. Measured before: /popular 97 calls, / 22 calls (almost all `art`).
 - Stats: the "N verified" line is gone; when self-logged stats change a number, its ⓘ turns amber and the popup ends with "Includes stats typed in by hand. Verified: N" (`SplitValue` `warn`). Platform names in split popups are icons (Steam / PlayStation / Xbox marks, names for screen readers).
+- Charts carry each game's hashed `cover` (`chart:mostplayed4`, from `steamArts`); posters use it directly. `getLanding` / `getGame` also ask for price and art at once so they join the same batch (art queue 8 ms, under callSteam's 12 ms).
 - Trade-off: a batch answers when its slowest action is done (a first-time profile stats build can hold the shelf back for a few seconds).

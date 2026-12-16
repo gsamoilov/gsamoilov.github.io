@@ -121,7 +121,7 @@ export function ChartPage({ kind }: { kind: 'popular' | 'trending' }) {
         <div class="poster-grid">
           {list.map((e) => (
             <div class="hit-card">
-              <Poster appid={e.appid} name={e.name || `Steam app ${e.appid}`} href={`/game/${e.appid}`} badge={<ChartBadge e={e} kind={kind} />} />
+              <Poster appid={e.appid} src={e.cover} name={e.name || `Steam app ${e.appid}`} href={`/game/${e.appid}`} badge={<ChartBadge e={e} kind={kind} />} />
               <span class="hit-meta">{chartMeta(e, kind)}</span>
             </div>
           ))}
@@ -151,7 +151,7 @@ export function ChartRow({ kind, count = 10 }: { kind: 'popular' | 'trending'; c
       <PosterRow>
         {chart.status === 'ok'
           ? shownChart(chart.data, kind, sw).slice(0, count).map((e, i) => (
-              <Poster appid={e.appid} name={e.name || `Steam app ${e.appid}`} href={`/game/${e.appid}`} eager={i < 4} badge={<ChartBadge e={e} kind={kind} />} />
+              <Poster appid={e.appid} src={e.cover} name={e.name || `Steam app ${e.appid}`} href={`/game/${e.appid}`} eager={i < 4} badge={<ChartBadge e={e} kind={kind} />} />
             ))
           : Array.from({ length: 6 }, () => <div class="poster skel" />)}
       </PosterRow>

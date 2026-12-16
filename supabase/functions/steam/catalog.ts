@@ -4,6 +4,7 @@
  * Without them, search falls back to Steam's store search.
  */
 import type { adminClient } from '../_shared/clients.ts';
+import { steamArts } from './art.ts';
 import { cached, forget } from '../_shared/steamApi.ts';
 import { mapLimit, nonGames } from './profile.ts';
 import { api, currentPlayers, getJson, HOUR, MIN, search as steamSearch } from './logic.ts';
@@ -299,6 +300,8 @@ export interface ChartEntry {
   change: number | null; // positive = climbed
   /** software, a mod or a tool (Wallpaper Engine) */
   software?: boolean;
+  /** cover art URL (Steam's hashed path), when known */
+  cover?: string;
 }
 
 async function appNames(db: Db, appids: number[]): Promise<Record<number, string>> {
@@ -332,7 +335,7 @@ async function appNames(db: Db, appids: number[]): Promise<Record<number, string
 
 /** Steam's weekly most-played chart (top 100), with names. Cached 1 h. */
 export async function steamChart(db: Db): Promise<ChartEntry[]> {
-  return cached(db, 'chart:mostplayed3', HOUR, async () => {
+  return cached(db, 'chart:mostplayed4', HOUR, async () => {
     const { status, body } = await getJson(api('ISteamChartsService/GetMostPlayedGames/v1/', {}, true));
     if (status !== 200) throw new Error(`charts ${status}`);
     const ranks = ((body?.response?.ranks ?? []) as any[]).map((r) => {
@@ -348,8 +351,9 @@ export async function steamChart(db: Db): Promise<ChartEntry[]> {
     });
     // the chart counts software too (Wallpaper Engine): marked, and hidden on the site unless asked for
     const sw = await nonGames(ranks.map((r) => r.appid));
-    const names = await appNames(db, ranks.map((r) => r.appid));
-    return ranks.map((r) => ({ ...r, name: names[r.appid] ?? '', ...(sw.has(r.appid) && { software: true }) }));
+    // with each game's cover at Steam's hashed path, so 100 posters don't each ask for it
+    const [names, art] = await Promise.all([appNames(db, ranks.map((r) => r.appid)), steamArts(db, ranks.map((r) => r.appid)).catch(() => ({} as Record<number, { cover: string | null }>))]);
+    return ranks.map((r) => ({ ...r, name: names[r.appid] ?? '', ...(art[r.appid]?.cover && { cover: art[r.appid].cover! }), ...(sw.has(r.appid) && { software: true }) }));
   });
 }
 

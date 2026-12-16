@@ -126,6 +126,7 @@ export interface ChartEntry {
   lastWeekRank: number | null;
   change: number | null;
   software?: boolean;
+  cover?: string;
 }
 
 // in-memory cache so switching pages doesn't refetch; entries expire so a long session sees fresh data
@@ -198,7 +199,7 @@ export interface SteamArtUrls { cover: string | null; hero: string | null; heade
 export const getSteamArt = (appid: number) => once(`art:${appid}`, STATIC, () => new Promise<SteamArtUrls | null>((resolve, reject) => {
   artQueue.set(appid, [...(artQueue.get(appid) ?? []), { resolve, reject }]);
   clearTimeout(artTimer);
-  artTimer = setTimeout(flushArt, 40);
+  artTimer = setTimeout(flushArt, 8); // under callSteam's 12 ms: art asked with page data joins its call
 }));
 const artQueue = new Map<number, { resolve: (a: SteamArtUrls | null) => void; reject: (e: unknown) => void }[]>();
 let artTimer: ReturnType<typeof setTimeout> | undefined;
@@ -217,7 +218,10 @@ function flushArt() {
 /** A transparent game logo from SteamGridDB (by Steam appid, or by name for non-Steam games). */
 export const getLogo = (q: { appid?: number; name?: string }) =>
   once(`logo:${q.appid ?? q.name}`, STATIC, () => callSteam<{ url: string | null }>('logo', q.appid ? { appid: q.appid } : { name: q.name }).then((r) => r?.url ?? null));
-export const getGame = (appid: number) => once(`game:${appid}`, STATIC, () => callSteam<SteamGame>('game', { appid }));
+export const getGame = (appid: number) => {
+  getSteamArt(appid).catch(() => {}); // the companion's cover, in the same call
+  return once(`game:${appid}`, STATIC, () => callSteam<SteamGame>('game', { appid }));
+};
 export const getNews = (appid: number) => once(`news:${appid}`, DAILY, () => callSteam<SteamNewsItem[]>('news', { appid }));
 export const getMyStats = (appid: number, userId: string) =>
   once(`me:${userId}:${appid}`, LIVE, () => callSteam<MyGameStats>('me', { appid }));
@@ -333,8 +337,14 @@ export interface Landing {
   dlcs: { igdbId: number; appid: number | null; name: string; cover: string }[];
   similar: { igdbId: number; appid: number | null; name: string; cover: string }[];
 }
-export const getLanding = (by: { appid: number } | { igdbId: number }) =>
-  once(`landing:${'appid' in by ? by.appid : 'g' + by.igdbId}`, STATIC, () => callSteam<Landing>('landing', by));
+export const getLanding = (by: { appid: number } | { igdbId: number }) => {
+  // what the page asks for next (its price, its art), asked now so it rides in the same call
+  if ('appid' in by) {
+    getPrices([by.appid]).catch(() => {});
+    getSteamArt(by.appid).catch(() => {});
+  }
+  return once(`landing:${'appid' in by ? by.appid : 'g' + by.igdbId}`, STATIC, () => callSteam<Landing>('landing', by));
+};
 
 export interface SiteFriend {
   steamid: string;
