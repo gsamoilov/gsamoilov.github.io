@@ -106,8 +106,15 @@ function GameGrid({ games, card }: { games: ShelfGame[]; card: (g: ShelfGame) =>
             <span>more games</span>
           </button>
         )}
+        {/* opened: the last tile folds it back up (no extra row for a "Show fewer" button) */}
+        {all && games.length > fits && (
+          <button class="shelf-more" onClick={() => setAll(false)} aria-label="Show fewer games">
+            <svg class="shelf-fold" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            <span>fewer</span>
+          </button>
+        )}
       </div>
-      {all && games.length > fits && <div class="profile-actions"><button class="btn btn-ghost btn-sm" onClick={() => setAll(false)}>Show fewer</button></div>}
+
     </>
   );
 }

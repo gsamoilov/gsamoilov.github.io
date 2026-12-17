@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
 import type { ComponentChildren } from 'preact';
-import { SkipButton, TOUR_NEXT } from './Coach';
+import { TourNav, TOUR_NEXT } from './Coach';
 
 /**
  * The companion intro, steps 2 and 3 (step 1 is /start). Opened with ?tour on a companion page: the page dims, and
@@ -165,14 +165,10 @@ export function CompanionTour() {
     <div class={`tour-card card ${cardClass}`} style={cardStyle} key={i} ref={card}>
       <div class="tour-top">
         <span class="tour-step">{tutorial ? 'Tutorial · 4 of 4 · ' : ''}{i + 1} of {list.length}</span>
-        <SkipButton onClick={finish} />
+        <TourNav onBack={i > 0 ? () => setI(i - 1) : undefined} onNext={next} last={i >= list.length - 1} onSkip={finish} />
       </div>
       <h2 class="tour-title">{step.title}</h2>
       <p class="tour-body">{step.body}</p>
-      <div class="tour-actions">
-        {i > 0 && <button class="btn btn-ghost btn-sm" onClick={() => setI(i - 1)}>Back</button>}
-        <button class="btn btn-primary btn-sm" onClick={next}>{i >= list.length - 1 ? 'Let’s play' : 'Next'}</button>
-      </div>
     </div>
   );
 

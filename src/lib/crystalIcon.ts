@@ -220,3 +220,28 @@ function bulbSvg(t: Theme, glowDefs: string) {
     + '<path d="M28,46V36Q24,30 28,28Q32,26 31,31Q30,35 34,33Q38,30 34,28Q31,27 36,36V46" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>'
     + '<ellipse cx="24" cy="18" rx="5" ry="3.5" fill="#fff" fill-opacity=".9"/></g></svg>';
 }
+
+/**
+ * The guest avatar's head: the theme's gem, or, for the tall ones that look nothing like a head (stone, pylon,
+ * pillar), a round-cut gem in that theme's colours, drawn the favicon way: lit and shaded facets, an outline, a core.
+ */
+export function avatarHeadSvg(t: Theme): string {
+  const c = t.crystal;
+  if (!['stone', 'pylon', 'pillar'].includes(c.shape)) return crystalSvg(t);
+  const pts: string[] = [];
+  for (let i = 0; i < 8; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 4 + Math.PI / 8;
+    pts.push(`${(32 + Math.cos(a) * 25).toFixed(1)},${(33 + Math.sin(a) * 25).toFixed(1)}`);
+  }
+  let facets = '';
+  for (let i = 0; i < 8; i++) {
+    // the upper-left facets catch the light, the lower-right ones fall into shade
+    const lit = i >= 4 && i <= 6, dark = i >= 1 && i <= 3;
+    if (lit || dark) facets += `<polygon points="32,33 ${pts[i]} ${pts[(i + 1) % 8]}" fill="${lit ? '#fff' : '#000'}" fill-opacity="${lit ? 0.22 : 0.18}"/>`;
+  }
+  const table = pts.map((p) => p.split(',').map(Number)).map(([x, y]) => `${(32 + (x - 32) * 0.45).toFixed(1)},${(33 + (y - 33) * 0.45).toFixed(1)}`).join(' ');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><polygon points="${pts.join(' ')}" fill="${hex(c.body)}"/>${facets}`
+    + `<polygon points="${table}" fill="#fff" fill-opacity=".1" stroke="${hex(c.edge)}" stroke-opacity=".55" stroke-width="1"/>`
+    + `<polygon points="${pts.join(' ')}" fill="none" stroke="${hex(c.edge)}" stroke-width="1.6" stroke-linejoin="round"/>`
+    + `<polygon points="32,27 36,33 32,39 28,33" fill="${c.core}"/></svg>`;
+}

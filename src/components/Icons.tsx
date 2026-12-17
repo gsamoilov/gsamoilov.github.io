@@ -1,5 +1,5 @@
 import { useTheme } from '../lib/theme';
-import { crystalSvg } from '../lib/crystalIcon';
+import { avatarHeadSvg } from '../lib/crystalIcon';
 type P = { class?: string };
 // some icons sit in a <g translate> so their drawn shape is centred in the 24×24 box
 const base = { fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', viewBox: '0 0 24 24', 'aria-hidden': 'true' } as const;
@@ -56,7 +56,7 @@ export function GuestAvatar({ class: cls = 'avatar', size = 32 }: { class?: stri
   const c = t.crystal;
   const col = (n: number) => '#' + n.toString(16).padStart(6, '0');
   // the favicon's gem, as a nested svg in the head's place
-  const head = crystalSvg(t).replace('<svg ', '<svg x="8" y="1.5" width="24" height="24" ');
+  const head = avatarHeadSvg(t).replace('<svg ', '<svg x="8" y="1.5" width="24" height="24" ');
   return (
     <svg class={`${cls} guest-avatar`} viewBox="0 0 40 40" width={size} height={size} aria-hidden="true">
       <defs>
@@ -69,8 +69,11 @@ export function GuestAvatar({ class: cls = 'avatar', size = 32 }: { class?: stri
       </defs>
       <rect width="40" height="40" fill={t.swatch[0]} />
       <rect width="40" height="40" fill={`url(#ga-${t.id})`} />
+      {/* the shoulders, drawn like the favicon gems: lit left half, shaded right half, an outline */}
       <path d="M5 40c1.6-8.6 7.4-12.6 15-12.6S33.4 31.4 35 40z" fill={col(c.body)} />
-      <path d="M5 40c1.6-8.6 7.4-12.6 15-12.6S33.4 31.4 35 40" fill="none" stroke={col(c.edge)} stroke-opacity=".7" stroke-width=".8" />
+      <path d="M5 40c1.6-8.6 7.4-12.6 15-12.6V40z" fill="#fff" fill-opacity=".2" />
+      <path d="M20 27.4c7.6 0 13.4 4 15 12.6H20z" fill="#000" fill-opacity=".16" />
+      <path d="M5.4 40c1.6-8.6 7.4-12.6 14.6-12.6S33 31.4 34.6 40" fill="none" stroke={col(c.edge)} stroke-width=".9" stroke-linejoin="round" />
       <g dangerouslySetInnerHTML={{ __html: head }} />
     </svg>
   );

@@ -3,7 +3,7 @@ import { createPortal } from 'preact/compat';
 import { supabase } from '../lib/supabase';
 import { reloadProfile, useAuth } from '../lib/auth';
 import { forgetProfileStats, saveProfile, type FavoriteGame, type SelfStats } from '../platform/steamClient';
-import { IconWarn } from './Icons';
+import { IconPencil, IconWarn } from './Icons';
 
 /** A game to log by hand: a Steam app or an IGDB game (Nintendo, or played somewhere we can't read). */
 export type LogTarget = FavoriteGame;
@@ -26,7 +26,7 @@ export function SelfMark({ s, mine, onEdit }: { s?: SelfStats; mine?: boolean; o
       <span role="tooltip" class="tip">
         {bits.length > 0 && <b class="self-bits">{bits.join(' · ')}</b>}
         {mine ? 'You' : 'The player'} typed {s ? 'this' : 'these'} in by hand. It doesn't come from Steam, PlayStation or Xbox, so nobody has checked it.
-        {onEdit && <button type="button" class="btn btn-ghost btn-sm self-edit" onClick={onEdit}>Edit</button>}
+        {onEdit && <button type="button" class="btn btn-ghost btn-sm btn-icon self-edit" onClick={onEdit} aria-label="Edit these stats" title="Edit"><IconPencil class="ic" /></button>}
       </span>
     </span>
   );

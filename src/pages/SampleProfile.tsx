@@ -8,7 +8,7 @@ import { Shelves, seedShelf } from '../components/Shelf';
 import { FriendsPlaying, SiteFriends } from '../components/Friends';
 import { PriceWatch } from '../components/Price';
 import { ProfileEditor } from '../components/ProfileEditor';
-import { Coach } from '../components/companion/Coach';
+import { Coach, TourNav } from '../components/companion/Coach';
 import { getTheme, previewTheme } from '../lib/theme';
 import type { Profile as Me } from '../lib/auth';
 import type { PublicProfile, ShelfGame } from '../platform/steamClient';
@@ -197,14 +197,15 @@ export function SampleProfile({ onBack }: { onBack: () => void }) {
   return (
     <div class={`wrap profile-page sample-profile ${stage === 'private' ? '' : 'public-page sample-public'}`}>
       <div class="sample-bar card">
-        <span class="pill">Example</span>
-        <p>{stage === 'private' ? 'Your profile, made up. Sign in and it fills with your own games.' : 'A public page, made up. Yours gets its own link and theme.'}</p>
+        {/* phones: the sentence hides in the pill's popup, so the bar stays one row */}
+        <span class="pill has-tip sb-pill" tabIndex={0}>Example<span class="tip" role="tooltip">{stage === 'private' ? 'Your profile, made up. Sign in and it fills with your own games.' : 'A public page, made up. Yours gets its own link and theme.'}</span></span>
+        <p class="sb-text">{stage === 'private' ? 'Your profile, made up. Sign in and it fills with your own games.' : 'A public page, made up. Yours gets its own link and theme.'}</p>
         <span class="sp-acts">
           <SteamButton small />
           {stage !== 'private' && <button type="button" class="btn btn-ghost btn-sm" onClick={() => go('private')}>Your profile</button>}
           {stage === 'private' && <button type="button" class="btn btn-ghost btn-sm" onClick={() => go('public')}>Public page</button>}
           {!touring && <button type="button" class="btn btn-ghost btn-sm" onClick={() => (setTouring(true), go('private'))}>Tour</button>}
-          <button type="button" class="btn btn-ghost btn-sm" onClick={onBack}>Close</button>
+          <button type="button" class="btn btn-ghost btn-sm btn-icon" onClick={onBack} aria-label="Close the example" title="Close">✕</button>
         </span>
       </div>
       {stage === 'private' ? <PrivateSample onPublic={() => go('public')} /> : (
@@ -225,12 +226,9 @@ export function SampleProfile({ onBack }: { onBack: () => void }) {
       )}
       {stage === 'edit' && <ProfileEditor demo me={sampleMe(p)} userId={SAMPLE_ID} onClose={() => (touring ? finish() : setStage('public'))} />}
       {touring && (
-        <Coach key={`${stage}${i}`} sel={step.sel} step={`Profile tour · ${n} of ${total}`} title={step.title} over={stage === 'edit'} onSkip={finish}>
+        <Coach key={`${stage}${i}`} sel={step.sel} step={`Profile tour · ${n}/${total}`} title={step.title} over={stage === 'edit'}
+          nav={<TourNav onBack={n > 1 ? back : undefined} onNext={step.tap ? undefined : next} last={n === total} onSkip={finish} />}>
           <div>{step.body}</div>
-          <div class="coach-acts">
-            {n > 1 && <button type="button" class="btn btn-ghost btn-sm" onClick={back}>Back</button>}
-            {!step.tap && <button type="button" class="btn btn-primary btn-sm" onClick={next}>{n === total ? 'Done' : 'Next'}</button>}
-          </div>
         </Coach>
       )}
       {end && createPortal(

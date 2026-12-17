@@ -9,7 +9,7 @@ export const TOUR_NEXT = 'samoilov:tour-next';
  * The tutorial's steps before the companion: everything dims except one thing on the page (`sel`), which you use
  * for real (the "Mark as Playing" button, the save point). A small card next to it says what to do.
  */
-export function Coach({ sel, title, children, step, over, onSkip }: { sel: string; title: string; children: ComponentChildren; step: string; /** above dialogs (the profile editor) */ over?: boolean; /** the ⏩ in the corner, as in the companion tour */ onSkip?: () => void }) {
+export function Coach({ sel, title, children, step, over, nav }: { sel: string; title: string; children: ComponentChildren; step: string; /** above dialogs (the profile editor) */ over?: boolean; /** ← → ⏩ in the corner (TourNav) */ nav?: ComponentChildren }) {
   const [box, setBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   useEffect(() => {
     let el: HTMLElement | null = null;
@@ -60,7 +60,7 @@ export function Coach({ sel, title, children, step, over, onSkip }: { sel: strin
       >
         <div class="tour-top">
           <span class="tour-step">{step}</span>
-          {onSkip && <SkipButton onClick={onSkip} />}
+          {nav}
         </div>
         <h2 class="tour-title">{title}</h2>
         <div class="tour-body">{children}</div>
@@ -76,3 +76,24 @@ export const SkipButton = ({ onClick }: { onClick: () => void }) => (
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l8 6-8 6zM12 6l8 6-8 6z" fill="currentColor" /></svg>
   </button>
 );
+
+/** A tour's controls, all in its top corner: ← back, → next (✓ on the last step), ⏩ skip. */
+export function TourNav({ onBack, onNext, last, onSkip }: { onBack?: () => void; onNext?: () => void; last?: boolean; onSkip: () => void }) {
+  return (
+    <span class="tour-nav">
+      {onBack && (
+        <button class="tour-skip" onClick={onBack} aria-label="Back" title="Back">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        </button>
+      )}
+      {onNext && (
+        <button class="tour-skip tour-next" onClick={onNext} aria-label={last ? 'Done' : 'Next'} title={last ? 'Done' : 'Next'}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d={last ? 'M5 12.5l4.5 4.5L19 7.5' : 'M9 5l7 7-7 7'} fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+      )}
+      <SkipButton onClick={onSkip} />
+    </span>
+  );
+}

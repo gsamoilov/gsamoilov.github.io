@@ -1050,3 +1050,8 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
 - The save point's gem swaps only once the theme menu has faded (ThemeSwitcher dispatches `PEEK_EVENT` on ghost, not on every hover; SaveCrystal skips repeats) — sliding across tiles no longer rebuilds the 3D model.
 - GuestAvatar: one smooth radial gradient of the theme's light behind the head.
 - Fonts: staying on Chakra Petch.
+
+## Round 60
+
+- GuestAvatar drawn like the favicons: shoulders with a lit left half, shaded right half and an edge outline. `avatarHeadSvg` (crystalIcon.ts): the tall gems (stone, pylon, pillar: Frostfell, Overworld, Astral, Sunlit Realm) get a round-cut faceted gem head in their colours instead.
+- Symbols instead of text: tours (`TourNav` in Coach.tsx) put ← → (✓ on the last step) beside ⏩ in the card's corner, no button row; Coach takes `nav`. Example bar: ✕ instead of Close, and on phones the sentence moves into the Example pill's popup (one row). Self-logged popup: pencil instead of "Edit". Games grid: when opened, the last tile folds it back (no "Show fewer" row).

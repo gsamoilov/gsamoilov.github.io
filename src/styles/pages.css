@@ -1868,3 +1868,9 @@ body:has(.theme-ask) .gui-toggle { visibility: hidden; }
 .profile-end-safe { display: block; max-width: 34ch; line-height: 1.5; color: rgba(255,255,255,.75); font-size: .9rem; }
 .profile-end-safe .ic { width: 14px; height: 14px; vertical-align: -2px; margin-right: 4px; }
 .profile-end-safe a { color: #fff; text-decoration: underline; }
+.tour-nav { display: inline-flex; gap: 6px; }
+.tour-next { color: var(--accink); background: var(--acc-solid); border-color: var(--acc-solid); }
+.tour-next:hover { color: var(--accink); filter: brightness(1.1); }
+.shelf-fold { width: 28px; height: 28px; }
+@media (min-width: 641px) { .sb-pill .tip { display: none; } }
+@media (max-width: 640px) { .sample-bar .sb-text { display: none; } .sample-bar { flex-wrap: nowrap; padding: 8px 10px; } .sample-bar .sp-acts { margin-left: auto; display: flex; gap: 6px; } .sb-pill { cursor: help; } }
