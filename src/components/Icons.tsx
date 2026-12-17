@@ -59,7 +59,16 @@ export function GuestAvatar({ class: cls = 'avatar', size = 32 }: { class?: stri
   const head = crystalSvg(t).replace('<svg ', '<svg x="8" y="1.5" width="24" height="24" ');
   return (
     <svg class={`${cls} guest-avatar`} viewBox="0 0 40 40" width={size} height={size} aria-hidden="true">
+      <defs>
+        {/* one soft light behind the head, fading smoothly into the background */}
+        <radialGradient id={`ga-${t.id}`} cx="20" cy="14" r="20" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color={col(c.light)} stop-opacity=".55" />
+          <stop offset=".45" stop-color={col(c.light)} stop-opacity=".18" />
+          <stop offset="1" stop-color={col(c.light)} stop-opacity="0" />
+        </radialGradient>
+      </defs>
       <rect width="40" height="40" fill={t.swatch[0]} />
+      <rect width="40" height="40" fill={`url(#ga-${t.id})`} />
       <path d="M5 40c1.6-8.6 7.4-12.6 15-12.6S33.4 31.4 35 40z" fill={col(c.body)} />
       <path d="M5 40c1.6-8.6 7.4-12.6 15-12.6S33.4 31.4 35 40" fill="none" stroke={col(c.edge)} stroke-opacity=".7" stroke-width=".8" />
       <g dangerouslySetInnerHTML={{ __html: head }} />

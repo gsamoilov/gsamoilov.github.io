@@ -294,6 +294,7 @@ export function previewTheme(id: string | null, accent?: string) {
 
 export const getTheme = () => shown();
 
+/** the theme menu, faded out over a previewed theme: the home save point shows that theme's gem (null: back to yours) */
 export const PEEK_EVENT = 'samoilov:theme-peek';
 
 /**
@@ -302,8 +303,6 @@ export const PEEK_EVENT = 'samoilov:theme-peek';
  */
 export function peekTheme(id: string | null) {
   const root = document.documentElement;
-  // the home page's save point takes the previewed theme's gem too
-  dispatchEvent(new CustomEvent(PEEK_EVENT, { detail: id }));
   if (!id) {
     root.dataset.theme = shown().id;
     root.classList.remove('theme-peek');

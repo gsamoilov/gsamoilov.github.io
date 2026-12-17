@@ -1689,7 +1689,8 @@ body.hub-mode .nav-fade, body.gui-off .nav-fade { display: none; }
 .tour-body { margin: 0; color: var(--ink); line-height: 1.55; }
 .tour-why { text-decoration: underline dotted; text-decoration-thickness: 1.5px; text-decoration-color: color-mix(in srgb, var(--acc-solid) 70%, transparent); text-underline-offset: 3px; cursor: help; }
 /* the why-tip spans the card under it, so it never runs off a phone's edge */
-.tour-card:not(.pinned) { position: relative; }
+/* (positioned on .tour-body, not the card: the card's own position must stay absolute/fixed) */
+.tour-body:has(.tour-why) { position: relative; }
 .tour-why { position: static; }
 .tour-why .tip, .tour-why:hover .tip, .tour-why:focus-within .tip { left: 0; right: 0; top: calc(100% + 8px); width: auto; max-width: none; transform: none; white-space: normal; font-weight: 400; }
 .tour-why .tip::before { display: none; }

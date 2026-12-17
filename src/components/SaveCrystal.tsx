@@ -107,10 +107,12 @@ export function SaveCrystal() {
 
   // a theme previewed in the theme menu: its gem, until the preview ends
   useEffect(() => {
+    let peeked: string | null = null;
     const on = (e: Event) => {
       const id = (e as CustomEvent<string | null>).detail;
-      const look = id ? themeById(id).crystal : lookRef.current;
-      ctl.current?.setLook(look);
+      if (id === peeked) return; // no rebuild for nothing
+      peeked = id;
+      ctl.current?.setLook(id ? themeById(id).crystal : lookRef.current);
     };
     addEventListener(PEEK_EVENT, on);
     return () => removeEventListener(PEEK_EVENT, on);

@@ -1043,3 +1043,10 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
 - Home chart rows have no software toggle (the global setting still applies).
 - Companion end: "Enjoy the game." Wiki why-tip spans the card (never off-screen), dotted underline.
 - Font trial screenshots of the home page (Chakra Petch / Exo 2 / Sora headings) sent; no font change yet.
+
+## Round 59
+
+- Fix: tour popups (profile Coach and companion) had vanished: Round 58's `.tour-card:not(.pinned) { position: relative }` beat `.coach-card`'s absolute. The why-tip now anchors to `.tour-body:has(.tour-why)` instead.
+- The save point's gem swaps only once the theme menu has faded (ThemeSwitcher dispatches `PEEK_EVENT` on ghost, not on every hover; SaveCrystal skips repeats) — sliding across tiles no longer rebuilds the 3D model.
+- GuestAvatar: one smooth radial gradient of the theme's light behind the head.
+- Fonts: staying on Chakra Petch.

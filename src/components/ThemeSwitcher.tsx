@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
-import { THEMES, peekTheme, setTheme, themeById, useMenuThemes, useTheme } from '../lib/theme';
+import { PEEK_EVENT, THEMES, peekTheme, setTheme, themeById, useMenuThemes, useTheme } from '../lib/theme';
 import { crystalSvg } from '../lib/crystalIcon';
 import { showStillBackdrop } from '../lib/backdrop';
 
@@ -62,6 +62,10 @@ export function ThemeSwitcher({ nudge }: { nudge: boolean }) {
   };
   // previewing with the pointer at rest: the menu fades out so you see the theme; moving brings it back
   const [ghost, setGhost] = useState(false);
+  // the gem swap is heavy (a new 3D model): only once the menu has faded, never while sliding across tiles
+  useEffect(() => {
+    dispatchEvent(new CustomEvent(PEEK_EVENT, { detail: ghost ? peeked.current : null }));
+  }, [ghost]);
   const rest = useRef(0);
   const awake = () => {
     setGhost(false);
