@@ -9,7 +9,7 @@ export const TOUR_NEXT = 'samoilov:tour-next';
  * The tutorial's steps before the companion: everything dims except one thing on the page (`sel`), which you use
  * for real (the "Mark as Playing" button, the save point). A small card next to it says what to do.
  */
-export function Coach({ sel, title, children, step, over }: { sel: string; title: string; children: ComponentChildren; step: string; /** above dialogs (the profile editor) */ over?: boolean }) {
+export function Coach({ sel, title, children, step, over, onSkip }: { sel: string; title: string; children: ComponentChildren; step: string; /** above dialogs (the profile editor) */ over?: boolean; /** the ⏩ in the corner, as in the companion tour */ onSkip?: () => void }) {
   const [box, setBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   useEffect(() => {
     let el: HTMLElement | null = null;
@@ -58,7 +58,10 @@ export function Coach({ sel, title, children, step, over }: { sel: string; title
           ...(below ? { top: `${box.y + box.h + 14}px` } : { top: `${box.y - 14}px`, transform: 'translateY(-100%)' }),
         }}
       >
-        <span class="tour-step">{step}</span>
+        <div class="tour-top">
+          <span class="tour-step">{step}</span>
+          {onSkip && <SkipButton onClick={onSkip} />}
+        </div>
         <h2 class="tour-title">{title}</h2>
         <div class="tour-body">{children}</div>
       </div>
@@ -66,3 +69,10 @@ export function Coach({ sel, title, children, step, over }: { sel: string; title
     document.body,
   );
 }
+
+/** ⏩: skip the rest of a tour */
+export const SkipButton = ({ onClick }: { onClick: () => void }) => (
+  <button class="tour-skip" onClick={onClick} aria-label="Skip the tour" title="Skip">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l8 6-8 6zM12 6l8 6-8 6z" fill="currentColor" /></svg>
+  </button>
+);

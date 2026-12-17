@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
 import type { ComponentChildren } from 'preact';
-import { TOUR_NEXT } from './Coach';
+import { SkipButton, TOUR_NEXT } from './Coach';
 
 /**
  * The companion intro, steps 2 and 3 (step 1 is /start). Opened with ?tour on a companion page: the page dims, and
- * a spotlight walks over each part with what it's for. ⏩ skips the descriptions. The end: "Go play." on black,
+ * a spotlight walks over each part with what it's for. ⏩ skips the descriptions. The end: "Enjoy the game." on black,
  * then the dark opens up from the middle onto the companion.
  */
 interface Step { sel?: string; tab?: number; title: string; body: ComponentChildren }
@@ -165,9 +165,7 @@ export function CompanionTour() {
     <div class={`tour-card card ${cardClass}`} style={cardStyle} key={i} ref={card}>
       <div class="tour-top">
         <span class="tour-step">{tutorial ? 'Tutorial · 4 of 4 · ' : ''}{i + 1} of {list.length}</span>
-        <button class="tour-skip" onClick={finish} aria-label="Skip the descriptions" title="Skip">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l8 6-8 6zM12 6l8 6-8 6z" fill="currentColor" /></svg>
-        </button>
+        <SkipButton onClick={finish} />
       </div>
       <h2 class="tour-title">{step.title}</h2>
       <p class="tour-body">{step.body}</p>
@@ -186,7 +184,7 @@ export function CompanionTour() {
         {phase === 'tour' && !fits && body}
         {(phase === 'end' || phase === 'reveal') && (
           <div class="tour-end">
-            <p class="tour-end-title">Go play.</p>
+            <p class="tour-end-title">Enjoy the game.</p>
             <p class="tour-end-sub">Leave this open and play. Next time, mark it as Playing and the save point on the home page brings you straight back.</p>
             <p class="tour-end-tap">Tap to continue</p>
           </div>

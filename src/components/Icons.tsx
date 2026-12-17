@@ -15,6 +15,7 @@ export const IconNews = (p: P) => (<svg {...base} {...p}><g transform="translate
 export const IconClock = (p: P) => (<svg {...base} {...p}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>);
 export const IconUsers = (p: P) => (<svg {...base} {...p}><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c1-3.5 3.5-5 6.5-5s5.5 1.5 6.5 5" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 15c1.6.7 2.6 2.4 3 5" /></svg>);
 export const IconPencil = (p: P) => (<svg {...base} {...p}><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="M13.5 6.5l4 4" /></svg>);
+export const IconSort = (p: P) => (<svg {...base} {...p}><path d="M7 4v16M3.5 16.5 7 20l3.5-3.5M14 6h7M14 12h5M14 18h3" /></svg>);
 export const IconArrow = (p: P) => (<svg {...base} {...p}><path d="M5 12h14M13 6l6 6-6 6" /></svg>);
 export const IconEye = (p: P) => (<svg {...base} {...p}><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>);
 export const IconEyeOff = (p: P) => (<svg {...base} {...p}><path d="M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-2.6 3.5M6.6 6.6C3.7 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6" /><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18" /></svg>);
@@ -59,11 +60,8 @@ export function GuestAvatar({ class: cls = 'avatar', size = 32 }: { class?: stri
   return (
     <svg class={`${cls} guest-avatar`} viewBox="0 0 40 40" width={size} height={size} aria-hidden="true">
       <rect width="40" height="40" fill={t.swatch[0]} />
-      <circle cx="20" cy="14" r="17" fill={t.swatch[1]} opacity=".35" />
-      <circle cx="20" cy="14" r="9" fill={col(c.light)} opacity=".35" />
       <path d="M5 40c1.6-8.6 7.4-12.6 15-12.6S33.4 31.4 35 40z" fill={col(c.body)} />
       <path d="M5 40c1.6-8.6 7.4-12.6 15-12.6S33.4 31.4 35 40" fill="none" stroke={col(c.edge)} stroke-opacity=".7" stroke-width=".8" />
-      <path d="M20 27.4 24 34 20 40 16 34z" fill="#fff" opacity=".16" />
       <g dangerouslySetInnerHTML={{ __html: head }} />
     </svg>
   );

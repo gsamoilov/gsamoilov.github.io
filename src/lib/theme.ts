@@ -294,12 +294,16 @@ export function previewTheme(id: string | null, accent?: string) {
 
 export const getTheme = () => shown();
 
+export const PEEK_EVENT = 'samoilov:theme-peek';
+
 /**
  * Colour-only preview while you hover a theme in the menu: swaps the CSS colours, hides the animated
  * background (html.theme-peek), and changes nothing else. null puts the real theme back.
  */
 export function peekTheme(id: string | null) {
   const root = document.documentElement;
+  // the home page's save point takes the previewed theme's gem too
+  dispatchEvent(new CustomEvent(PEEK_EVENT, { detail: id }));
   if (!id) {
     root.dataset.theme = shown().id;
     root.classList.remove('theme-peek');

@@ -4,7 +4,7 @@ import { useLocation } from 'preact-iso';
 import { companionHref, usePlaying, type PlayingGame } from '../lib/playing';
 import { Poster } from './Poster';
 import type { CrystalControls } from '../three/saveCrystal';
-import { ASTRAL_PYLON, useTheme } from '../lib/theme';
+import { ASTRAL_PYLON, PEEK_EVENT, themeById, useTheme } from '../lib/theme';
 
 // remembered across page changes, so coming back home still shows the astral pylon while the infection is out
 let astralOut = false;
@@ -104,6 +104,17 @@ export function SaveCrystal() {
     addEventListener('samoilov:astral', on);
     return () => removeEventListener('samoilov:astral', on);
   }, [theme.id]);
+
+  // a theme previewed in the theme menu: its gem, until the preview ends
+  useEffect(() => {
+    const on = (e: Event) => {
+      const id = (e as CustomEvent<string | null>).detail;
+      const look = id ? themeById(id).crystal : lookRef.current;
+      ctl.current?.setLook(look);
+    };
+    addEventListener(PEEK_EVENT, on);
+    return () => removeEventListener(PEEK_EVENT, on);
+  }, []);
 
   useEffect(() => ctl.current?.setActive(active), [active]);
 

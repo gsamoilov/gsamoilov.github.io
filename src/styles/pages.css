@@ -1687,8 +1687,12 @@ body.hub-mode .nav-fade, body.gui-off .nav-fade { display: none; }
 .tour-skip svg { width: 16px; height: 16px; }
 .tour-title { margin: 0; font-size: 1.3rem; color: var(--ink); }
 .tour-body { margin: 0; color: var(--ink); line-height: 1.55; }
-.tour-why { text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--acc-solid) 70%, transparent); text-underline-offset: 3px; cursor: help; }
-.tour-why .tip { width: min(260px, 70vw); white-space: normal; font-weight: 400; }
+.tour-why { text-decoration: underline dotted; text-decoration-thickness: 1.5px; text-decoration-color: color-mix(in srgb, var(--acc-solid) 70%, transparent); text-underline-offset: 3px; cursor: help; }
+/* the why-tip spans the card under it, so it never runs off a phone's edge */
+.tour-card:not(.pinned) { position: relative; }
+.tour-why { position: static; }
+.tour-why .tip, .tour-why:hover .tip, .tour-why:focus-within .tip { left: 0; right: 0; top: calc(100% + 8px); width: auto; max-width: none; transform: none; white-space: normal; font-weight: 400; }
+.tour-why .tip::before { display: none; }
 .tour-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 .tour-end { position: fixed; inset: 0; display: grid; place-content: center; gap: 4vh; text-align: center; padding: 24px; pointer-events: none; }
 /* the end card fills the screen: the words as big as the screen allows */
@@ -1760,7 +1764,9 @@ body.hub-mode .nav-fade, body.gui-off .nav-fade { display: none; }
 .log-frac .text-input { width: 100%; }
 .section-acts { display: inline-flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: flex-end; }
 .sw-toggle { white-space: nowrap; }
-.games-head .sw-toggle { margin-left: auto; }
+.games-head .sw-toggle, .games-head .games-sort { margin-left: auto; }
+.games-head .sw-toggle + .games-sort { margin-left: 0; }
+.games-sort { gap: 6px; }
 .chart-badge { position: relative; display: inline-flex; }
 .chart-badge .tip { white-space: normal; font-weight: 500; text-align: left; }
 .self-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
@@ -1780,7 +1786,6 @@ body.hub-mode .nav-fade, body.gui-off .nav-fade { display: none; }
 .coach-card.coach-docked { position: fixed; left: 0; right: 0; margin-inline: auto; bottom: calc(12px + var(--tab-h, 0px)); }
 .coach-hole.coach-over { z-index: 90; } .coach-card.coach-over { z-index: 91; }
 .coach-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.coach-acts .tour-skip-txt { margin-left: auto; font-size: .8rem; color: var(--muted); text-decoration: underline; background: none; border: 0; cursor: pointer; padding: 0; }
 .coach-note { margin: 0; font-size: .8rem; color: var(--muted); font-style: italic; }
 .float-tip-host { display: inline-flex; cursor: help; }
 .tip.float-tip { position: fixed; z-index: 90; opacity: 1; visibility: visible; transform: translateX(-50%); animation: tip-fade .15s; }
@@ -1840,11 +1845,11 @@ body.hub-mode .nav-fade, body.gui-off .nav-fade { display: none; }
 .signin-hero { position: relative; min-height: calc(100svh - var(--nav-h)); overflow: hidden; }
 .signin-bg { filter: blur(6px) saturate(.85); opacity: .5; pointer-events: none; user-select: none; max-height: 150svh; overflow: hidden;
   -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); }
-.signin-card { position: absolute; top: clamp(24px, 10svh, 120px); left: 50%; transform: translateX(-50%); width: min(460px, calc(100% - 32px)); display: grid; justify-items: center; gap: 12px;
+.signin-card { position: absolute; top: clamp(24px, 10svh, 120px); left: 0; right: 0; margin-inline: auto; width: min(460px, calc(100% - 32px)); display: grid; justify-items: center; gap: 12px;
   padding: 28px 24px; text-align: center; background: rgba(var(--bg2-rgb), .88) !important; box-shadow: 0 24px 60px rgba(0,0,0,.45); }
 .signin-card h1 { margin: 0; font-size: clamp(1.7rem, 5vw, 2.3rem); letter-spacing: -.03em; }
 .signin-card p { margin: 0; color: var(--ink-soft); line-height: 1.55; }
-.signin-avatar { width: 72px; height: 72px; border-radius: 50%; box-shadow: 0 0 0 3px rgba(var(--acc-rgb), .35), 0 0 30px rgba(var(--acc-rgb), .35); }
+.signin-avatar { width: 72px; height: 72px; border-radius: 50%; box-shadow: 0 0 0 2px rgba(var(--acc-rgb), .35); }
 .signin-explore { width: 100%; min-height: 48px; justify-content: center; font-size: 1rem; margin-top: 6px; }
 .signin-or { font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .12em; }
 /* phones: the theme button isn't at the edge, so the question drops under the bar across the screen */
@@ -1853,3 +1858,12 @@ body.hub-mode .nav-fade, body.gui-off .nav-fade { display: none; }
   .theme-ask::before { display: none; }
 }
 body:has(.theme-ask) .gui-toggle { visibility: hidden; }
+.theme-overlay, .theme-overlay .theme-menu { transition: background-color .4s, backdrop-filter .4s, opacity .4s; }
+.theme-overlay.is-ghost { background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.theme-overlay.is-ghost .theme-menu { opacity: 0; }
+.profile-end .tour-end-title { font-size: min(8.5vw, 11vh); }
+.profile-end-cta { display: grid; justify-items: center; gap: 12px; pointer-events: auto; cursor: default; animation: tour-in .8s .9s cubic-bezier(.2, .8, .2, 1) both; }
+.profile-end-cta .steam-btn, .profile-end-cta > a, .profile-end-cta > button { transform: scale(1.15); }
+.profile-end-safe { display: block; max-width: 34ch; line-height: 1.5; color: rgba(255,255,255,.75); font-size: .9rem; }
+.profile-end-safe .ic { width: 14px; height: 14px; vertical-align: -2px; margin-right: 4px; }
+.profile-end-safe a { color: #fff; text-decoration: underline; }

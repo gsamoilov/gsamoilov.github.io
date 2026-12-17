@@ -144,7 +144,6 @@ export function ChartRow({ kind, count = 10 }: { kind: 'popular' | 'trending'; c
           <p class="section-sub">{kind === 'trending' ? 'Climbing the most-played chart this week' : 'The most played right now'}</p>
         </div>
         <span class="section-acts">
-          <SoftwareToggle count={chart.status === 'ok' ? chart.data.slice(0, count).filter((e) => e.software).length : 0} />
           <a class="eyebrow" href={`/${kind}`}>See all →</a>
         </span>
       </div>

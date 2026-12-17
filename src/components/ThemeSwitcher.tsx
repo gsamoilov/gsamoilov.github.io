@@ -60,6 +60,14 @@ export function ThemeSwitcher({ nudge }: { nudge: boolean }) {
     setAsk(false);
     if (look) setOpen(true);
   };
+  // previewing with the pointer at rest: the menu fades out so you see the theme; moving brings it back
+  const [ghost, setGhost] = useState(false);
+  const rest = useRef(0);
+  const awake = () => {
+    setGhost(false);
+    clearTimeout(rest.current);
+    rest.current = window.setTimeout(() => peeked.current && setGhost(true), 900);
+  };
   const timer = useRef(0);
   const peeked = useRef<string | null>(null);
 
@@ -96,6 +104,7 @@ export function ThemeSwitcher({ nudge }: { nudge: boolean }) {
   const close = () => {
     stopPeek(true);
     setHover(null);
+    setGhost(false);
     setOpen(false);
     setVault(false);
   };
@@ -203,7 +212,7 @@ export function ThemeSwitcher({ nudge }: { nudge: boolean }) {
         </button>
       )}
       {open && createPortal(
-        <div class="theme-overlay" onClick={(e) => e.target === e.currentTarget && close()}>
+        <div class={`theme-overlay ${ghost ? 'is-ghost' : ''}`} onClick={(e) => e.target === e.currentTarget && close()} onPointerMove={awake}>
           <div class="theme-menu" role="dialog" aria-modal="true" aria-label="Themes">
             <div class="theme-menu-head">
               <div>

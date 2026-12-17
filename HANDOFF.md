@@ -1030,3 +1030,16 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
 - Search: spinner while results load, else an "Enter ↵" key (also a submit button) — home search and wiki search (`SearchEnd`).
 - Astral monoliths: placed spaced out on flat ground away from trees, stand on the lowest ground under them, obelisk shape with shading, rubble foot, cyan tip.
 - Signed-out /profile: the made-up private profile (`PrivateSample`: PS/Xbox/Steam games, wishlist, stats, friends, price watch with real prices) blurred behind a card with a big "Explore an example profile". Explore → 14-step Coach tour: private profile → public page (other theme) → the editor (`ProfileEditor demo`, nothing saved). Coach: Back/Next/Skip, docks to the screen bottom when the lit part is too tall.
+
+## Round 58
+
+- Theme menu: while a theme is previewed and the pointer rests (0.9 s), the menu and its blur fade out (`.theme-overlay.is-ghost`); moving brings it back. The home save point takes the previewed gem (`PEEK_EVENT` from `peekTheme`).
+- Signed-out /profile card: centred with margins, not translateX (crisp.css strips transforms on hovered cards, which made it jump).
+- GuestAvatar: no glow circles, no torso gem.
+- Games shelf: sorted by playtime by default; sort button (`IconSort`) toggles Most played / A–Z.
+- Coach takes `onSkip` and shows the same ⏩ (`SkipButton`) as the companion tour.
+- Aliensea favicon: `clusterSvg`, five pointed hexagonal crystals fanning from one base, like the 3D model.
+- Profile tour: the last private step and a new last public step have no Next; you press "Your public profile" / "Edit" yourself. Done, skip or closing the editor ends on a black end screen ("Now make it yours.", Steam sign-in, privacy link), tap opens back onto the example.
+- Home chart rows have no software toggle (the global setting still applies).
+- Companion end: "Enjoy the game." Wiki why-tip spans the card (never off-screen), dotted underline.
+- Font trial screenshots of the home page (Chakra Petch / Exo 2 / Sora headings) sent; no font change yet.

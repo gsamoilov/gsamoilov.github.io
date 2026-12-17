@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'preact/hooks';
+import { createPortal } from 'preact/compat';
 import { Showcase } from './PublicProfile';
 import { AchievementList, EXAMPLE_STATS, StatNumbers } from './Profile';
 import { SteamButton } from '../components/SteamButton';
-import { GuestAvatar, IconPencil, IconPie, IconTag, IconUsers } from '../components/Icons';
+import { GuestAvatar, IconLock, IconPencil, IconPie, IconTag, IconUsers } from '../components/Icons';
 import { Shelves, seedShelf } from '../components/Shelf';
 import { FriendsPlaying, SiteFriends } from '../components/Friends';
 import { PriceWatch } from '../components/Price';
@@ -139,7 +140,8 @@ export function PrivateSample({ onPublic }: { onPublic?: () => void }) {
 }
 
 type Stage = 'private' | 'public' | 'edit';
-interface Step { sel: string; title: string; body: preact.ComponentChildren }
+/** tap: no Next button, you press the lit button yourself */
+interface Step { sel: string; title: string; body: preact.ComponentChildren; tap?: boolean }
 const STEPS: Record<Stage, Step[]> = {
   private: [
     { sel: '.sp-me', title: 'Your profile', body: <>Only you see this page. Here's what's on it.<p class="coach-note">A few stops, about a minute. Skip whenever you like.</p></> },
@@ -148,13 +150,14 @@ const STEPS: Record<Stage, Step[]> = {
     { sel: '.sp-stats', title: 'Gaming stats', body: 'All platforms added up. Tap ⓘ for the split.' },
     { sel: '.sp-friends', title: 'Friends', body: 'Which Steam friends are here, and who’s playing what right now.' },
     { sel: '.sp-price', title: 'Price watch', body: 'Watch a game and the home page tells you when it hits its lowest.' },
-    { sel: '.sp-public', title: 'Your public page', body: 'What everyone else sees. Next: an example.' },
+    { sel: '.sp-public', title: 'Your public page', body: 'What everyone else sees. Tap it to see an example.', tap: true },
   ],
   public: [
     { sel: '.sample-public .profile-card', title: 'Your public page', body: 'Your link, your theme. This one picked a different theme from yours.' },
     { sel: '.sample-public .bio-box', title: 'Bio and badges', body: 'Bold, italics, spoilers, custom emojis, plus the badges you earn here.' },
     { sel: '.sample-public .capsule-grid', title: 'Favorites', body: 'Up to three games, with your hours and achievements.' },
     { sel: '.sample-public .stats-grid', title: 'Stats', body: 'The same numbers, for everyone to see. Or hide them.' },
+    { sel: '.sample-edit', title: 'Make it yours', body: 'Tap Edit to see how you set it up.', tap: true },
   ],
   edit: [
     { sel: '.editor .ed-tabs', title: 'Edit profile', body: 'Everything about your page, in three tabs.' },
@@ -168,6 +171,10 @@ export function SampleProfile({ onBack }: { onBack: () => void }) {
   const [stage, setStage] = useState<Stage>('private');
   const [i, setI] = useState(0);
   const [touring, setTouring] = useState(true);
+  // the end: black screen, sign-in, then the dark opens back onto the example (as the companion tour ends)
+  const [end, setEnd] = useState<null | 'end' | 'reveal'>(null);
+  const finish = () => { setTouring(false); setStage('public'); setEnd('end'); };
+  const reveal = () => end === 'end' && (setEnd('reveal'), setTimeout(() => setEnd(null), 1300));
   const p = sample();
   // the public example wears another theme than yours, to show that each page can
   useEffect(() => {
@@ -183,9 +190,7 @@ export function SampleProfile({ onBack }: { onBack: () => void }) {
   const total = order.reduce((a, s) => a + STEPS[s].length, 0);
   const next = () => {
     if (i < steps.length - 1) return setI(i + 1);
-    if (stage === 'private') go('public');
-    else if (stage === 'public') go('edit');
-    else { setTouring(false); setStage('public'); }
+    finish();
   };
   const back = () => (i > 0 ? setI(i - 1) : stage !== 'private' && (setStage(order[order.indexOf(stage) - 1]), setI(STEPS[order[order.indexOf(stage) - 1]].length - 1)));
 
@@ -210,7 +215,7 @@ export function SampleProfile({ onBack }: { onBack: () => void }) {
               <p class="eyebrow">samoilov.org/u/{p.handle}</p>
               <h1 class="pp-name">{p.name}</h1>
             </div>
-            <div class="me-actions"><button type="button" class="btn btn-ghost btn-sm" onClick={() => go('edit')}><IconPencil class="ic" /> Edit</button></div>
+            <div class="me-actions"><button type="button" class="btn btn-ghost btn-sm sample-edit" onClick={() => go('edit')}><IconPencil class="ic" /> Edit</button></div>
           </div>
           {/* inert: it's a picture of a profile; links in it would lead to made-up things */}
           <div inert>
@@ -218,16 +223,30 @@ export function SampleProfile({ onBack }: { onBack: () => void }) {
           </div>
         </>
       )}
-      {stage === 'edit' && <ProfileEditor demo me={sampleMe(p)} userId={SAMPLE_ID} onClose={() => (touring ? next() : setStage('public'))} />}
+      {stage === 'edit' && <ProfileEditor demo me={sampleMe(p)} userId={SAMPLE_ID} onClose={() => (touring ? finish() : setStage('public'))} />}
       {touring && (
-        <Coach key={`${stage}${i}`} sel={step.sel} step={`Profile tour · ${n} of ${total}`} title={step.title} over={stage === 'edit'}>
+        <Coach key={`${stage}${i}`} sel={step.sel} step={`Profile tour · ${n} of ${total}`} title={step.title} over={stage === 'edit'} onSkip={finish}>
           <div>{step.body}</div>
           <div class="coach-acts">
             {n > 1 && <button type="button" class="btn btn-ghost btn-sm" onClick={back}>Back</button>}
-            <button type="button" class="btn btn-primary btn-sm" onClick={next}>{n === total ? 'Done' : 'Next'}</button>
-            <button type="button" class="tour-skip-txt" onClick={() => { setTouring(false); if (stage === 'edit') setStage('public'); }}>Skip tour</button>
+            {!step.tap && <button type="button" class="btn btn-primary btn-sm" onClick={next}>{n === total ? 'Done' : 'Next'}</button>}
           </div>
         </Coach>
+      )}
+      {end && createPortal(
+        <div class={`tour tour-${end}`} role="dialog" aria-modal="true" aria-label="Tour done" onClick={reveal}>
+          <div class="tour-shade" />
+          <div class="tour-end profile-end">
+            <p class="tour-end-title">Now make it yours.</p>
+            <p class="tour-end-sub">Sign in and all of this fills with your own games, from every platform.</p>
+            <span class="profile-end-cta" onClick={(e) => e.stopPropagation()}>
+              <SteamButton />
+              <span class="profile-end-safe"><IconLock class="ic" /> Unsure? <a href="/privacy#steam">Read how sign-in works</a>. We never see your password.</span>
+            </span>
+            <p class="tour-end-tap">Tap to keep looking around</p>
+          </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

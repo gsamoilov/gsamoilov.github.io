@@ -9,7 +9,7 @@ import { Countdown } from './Countdown';
 import { Capsule, markHashed, Poster } from './Poster';
 import { SoftwareToggle, useShowSoftware } from '../lib/software';
 import { GamePicker } from './ProfileEditor';
-import { IconClock, IconPlay, IconStar, IconSteam } from './Icons';
+import { IconClock, IconPlay, IconSort, IconStar, IconSteam } from './Icons';
 import { PlatformIcon } from './PlatformBadges';
 import { ConsoleAccount } from './Consoles';
 import { LogGameSheet, SelfMark, type LogTarget } from './LogGame';
@@ -125,6 +125,7 @@ export function Shelves({ userId, publicId, part }: { userId?: string; publicId?
   const [err, setErr] = useState<string | null>(null);
   const [adding, setAdding] = useState<'played' | 'quest' | null>(null);
   const [split, setSplit] = useState(false);
+  const [sort, setSort] = useState<'time' | 'az'>('time');
   const [showSw] = useShowSoftware();
   const [logging, setLogging] = useState<{ game: LogTarget; initial?: ShelfGame['self'] } | null>(null);
   // wishlist prices (Steam games; CheapShark, cached a day)
@@ -160,7 +161,9 @@ export function Shelves({ userId, publicId, part }: { userId?: string; publicId?
   if (!data) return <div class="poster-grid recent-grid">{[0, 1, 2, 3, 4].map(() => <div class="poster skel" />)}</div>;
   // software (Wallpaper Engine, Soundpad) only when asked for
   const swCount = data.played.filter((g) => g.software).length;
-  const played = showSw ? data.played : data.played.filter((g) => !g.software);
+  const mins = (g: ShelfGame) => g.self?.minutes ?? g.minutes ?? 0;
+  const played = (showSw ? data.played : data.played.filter((g) => !g.software))
+    .slice().sort(sort === 'az' ? (a, b) => a.name.localeCompare(b.name) : (a, b) => mins(b) - mins(a));
   for (const g of data.quest) if (g.hashedArt) markHashed(Number(g.id));
   const card = (g: ShelfGame) => (
     <Card
@@ -179,6 +182,9 @@ export function Shelves({ userId, publicId, part }: { userId?: string; publicId?
         <div class="games-head">
           <h2 class="section-title"><IconPlay class="ic" /> Games <span class="muted small">({played.length})</span></h2>
           <SoftwareToggle count={swCount} />
+          <button type="button" class="btn btn-ghost btn-sm games-sort" onClick={() => setSort(sort === 'time' ? 'az' : 'time')} aria-label={`Sorted by ${sort === 'time' ? 'playtime' : 'name'}. Change sorting`}>
+            <IconSort class="ic" /> {sort === 'time' ? 'Most played' : 'A–Z'}
+          </button>
           {groups.length > 1 && (
             <button class="btn btn-ghost btn-sm games-split" aria-expanded={split} onClick={() => setSplit(!split)}>
               {split ? 'All together' : <>By platform <span class="games-split-ics" aria-hidden="true"><IconSteam /><PlatformIcon family="playstation" /><PlatformIcon family="xbox" /></span></>}

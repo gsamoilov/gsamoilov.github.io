@@ -65,10 +65,31 @@ function cubeSvg(t: Theme, glow: string): string {
     + `<polygon points="32,22 36,32 32,42 28,32" fill="${c.core}"/></svg>`;
 }
 
+/** The deep-sea cluster as the 3D one: five hexagonal crystals, pointed at both ends, fanning out from one base,
+ *  each lit on its left half and shaded on its right. */
+function clusterSvg(t: Theme, glow: string): string {
+  const c = t.crystal;
+  // [length, width, lean in degrees], drawn back to front
+  const xs: [number, number, number][] = [[24, 8, -16], [23, 7.5, 17], [35, 10, -37], [37, 10.5, 39], [50, 13, 0]];
+  const at = (x: number, y: number, deg: number) => {
+    const a = (deg * Math.PI) / 180;
+    return `${(32 + x * Math.cos(a) + y * Math.sin(a)).toFixed(1)},${(59 - y * Math.cos(a) + x * Math.sin(a)).toFixed(1)}`;
+  };
+  let out = '';
+  for (const [L, W, d] of xs) {
+    const h = W / 2, base = at(0, 0, d), tip = at(0, L, d), bl = at(-h, L * 0.14, d), tl = at(-h, L * 0.78, d), br = at(h, L * 0.14, d), tr = at(h, L * 0.78, d);
+    out += `<polygon points="${base} ${bl} ${tl} ${tip} ${tr} ${br}" fill="${hex(c.body)}" stroke="${hex(c.edge)}" stroke-width="1.2" stroke-linejoin="round"/>`
+      + `<polygon points="${base} ${bl} ${tl} ${tip}" fill="#fff" fill-opacity=".22"/>`
+      + `<polygon points="${base} ${br} ${tr} ${tip}" fill="#000" fill-opacity=".16"/>`;
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${glow}${out}<polygon points="32,30 34.5,36 32,42 29.5,36" fill="${c.core}"/></svg>`;
+}
+
 export function crystalSvg(t: Theme, opts: { glow?: boolean } = {}): string {
   const c = t.crystal;
   const glowDefs = opts.glow ? `<defs><radialGradient id="g"><stop offset="0" stop-color="${hex(c.light)}" stop-opacity=".5"/><stop offset="1" stop-color="${hex(c.light)}" stop-opacity="0"/></radialGradient></defs><circle cx="32" cy="32" r="31" fill="url(#g)"/>` : '';
   if (c.shape === 'cube') return cubeSvg(t, glowDefs);
+  if (c.shape === 'cluster') return clusterSvg(t, glowDefs);
   if (c.shape === 'bulb') return bulbSvg(t, glowDefs);
   if (c.shape === 'wanted') {
     // gem-cut star: each arm's two halves catch the light differently
