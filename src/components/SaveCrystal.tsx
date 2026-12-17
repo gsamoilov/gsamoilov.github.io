@@ -12,6 +12,8 @@ addEventListener('samoilov:astral', (e) => (astralOut = !!(e as CustomEvent<bool
 
 /** "Continue where you left off": shown when you tap the save point with several saved games. */
 function SavePicker({ games, onClose }: { games: PlayingGame[]; onClose: () => void }) {
+  // the tutorial passes the game you just marked (?game=steam:367520): it's lit up in the list
+  const mark = new URLSearchParams(location.search).get('game');
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     addEventListener('keydown', onKey);
@@ -30,13 +32,13 @@ function SavePicker({ games, onClose }: { games: PlayingGame[]; onClose: () => v
         </div>
         <ul class="picker-list">
           {games.map((g) => (
-            <li>
+            <li class={mark === `${g.platform}:${g.game_id}` ? 'is-yours' : ''}>
               <a href={companionHref(g.platform, g.game_id)} onClick={onClose}>
                 <span class="picker-cover">
                   <Poster appid={g.platform === 'steam' ? Number(g.game_id) : 0} src={g.platform === 'steam' ? undefined : g.cover_url ?? ''} name={g.game_name} caption={false} />
                 </span>
                 <span class="picker-name">{g.game_name || 'Loading name…'}</span>
-                <span class="picker-go" aria-hidden="true">→</span>
+                {mark === `${g.platform}:${g.game_id}` ? <span class="pill picker-yours">Just saved</span> : <span class="picker-go" aria-hidden="true">→</span>}
               </a>
             </li>
           ))}

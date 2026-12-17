@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useAuth } from '../lib/auth';
+import { ifChanged, lastSeen } from '../lib/memo';
 import { supabase } from '../lib/supabase';
 import { getPrices, getShelf, nameHref, type PriceInfo, type SearchHit, type Shelf as ShelfData, type ShelfGame } from '../platform/steamClient';
 import { formatPlaytime, useAsync } from '../lib/useAsync';
@@ -55,6 +56,9 @@ function WishPrice({ p }: { p?: PriceInfo }) {
   if (p?.best) return <span class="wish-price"><b>{money(p.best.price)}</b><small>{p.best.store}</small></span>;
   return null;
 }
+
+/** The signed-out example profile: its shelf, without asking the server */
+export const seedShelf = (id: string, data: ShelfData) => void shelfCache.set(id, Promise.resolve(data));
 
 // one request per page even when "Games played" and "Wishlist" are separate showcases
 const shelfCache = new Map<string, Promise<ShelfData>>();
@@ -115,7 +119,9 @@ function GameGrid({ games, card }: { games: ShelfGame[]; card: (g: ShelfGame) =>
 export function Shelves({ userId, publicId, part }: { userId?: string; publicId?: string; part?: 'played' | 'quest' }) {
   // your own shelves, on /profile or on your public page
   const editable = !!userId;
-  const [data, setData] = useState<ShelfData | null>(null);
+  // shortcut: only your own shelf is kept on the device (other people's could fill localStorage); cache theirs if visits get slow
+  const keep = userId ? `shelf:${userId}` : null;
+  const [data, setData] = useState<ShelfData | null>(() => (keep ? lastSeen.get(keep) : null));
   const [err, setErr] = useState<string | null>(null);
   const [adding, setAdding] = useState<'played' | 'quest' | null>(null);
   const [split, setSplit] = useState(false);
@@ -125,7 +131,10 @@ export function Shelves({ userId, publicId, part }: { userId?: string; publicId?
   const wishIds = (data?.quest ?? []).filter((g) => g.platform === 'steam').map((g) => Number(g.id));
   const prices = useAsync(wishIds.length ? () => getPrices(wishIds) : null, [wishIds.join(',')]);
   const priceOf = new Map((prices.status === 'ok' ? prices.data : []).map((p) => [p.appid, p]));
-  const load = (fresh = false) => fetchShelf(publicId, fresh).then(setData, (e: Error) => setErr(e.message));
+  const load = (fresh = false) => fetchShelf(publicId, fresh).then((d) => {
+    if (keep) lastSeen.set(keep, d);
+    setData(ifChanged(d));
+  }, (e: Error) => setErr(e.message));
   useEffect(() => void load(), [publicId, userId]);
 
   const write = async (fn: () => PromiseLike<{ error: unknown }>) => {

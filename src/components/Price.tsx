@@ -5,6 +5,7 @@ import { setWatched, useWatchlist } from '../lib/watchlist';
 import { IconTag } from './Icons';
 import { useMoney } from '../lib/currency';
 import { CurrencyPicker } from './CurrencyPicker';
+import { SteamImg } from './Poster';
 
 export const usd = (n: number) => (n === 0 ? 'Free' : `$${n.toFixed(2)}`);
 
@@ -62,8 +63,9 @@ export function PriceLine({ appid, name, userId, isFree = false }: { appid: numb
 }
 
 /** Profile: watched games with their current deals. */
-export function PriceWatch({ userId }: { userId: string }) {
-  const watch = useWatchlist();
+export function PriceWatch({ userId, sample }: { userId: string; /** the example profile: made-up list, real prices */ sample?: { appid: number; name: string }[] }) {
+  const mine = useWatchlist();
+  const watch = sample ? { status: 'ok' as const, games: sample.map((g) => ({ game_id: String(g.appid), game_name: g.name })) } : mine;
   const ids = watch.games.map((g) => Number(g.game_id));
   const prices = useAsync(ids.length ? () => getPrices(ids) : null, [ids.join(',')]);
   if (watch.status !== 'ok') {
@@ -95,18 +97,45 @@ export function PriceWatch({ userId }: { userId: string }) {
               ) : (
                 <span class="muted">—</span>
               )}
-              {nearLow && <span class="pill pill-good">At or near lowest ever</span>}
+              {/* at the low itself PriceSummary already says "All-time low" */}
+              {nearLow && p!.best!.price > p!.lowestEver!.price && <span class="pill pill-good">Near lowest ever</span>}
             </span>
             <button
               class="watch-remove"
               aria-label={`Stop watching ${g.game_name}`}
-              onClick={() => setWatched(userId, Number(g.game_id), g.game_name, false)}
+              onClick={() => !sample && setWatched(userId, Number(g.game_id), g.game_name, false)}
             >
               ✕
             </button>
           </li>
         );
       })}
+    </ul>
+  );
+}
+
+/** Home hero, signed in: watched games at (or within 5% of) their lowest price ever, laid out like the wishlist countdowns. */
+export function PriceAlerts() {
+  const watch = useWatchlist();
+  const money = useMoney();
+  const ids = watch.games.map((g) => Number(g.game_id));
+  const prices = useAsync(ids.length ? () => getPrices(ids) : null, [ids.join(',')]);
+  if (prices.status !== 'ok') return null;
+  const low = prices.data.filter((p) => p.best && p.lowestEver && p.best.price <= p.lowestEver.price * 1.05)
+    .sort((a, b) => a.best!.price / a.lowestEver!.price - b.best!.price / b.lowestEver!.price).slice(0, 2);
+  if (!low.length) return null;
+  const name = (id: number) => watch.games.find((g) => Number(g.game_id) === id)?.game_name || '';
+  return (
+    <ul class="wish-soon price-alerts" aria-label="Price watch: at their lowest">
+      {low.map((p) => (
+        <li>
+          <a href={`/game/${p.appid}`}>
+            <SteamImg appid={p.appid} kind="capsule" alt="" loading="lazy" />
+            <span class="ws-name">{name(p.appid) || p.title}</span>
+            <span class="pa-price"><b>{money(p.best!.price)}</b> {p.best!.price <= p.lowestEver!.price ? 'All-time low' : 'Near lowest'}</span>
+          </a>
+        </li>
+      ))}
     </ul>
   );
 }

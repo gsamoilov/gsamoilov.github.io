@@ -1,3 +1,5 @@
+import { useTheme } from '../lib/theme';
+import { crystalSvg } from '../lib/crystalIcon';
 type P = { class?: string };
 // some icons sit in a <g translate> so their drawn shape is centred in the 24×24 box
 const base = { fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', viewBox: '0 0 24 24', 'aria-hidden': 'true' } as const;
@@ -47,17 +49,22 @@ export const IconFlame = (p: P) => (<svg {...base} {...p}><g transform="translat
 
 /** The stand-in profile picture for visitors (no Steam picture yet): a player silhouette in the theme's colours,
  *  with a little save-point gem on the chest. */
-export const GuestAvatar = ({ class: cls = 'avatar', size = 32 }: { class?: string; size?: number }) => (
-  <svg class={`${cls} guest-avatar`} viewBox="0 0 40 40" width={size} height={size} aria-hidden="true">
-    <defs>
-      <linearGradient id="guest-bg" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="rgba(var(--acc-rgb), .55)" />
-        <stop offset="1" stop-color="var(--bg-2)" />
-      </linearGradient>
-    </defs>
-    <rect width="40" height="40" fill="url(#guest-bg)" />
-    <circle cx="20" cy="15.5" r="6.5" fill="rgba(255,255,255,.85)" />
-    <path d="M6 40c1.5-8.5 7-13 14-13s12.5 4.5 14 13z" fill="rgba(255,255,255,.85)" />
-    <path d="M20 30.5l2.6 3.6-2.6 3.6-2.6-3.6z" fill="var(--acc-solid)" />
-  </svg>
-);
+/** The signed-out "you": a bust in the theme's colours whose head is the theme's save point (as in the favicon). */
+export function GuestAvatar({ class: cls = 'avatar', size = 32 }: { class?: string; size?: number }) {
+  const t = useTheme();
+  const c = t.crystal;
+  const col = (n: number) => '#' + n.toString(16).padStart(6, '0');
+  // the favicon's gem, as a nested svg in the head's place
+  const head = crystalSvg(t).replace('<svg ', '<svg x="8" y="1.5" width="24" height="24" ');
+  return (
+    <svg class={`${cls} guest-avatar`} viewBox="0 0 40 40" width={size} height={size} aria-hidden="true">
+      <rect width="40" height="40" fill={t.swatch[0]} />
+      <circle cx="20" cy="14" r="17" fill={t.swatch[1]} opacity=".35" />
+      <circle cx="20" cy="14" r="9" fill={col(c.light)} opacity=".35" />
+      <path d="M5 40c1.6-8.6 7.4-12.6 15-12.6S33.4 31.4 35 40z" fill={col(c.body)} />
+      <path d="M5 40c1.6-8.6 7.4-12.6 15-12.6S33.4 31.4 35 40" fill="none" stroke={col(c.edge)} stroke-opacity=".7" stroke-width=".8" />
+      <path d="M20 27.4 24 34 20 40 16 34z" fill="#fff" opacity=".16" />
+      <g dangerouslySetInnerHTML={{ __html: head }} />
+    </svg>
+  );
+}

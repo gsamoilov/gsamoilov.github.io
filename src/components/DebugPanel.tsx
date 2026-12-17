@@ -1,3 +1,4 @@
+import { THEME_ASK } from './ThemeSwitcher';
 import { useEffect, useState } from 'preact/hooks';
 import { debugAwards, debugGuest, debugState, setDebugAwards, setDebugGuest } from '../lib/debug';
 import { badgeInfo } from '../lib/badges';
@@ -47,6 +48,7 @@ export function DebugPanel() {
             <span class="switch" aria-hidden="true" /><span>View as a visitor (you stay signed in)</span>
           </label>
           <button class="btn btn-ghost btn-sm" onClick={() => { localStorage.removeItem('samoilov:badges'); setLog([]); }}>Forget badges on this device</button>
+          <button class="btn btn-ghost btn-sm" onClick={() => dispatchEvent(new Event(THEME_ASK))}>Ask about themes again</button>
           <ul class="debug-log">
             {log.length === 0 && <li class="muted small">No badge triggers yet.</li>}
             {log.map((l) => <li class="small">{l.at} · {badgeInfo(l.id)?.name ?? l.id} · {l.awarded ? 'awarded' : 'not awarded'}</li>)}

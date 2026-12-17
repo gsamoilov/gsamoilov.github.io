@@ -226,7 +226,7 @@ function LandingView({ d, appid, igdbId }: { d: Landing; appid: number | null; i
       {tour && playing.status === 'ok' && (marked ? (
         <Coach sel=".playing-btn" step="Tutorial · 2 of 4" title="Saved to your save point">
           <p>{d.name} is on your Playing list now. Next time, you won't need to search for it.</p>
-          <button class="btn btn-primary btn-sm" onClick={() => route('/?tour=crystal')}>Show me <IconArrow class="ic" /></button>
+          <button class="btn btn-primary btn-sm" onClick={() => route(`/?tour=crystal&game=${appid ? `steam:${appid}` : `igdb:${igdbId}`}`)}>Show me <IconArrow class="ic" /></button>
         </Coach>
       ) : (
         <Coach sel=".playing-btn" step="Tutorial · 1 of 4" title="Mark it as Playing">

@@ -1,13 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
+import type { ComponentChildren } from 'preact';
 import { TOUR_NEXT } from './Coach';
 
 /**
  * The companion intro, steps 2 and 3 (step 1 is /start). Opened with ?tour on a companion page: the page dims, and
- * a spotlight walks over each part with what it's for. ⏩ skips the descriptions. The end: "Good gaming." on black,
+ * a spotlight walks over each part with what it's for. ⏩ skips the descriptions. The end: "Go play." on black,
  * then the dark opens up from the middle onto the companion.
  */
-interface Step { sel?: string; tab?: number; title: string; body: string }
+interface Step { sel?: string; tab?: number; title: string; body: ComponentChildren }
 const steps = (game: string): Step[] => [
   {
     title: 'Your second screen',
@@ -15,7 +16,7 @@ const steps = (game: string): Step[] => [
   },
   {
     sel: '.c-wiki', tab: 0, title: 'The wiki',
-    body: 'The community wiki, without the ads. Independent wikis first; Fandom only when there’s nothing else.',
+    body: <>The community wiki, without the ads. <span class="has-tip tour-why" tabIndex={0}>Independent wikis first, Fandom only when there’s nothing else.<span class="tip" role="tooltip">Most big game wikis left Fandom for their own sites. The editors went with them, so the Fandom copies are often out of date, and buried in ads.</span></span></>,
   },
   {
     sel: '.c-ach', tab: 1, title: 'Missing achievements',
@@ -185,7 +186,7 @@ export function CompanionTour() {
         {phase === 'tour' && !fits && body}
         {(phase === 'end' || phase === 'reveal') && (
           <div class="tour-end">
-            <p class="tour-end-title">Good<br />gaming.</p>
+            <p class="tour-end-title">Go play.</p>
             <p class="tour-end-sub">Leave this open and play. Next time, mark it as Playing and the save point on the home page brings you straight back.</p>
             <p class="tour-end-tap">Tap to continue</p>
           </div>

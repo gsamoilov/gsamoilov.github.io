@@ -1012,3 +1012,21 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
 - Coach highlight follows size changes: ResizeObserver on body + target, plus a 300 ms poll (button text "Mark as playing" → "Playing", logo load).
 - Tour end screen keeps the long "Leave this open and play…" text.
 - Prices: games CheapShark lacks (Battlefield 6) fall back to Steam appdetails USD price (`steamPrice`, `priceFromOverview` in `profile.ts`, cached 1h).
+
+## Round 57
+
+- Home: wishlist countdown is two games (one under 560px), as wide as the search bar. New `PriceAlerts` (Price.tsx) under it: watched games at or within 5% of their all-time low.
+- Hero chips only scroll to their card (no focus); feature cards preview on hover only (no tap-to-pin).
+- Popups: `SplitValue` shows platform rows only when 2+ platforms (so the games list divider only appears then); the ⚠ line has no divider; the ⓘ is never amber.
+- Price watch: "Near lowest ever" pill only when not already at the low (no duplicate with "All-time low").
+- Profile: software toggle sits right; divider between the pencil and "Your public profile".
+- Cache on device (`lastSeen` in lib/memo.ts, localStorage `samoilov:last:*`, cleared on sign-out): own shelf, friends on samoilov (in-game status stripped, it's live). Fresh data replaces it only if different (`ifChanged`). Home wishlist countdown reads the cached shelf too.
+- Bio formatting (lib/bioFormat.tsx, tests/bioFormat.test.tsx): **b** *i* __u__ ~~s~~ ~sub~ ^sup^ ||spoiler||, rendered as elements (no HTML). Toolbar in the editor.
+- Tutorial: crystal picker lights up the game you just marked (`/?tour=crystal&game=steam:ID`). End screen says "Go play." on one line. Wiki step has an underlined "Independent wikis first…" with a why-tip.
+- Font trial file sent to the user (scratchpad, not committed). No font change yet.
+- `GuestAvatar` is per theme: a bust in theme colours with the theme's favicon gem as the head.
+- Themes: 5 minutes after the first nudge, still on Crimson → a question bubble ("Alright, I'll check it out…" / "I like this one", remembered in `samoilov:themes-answered`). Debug panel: "Ask about themes again".
+- Feedback: the "also sends…" line is an ⓘ tip next to the title.
+- Search: spinner while results load, else an "Enter ↵" key (also a submit button) — home search and wiki search (`SearchEnd`).
+- Astral monoliths: placed spaced out on flat ground away from trees, stand on the lowest ground under them, obelisk shape with shading, rubble foot, cyan tip.
+- Signed-out /profile: the made-up private profile (`PrivateSample`: PS/Xbox/Steam games, wishlist, stats, friends, price watch with real prices) blurred behind a card with a big "Explore an example profile". Explore → 14-step Coach tour: private profile → public page (other theme) → the editor (`ProfileEditor demo`, nothing saved). Coach: Back/Next/Skip, docks to the screen bottom when the lit part is too tall.

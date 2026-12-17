@@ -9,9 +9,11 @@ import { SaveCrystal } from '../components/SaveCrystal';
 import { Coach, TOUR_NEXT } from '../components/companion/Coach';
 import { LuckyD20 } from '../components/LuckyD20';
 import { useAuth } from '../lib/auth';
-import { getShelf, nameHref } from '../platform/steamClient';
+import { getShelf, nameHref, type Shelf } from '../platform/steamClient';
+import { lastSeen } from '../lib/memo';
 import { useAsync } from '../lib/useAsync';
 import { Countdown } from '../components/Countdown';
+import { PriceAlerts } from '../components/Price';
 import { SteamImg } from '../components/Poster';
 import { IconBook, IconNote, IconTrophy, IconNews, IconEye, IconEyeOff, IconArrow, IconLock } from '../components/Icons';
 
@@ -200,8 +202,10 @@ function GuiToggle() {
 
 /** Signed in: the wishlisted games that aren't out yet, soonest first, each with a live countdown. */
 function WishCountdowns({ userId }: { userId: string }) {
-  const shelf = useAsync(() => getShelf(), [userId]);
-  const soon = shelf.status === 'ok' ? shelf.data.quest.filter((g) => g.releaseAt).sort((a, b) => a.releaseAt! - b.releaseAt!).slice(0, 3) : [];
+  const fresh = useAsync(() => getShelf(), [userId]);
+  // the profile keeps your shelf on the device: show that while the fresh one loads
+  const shelf = fresh.status === 'ok' ? fresh.data : lastSeen.get<Shelf>(`shelf:${userId}`);
+  const soon = shelf ? shelf.quest.filter((g) => g.releaseAt).sort((a, b) => a.releaseAt! - b.releaseAt!).slice(0, 2) : [];
   if (!soon.length) return null;
   return (
     <ul class="wish-soon" aria-label="Coming soon from your wishlist">
@@ -218,12 +222,9 @@ function WishCountdowns({ userId }: { userId: string }) {
   );
 }
 
-/** A hero chip: glide down to its card in "What you get" and open its preview (as a tap on the card would). */
+/** A hero chip: glide down to its card in "What you get". */
 function showFeature(id: string) {
-  const el = document.getElementById(id);
-  if (!el) return;
-  el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
-  el.focus({ preventScroll: true });
+  document.getElementById(id)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
 }
 
 export function Home() {
@@ -274,6 +275,7 @@ export function Home() {
           )}
           <GameSearch />
           {session && <WishCountdowns userId={session.user.id} />}
+          {session && <PriceAlerts />}
           <p class="hero-tag">No ads, no tracking. Made by a gamer, for gamers. <a href="/about">About</a></p>
         </div>
         <a class="hero-more" href="#popular" aria-label="Scroll to trending games">
@@ -300,8 +302,7 @@ export function Home() {
           </div>
           <div class="features">
             {FEATURES.map(({ Icon, peek, title, body }) => (
-              // tabIndex: a tap focuses the card, which shows the preview on touch screens
-              <div class="feature card" tabIndex={0} id={`f-${peek}`}>
+              <div class="feature card" id={`f-${peek}`}>
                 <FeaturePeek kind={peek} />
                 <span class="feature-ic"><Icon /></span>
                 <h3>{title}</h3>

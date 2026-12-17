@@ -18,6 +18,13 @@ export function HitMeta({ h }: { h: SearchHit }) {
   return bits.length ? <span class="hit-meta">{bits.join(' — ')}</span> : null;
 }
 
+/** The right end of a search box: a spinner while results load, else (once there's text) an Enter key that also
+ *  submits, so it's clear whether the box is working on it or waiting for you. */
+export function SearchEnd({ busy, show }: { busy?: boolean; show: boolean }) {
+  if (busy) return <span class="search-busy" role="status" aria-label="Searching" />;
+  return show ? <button type="submit" class="search-enter" aria-label="Search"><kbd>Enter ↵</kbd></button> : null;
+}
+
 /** Search box: live suggestions from every platform; Enter opens the full results page. */
 export function GameSearch({ initial = '', id = 'game-q', compact = false, autoFocus = false, onPick }: { initial?: string; id?: string; compact?: boolean; autoFocus?: boolean; onPick?: () => void }) {
   const [q, setQ] = useState(initial);
@@ -26,6 +33,7 @@ export function GameSearch({ initial = '', id = 'game-q', compact = false, autoF
   const [corrected, setCorrected] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
   // popular games, loaded when the box is first focused: their matches show on the first keystroke
   const [index, setIndex] = useState<IndexRow[] | null>(null);
   const answered = useRef(''); // the text the real search last answered for (its results beat the quick ones)
@@ -36,22 +44,25 @@ export function GameSearch({ initial = '', id = 'game-q', compact = false, autoF
     const t = q.trim();
     setErr(null);
     if (t.length < 2) {
+      setBusy(false);
       setPeople([]);
       return setHits(null);
     }
     let live = true;
     const quick = index ? quickMatch(index, t) : [];
     if (quick.length && answered.current !== t) setHits(quick);
+    setBusy(answered.current !== t);
     const timer = setTimeout(() => {
       searchGames(t).then(
         (r) => {
           if (!live) return;
           answered.current = t;
+          setBusy(false);
           setHits(r.results);
           setPeople(r.people ?? []);
           setCorrected(r.correctedTo ?? null);
         },
-        (e: Error) => live && setErr(e.message),
+        (e: Error) => live && (setBusy(false), setErr(e.message)),
       );
     }, 150);
     return () => {
@@ -78,10 +89,12 @@ export function GameSearch({ initial = '', id = 'game-q', compact = false, autoF
         <IconSearch class="ic" />
         <label class="sr-only" for={id}>Find a game</label>
         <input id={id} autoFocus={autoFocus} type="search" enterkeyhint="search" autocomplete="off" placeholder="Find any game…" value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
+        <SearchEnd busy={busy} show={q.trim().length >= 2} />
       </form>
-      {open && (hits || err) && (
+      {open && (hits || err || busy) && (
         <ul class="search-hits" aria-live="polite">
           {err && <li class="muted">{err}</li>}
+          {busy && !hits && <li class="muted">Searching…</li>}
           {corrected && hits && hits.length > 0 && <li class="muted did-you-mean">Showing results for <b>{corrected}</b></li>}
           {hits?.length === 0 && <li class="muted">No games match “{q.trim()}”.</li>}
           {people.length > 0 && <li class="hits-label">People on samoilov</li>}

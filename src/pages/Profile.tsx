@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
-import { SignInPreview } from '../components/SteamButton';
-import { SampleProfile } from './SampleProfile';
-import { IconClock, IconPencil, IconPie, IconRefresh, IconShare, IconStar, IconSteam, IconTag, IconTrophy, IconUser, IconUsers } from '../components/Icons';
+import { SteamButton } from '../components/SteamButton';
+import { PrivateSample, SampleProfile } from './SampleProfile';
+import { IconClock, IconPencil, IconPie, IconRefresh, IconShare, IconStar, IconSteam, IconTag, IconTrophy, IconUsers } from '../components/Icons';
 import { FriendsPlaying, SiteFriends } from '../components/Friends';
 import { PriceWatch } from '../components/Price';
 import { CurrencyPicker } from '../components/CurrencyPicker';
@@ -13,7 +13,7 @@ import { getProfileStats, type GamingStats, type ProfileStats } from '../platfor
 import { SplitValue } from '../components/PlatSplit';
 import { ShareStats } from '../components/ShareStats';
 import { openFeedback } from '../components/Feedback';
-import { IconShield, IconChat, IconGear, IconLogout } from '../components/Icons';
+import { IconShield, IconChat, IconGear, IconLogout, IconArrow, GuestAvatar } from '../components/Icons';
 
 type OkStats = Extract<ProfileStats, { state: 'ok' }>;
 
@@ -154,13 +154,18 @@ export function Profile() {
   if (!ready) return <div class="wrap empty-page"><div class="spinner" aria-hidden="true" /></div>;
   if (!session) {
     if (explore) return <SampleProfile onBack={() => setExplore(false)} />;
+    // the example profile, blurred, behind the pitch: the whole page you'd get, not just numbers
     return (
-      <div class="wrap empty-page">
-        <span class="empty-ic"><IconUser /></span>
-        <h1>Your profile</h1>
-        <SignInPreview text="Your playtime, completion and achievements across Steam, PlayStation and Xbox, plus friends online and price alerts." onExplore={() => (setExplore(true), scrollTo({ top: 0 }))}>
-          <StatNumbers s={null} c={EXAMPLE_STATS} />
-        </SignInPreview>
+      <div class="signin-hero">
+        <div class="wrap profile-page signin-bg" aria-hidden="true" inert><PrivateSample /></div>
+        <div class="signin-card card">
+          <GuestAvatar class="signin-avatar" size={72} />
+          <h1>Your profile</h1>
+          <p>Every game from Steam, PlayStation and Xbox on one shelf, with your playtime, completion and achievements. Plus your wishlist, friends online and price alerts.</p>
+          <button type="button" class="btn btn-primary signin-explore" onClick={() => (setExplore(true), scrollTo({ top: 0 }))}>Explore an example profile <IconArrow class="ic" /></button>
+          <span class="signin-or">or</span>
+          <SteamButton />
+        </div>
       </div>
     );
   }
@@ -186,7 +191,7 @@ export function Profile() {
           {/* one button: your page, where the pencil opens the editor too */}
           {profile && (
             <a class="btn btn-primary btn-sm me-page" href={`/u/${profile.handle || profile.steamid}`}>
-              <IconPencil class="ic" /> {profile.public_page === false ? 'Your page (private)' : 'Your public profile'}
+              <IconPencil class="ic" /><span class="me-sep" aria-hidden="true" />{profile.public_page === false ? 'Your page (private)' : 'Your public profile'}
             </a>
           )}
           <nav class="me-links" aria-label="Account">

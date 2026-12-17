@@ -22,3 +22,22 @@ export function createMemo(now: () => number = Date.now) {
     },
   };
 }
+
+/**
+ * The last copy of slow data this device saw (your games, friends here, stats), in localStorage: it shows at once on
+ * the next visit while a fresh copy loads in the background. Cleared on sign-out.
+ */
+const LAST = 'samoilov:last:';
+export const lastSeen = {
+  get<T>(key: string): T | null {
+    try { return JSON.parse(localStorage.getItem(LAST + key) ?? 'null'); } catch { return null; }
+  },
+  set(key: string, v: unknown) {
+    try { localStorage.setItem(LAST + key, JSON.stringify(v)); } catch { /* full or blocked: just no head start */ }
+  },
+  clear() {
+    try { Object.keys(localStorage).filter((k) => k.startsWith(LAST) || k.startsWith('samoilov:stats:')).forEach((k) => localStorage.removeItem(k)); } catch { /* blocked */ }
+  },
+};
+/** setState helper: keep the old object when the fresh copy is the same, so nothing re-renders or jumps */
+export const ifChanged = <T,>(next: T) => (prev: T | null) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next);

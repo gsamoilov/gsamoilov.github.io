@@ -22,6 +22,8 @@ export function rectLayout(n: number, max: number): { cols: number; spans: numbe
 }
 
 const PEEK_MS = 280;
+/** the debug panel's "ask about themes again" */
+export const THEME_ASK = 'samoilov:theme-ask';
 
 /**
  * Palette button in the top bar. Opens a full-screen theme picker; resting the pointer on a theme (or holding a
@@ -38,6 +40,26 @@ export function ThemeSwitcher({ nudge }: { nudge: boolean }) {
   const [vault, setVault] = useState(false);
   // the nudge goes away for good once the picker has been opened
   const [seen, setSeen] = useState(() => !!localStorage.getItem('samoilov:themes-seen'));
+  // five minutes after the first nudge, still on the default theme: ask once more, with an answer to keep it ('force': debug panel)
+  const [ask, setAsk] = useState<false | true | 'force'>(false);
+  const onDefault = current.id === THEMES[0].id;
+  useEffect(() => {
+    const force = () => setAsk('force');
+    addEventListener(THEME_ASK, force);
+    return () => removeEventListener(THEME_ASK, force);
+  }, []);
+  useEffect(() => {
+    if (!nudge || !onDefault || localStorage.getItem('samoilov:themes-answered')) return;
+    let first = Number(localStorage.getItem('samoilov:themes-first'));
+    if (!first) localStorage.setItem('samoilov:themes-first', String((first = Date.now())));
+    const t = setTimeout(() => setAsk(true), Math.max(0, first + 5 * 60_000 - Date.now()));
+    return () => clearTimeout(t);
+  }, [nudge, onDefault]);
+  const answer = (look: boolean) => {
+    localStorage.setItem('samoilov:themes-answered', look ? 'look' : 'keep');
+    setAsk(false);
+    if (look) setOpen(true);
+  };
   const timer = useRef(0);
   const peeked = useRef<string | null>(null);
 
@@ -167,7 +189,15 @@ export function ThemeSwitcher({ nudge }: { nudge: boolean }) {
         <span class="theme-ico" aria-hidden="true" dangerouslySetInnerHTML={{ __html: crystalSvg(current, { glow: true }) }} />
       </button>
       {/* on the default theme, a nudge pointing at this button; gone as soon as another theme is picked */}
-      {nudge && !open && !seen && current.id === THEMES[0].id && (
+      {!open && (ask === 'force' || (ask && nudge && onDefault)) ? (
+        <div class="theme-nudge theme-ask" role="dialog" aria-label="Try another theme?">
+          <p>Still on {current.name}? There are {themes.filter((t) => !t.secret).length - 1} more themes to try.</p>
+          <span class="theme-ask-acts">
+            <button type="button" class="btn btn-sm" onClick={() => answer(true)}>Alright, I'll check it out…</button>
+            <button type="button" class="btn btn-sm btn-ghost" onClick={() => answer(false)}>I like this one</button>
+          </span>
+        </div>
+      ) : nudge && !open && !seen && onDefault && (
         <button type="button" class="theme-nudge" onClick={() => setOpen(true)}>
           Check out other themes!
         </button>

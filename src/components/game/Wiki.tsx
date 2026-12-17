@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { WikiEntry, WikiMatch } from '../../lib/wikiMatch';
 import { matchWiki } from '../../lib/wikiMatch';
 import { fetchArticle, searchWiki, wikiLicense, wikiStyles, type WikiArticle, type WikiLicense, type WikiSearchHit } from '../../lib/wiki';
+import { SearchEnd } from '../GameSearch';
 import { IconArrow, IconSearch } from '../Icons';
 import { IconWarn } from '../Icons';
 import { getFandomWiki } from '../../platform/steamClient';
@@ -256,6 +257,7 @@ export function Wiki({ gameName, match }: { gameName: string; match: WikiMatch |
         <IconSearch class="ic" />
         <label class="sr-only" for="wiki-q">Search {w.name}</label>
         <input id="wiki-q" type="search" enterkeyhint="search" placeholder={`Search ${w.name}`} value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
+        <SearchEnd show={!!q.trim()} />
       </form>
       {stack.length > 1 && (
         <button class="wiki-back" onClick={() => setStack((s) => s.slice(0, -1))}>

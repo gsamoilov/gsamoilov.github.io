@@ -76,7 +76,15 @@ function FeedbackSheet({ initial, onClose }: { initial: FeedbackKind; onClose: (
       <div class="picker feedback-sheet" role="dialog" aria-modal="true" aria-labelledby="fb-title">
       <form class="feedback-form" onSubmit={submit}>
         <div class="picker-head">
-          <h2 id="fb-title" class="page-ic-line"><IconChat class="ic" /> {state === 'sent' ? 'Thank you!' : 'Send feedback'}</h2>
+          <h2 id="fb-title" class="page-ic-line">
+            <IconChat class="ic" /> {state === 'sent' ? 'Thank you!' : 'Send feedback'}
+            {state !== 'sent' && (
+              <span class="has-tip info-tip fb-info" tabIndex={0} aria-label="What gets sent">
+                <i class="tip-i" aria-hidden="true">i</i>
+                <span role="tooltip" class="tip">Also sends the page you're on ({page.length > 40 ? page.slice(0, 40) + '…' : page}), your browser and screen size, and your IP address{session ? ', and who you are' : ''}.</span>
+              </span>
+            )}
+          </h2>
           <button type="button" class="picker-x" aria-label="Close" onClick={onClose}>✕</button>
         </div>
         {state === 'sent' ? (
@@ -110,9 +118,6 @@ function FeedbackSheet({ initial, onClose }: { initial: FeedbackKind; onClose: (
             <div class="fb-trap" aria-hidden="true">
               <label>Website <input ref={trap} name="website" tabIndex={-1} autoComplete="off" /></label>
             </div>
-            <p class="muted small feedback-meta">
-              Also sends the page you're on ({page.length > 40 ? page.slice(0, 40) + '…' : page}) your browser and screen size, and your IP address{session ? ', and who you are' : ''}.
-            </p>
             {err && <p class="form-err">{err}</p>}
             <button class="btn btn-primary" disabled={state === 'sending'}>{state === 'sending' ? 'Sending…' : 'Send'}</button>
           </>

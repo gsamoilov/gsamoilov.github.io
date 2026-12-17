@@ -9,7 +9,7 @@ export const TOUR_NEXT = 'samoilov:tour-next';
  * The tutorial's steps before the companion: everything dims except one thing on the page (`sel`), which you use
  * for real (the "Mark as Playing" button, the save point). A small card next to it says what to do.
  */
-export function Coach({ sel, title, children, step }: { sel: string; title: string; children: ComponentChildren; step: string }) {
+export function Coach({ sel, title, children, step, over }: { sel: string; title: string; children: ComponentChildren; step: string; /** above dialogs (the profile editor) */ over?: boolean }) {
   const [box, setBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   useEffect(() => {
     let el: HTMLElement | null = null;
@@ -42,14 +42,18 @@ export function Coach({ sel, title, children, step }: { sel: string; title: stri
     return () => { clearInterval(t); cancelAnimationFrame(f); ro.disconnect(); removeEventListener('resize', measure); removeEventListener('scroll', measure); };
   }, [sel]);
   if (!box) return null;
-  const below = box.y + box.h - scrollY < innerHeight * 0.6;
+  // the card goes under the lit part, or over it; when neither has room (a tall section on a phone) it docks to the screen's bottom
+  const ROOM = 210, top = box.y - scrollY, bottom = top + box.h;
+  const below = bottom + ROOM < innerHeight;
+  const above = !below && top - ROOM > 70;
+  const docked = !below && !above;
   return createPortal(
     <>
-      <div class="tour-hole coach-hole" style={{ left: `${box.x}px`, top: `${box.y}px`, width: `${box.w}px`, height: `${box.h}px` }} />
+      <div class={`tour-hole coach-hole ${over ? 'coach-over' : ''}`} style={{ left: `${box.x}px`, top: `${box.y}px`, width: `${box.w}px`, height: `${box.h}px` }} />
       <div
-        class="tour-card card coach-card"
+        class={`tour-card card coach-card ${over ? 'coach-over' : ''} ${docked ? 'coach-docked' : ''}`}
         role="status"
-        style={{
+        style={docked ? undefined : {
           left: `${Math.min(Math.max(12, box.x + box.w / 2 - 170), innerWidth - Math.min(340, innerWidth - 24) - 12)}px`,
           ...(below ? { top: `${box.y + box.h + 14}px` } : { top: `${box.y - 14}px`, transform: 'translateY(-100%)' }),
         }}

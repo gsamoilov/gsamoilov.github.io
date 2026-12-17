@@ -7,6 +7,7 @@ import { checkHandle, getMyStats, saveProfile, searchGames, type FavoriteGame, t
 import { IconTrophy } from './Icons';
 import { SYMBOLS, SymbolSvg } from './BadgeIcon';
 import { EmojiCropper } from './EmojiCropper';
+import { MARKS, wrapSelection } from '../lib/bioFormat';
 
 /** Search box + results with an action button; used for favorites and for picking a game's achievements. */
 export function GamePicker({ steamOnly, label, onPick }: { steamOnly?: boolean; label: string; onPick: (h: SearchHit) => void }) {
@@ -50,7 +51,8 @@ type Tab = 'general' | 'theme' | 'showcases';
  * add, remove and order what's on your page and set each one up in place (favorite games, achievements).
  * Your name and avatar always come from Steam.
  */
-export function ProfileEditor({ me, userId, onClose, onSaved }: { me: Profile; userId: string; onClose: () => void; /** after the save and the profile reload */ onSaved?: () => void }) {
+export function ProfileEditor({ me, userId, onClose, onSaved, demo }: { me: Profile; userId: string; onClose: () => void; /** after the save and the profile reload */ onSaved?: () => void; /** the signed-out tour: try everything, nothing is saved */ demo?: boolean }) {
+  const setSetting = demo ? () => {} : updateMySettings;
   const [tab, setTab] = useState<Tab>('general');
   const [handle, setHandle] = useState(me.handle ?? '');
   const [handleState, setHandleState] = useState<{ ok: boolean; reason?: string } | null>(null);
@@ -77,6 +79,14 @@ export function ProfileEditor({ me, userId, onClose, onSaved }: { me: Profile; u
     setBio(next);
     requestAnimationFrame(() => { ta?.focus(); ta?.setSelectionRange(at + tag.length, at + tag.length); });
   };
+  /** a formatting button: wrap the selected words in its marker */
+  const format = (open: string) => {
+    const ta = bioRef.current;
+    const r = wrapSelection(bio, ta?.selectionStart ?? bio.length, ta?.selectionEnd ?? bio.length, open, 600);
+    if (!r) return;
+    setBio(r.value);
+    requestAnimationFrame(() => { ta?.focus(); ta?.setSelectionRange(r.start, r.end); });
+  };
   const [open, setOpen] = useState<ShowcaseId | null>(null);
   const [achGame, setAchGame] = useState<{ appid: number; name: string } | null>(null);
   const [achList, setAchList] = useState<MyAchievement[] | null>(null);
@@ -97,7 +107,7 @@ export function ProfileEditor({ me, userId, onClose, onSaved }: { me: Profile; u
   // live check of the custom link (debounced)
   useEffect(() => {
     const h = handle.trim().toLowerCase();
-    if (!h || h === (me.handle ?? '')) return setHandleState(null);
+    if (demo || !h || h === (me.handle ?? '')) return setHandleState(null);
     let live = true;
     const t = setTimeout(() => checkHandle(h).then((r) => live && setHandleState(r), (e: Error) => live && setHandleState({ ok: false, reason: e.message })), 350);
     return () => {
@@ -160,6 +170,13 @@ export function ProfileEditor({ me, userId, onClose, onSaved }: { me: Profile; u
       return (
         <>
           <input class="text-input bio-title-input" maxLength={28} value={bioTitle} placeholder="About me" aria-label="Heading over your bio" onInput={(e) => setBioTitle((e.target as HTMLInputElement).value)} />
+          <div class="bio-tools" role="toolbar" aria-label="Format the selected text">
+            {MARKS.map((m) => (
+              <button type="button" class={`bio-tool bt-${m.tag}`} aria-label={m.label} title={`${m.label}: ${m.open}text${m.open}`} onClick={() => format(m.open)}>
+                {m.tag === 'b' ? 'B' : m.tag === 'i' ? 'I' : m.tag === 'u' ? 'U' : m.tag === 's' ? 'S' : m.tag === 'sub' ? <>x<sub>2</sub></> : m.tag === 'sup' ? <>x<sup>2</sup></> : '▒'}
+              </button>
+            ))}
+          </div>
           <textarea ref={bioRef} class="notes bio-input" maxLength={600} value={bio} placeholder="A few words about you and what you play." onInput={(e) => setBio((e.target as HTMLTextAreaElement).value)} />
           <p class="muted small">Heading {bioTitle.length}/28 · bio {bio.length}/600</p>
           <div class="ed-emojis">
@@ -273,7 +290,7 @@ export function ProfileEditor({ me, userId, onClose, onSaved }: { me: Profile; u
         {tab === 'general' && (
           <div class="ed-pane" role="tabpanel">
             <label class="switch-row">
-              <input type="checkbox" checked={isPublic} onChange={(e) => updateMySettings({ public_page: (e.target as HTMLInputElement).checked })} />
+              <input type="checkbox" checked={isPublic} onChange={(e) => setSetting({ public_page: (e.target as HTMLInputElement).checked })} />
               <span class="switch" aria-hidden="true" />
               <span><b>Public page</b><span class="muted small"> Anyone can see it and find you by Steam name.</span></span>
             </label>
@@ -309,7 +326,7 @@ export function ProfileEditor({ me, userId, onClose, onSaved }: { me: Profile; u
             </div>
             <div class="pt-grid" role="radiogroup" aria-label="Theme for your public page">
               {themes.map((t) => (
-                <button role="radio" aria-checked={t.id === themeId} class="pt-tile" onClick={() => updateMySettings({ page_theme: t.id })}
+                <button role="radio" aria-checked={t.id === themeId} class="pt-tile" onClick={() => setSetting({ page_theme: t.id })}
                   style={{ background: `radial-gradient(circle at 50% 30%, ${t.swatch[1]}40, ${t.swatch[0]} 72%), ${t.swatch[0]}` }}>
                   <span class="pt-ic" aria-hidden="true" dangerouslySetInnerHTML={{ __html: crystalSvg(t) }} />
                   <span class="pt-name">{t.name}</span>
@@ -367,7 +384,7 @@ export function ProfileEditor({ me, userId, onClose, onSaved }: { me: Profile; u
 
         {err && <p class="form-err">{err}</p>}
         <div class="profile-actions ed-actions">
-          <button class="btn btn-primary" onClick={save} disabled={busy || (handleState !== null && !handleState.ok)}>{busy ? 'Saving…' : 'Save'}</button>
+          {demo ? <button class="btn btn-primary" onClick={onClose}>Done (nothing is saved)</button> : <button class="btn btn-primary" onClick={save} disabled={busy || (handleState !== null && !handleState.ok)}>{busy ? 'Saving…' : 'Save'}</button>}
           <button class="btn btn-ghost" onClick={onClose}>Cancel</button>
           <a class="btn btn-ghost" href={`/u/${me.handle || me.steamid}`}>View page</a>
         </div>

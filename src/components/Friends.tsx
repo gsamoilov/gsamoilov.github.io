@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useAsync, type Async } from '../lib/useAsync';
+import { lastSeen } from '../lib/memo';
 import { getFriendsNow, getSiteFriends, type FriendInGame, type FriendsNow } from '../platform/steamClient';
+
+export type SiteFriendsData = Awaited<ReturnType<typeof getSiteFriends>>;
 
 function Row({ f, showGame }: { f: FriendInGame; showGame: boolean }) {
   return (
@@ -105,14 +108,22 @@ export function FriendsPill({ appid, userId }: { appid: number; userId: string }
 }
 
 /** Profile: every friend who's in a game right now. */
-export function FriendsPlaying({ userId }: { userId: string }) {
-  const r = useAsync(() => getFriendsNow(userId), [userId]);
+export function FriendsPlaying({ userId, sample }: { userId: string; /** the example profile's made-up friends */ sample?: FriendsNow }) {
+  const live = useAsync(sample ? null : () => getFriendsNow(userId), [userId]);
+  const r: Async<FriendsNow> = sample ? { status: 'ok', data: sample } : live;
   return <Body r={r} showGame emptyText="None of your friends are in a game right now." />;
 }
 
 /** Profile: your Steam friends who also use samoilov. */
-export function SiteFriends({ userId }: { userId: string }) {
-  const r = useAsync(() => getSiteFriends(userId), [userId]);
+export function SiteFriends({ userId, sample }: { userId: string; sample?: SiteFriendsData }) {
+  const fresh = useAsync(sample ? null : () => getSiteFriends(userId), [userId]);
+  // last visit's list at once; who's in a game is live, so that part only shows once the fresh list lands
+  const key = `sitefriends:${userId}`;
+  const [last] = useState(() => lastSeen.get<SiteFriendsData>(key));
+  useEffect(() => {
+    if (fresh.status === 'ok') lastSeen.set(key, fresh.data.state === 'ok' ? { ...fresh.data, friends: fresh.data.friends.map((f) => ({ ...f, inGame: null })) } : fresh.data);
+  }, [fresh]);
+  const r: Async<SiteFriendsData> = sample ? { status: 'ok', data: sample } : fresh.status === 'ok' || !last ? fresh : { status: 'ok', data: last };
   if (r.status === 'loading' || r.status === 'idle') return <div class="pending"><div class="skel" style={{ height: '32px' }} /></div>;
   if (r.status === 'error') return <p class="muted small">{r.error}</p>;
   if (r.data.state === 'private') return <p class="muted small">Your Steam friends list is private, so we can't see which friends are here.</p>;

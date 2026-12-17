@@ -1124,7 +1124,20 @@ export default function sandbox(colors: string[]): Effect {
   /** The meteor's landing spot and the monoliths that rise round it. */
   function infection(x: number, meteor: boolean): NonNullable<typeof astral> {
     // dark astral monoliths, cracked with orange, rise round the crater as the infection reaches them
-    const spires = Array.from({ length: w < 700 ? 4 : 7 }, (_, i) => ({ x: Math.round(x + (i % 2 ? 1 : -1) * rand(14, lw * 0.4)), h: Math.round(rand(28, 58)), w: Math.round(rand(9, 14)), lean: rand(-0.1, 0.1) }));
+    // spaced out (never overlapping), each standing on flat ground clear of trees, alternating sides of the crater
+    const spires: { x: number; h: number; w: number; lean: number }[] = [];
+    const want = w < 700 ? 4 : 7;
+    const flat = (cx: number, half: number) => {
+      const g = groundY(cx);
+      for (let dx = -half - 1; dx <= half + 1; dx += 2) if (groundY(cx + dx) !== g || treeCols.has(Math.floor((cx + dx) / B))) return false;
+      return true;
+    };
+    for (let tries = 0; spires.length < want && tries < 200; tries++) {
+      const sw = Math.round(rand(9, 13)), side = tries % 2 ? 1 : -1;
+      const cx = Math.round(x + side * rand(16, lw * 0.45));
+      if (cx < sw || cx > lw - sw || !flat(cx, sw / 2) || spires.some((s) => Math.abs(s.x - cx) < (s.w + sw) / 2 + 8)) continue;
+      spires.push({ x: cx, h: Math.round(rand(30, 56)), w: sw, lean: rand(-0.04, 0.04) });
+    }
     return { x, rad: meteor ? 0 : lw * 1.3, want: lw * 1.2, spires, meteor: meteor ? { x: x - 160, y: camY - 40, vx: 160 / 1.4, vy: (groundY(x) - (camY - 40)) / 1.4, trail: [] } : null };
   }
 
@@ -1928,24 +1941,50 @@ export default function sandbox(colors: string[]): Effect {
           for (const sp of astral.spires) {
             const reach = clamp((astral.rad - Math.abs(sp.x - astral.x)) / 40, 0, 1);
             if (reach <= 0 || sp.x < -10 || sp.x > lw + 10) continue;
-            const base = groundY(sp.x) - camY + 2, hh = Math.round(sp.h * reach);
-            if (base - hh > lh || base < 0) continue;
+            const half0 = Math.round(sp.w / 2);
+            // stands on the lowest ground under it (digging beside it leaves it standing, not floating)
+            let gy = 0;
+            for (let dx = -half0; dx <= half0; dx++) gy = Math.max(gy, groundY(sp.x + dx));
+            const base = gy - camY, hh = Math.round(sp.h * reach);
+            if (base - hh > lh + 4 || base < -4) continue;
+            // an obelisk: straight-ish sides, then a pointed cap; lit on the left, in shadow on the right
             for (let y = 0; y < hh; y++) {
-              const f = y / sp.h, half = Math.max(1, Math.round((sp.w / 2) * (1 - f * f * 0.85)));
-              const cx = Math.round(sp.x + sp.lean * y);
-              g.fillStyle = '#1d1a29';
-              g.fillRect(cx - half, base - y, half * 2, 1);
-              g.fillStyle = '#3a3550';
-              g.fillRect(cx - half, base - y, 1, 1);
+              const f = y / sp.h, cap = f > 0.82 ? (f - 0.82) / 0.18 : 0;
+              const half = Math.max(1, Math.round(half0 * (1 - f * 0.25) * (1 - cap)));
+              const cx = Math.round(sp.x + sp.lean * y), row = base - 1 - y;
+              g.fillStyle = '#211d30';
+              g.fillRect(cx - half, row, half * 2, 1);
+              g.fillStyle = '#16131f';
+              g.fillRect(cx + Math.max(0, Math.floor(half * 0.35)), row, half - Math.max(0, Math.floor(half * 0.35)), 1);
+              g.fillStyle = '#4a4466';
+              g.fillRect(cx - half, row, 1, 1);
+              // faint stone courses every few rows
+              if (y % 9 === 4 && half > 2) (g.fillStyle = '#2d2840'), g.fillRect(cx - half + 1, row, half * 2 - 2, 1);
             }
-            // a glowing crack down the middle
-            g.globalAlpha = 0.75 + 0.25 * Math.sin(t * 2 + sp.x);
+            // rubble round the foot, so it sits in the ground instead of on it
+            g.fillStyle = '#2b2639';
+            g.fillRect(sp.x - half0 - 2, base - 1, half0 * 2 + 4, 1);
+            g.fillRect(sp.x - half0 - 1, base - 2, 2, 1);
+            g.fillRect(sp.x + half0 - 1, base - 2, 2, 1);
+            // a glowing crack and runes down the middle
+            const glow = 0.75 + 0.25 * Math.sin(t * 2 + sp.x);
+            g.globalAlpha = glow;
             g.fillStyle = '#ff7a2a';
-            for (let y = Math.round(hh * 0.25); y < hh * 0.8; y++) g.fillRect(Math.round(sp.x + sp.lean * y + Math.sin(y * 0.7 + sp.x) * 0.8), base - y, 1, 1);
+            for (let y = Math.round(hh * 0.15); y < hh * 0.7; y++) g.fillRect(Math.round(sp.x + sp.lean * y + Math.sin(y * 0.6 + sp.x) * 0.8), base - 1 - y, 1, 1);
             g.fillStyle = '#ffd28a';
-            g.fillRect(Math.round(sp.x + sp.lean * hh * 0.5), base - Math.round(hh * 0.5), 1, 2);
+            for (let k = 0; k < 3; k++) { const y = Math.round(hh * (0.25 + k * 0.18)); g.fillRect(Math.round(sp.x + sp.lean * y) - 2, base - 1 - y, 1, 1); }
             g.globalAlpha = 1;
-            if (reach > 0.9) (g.fillStyle = '#4fe6ff'), g.fillRect(Math.round(sp.x + sp.lean * hh) - 1, base - hh, 2, 1);
+            // the cyan gem at the tip, with a soft halo
+            if (reach > 0.9) {
+              const tx = Math.round(sp.x + sp.lean * hh), ty = base - hh;
+              g.globalAlpha = 0.25 * glow;
+              g.fillStyle = '#4fe6ff';
+              g.fillRect(tx - 2, ty - 3, 4, 5);
+              g.globalAlpha = 1;
+              g.fillRect(tx - 1, ty - 2, 2, 3);
+              g.fillStyle = '#e9fbff';
+              g.fillRect(tx - 1, ty - 2, 1, 1);
+            }
           }
           // infected trees: cyan crystal leaves in the crown, orange glints in the bark
           // (only on the crown's own leaf pixels, and swaying with it when it's shaken)

@@ -1,3 +1,4 @@
+import { formatBio } from '../lib/bioFormat';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { useRoute } from 'preact-iso';
 import { IconClock, IconTrophy, IconHeart, IconPie, IconUser, IconPlay, IconWarn, IconSteam, IconPencil } from '../components/Icons';
@@ -235,7 +236,7 @@ export function Showcase({ id, p, mine, staff, privateNote, withBadges }: { id: 
           {p.bio && (
             <section class="card pad bio-box">
               <h2 class="bio-title">{p.bioTitle || 'About me'}</h2>
-              <p class="bio-text">{withEmojis(p.bio, p.emojis ?? [])}</p>
+              <p class="bio-text">{formatBio(p.bio, (t) => withEmojis(t, p.emojis ?? []))}</p>
             </section>
           )}
           {badges && <BadgeBox ids={ids} secrets={p.secretBadges ?? []} mine={mine} staff={staff} />}

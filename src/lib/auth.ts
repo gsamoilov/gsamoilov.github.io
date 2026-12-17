@@ -1,3 +1,4 @@
+import { lastSeen } from './memo';
 import { useEffect, useState } from 'preact/hooks';
 import { debugGuest } from './debug';
 import type { Session } from '@supabase/supabase-js';
@@ -110,6 +111,7 @@ async function doCompleteSteamSignIn(query: string): Promise<void> {
 }
 
 export async function signOut() {
+  lastSeen.clear(); // a shared computer shouldn't keep showing your games
   await supabase?.auth.signOut();
 }
 
