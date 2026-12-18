@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { IconPause, IconResume } from '../Icons';
+import { IconPause, IconRefresh, IconResume } from '../Icons';
 
 interface Saved { acc: number; since: number | null }
 const key = (game: number | string) => `samoilov:session:${game}`;
@@ -53,6 +53,12 @@ export function SessionTimer({ game }: { game: number | string }) {
       >
         {running ? <IconPause /> : <IconResume />}
       </button>
+      {/* back to 0:00, offered while paused so a stray tap can't wipe a running session */}
+      {!running && ms > 0 && (
+        <button type="button" class="st-btn" aria-label="Reset the session timer to zero" onClick={() => setS({ acc: 0, since: null })}>
+          <IconRefresh />
+        </button>
+      )}
     </span>
   );
 }

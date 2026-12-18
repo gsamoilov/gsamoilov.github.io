@@ -1076,3 +1076,4 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
 - Companion: `SessionTimer` (per tab, sessionStorage) starts by itself, pause/play icons. Notes: Checklist button turns lines into `[ ]` items (ticked in a list under the box, progress bar); Log session appends "date · played h:mm". `lib/checklist.ts` + test.
 - Missed achievements: sort button, Closest first (most common) / Rarest first; unknown % last.
 - Playing lately: console games no longer show the device chip next to the platform mark.
+- Session timer: ↺ reset button (`IconRefresh`) shows while paused and above 0:00; resets to 0:00, paused.
