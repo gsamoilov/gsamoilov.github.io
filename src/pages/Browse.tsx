@@ -1,12 +1,11 @@
 import { getUpcoming } from '../platform/steamClient';
 import { chartWithout, SoftwareToggle, useShowSoftware } from '../lib/software';
 import { FloatTip } from '../components/FloatTip';
-import { PlatformIcon } from '../components/PlatformBadges';
-import { groupPlatforms } from '../lib/platforms';
+import { PlatIcons } from '../components/PlatformBadges';
 import { untilText } from '../lib/time';
 import { useEffect, useState } from 'preact/hooks';
 import { useLocation, useRoute } from 'preact-iso';
-import { GameSearch } from '../components/GameSearch';
+import { GameSearch, HitMeta } from '../components/GameSearch';
 import { Poster } from '../components/Poster';
 import { PosterRow } from '../components/PosterRow';
 import { getCharts, getIgdbGame, hitHref, searchGames, type ChartEntry } from '../platform/steamClient';
@@ -59,7 +58,7 @@ export function SearchPage() {
               {res.data.results.map((h) => (
                 <div class="hit-card">
                   <Poster appid={h.appid ?? 0} src={h.cover || (h.appid ? undefined : '')} name={h.name} href={hitHref(h)} />
-                  <span class="hit-meta">{[h.year, h.platforms.slice(0, 3).join(' · ')].filter(Boolean).join(' — ')}</span>
+                  <HitMeta h={h} />
                 </div>
               ))}
             </div>
@@ -97,7 +96,7 @@ const shownChart = (data: ChartEntry[], kind: 'popular' | 'trending', sw: boolea
 const chartMeta = (e: ChartEntry, kind: 'popular' | 'trending') =>
   kind === 'trending'
     ? e.lastWeekRank ? <>#{e.lastWeekRank} <b>→ #{e.rank}</b></> : <>New at <b>#{e.rank}</b></>
-    : e.current != null ? <><b>{formatCount(e.current)}</b> playing now</> : <><b>{formatCount(e.peak)}</b> peak this week</>;
+    : <><b>{formatCount(e.peak)}</b> peak this week</>; // the number it's ranked by (players right now would contradict the order)
 
 /** /trending and /popular — Steam's weekly most-played chart, two views. */
 export function ChartPage({ kind }: { kind: 'popular' | 'trending' }) {
@@ -155,17 +154,6 @@ export function ChartRow({ kind, count = 10 }: { kind: 'popular' | 'trending'; c
           : Array.from({ length: 6 }, () => <div class="poster skel" />)}
       </PosterRow>
     </section>
-  );
-}
-
-/** A cover's bottom edge: one small mark per platform family (PC, PlayStation, Xbox, Switch…), names in the label. */
-function PlatIcons({ platforms }: { platforms: string[] }) {
-  const groups = groupPlatforms(platforms);
-  if (!groups.length) return null;
-  return (
-    <span class="poster-plats" role="img" aria-label={`On ${groups.map((g) => g.label).join(', ')}`}>
-      {groups.map((g) => (g.family === 'other' ? null : <PlatformIcon family={g.family} />))}
-    </span>
   );
 }
 

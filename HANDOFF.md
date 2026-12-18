@@ -1064,3 +1064,15 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
 - Achievement showcase "Showcase"/"Rarest" headings: larger, ink colour, accent bar and underline.
 - Playing lately: capsule columns = number of games (2–5), so two games fill the row.
 - Example profile: public view uses the Anime theme (Aliensea if you're already on Anime). Edit part of the tour now opens the Theme tab and the Showcases tab with a step each (17 steps).
+
+## Round 62
+
+- Frostfell shout: words are pre-drawn sprites (stroked text at a new size every frame was the cost), the shake moves by whole pixels, and the aurora is only redrawn on painted steps (`Frame.paint`, false on catch-up steps).
+- Header at laptop widths (980–1199px): the account name hides (avatar only) and the search box becomes the icon below 1100px; nothing past the screen at 860–1200. `#app { overflow-x: clip }` so a hidden popup near the edge can't make any page scroll sideways; wiki content scrolls inside its panel.
+- Popular shows "peak this week", the number it's ranked by.
+- Search hits (dropdown + results page): year then one icon per platform family, PC first (`PlatIcons` moved to PlatformBadges). Server index rows keep every platform (`igdb:index2`).
+- Settings: the site-message row only appears when you've hidden one; Show again brings it back live.
+- Top-bar links: named by their word; the description is a delayed `.has-tip` tooltip (`aria-describedby`), no native title.
+- Companion: `SessionTimer` (per tab, sessionStorage) starts by itself, pause/play icons. Notes: Checklist button turns lines into `[ ]` items (ticked in a list under the box, progress bar); Log session appends "date · played h:mm". `lib/checklist.ts` + test.
+- Missed achievements: sort button, Closest first (most common) / Rarest first; unknown % last.
+- Playing lately: console games no longer show the device chip next to the platform mark.

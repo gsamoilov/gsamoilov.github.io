@@ -34,6 +34,8 @@ export interface Frame {
   /** on the home page? Scenes are only playable there (clicks and keys never reach them anywhere else),
    *  so their game bits (berries to collect, the Dead Eye gun and meter…) hide on other pages */
   home: boolean;
+  /** false on the catch-up steps that draw nothing: skip costly offscreen work there */
+  paint: boolean;
 }
 
 export interface Effect {

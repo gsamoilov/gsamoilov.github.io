@@ -161,13 +161,13 @@ export async function searchGames(db: Db, term: string): Promise<SearchResponse>
 export type IndexRow = [number, number | null, string, string, number | null, string];
 export async function searchIndex(db: Db): Promise<IndexRow[]> {
   if (!igdbConfigured()) return [];
-  return cached(db, 'igdb:index1', 7 * 24 * HOUR, async () => {
+  return cached(db, 'igdb:index2', 7 * 24 * HOUR, async () => {
     const pages = await mapLimit([0, 500, 1000, 1500], 2, (offset) =>
       igdb(db, 'games', `fields ${GAME_FIELDS}; where total_rating_count > 30 & ${FILTER}; sort total_rating_count desc; limit 500; offset ${offset};`),
     );
     const rows = pages.flat().filter(isMainGame).map((g): IndexRow => {
       const r = toResult(g);
-      return [r.igdbId!, r.appid, r.name, String(g.cover?.image_id ?? ''), r.year, r.platforms.slice(0, 4).join('·')];
+      return [r.igdbId!, r.appid, r.name, String(g.cover?.image_id ?? ''), r.year, r.platforms.join('·')];
     });
     if (rows.length < 500) throw new Error('igdb index came back short'); // keep the old copy rather than cache a gap
     return rows;

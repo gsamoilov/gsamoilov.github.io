@@ -267,7 +267,7 @@ export function Showcase({ id, p, mine, staff, privateNote, withBadges }: { id: 
           </Capsule>
         ) })),
         ...p.consoleRecent.map((g) => ({ at: g.lastPlayed, el: (
-          <Capsule appid={0} src={g.image} name={g.name} href={nameHref(g.name)} badge={<PlatMark platform={g.platform} />} corner={<span class="cap-chips">{g.device && <span class="cap-chip">{g.device}</span>}{g.lastPlayed && <span class="cap-chip" title="Last played"><IconClock class="ic" />{timeAgo(new Date(g.lastPlayed).getTime() / 1000)}</span>}</span>}>
+          <Capsule appid={0} src={g.image} name={g.name} href={nameHref(g.name)} badge={<PlatMark platform={g.platform} />} corner={g.lastPlayed && <span class="cap-chips"><span class="cap-chip" aria-label="Last played"><IconClock class="ic" />{timeAgo(new Date(g.lastPlayed).getTime() / 1000)}</span></span>}>
             <PlayTime minutes={g.minutes} note="total" />
           </Capsule>
         ) })),

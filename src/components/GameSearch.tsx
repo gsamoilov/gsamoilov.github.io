@@ -4,6 +4,7 @@ import { getSearchIndex, hitHref, searchGames, type Person, type SearchHit } fro
 import { quickMatch, type IndexRow } from '../lib/quickSearch';
 import { authEnabled } from '../config';
 import { IconSearch } from './Icons';
+import { PlatIcons } from './PlatformBadges';
 
 import { SteamImg } from './Poster';
 
@@ -14,8 +15,8 @@ export function HitThumb({ h }: { h: SearchHit }) {
 }
 
 export function HitMeta({ h }: { h: SearchHit }) {
-  const bits = [h.year, h.platforms.slice(0, 4).join(' · ')].filter(Boolean);
-  return bits.length ? <span class="hit-meta">{bits.join(' — ')}</span> : null;
+  if (!h.year && !h.platforms.length) return null;
+  return <span class="hit-meta">{h.year}<PlatIcons platforms={h.platforms} class="hit-plats" /></span>;
 }
 
 /** The right end of a search box: a spinner while results load, else (once there's text) an Enter key that also

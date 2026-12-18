@@ -14,7 +14,7 @@ import { GuestAvatar, IconChat, IconGear, IconHeart, IconShield } from './Icons'
 const NAV = [
   { href: '/', label: 'Home', Icon: IconHome, match: (p: string) => p === '/' },
   { href: '/trending', label: 'Trending', hint: 'Climbing Steam’s charts this week', Icon: IconTrend, match: (p: string) => p === '/trending' },
-  { href: '/popular', label: 'Popular', hint: 'Most played on Steam right now', Icon: IconFlame, match: (p: string) => p === '/popular' },
+  { href: '/popular', label: 'Popular', hint: 'Most played on Steam this week', Icon: IconFlame, match: (p: string) => p === '/popular' },
   { href: '/playing', label: 'Playing', hint: 'Games you’re playing, one tap from their companion', Icon: IconPlay, match: (p: string) => p.endsWith('/play') || p === '/playing' },
   { href: '/profile', label: 'Profile', Icon: IconUser, match: (p: string) => p.startsWith('/profile') },
 ];
@@ -32,7 +32,15 @@ export function TopNav() {
         </a>
         <nav class="links" aria-label="Main">
           {NAV.map((n) => (
-            <a href={n.href} title={'hint' in n ? n.hint : undefined} aria-current={n.match(path) ? 'page' : undefined}>{n.label}</a>
+            // the link is named by its visible word; the description is a tooltip beside it, not part of the name
+            'hint' in n ? (
+              <span class="has-tip nav-tip">
+                <a href={n.href} aria-describedby={`nav-tip-${n.label}`} aria-current={n.match(path) ? 'page' : undefined}>{n.label}</a>
+                <span class="tip" role="tooltip" id={`nav-tip-${n.label}`}>{n.hint}</span>
+              </span>
+            ) : (
+              <a href={n.href} aria-current={n.match(path) ? 'page' : undefined}>{n.label}</a>
+            )
           ))}
         </nav>
         <div class="spacer" />

@@ -20,7 +20,8 @@ function Toggle({ k, title, help }: { k: string; title: string; help: string }) 
 
 export function Settings() {
   useTitle('Settings');
-  const [annDone, setAnnDone] = useState(() => !localStorage.getItem('samoilov:announcement-closed'));
+  // true: hidden by you; null: just brought back; false: nothing hidden, so no row
+  const [annClosed, setAnnClosed] = useState<boolean | null>(() => !!localStorage.getItem('samoilov:announcement-closed'));
   return (
     <div class="wrap settings-page">
       <h1 class="page-title page-ic-line"><IconGear class="ic" /> Settings</h1>
@@ -31,10 +32,13 @@ export function Settings() {
         </div>
         <Toggle k="samoilov:notes-pinned" title="Pin notes open" help="Keep the notes dock open on game companion pages." />
         <Toggle k="samoilov:wiki-wide" title="Wide wiki" help="Show wiki articles full width on companion pages." />
-        <div class="set-row">
-          <span><b>Site announcement</b><span class="set-help">{annDone ? 'Showing the current announcement.' : 'You closed the current announcement.'}</span></span>
-          <button class="btn btn-ghost btn-sm" disabled={annDone} onClick={() => { localStorage.removeItem('samoilov:announcement-closed'); setAnnDone(true); }}>Show again</button>
-        </div>
+        {/* only when there's a closed message to bring back; a new visitor has nothing to do here */}
+        {annClosed !== false && (
+          <div class="set-row">
+            <span><b>Site message</b><span class="set-help">{annClosed ? 'You hid the message at the top of the site.' : 'It’s back at the top of the page.'}</span></span>
+            <button class="btn btn-ghost btn-sm" disabled={!annClosed} onClick={() => { localStorage.removeItem('samoilov:announcement-closed'); setAnnClosed(null); dispatchEvent(new Event('samoilov:announcement')); }}>Show again</button>
+          </div>
+        )}
       </section>
       <DeleteAccount />
     </div>

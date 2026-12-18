@@ -9,7 +9,7 @@ const OPEN_EVENT = 'samoilov:open-notes';
 /** Under the game header: your note's first lines, so you see where you left off without opening anything. */
 export function NotesStrip({ gameId, platform, userId }: { gameId: number | string; platform: 'steam' | 'igdb'; userId: string | null }) {
   const text = useNoteText(noteKey(platform, gameId, userId), () => loadNote(platform, gameId, userId));
-  const preview = (text ?? '').trim().split('\n').filter(Boolean).slice(0, 2).join(' · ');
+  const preview = (text ?? '').trim().replace(/^\[ \] /gm, '☐ ').replace(/^\[x\] /gim, '☑ ').split('\n').filter(Boolean).slice(0, 2).join(' · ');
   return (
     <button class={`notes-strip ${preview ? 'has-note' : ''}`} onClick={() => dispatchEvent(new Event(OPEN_EVENT))}>
       <span class="notes-strip-ic"><IconNote /></span>

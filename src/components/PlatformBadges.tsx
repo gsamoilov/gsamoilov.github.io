@@ -40,3 +40,15 @@ export function PlatformBadges({ platforms }: { platforms: string[] }) {
     </p>
   );
 }
+
+/** A cover's bottom edge: one small mark per platform family (PC, PlayStation, Xbox, Switch…), names in the label. */
+export function PlatIcons({ platforms, class: cls = '' }: { platforms: string[]; class?: string }) {
+  const groups = groupPlatforms(platforms);
+  if (!groups.length) return null;
+  return (
+    <span class={`poster-plats ${cls}`} role="img" aria-label={`On ${groups.map((g) => g.label).join(', ')}`}>
+      {groups.map((g) => (g.family === 'other' ? null : <PlatformIcon family={g.family} />))}
+    </span>
+  );
+}
+

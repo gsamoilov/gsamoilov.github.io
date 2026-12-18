@@ -3,7 +3,7 @@ import type { Async } from '../../lib/useAsync';
 import type { MyAchievement, MyGameStats } from '../../platform/steamClient';
 import { SignInPreview } from '../SteamButton';
 import { IconEye } from '../Icons';
-import { IconTrophy } from '../Icons';
+import { IconSort, IconTrophy } from '../Icons';
 
 function Row({ a }: { a: MyAchievement }) {
   const [revealed, setRevealed] = useState(false);
@@ -50,14 +50,23 @@ export function Diagnostics({ me }: { me: Async<MyGameStats> }) {
   return <pre class="diag">{JSON.stringify(rest, null, 2)}</pre>;
 }
 
-export function Achievements({ signedIn, me }: { signedIn: boolean; me: Async<MyGameStats> }) {
-  const missed = useMemo(
-    () =>
-      me.status === 'ok'
-        ? me.data.achievements.filter((a) => !a.achieved).sort((x, y) => (y.globalPercent ?? -1) - (x.globalPercent ?? -1))
-        : [],
-    [me],
+/** The order of what's left: most players have it (likely the nearest for you too), or rarest in the world first. */
+function SortButton({ rare, set }: { rare: boolean; set: (r: boolean) => void }) {
+  return (
+    <button type="button" class="btn btn-ghost btn-sm games-sort ach-sort" onClick={() => set(!rare)} aria-label={`Sorted ${rare ? 'rarest' : 'most common'} first. Change sorting`}>
+      <IconSort class="ic" /> {rare ? 'Rarest first' : 'Closest first'}
+    </button>
   );
+}
+
+export function Achievements({ signedIn, me }: { signedIn: boolean; me: Async<MyGameStats> }) {
+  const [rare, setRare] = useState(false);
+  const missed = useMemo(() => {
+    if (me.status !== 'ok') return [];
+    // no known percentage: last either way
+    const key = (a: MyAchievement) => a.globalPercent === undefined ? Infinity : rare ? a.globalPercent : -a.globalPercent;
+    return me.data.achievements.filter((a) => !a.achieved).sort((x, y) => key(x) - key(y));
+  }, [me, rare]);
 
   if (!signedIn) {
     return (
@@ -102,9 +111,10 @@ export function Achievements({ signedIn, me }: { signedIn: boolean; me: Async<My
 
   return (
     <>
-      <p class="panel-note">
-        {missed.length} of {d.achievementsTotal} left · most common first
-      </p>
+      <div class="ach-head">
+        <p class="panel-note">{missed.length} of {d.achievementsTotal} left</p>
+        {missed.length > 1 && <SortButton rare={rare} set={setRare} />}
+      </div>
       <ul class="ach-list">
         {missed.map((a) => (
           <Row key={a.id} a={a} />

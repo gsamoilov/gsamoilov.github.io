@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { supabase } from '../../lib/supabase';
+import { checkItems, toggleItem, toggleLines } from '../../lib/checklist';
+import { clock, sessionTime } from '../companion/SessionTimer';
+import { IconChecklist, IconClock } from '../Icons';
 
 /** Latest note text per game, so the preview strip updates while you type in the notes card. */
 const latest = new Map<string, string>();
@@ -40,6 +43,7 @@ export function Notes({ appid, userId, platform = 'steam' }: { appid: number | s
   const timer = useRef<number | undefined>(undefined);
   const pending = useRef<string | null>(null);
   const localKey = `notes:${platform}:${appid}`;
+  const area = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     let live = true;
@@ -124,12 +128,44 @@ export function Notes({ appid, userId, platform = 'steam' }: { appid: number | s
     : savedAt ? `Saved ${savedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
     : 'Private. Only you can see these';
 
+  // tool edits go through onInput like typing, so they save the same way
+  const edit = (next: string, caret?: number) => {
+    onInput(next);
+    if (caret === undefined) return;
+    requestAnimationFrame(() => area.current && (area.current.focus(), area.current.setSelectionRange(caret, caret)));
+  };
+  const checklist = () => {
+    const el = area.current;
+    const from = el?.selectionStart ?? text.length, to = el?.selectionEnd ?? text.length;
+    const next = toggleLines(text, from, to);
+    // the caret stays at the end of the line it was on
+    const line = text.slice(0, to).split('\n').length - 1;
+    edit(next, next.split('\n').slice(0, line + 1).join('\n').length);
+  };
+  const logSession = () => {
+    const ms = sessionTime(appid);
+    const day = new Date().toLocaleDateString([], { day: 'numeric', month: 'short' });
+    const line = `${day} · played ${clock(ms ?? 0)}`;
+    const next = text.trimEnd() ? `${text.trimEnd()}\n${line}\n` : `${line}\n`;
+    edit(next, next.length);
+  };
+  const items = checkItems(text);
+  const done = items.filter((i) => i.done).length;
+  const busy = status === 'loading';
+
   return (
     <div class="notes-wrap">
+      <div class="notes-tools" role="toolbar" aria-label="Note tools">
+        <button type="button" class="btn btn-ghost btn-sm" disabled={busy} onClick={checklist}><IconChecklist class="ic" /> Checklist</button>
+        {sessionTime(appid) !== null && (
+          <button type="button" class="btn btn-ghost btn-sm" disabled={busy} onClick={logSession}><IconClock class="ic" /> Log session</button>
+        )}
+      </div>
       <textarea
+        ref={area}
         class="notes"
         value={text}
-        disabled={status === 'loading'}
+        disabled={busy}
         placeholder="Where did you leave off? Next quest, where you stashed stuff, what to try next…"
         onInput={(e) => onInput((e.target as HTMLTextAreaElement).value)}
         onBlur={() => {
@@ -139,6 +175,24 @@ export function Notes({ appid, userId, platform = 'steam' }: { appid: number | s
         maxLength={20000}
         aria-label="Where I left off notes"
       />
+      {items.length > 0 && (
+        <div class="notes-checks">
+          <p class="notes-checks-head">
+            <b>{done}/{items.length}</b> done
+            <span class="notes-checks-bar" aria-hidden="true"><span style={{ width: `${(done / items.length) * 100}%` }} /></span>
+          </p>
+          <ul>
+            {items.map((it) => (
+              <li>
+                <label class={it.done ? 'is-done' : ''}>
+                  <input type="checkbox" checked={it.done} onChange={() => edit(toggleItem(text, it.line))} />
+                  <span>{it.text || '…'}</span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <p class={`notes-status ${status}`} aria-live="polite">{label}</p>
     </div>
   );

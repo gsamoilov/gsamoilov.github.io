@@ -45,7 +45,7 @@ export function startBackdrop(canvas: HTMLCanvasElement, kind: BackdropKind, col
 
   // the scenes are playable on the home page only; everywhere else they're just a backdrop (no clicks or keys)
   const onHome = () => location.pathname === '/';
-  const frameInfo = (c: CanvasRenderingContext2D = ctx): Frame => ({ ctx: c, w, h, t: simT, dt: STEP, mouse, home: onHome() });
+  const frameInfo = (c: CanvasRenderingContext2D = ctx): Frame => ({ ctx: c, w, h, t: simT, dt: STEP, mouse, home: onHome(), paint: c === ctx });
 
   // the steps that are only catching up: everything runs, nothing is painted (painting is the costly part)
   const PAINT = new Set(['fill', 'stroke', 'fillRect', 'strokeRect', 'clearRect', 'drawImage', 'fillText', 'strokeText', 'putImageData']);
@@ -260,7 +260,7 @@ async function stillFrame(kind: BackdropKind, colors: string[]): Promise<HTMLCan
   // run it for a moment so it settles into a typical look (same as the reduced-motion still)
   for (let i = 0; i < 60; i++) {
     ctx.clearRect(0, 0, w, h);
-    effect.frame({ ctx, w, h, t: i / 60, dt: 1 / 60, mouse, home: false });
+    effect.frame({ ctx, w, h, t: i / 60, dt: 1 / 60, mouse, home: false, paint: true });
   }
   stills.set(key, c);
   return c;

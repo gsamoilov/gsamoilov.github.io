@@ -16,7 +16,7 @@ export function Announcement() {
   useEffect(() => {
     if (!supabase) return;
     const load = () =>
-      supabase!.from('site_settings').select('announcement, announcement_level, announcement_link, updated_at').eq('id', 1).maybeSingle()
+      (setClosed(localStorage.getItem(KEY)), supabase!).from('site_settings').select('announcement, announcement_level, announcement_link, updated_at').eq('id', 1).maybeSingle()
         .then(({ data }) => setA((data as Ann) ?? null), () => {});
     load();
     addEventListener('samoilov:announcement', load); // the staff panel posts a new one

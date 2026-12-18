@@ -1,3 +1,4 @@
+import { SessionTimer } from './SessionTimer';
 import { CompanionTour, replayTour } from './CompanionTour';
 import { useEffect, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
@@ -119,6 +120,7 @@ export function CompanionLayout(props: {
           <div class="game-meta">
             <p class="companion-line">
               <span class="companion-badge">◆ Companion</span>
+              <SessionTimer game={props.notes.gameId} />
               {props.platformsText && <span class="muted">{props.platformsText}</span>}
             </p>
             {props.title}

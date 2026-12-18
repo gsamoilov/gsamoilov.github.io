@@ -152,6 +152,7 @@
 .account .avatar { width: 30px; height: 30px; border-radius: 50%; border: 0; }
 .account-name { max-width: 14ch; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 420px) { .account-name { display: none; } .account { padding: 3px; } }
+@media (max-width: 1199px) { .topnav .account-name { display: none; } .topnav .account { padding: 3px; } } /* the header has no room for it beside the search box */
 
 .spinner { width: 36px; height: 36px; border-radius: 50%; border: 3px solid var(--bd); border-top-color: var(--acc-solid); animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -682,7 +683,7 @@ body:has(.announce) .theme-nudge { display: none; } /* never on top of an announ
 .search-sm { height: 38px; margin: 0; background: rgba(var(--bg-rgb), .6); }
 .search-sm input { font-size: .9rem; }
 .game-search.compact .search-hits { min-width: 320px; }
-@media (min-width: 980px) {
+@media (min-width: 1100px) {
   .nav-search-btn { display: none; }
   .nav-search-box, .nav-search.open .nav-search-box { display: block; position: static; padding: 0; background: none; border: 0; width: clamp(200px, 22vw, 300px); }
 }
@@ -1879,3 +1880,38 @@ body:has(.theme-ask) .gui-toggle { visibility: hidden; }
 .search-field > .search-busy { position: absolute; right: 12px; top: 50%; margin-top: -8px; }
 .ed-none { margin: 6px 0 0; }
 .tip.float-tip.up::before { top: auto; bottom: -6px; transform: translateX(-50%) rotate(225deg); }
+/* a wide wiki block (main-page grids, fixed-width boxes) scrolls inside the panel instead of widening the page */
+.wiki-panel, .wiki-article, .wiki-content { min-width: 0; max-width: 100%; }
+.wiki-content { overflow-x: auto; }
+.wiki-content img:not(table img) { max-width: 100%; height: auto; }
+/* nothing ever makes the page scroll sideways (a hidden popup near the edge used to); clip keeps sticky headers working */
+#app { overflow-x: clip; }
+/* search hits: the year, then one small mark per platform family (PC first) */
+.hit-meta:has(.hit-plats) { display: inline-flex; align-items: center; gap: 8px; }
+.hit-plats.poster-plats { gap: 5px; color: inherit; }
+.hit-plats .plat-ic { width: 12px; height: 12px; filter: none; }
+/* top-bar link descriptions: a beat before they show, so sweeping across the bar doesn't flash them */
+.nav-tip { display: flex; }
+.nav-tip:hover > .tip { transition-delay: .6s; }
+.ach-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.ach-head .panel-note { margin: 0; }
+/* companion: this session's play time, with pause/play */
+.session-timer { display: inline-flex; align-items: center; gap: 2px; padding: 2px 2px 2px 10px; border-radius: var(--pill); border: 1px solid var(--bd); background: rgba(var(--bg-rgb), .5); font-variant-numeric: tabular-nums; font-weight: 600; color: var(--ink); }
+.session-timer.is-paused .st-time { color: var(--muted); animation: st-blink 1.6s steps(2) infinite; }
+@keyframes st-blink { 50% { opacity: .45; } }
+.st-btn { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; color: var(--acc-solid); }
+.st-btn:hover { background: var(--card-hi); }
+.st-btn svg { width: 13px; height: 13px; }
+@media (prefers-reduced-motion: reduce) { .session-timer.is-paused .st-time { animation: none; } }
+/* notes tools: checklist lines and a session log line */
+.notes-tools { display: flex; flex-wrap: wrap; gap: 6px; }
+.notes-tools .btn { gap: 6px; }
+.notes-checks { display: grid; gap: 8px; padding: 10px 12px; border-radius: var(--rad-sm); border: 1px solid var(--bd); background: rgba(var(--bg-rgb), .35); }
+.notes-checks-head { display: flex; align-items: center; gap: 8px; font-size: .8rem; color: var(--muted); }
+.notes-checks-head b { color: var(--ink); }
+.notes-checks-bar { flex: 1; height: 4px; border-radius: 4px; background: var(--card-hi); overflow: hidden; }
+.notes-checks-bar span { display: block; height: 100%; background: var(--acc-solid); transition: width .25s; }
+.notes-checks ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 2px; max-height: 220px; overflow-y: auto; }
+.notes-checks label { display: flex; align-items: flex-start; gap: 8px; padding: 4px 2px; cursor: pointer; font-size: .92rem; }
+.notes-checks input { margin-top: 4px; accent-color: var(--acc-solid); flex: none; }
+.notes-checks .is-done span { color: var(--muted); text-decoration: line-through; }

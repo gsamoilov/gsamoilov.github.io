@@ -42,6 +42,37 @@ export default function tundra(colors: string[]): Effect {
   let dragon: { x: number; y: number; vx: number; vy: number; s: number; ph: number; hit: number } | null = null;
   let nextDragon = rand(8, 16);
   let auroraTick = 0;
+  // the shouted words, drawn once each: stroked text at a new size every frame was the shout's costliest part
+  const SPRITE_RES = 1.6;
+  const sprites = new Map<string, HTMLCanvasElement>();
+  const wordSprite = (text: string, big: boolean) => {
+    const key = text + big;
+    let c = sprites.get(key);
+    if (c) return c;
+    const size = (big ? 64 : 40) * SPRITE_RES;
+    const font = `700 ${Math.round(size)}px "Cinzel", "Trajan Pro", Georgia, serif`;
+    c = document.createElement('canvas');
+    const g0 = c.getContext('2d')!;
+    g0.font = font;
+    c.width = Math.ceil(g0.measureText(text).width + size * 0.4);
+    c.height = Math.ceil(size * 1.6);
+    const g = c.getContext('2d')!;
+    g.font = font;
+    g.textAlign = 'center';
+    g.textBaseline = 'alphabetic';
+    const x = c.width / 2, y = c.height * 0.62;
+    // a jade edge instead of a blurred glow
+    g.strokeStyle = jade;
+    g.lineWidth = (big ? 5 : 3.5) * SPRITE_RES;
+    g.globalAlpha = 0.55;
+    g.strokeText(text, x, y);
+    g.globalAlpha = 1;
+    g.fillStyle = bone;
+    g.fillText(text, x, y);
+    // keep it only once the font has loaded, so a fallback-font sprite gets redrawn later
+    if (document.fonts?.check(font)) sprites.set(key, c);
+    return c;
+  };
   // the scene is painted a little wider than the screen so the layers can slide with the mouse
   const M = 36;
   let par = 0; // eased mouse position, -1..1 across the screen
@@ -529,21 +560,23 @@ export default function tundra(colors: string[]): Effect {
         dragon.vx = Math.sign(dragon.vx || 1) * 260;
       }
     },
-    frame({ ctx, t, dt, mouse: m }) {
+    frame({ ctx, t, dt, mouse: m, paint }) {
       if (!back || !near) return;
       shouts = shouts.filter((s) => t - s.t0 < 2.4);
       flare = Math.max(0, flare - dt * 0.8);
       ctx.save();
       if (shake > 0) {
         shake = Math.max(0, shake - dt * 2.2);
-        ctx.translate((Math.random() - 0.5) * 14 * shake, (Math.random() - 0.5) * 10 * shake);
+        // whole pixels: a fractional shift resamples every full-screen layer
+        ctx.translate(Math.round((Math.random() - 0.5) * 14 * shake), Math.round((Math.random() - 0.5) * 10 * shake));
       }
       // the layers slide with the mouse: the sky a little, the near ridge more
       par += ((m.active ? clamp((m.x / w) * 2 - 1, -1, 1) : 0) - par) * Math.min(1, dt * 3);
       const offBack = -M - par * M * 0.3, offNear = -M - par * M * 0.9;
       ctx.drawImage(back, offBack, 0);
       // the aurora moves slowly: redraw it every other frame
-      if ((auroraTick = (auroraTick + 1) % 2) === 0) drawAurora(t, m.x, m.y, m.active); // shouts included: every frame was too heavy
+      // only on steps that are shown: catch-up steps used to redo it for nothing, compounding a slow frame
+      if (paint && (auroraTick = (auroraTick + 1) % 2) === 0) drawAurora(t, m.x, m.y, m.active); // shouts included: every frame was too heavy
       if (aur) {
         ctx.globalCompositeOperation = 'lighter';
         ctx.imageSmoothingEnabled = true;
@@ -654,20 +687,12 @@ export default function tundra(colors: string[]): Effect {
       }
       ctx.globalAlpha = 1;
       words = words.filter((wd) => (wd.life -= dt / (wd.big ? 1.8 : 1.2)) > 0);
-      ctx.textAlign = 'center';
       for (const wd of words) {
         const k = 1 - wd.life;
-        const size = (wd.big ? 64 : 40) * (1 + k * 0.25);
-        ctx.font = `700 ${Math.round(size)}px "Cinzel", "Trajan Pro", Georgia, serif`;
+        const sp = wordSprite(wd.text, wd.big);
+        const sc = (1 + k * 0.25) / SPRITE_RES;
         ctx.globalAlpha = Math.min(1, wd.life * 2);
-        // a jade edge instead of a blurred glow (shadowBlur on big text every frame was costly)
-        ctx.strokeStyle = jade;
-        ctx.lineWidth = wd.big ? 5 : 3.5;
-        ctx.globalAlpha *= 0.55;
-        ctx.strokeText(wd.text, wd.x, wd.y - k * 30);
-        ctx.globalAlpha = Math.min(1, wd.life * 2);
-        ctx.fillStyle = bone;
-        ctx.fillText(wd.text, wd.x, wd.y - k * 30);
+        ctx.drawImage(sp, wd.x - (sp.width * sc) / 2, wd.y - k * 30 - sp.height * sc * 0.62, sp.width * sc, sp.height * sc);
       }
       ctx.globalAlpha = 1;
       ctx.restore();
