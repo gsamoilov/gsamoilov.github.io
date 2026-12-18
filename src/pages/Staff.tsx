@@ -289,7 +289,10 @@ function Users({ myRole, onChanged }: { myRole: 'mod' | 'owner'; onChanged: () =
   return (
     <section class={`staff-users${r.status === 'ok' && r.refreshing ? ' staff-refreshing' : ''}`}>
       <div class="staff-row staff-filters">
-        <input class="text-input" type="search" placeholder="Search name, custom link or SteamID" value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
+        <span class="search-field">
+          <input class="text-input" type="search" placeholder="Search name, custom link or SteamID" value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
+          {(q !== query || (r.status === 'ok' && r.refreshing) || r.status === 'loading') && <span class="search-busy" role="status" aria-label="Searching" />}
+        </span>
         <div class="seg" role="radiogroup" aria-label="Sort">
           {([['new', 'Newest'], ['active', 'Active'], ['name', 'A–Z']] as const).map(([k, l]) => (
             <button role="radio" aria-checked={sort === k} onClick={() => (setSort(k), setPage(0))}>{l}</button>
@@ -527,7 +530,10 @@ function Staff({ d, myRole, onChanged, patchStaff }: { d: StaffOverview; myRole:
       {myRole === 'owner' && (
         <section class="card pad">
           <h2 class="sub-head">Add a moderator</h2>
-          <input class="text-input staff-add" type="search" placeholder="Their Steam name, custom link or SteamID" value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
+          <span class="search-field">
+            <input class="text-input staff-add" type="search" placeholder="Their Steam name, custom link or SteamID" value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
+            {(q.trim() !== query || hits.status === 'loading' || (hits.status === 'ok' && hits.refreshing)) && q.trim().length >= 2 && <span class="search-busy" role="status" aria-label="Searching" />}
+          </span>
           {hits.status === 'loading' && <Loading />}
           {hits.status === 'ok' && (
             <ul class="staff-team">

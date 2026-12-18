@@ -29,7 +29,7 @@ const ONCE = 'A game played on more than one platform counts once, at its best.'
 
 /** For the ⓘ popup of a big number that self-logged games changed: the verified number (nothing when unaffected). */
 const unverified = (v: number | null | undefined, now: number | null, fmt: (n: number | null) => string) =>
-  v === undefined || v === now ? undefined : <>Includes stats typed in by hand. Verified: <b>{fmt(v)}</b></>;
+  v === undefined || v === now ? undefined : <>Includes stats typed in by hand.<span class="sw-ver">Verified: <b>{fmt(v)}</b></span></>;
 const pctText = (n: number | null) => (n === null ? '—' : `${Math.round(n)}%`);
 /** Gaming stats showcase: the four big numbers, Steam + PlayStation + Xbox together (ⓘ: the split by platform). */
 export function StatNumbers({ s, c }: { s: OkStats | null; c?: GamingStats }) {

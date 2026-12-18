@@ -141,7 +141,7 @@ export function PrivateSample({ onPublic }: { onPublic?: () => void }) {
 
 type Stage = 'private' | 'public' | 'edit';
 /** tap: no Next button, you press the lit button yourself */
-interface Step { sel: string; title: string; body: preact.ComponentChildren; tap?: boolean }
+interface Step { sel: string; title: string; body: preact.ComponentChildren; tap?: boolean; /** the editor tab to open first (0 general, 1 theme, 2 showcases) */ tab?: number }
 const STEPS: Record<Stage, Step[]> = {
   private: [
     { sel: '.sp-me', title: 'Your profile', body: <>Only you see this page. Here's what's on it.<p class="coach-note">A few stops, about a minute. Skip whenever you like.</p></> },
@@ -162,7 +162,9 @@ const STEPS: Record<Stage, Step[]> = {
   edit: [
     { sel: '.editor .ed-tabs', title: 'Edit profile', body: 'Everything about your page, in three tabs.' },
     { sel: '.editor .handle-input', title: 'Your link', body: 'samoilov.org/u/anything-you-like.' },
-    { sel: '.editor .bio-tools', title: 'Bio', body: 'Select words, tap a button to format them.' },
+    { sel: '.editor .bio-tools', title: 'Bio', body: 'Select words, tap a button to format them.', tab: 0 },
+    { sel: '.editor .ed-pane', title: 'Your page’s theme', body: 'Every theme on the site. Visitors see your page in it, whatever theme they use.', tab: 1 },
+    { sel: '.editor .sc-list', title: 'Showcases', body: 'The blocks on your page: favorites, stats, achievements, wishlist. Reorder, remove, add more.', tab: 2 },
   ],
 };
 
@@ -179,12 +181,18 @@ export function SampleProfile({ onBack }: { onBack: () => void }) {
   // the public example wears another theme than yours, to show that each page can
   useEffect(() => {
     if (stage === 'private') return;
-    previewTheme(['aliensea', 'neoncoast', 'void'].find((t) => t !== getTheme().id)!);
+    previewTheme(getTheme().id === 'anime' ? 'aliensea' : 'anime');
     return () => previewTheme(null);
   }, [stage === 'private']);
   const go = (s: Stage) => { setStage(s); setI(0); scrollTo({ top: 0 }); };
   const steps = STEPS[stage];
   const step = steps[Math.min(i, steps.length - 1)];
+  // editor steps open their tab, as if you'd tapped it
+  useEffect(() => {
+    if (stage !== 'edit' || step.tab === undefined) return;
+    const t = setTimeout(() => document.querySelectorAll<HTMLButtonElement>('.editor .ed-tabs button')[step.tab!]?.click(), 50);
+    return () => clearTimeout(t);
+  }, [stage, i]);
   const order: Stage[] = ['private', 'public', 'edit'];
   const n = order.slice(0, order.indexOf(stage)).reduce((a, s) => a + STEPS[s].length, 0) + i + 1;
   const total = order.reduce((a, s) => a + STEPS[s].length, 0);

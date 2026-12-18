@@ -13,11 +13,19 @@ import { MARKS, wrapSelection } from '../lib/bioFormat';
 export function GamePicker({ steamOnly, label, onPick }: { steamOnly?: boolean; label: string; onPick: (h: SearchHit) => void }) {
   const [q, setQ] = useState('');
   const [hits, setHits] = useState<SearchHit[]>([]);
+  // 'busy' while a search is out, 'none' when it found nothing: the box always says what it's doing
+  const [state, setState] = useState<'idle' | 'busy' | 'none'>('idle');
   useEffect(() => {
     const t = q.trim();
-    if (t.length < 2) return setHits([]);
+    if (t.length < 2) return (setHits([]), setState('idle'));
     let live = true;
-    const timer = setTimeout(() => searchGames(t).then((r) => live && setHits(r.results.filter((h) => !steamOnly || h.appid).slice(0, 5)), () => {}), 250);
+    setState('busy');
+    const timer = setTimeout(() => searchGames(t).then((r) => {
+      if (!live) return;
+      const list = r.results.filter((h) => !steamOnly || h.appid).slice(0, 5);
+      setHits(list);
+      setState(list.length ? 'idle' : 'none');
+    }, () => live && setState('none')), 250);
     return () => {
       live = false;
       clearTimeout(timer);
@@ -25,7 +33,11 @@ export function GamePicker({ steamOnly, label, onPick }: { steamOnly?: boolean; 
   }, [q]);
   return (
     <div class="ed-picker">
-      <input class="text-input" type="search" placeholder={label} value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
+      <span class="search-field">
+        <input class="text-input" type="search" placeholder={label} value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
+        {state === 'busy' && <span class="search-busy" role="status" aria-label="Searching" />}
+      </span>
+      {state === 'none' && <p class="muted small ed-none">No games match “{q.trim()}”.</p>}
       {hits.length > 0 && (
         <ul class="ed-hits">
           {hits.map((h) => (

@@ -30,7 +30,7 @@ export function SplitValue({ children, by, fmt, note, more, class: cls = '', war
         ))}
         {more?.length ? <span class={`split-more ${rows.length > 1 ? 'split-sep' : ''}`}>{more.slice(0, 8).map((m) => <span>{m}</span>)}{more.length > 8 && <span class="muted">+{more.length - 8} more</span>}</span> : null}
         {note && <span class="split-note">{note}</span>}
-        {warn && <span class="split-warn"><IconWarn class="ic" /><span>{warn}</span></span>}
+        {warn && <span class="split-warn"><IconWarn class="ic" />{warn}</span>}
       </span>
     </span>
   );

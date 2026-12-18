@@ -275,7 +275,8 @@ export function Showcase({ id, p, mine, staff, privateNote, withBadges }: { id: 
       return list.length > 0 ? (
         <section class="profile-section">
           <h2 class="section-title"><IconPlay class="ic" /> Playing lately</h2>
-          <div class="capsule-grid" style={{ '--n': Math.min(Math.max(list.length, 3), 5) }}>{list.map((x) => x.el)}</div>
+          {/* fewer than a full row: they stretch to fill it (a lone game still only half, or it gets huge) */}
+          <div class="capsule-grid" style={{ '--n': Math.min(Math.max(list.length, 2), 5) }}>{list.map((x) => x.el)}</div>
         </section>
       ) : null;
     }

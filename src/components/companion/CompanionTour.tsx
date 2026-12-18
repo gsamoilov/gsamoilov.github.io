@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
 import type { ComponentChildren } from 'preact';
 import { TourNav, TOUR_NEXT } from './Coach';
+import { FloatTip } from '../FloatTip';
 
 /**
  * The companion intro, steps 2 and 3 (step 1 is /start). Opened with ?tour on a companion page: the page dims, and
@@ -16,7 +17,7 @@ const steps = (game: string): Step[] => [
   },
   {
     sel: '.c-wiki', tab: 0, title: 'The wiki',
-    body: <>The community wiki, without the ads. <span class="has-tip tour-why" tabIndex={0}>Independent wikis first, Fandom only when there’s nothing else.<span class="tip" role="tooltip">Most big game wikis left Fandom for their own sites. The editors went with them, so the Fandom copies are often out of date, and buried in ads.</span></span></>,
+    body: <>The community wiki, without the ads. <FloatTip class="tour-why" tip="Most big game wikis left Fandom for their own sites. The editors went with them, so the Fandom copies are often out of date, and buried in ads.">Independent wikis first, Fandom only when there’s nothing else.</FloatTip></>,
   },
   {
     sel: '.c-ach', tab: 1, title: 'Missing achievements',

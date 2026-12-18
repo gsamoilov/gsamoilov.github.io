@@ -1055,3 +1055,12 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
 
 - GuestAvatar drawn like the favicons: shoulders with a lit left half, shaded right half and an edge outline. `avatarHeadSvg` (crystalIcon.ts): the tall gems (stone, pylon, pillar: Frostfell, Overworld, Astral, Sunlit Realm) get a round-cut faceted gem head in their colours instead.
 - Symbols instead of text: tours (`TourNav` in Coach.tsx) put ← → (✓ on the last step) beside ⏩ in the card's corner, no button row; Coach takes `nav`. Example bar: ✕ instead of Close, and on phones the sentence moves into the Example pill's popup (one row). Self-logged popup: pencil instead of "Edit". Games grid: when opened, the last tile folds it back (no "Show fewer" row).
+
+## Round 61
+
+- Search loading everywhere: `GamePicker` (start page, profile add-game, favourites, achievements, Now Playing) and both Staff searches wrap the input in `.search-field` with the `.search-busy` spinner; GamePicker says "No games match" when empty.
+- Companion wiki why-tip is a `FloatTip` (portal); FloatTip opens upward when there's under ~170px below the anchor.
+- Gaming-stats warning popup: warning icon inline with the text; "Verified: N" on its own line.
+- Achievement showcase "Showcase"/"Rarest" headings: larger, ink colour, accent bar and underline.
+- Playing lately: capsule columns = number of games (2–5), so two games fill the row.
+- Example profile: public view uses the Anime theme (Aliensea if you're already on Anime). Edit part of the tour now opens the Theme tab and the Showcases tab with a step each (17 steps).
