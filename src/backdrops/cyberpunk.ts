@@ -109,22 +109,22 @@ export default function cyberpunk(colors: string[]): Effect {
   const FLIGHT = 26;
   const rocketAt = (x0: number, tau: number) => {
     const u = Math.min(1, tau / FLIGHT);
-    const s = u * u * (1.4 - 0.4 * u); // eases in: slow lift-off, then quicker
-    const y0 = h + 10, y1 = moonAt.y + (h - moonAt.y) * 0.45;
+    const s = u * (0.55 + 0.45 * u); // eases in a little: lift-off, then quicker
+    const y0 = h * 0.7, y1 = moonAt.y + (h - moonAt.y) * 0.45; // from the rooftops, so it's seen from the start
     const ex = moonAt.x, ey = moonAt.y + 4;
     const a = 1 - s;
     const x = a * a * x0 + 2 * a * s * x0 + s * s * ex;
     const y = a * a * y0 + 2 * a * s * y1 + s * s * ey;
     // the curve's direction, for the nose
     const dx = 2 * s * (ex - x0), dy = 2 * a * (y1 - y0) + 2 * s * (ey - y1);
-    return { x, y, ang: Math.atan2(dx, -dy), size: 0.5 - 0.42 * s, fade: u > 0.82 ? Math.max(0, 1 - (u - 0.82) / 0.18) : 1, done: u >= 1 };
+    return { x, y, ang: Math.atan2(dx, -dy), size: 1.15 - 0.95 * s, fade: u > 0.82 ? Math.max(0, 1 - (u - 0.82) / 0.18) : 1, done: u >= 1 };
   };
 
   const drawRocket = (ctx: CanvasRenderingContext2D, t: number) => {
     const dt = Math.min(0.1, t - lastT);
     lastT = t;
-    if (nextLaunch < 0) nextLaunch = t + rand(20, 40);
-    if (!rocket && t >= nextLaunch) rocket = { t0: t, x0: w * (w > h ? rand(0.6, 0.7) : rand(0.3, 0.45)) };
+    if (nextLaunch < 0) nextLaunch = t + 10; // the first one always goes up ten seconds in
+    if (!rocket && t >= nextLaunch) rocket = { t0: t, x0: w * (w > h ? rand(0.88, 0.94) : rand(0.3, 0.45)) };
     // the contrail: a thin, faint line of puffs that widen a little, drift on the wind and fade
     for (const p of trail) p.x += dt * 5;
     trail = trail.filter((p) => t - p.t < 10);
@@ -141,7 +141,7 @@ export default function cyberpunk(colors: string[]): Effect {
     const p = rocketAt(rocket.x0, t - rocket.t0);
     if (p.done) {
       rocket = null;
-      nextLaunch = t + rand(70, 140);
+      nextLaunch = t + rand(45, 100);
       return;
     }
     const last = trail[trail.length - 1];
@@ -153,8 +153,8 @@ export default function cyberpunk(colors: string[]): Effect {
     ctx.scale(p.size, p.size);
     // flame: a short flicker with a small, soft glow (it's far away)
     const fl = 1 + Math.sin(t * 40) * 0.15 + Math.random() * 0.15;
-    const glow = ctx.createRadialGradient(0, 14, 1, 0, 14, 26);
-    glow.addColorStop(0, 'rgba(255,200,120,.3)');
+    const glow = ctx.createRadialGradient(0, 14, 1, 0, 14, 30);
+    glow.addColorStop(0, 'rgba(255,200,120,.55)');
     glow.addColorStop(1, 'rgba(255,120,60,0)');
     ctx.fillStyle = glow;
     ctx.fillRect(-26, -12, 52, 52);
@@ -318,7 +318,7 @@ export default function cyberpunk(colors: string[]): Effect {
       // tap the rocket on its way up
       if (rocket) {
         const p = rocketAt(rocket.x0, f.t - rocket.t0);
-        if (!p.done && Math.hypot(x - p.x, y - p.y) < 28) badgeEvent('liftoff');
+        if (!p.done && Math.hypot(x - p.x, y - p.y) < 14 + 26 * p.size) badgeEvent('liftoff');
       }
       for (let i = 0; i < 14; i++) glitch.push({ x: x + rand(-120, 120), y: y + rand(-60, 60), w: rand(20, 140), h: rand(2, 12), c: pick([yellow, cyan, magenta]), life: 1 });
       for (let i = 0; i < 18; i++) {

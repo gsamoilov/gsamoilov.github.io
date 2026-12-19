@@ -1,10 +1,10 @@
 import { useState } from 'preact/hooks';
 import { modEdit, modRole, type PublicProfile } from '../platform/steamClient';
-import { badgeInfo } from '../lib/badges';
+import { badgeInfo, SECRET_BADGE_IDS, SECRET_HINTS } from '../lib/badges';
 import { askConfirm } from './Dialog';
 
 const RANK = { user: 0, mod: 1, owner: 2 } as const;
-const REMOVABLE = ['glitched', 'snack', 'nat20', 'theme-hopper', 'wiki-reader', 'explorer', 'night-owl', 'konami', 'sharpshooter', 'golden-berry', 'astral', 'realm'];
+const REMOVABLE = ['theme-hopper', 'wiki-reader', 'explorer', ...SECRET_BADGE_IDS];
 
 /**
  * Moderation tools on a public page, for mods and the owner (the server checks again and logs every action).
@@ -44,7 +44,7 @@ export function ModPanel({ p, myRole, onChanged }: { p: PublicProfile; myRole: '
         {(p.emojis?.length ?? 0) > 0 && <button class="btn btn-ghost btn-sm" disabled={busy} onClick={() => run('Emojis cleared', () => modEdit(id, 'clear-emojis'), 'Remove all their custom emojis?')}>Clear emojis</button>}
         {p.showcase.length > 0 && <button class="btn btn-ghost btn-sm" disabled={busy} onClick={() => run('Showcase cleared', () => modEdit(id, 'clear-showcase'), 'Clear their showcased achievements?')}>Clear showcase</button>}
         <button class="btn btn-ghost btn-sm" disabled={busy} onClick={() => run('Lists cleared', () => modEdit(id, 'clear-wishlist'), 'Clear their wishlist and hand-added games?')}>Clear wishlist &amp; added games</button>
-        {removable.length > 0 && <button class="btn btn-ghost btn-sm" disabled={busy} onClick={() => run('Badges removed', () => modEdit(id, 'remove-badges', { badges: removable }), `Remove ${removable.map((b) => badgeInfo(b)?.name ?? b).join(', ')}?`)}>Remove fun badges</button>}
+        {removable.length > 0 && <button class="btn btn-ghost btn-sm" disabled={busy} onClick={() => run('Badges removed', () => modEdit(id, 'remove-badges', { badges: removable }), `Remove ${removable.map((b) => badgeInfo(b)?.name ?? SECRET_HINTS[b]?.name ?? b).join(', ')}?`)}>Remove fun badges</button>}
         {p.modHidden
           ? <button class="btn btn-ghost btn-sm" disabled={busy} onClick={() => run('Page visible again', () => modEdit(id, 'unhide'))}>Unhide page</button>
           : <button class="btn btn-ghost btn-sm mod-danger" disabled={busy} onClick={() => run('Page hidden', () => modEdit(id, 'hide'), 'Hide this page from everyone (and from search)? They can’t turn it back on themselves.')}>Hide page</button>}

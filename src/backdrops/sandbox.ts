@@ -19,7 +19,7 @@
  *   or two to open), stone caverns with richer ore, down to an underworld of ash, hellstone and lava
  * Calm on purpose: dim colours, slow movement, nothing flashes.
  */
-import { artPixel, badgeEvent, bit, clamp, drawGlow, pixelDisc, rand, stepBits, type Bit, type Effect } from './kit';
+import { artPixel, badgeEvent, bit, bossTitle, clamp, drawGlow, pixelDisc, rand, stepBits, type Bit, type Effect } from './kit';
 
 const hash = (n: number) => {
   const s = Math.sin(n * 127.1) * 43758.5453;
@@ -259,6 +259,8 @@ export default function sandbox(colors: string[]): Effect {
   // grows a mouth (its second phase) and dashes about until it's beaten
   let eye: { x: number; y: number; vx: number; vy: number; kx: number; ky: number; ang: number; hits: number; flee: boolean; spin: number; phase: number; m: number; hurt: number; mode: number; tx: number; ty: number; y0: number } | null = null;
   let nextEye = rand(20, 40);
+  let eyeSeen = false;
+  let gemAt: { x: number; y: number; r: number } | null = null, gemCheck = 0; // the save point (screen px), to keep the eye off it
   let shakeBlock: { r: number; c: number; until: number } | null = null;
 
   const tiles: Record<number, HTMLCanvasElement[]> = {};
@@ -324,7 +326,7 @@ export default function sandbox(colors: string[]): Effect {
             drop(-6, 3);
             drop(-2, 5);
             quake = Math.max(quake, 0.7);
-            dispatchEvent(new CustomEvent('samoilov:toast', { detail: { title: 'The Astral Devourer has been defeated!', body: 'It dropped Star Soot, Celestial Shards and a few coins.', icon: '✦' } }));
+            bossTitle(['THE ASTRAL DEVOURER', 'HAS BEEN DEFEATED!'], '#7af0ff');
             badgeEvent('devourer');
             worm = null;
             nextWorm = rand(90, 180);
@@ -1283,7 +1285,7 @@ export default function sandbox(colors: string[]): Effect {
         if (e.phase === 2 && e.hits >= 10) {
           for (let i = 0; i < 40; i++) bits.push(bit({ x: e.x + rand(-5, 5), y: e.y + rand(-5, 5), vx: rand(-2.2, 2.2), vy: rand(-3, 0.5), decay: rand(0.015, 0.03), r: 1, c: ['#b8323a', '#e9e1d3', '#7a1c22', '#f3ecd8'][i % 4] }));
           for (let i = 0; i < 6; i++) items.push({ x: e.x, y: e.y, vx: rand(-1.2, 1.2), vy: rand(-2.4, -1), kind: -2, star: false, age: 0, landed: false });
-          dispatchEvent(new CustomEvent('samoilov:toast', { detail: { title: 'The Suspicious Looking Eye has been defeated!', body: 'It dropped a few coins.', icon: '◉' } }));
+          bossTitle(['THE SUSPICIOUS LOOKING EYE', 'HAS BEEN DEFEATED!'], '#b98cff');
           badgeEvent('eye-beaten');
           eye = null;
           nextEye = rand(90, 180);
@@ -1391,7 +1393,11 @@ export default function sandbox(colors: string[]): Effect {
           g.drawImage(l.img, -l.img.width >> 1, -l.img.height >> 1);
           g.restore();
         }
-        if (hint[0].x > lw + 30 || astral) (hint = null), (nextHint = t + 45);
+        if (hint[0].x > lw + 30 || astral) {
+          hint = null;
+          nextHint = t + 45;
+          if (!eyeSeen) nextEye = 2; // the eye always turns up two seconds after the first hint has gone
+        }
       }
       // hills, shifting a touch with the cursor
       // the nearer the layer, the further it slides (up to 54 art px of its 60 px margin)
@@ -1622,6 +1628,7 @@ export default function sandbox(colors: string[]): Effect {
       if (!eye && nextEye <= 0 && !forever && camY < lh * 0.3) {
         const dir = Math.random() < 0.5 ? 1 : -1;
         const y0 = lh * rand(0.12, 0.3);
+        eyeSeen = true;
         eye = { x: dir > 0 ? -16 : lw + 16, y: y0, vx: dir * rand(12, 16), vy: 0, kx: 0, ky: 0, ang: dir > 0 ? 0 : Math.PI, hits: 0, flee: false, spin: 0, phase: 1, m: 0, hurt: 0, mode: 0, tx: 0, ty: 0, y0 };
       }
       if (eye) {
@@ -1672,6 +1679,16 @@ export default function sandbox(colors: string[]): Effect {
           e.kx *= Math.exp(-dt * 6);
           e.ky *= Math.exp(-dt * 6);
           if (e.phase === 2) (e.x = clamp(e.x, 10, lw - 10)), (e.y = clamp(e.y, 8, lh * 0.45));
+          // keep a few px clear of the save point's round middle (it would hide the eye, and eat the clicks)
+          if (t > gemCheck) {
+            gemCheck = t + 0.5;
+            const r = document.querySelector('.crystal')?.getBoundingClientRect();
+            gemAt = r?.width ? { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2, r: Math.min(r.width, r.height) * 0.36 } : null;
+          }
+          if (gemAt) {
+            const dx = e.x * P - gemAt.x, dy = (e.y - camY) * P - gemAt.y, d = Math.hypot(dx, dy) || 1, min = gemAt.r + 11 * P + 6;
+            if (d < min) (e.x += (dx / d) * (min - d) / P), (e.y += (dy / d) * (min - d) / P);
+          }
           if (face !== null) {
             let da = face - e.ang;
             da = Math.atan2(Math.sin(da), Math.cos(da));

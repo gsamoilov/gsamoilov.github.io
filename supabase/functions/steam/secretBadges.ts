@@ -1,7 +1,7 @@
 /**
- * Secret badges: the browser only knows their ids. What they're called and how you get them lives here and is
- * sent only for badges someone has actually earned (on their page, or when they earn one), so an unearned
- * secret badge can't be read from the site's code or HTML.
+ * Secret badges: the browser knows their names and a hint (src/lib/badges.ts SECRET_HINTS). How you get one
+ * lives here and is only sent to someone who has earned it (their own badges, or on another person's page
+ * only the ones the viewer has too), so it can't be read from the site's code or HTML.
  */
 export interface SecretBadge { id: string; name: string; how: string; icon: string }
 
@@ -14,6 +14,7 @@ const SECRET: Record<string, Omit<SecretBadge, 'id'>> = {
   'golden-berry': { name: 'Golden', how: 'Found every strawberry on the Summit, then the golden one', icon: '🍓' },
   astral: { name: 'Infected', how: 'Typed “astrum” in the Overworld and called down the Astral Infection', icon: '☄' },
   realm: { name: 'Sunlit', how: 'Found the Sunlit Realm by visiting samoilov.org/go', icon: '☀' },
+  nat20: { name: 'Natural 20', how: 'Rolled a 20 on the D20', icon: '⬢' },
   // one per theme, found in its background scene on the home page
   'over-overkill': { name: 'Over-overkill', how: 'Put all six Dead Eye marks on one tumbleweed in the Western', icon: '✕' },
   'unrelenting-force': { name: 'Unrelenting force', how: 'Hit the dragon with a full three-word shout in Frostfell', icon: '≋' },
@@ -30,7 +31,7 @@ const SECRET: Record<string, Omit<SecretBadge, 'id'>> = {
   'shadow-boxing': { name: 'Shadow boxing', how: 'Caught your shadow twin on the Summit', icon: '◑' },
   'eye-beaten': { name: 'Not so suspicious', how: 'Beat the suspicious looking eye in the Overworld', icon: '◉' },
   'devourer': { name: 'Devoured', how: 'Beat the Astral Devourer in the Astral Infection', icon: '✦' },
-  'firestorm': { name: 'Firestorm', how: 'Kept the Crimson ember vortex spinning for ten seconds', icon: '♨' },
+  'firestorm': { name: 'Firestorm', how: 'Set off ten fireworks in five seconds in Crimson', icon: '♨' },
   'salvager': { name: 'Salvager', how: 'Scanned the wreck in the Alien Sea five times', icon: '⚓' },
   'root': { name: 'Root access', how: 'Typed “sudo” on the Terminal theme', icon: '#' },
 };

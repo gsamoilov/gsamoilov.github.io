@@ -1,10 +1,13 @@
 /**
  * Manga: a page from a black-and-white comic on warm paper.
  * - screentone (halftone dot) sky that gets denser towards the top, like printed shading
- * - an ink line-art rooftop skyline along the bottom with screentone shadows, a water tank, wires
- * - line-art clouds of different sizes and shapes drifting (some with screentone shading), a rooftop railing in front
- * - crows perched on the wires (they fly off if the cursor comes close), a few ink birds now and then
- * - line-art petals drifting down, and now and then a gust of manga wind lines
+ * - an ink line-art rooftop skyline along the bottom (one joined-up row) with screentone shadows, water tanks and
+ *   aerials; a hazy toned city further back, a lattice radio tower and a big screentone sun
+ * - utility poles with wires strung between them; crows perch on the wires (they fly off if the cursor comes
+ *   close, circle, and come back to land), a few ink birds now and then
+ * - a few line-art clouds drifting, a rooftop railing in front
+ * - line-art petals drifting down; now and then a gust: long wind strokes sweep across, the petals race along
+ *   and the wires swing
  * - moving the cursor fast leaves speed lines behind it
  * - click: focus lines burst around the spot, with a little sound effect in katakana
  */
@@ -24,15 +27,27 @@ export default function manga(_colors: string[]): Effect {
   let trail: { x: number; y: number; vx: number; vy: number; life: number }[] = [];
   let birds: { x: number; y: number; dir: number; flap: number; n: number } | null = null;
   let nextBirds = rand(10, 20);
-  let crows: { t: number; wire: number; flying: number; vx: number; vy: number; x: number; y: number; back: number }[] = [];
+  // a crow sits on a wire (span between two poles, which of the wires, how far along), or flies
+  type Crow = { span: number; wire: number; u: number; state: 'perch' | 'fly' | 'land'; x: number; y: number; vx: number; vy: number; flap: number; back: number; bob: number };
+  let crows: Crow[] = [];
   let petals: { x: number; y: number; vx: number; rot: number; vr: number; s: number }[] = [];
-  let gust: { y: number; x: number; life: number } | null = null;
-  const wireY = (wire: number, x: number) => {
-    // the wires are quadratic curves whose x is linear in t, so y follows directly
-    const [y0, sag] = wire ? [h * 0.72, 34] : [h * 0.7, 30];
-    const t = (x + 10) / (w + 20);
-    return (1 - t) * (1 - t) * y0 + 2 * (1 - t) * t * (y0 + sag) + t * t * (y0 - 10);
+  // a gust: its front sweeps across the screen; strokes [y, length, offset behind the front, thickness]
+  let gust: { x: number; strokes: [number, number, number, number][]; } | null = null;
+  let nextGust = rand(6, 10);
+  let swing = 0; // how hard the wires are swinging (a gust sets them going)
+  let poles: number[] = []; // x of each pole (the first and last are off screen, so wires run edge to edge)
+  let poleTop = 0;
+  /** A point on a wire: spans hang between poles, each wire a little lower on the crossarms, sagging in the middle. */
+  const wirePt = (span: number, wire: number, u: number, t: number) => {
+    const d = WIRE_AT[wire], xa = poles[span] + d, xb = poles[span + 1] + d;
+    const y0 = poleTop + 4 + wire * 11; // on top of its insulator
+    const sag = (xb - xa) * 0.07 + wire * 3 + Math.sin(t * 2.4 + span) * swing * 6;
+    return { x: xa + (xb - xa) * u, y: y0 + sag * 4 * u * (1 - u) };
   };
+  const WIRES = 3;
+  const WIRE_AT = [-16, 16, -9]; // where on each crossarm its wire hangs (px from the pole)
+  /** how strongly the passing gust pushes at x (0 to 1): strongest just behind its front */
+  const gustAt = (x: number) => (gust && x < gust.x && x > gust.x - 600 ? 1 - (gust.x - x) / 600 : 0);
   const drawCrow = (ctx: CanvasRenderingContext2D, x: number, y: number, flying: boolean, flap: number, dir: number) => {
     ctx.save();
     ctx.translate(x, y);
@@ -90,8 +105,75 @@ export default function manga(_colors: string[]): Effect {
       g.fillStyle = tone(g, 7, 0.08 + k * 0.28);
       g.fillRect(0, y0, w, y1 - y0 + 1);
     }
-    // skyline: line-art buildings with screentone on their shadow sides
     const base = h - Math.min(70, h * 0.09) + 6; // buildings stand just behind the rooftop railing
+    // a big sun, toned, with faint rays like a manga sunburst
+    const sx = w * (w > h ? 0.8 : 0.78), sy = h * 0.2, sr = Math.min(w, h) * 0.11;
+    g.globalAlpha = 0.14;
+    g.strokeStyle = INK;
+    g.lineWidth = 1;
+    g.beginPath();
+    for (let a = 0; a < Math.PI * 2; a += Math.PI / 36) {
+      g.moveTo(sx + Math.cos(a) * sr * 1.25, sy + Math.sin(a) * sr * 1.25);
+      g.lineTo(sx + Math.cos(a) * sr * (2 + (Math.round(a * 11) % 3) * 0.35), sy + Math.sin(a) * sr * (2 + (Math.round(a * 11) % 3) * 0.35));
+    }
+    g.stroke();
+    g.globalAlpha = 1;
+    g.fillStyle = '#f3eee4';
+    g.beginPath();
+    g.arc(sx, sy, sr, 0, Math.PI * 2);
+    g.fill();
+    g.save();
+    g.clip();
+    g.globalAlpha = 0.3;
+    g.fillStyle = tone(g, 6, 0.22);
+    g.fillRect(sx - sr, sy, sr * 2, sr);
+    g.restore();
+    g.globalAlpha = 0.55;
+    g.lineWidth = 1.6;
+    g.beginPath();
+    g.arc(sx, sy, sr, 0, Math.PI * 2);
+    g.stroke();
+    // the far city: taller blocks in light screentone, no ink lines, so it reads as distance
+    const far = tone(g, 4, 0.24);
+    let fx = -20;
+    while (fx < w + 20) {
+      const bw = rand(40, 90), bh = rand(h * 0.16, h * 0.34);
+      g.globalAlpha = 1;
+      g.fillStyle = '#ebe5d8';
+      g.fillRect(fx, base - bh, bw, bh);
+      g.globalAlpha = 0.22;
+      g.fillStyle = far;
+      g.fillRect(fx, base - bh, bw, bh);
+      g.globalAlpha = 0.18;
+      g.fillStyle = INK;
+      for (let wy = base - bh + 8; wy < base - 20; wy += 11) for (let wx = fx + 6; wx < fx + bw - 8; wx += 9) if (Math.random() < 0.35) g.fillRect(wx, wy, 3, 4);
+      fx += bw;
+    }
+    // a lattice radio tower in the distance
+    const tx = w * (w > h ? 0.6 : 0.86), tb = base - h * 0.1, th = h * 0.5, tw = Math.max(26, th * 0.09);
+    g.globalAlpha = 0.45;
+    g.strokeStyle = INK;
+    g.lineWidth = 1;
+    g.beginPath();
+    const leg = (k: number) => tw * (1 - k) ** 1.6 + 2; // half-width at height fraction k
+    g.moveTo(tx - leg(0), tb);
+    g.lineTo(tx - 2, tb - th);
+    g.moveTo(tx + leg(0), tb);
+    g.lineTo(tx + 2, tb - th);
+    for (let k = 0; k < 0.95; k += 0.07) {
+      const y = tb - th * k, y2 = tb - th * (k + 0.07);
+      g.moveTo(tx - leg(k), y);
+      g.lineTo(tx + leg(k + 0.07), y2);
+      g.moveTo(tx + leg(k), y);
+      g.lineTo(tx - leg(k + 0.07), y2);
+      g.moveTo(tx - leg(k), y);
+      g.lineTo(tx + leg(k), y);
+    }
+    g.moveTo(tx, tb - th);
+    g.lineTo(tx, tb - th - 24);
+    g.stroke();
+    g.strokeRect(tx - leg(0.45) - 4, tb - th * 0.45 - 6, (leg(0.45) + 4) * 2, 6); // a viewing deck
+    // the near skyline: one joined-up row of line-art buildings with screentone on their shadow sides
     let x = -10;
     const shadow = tone(g, 5, 0.3);
     while (x < w + 20) {
@@ -119,45 +201,97 @@ export default function manga(_colors: string[]): Effect {
       }
       g.stroke();
       g.restore();
-      g.globalAlpha = 0.5;
+      g.globalAlpha = 0.6;
       g.strokeStyle = INK;
       g.lineWidth = 1.4;
-      g.strokeRect(x + 0.5, top + 0.5, bw, bh + 4);
-      // windows as simple ink rectangles
+      g.beginPath();
+      g.moveTo(x, base);
+      g.lineTo(x, top);
+      g.lineTo(x + bw, top);
+      g.lineTo(x + bw, base);
+      g.stroke();
+      // a parapet along the roof
       g.lineWidth = 1;
+      g.beginPath();
+      g.moveTo(x, top + 4);
+      g.lineTo(x + bw, top + 4);
+      g.stroke();
+      // windows as simple ink rectangles
       for (let wy = top + 12; wy < base - 14; wy += 18) {
         for (let wx = x + 8; wx < x + bw * 0.66 - 8; wx += 16) if (Math.random() < 0.45) g.strokeRect(wx + 0.5, wy + 0.5, 7, 9);
       }
-      // rooftop details: a water tank or an antenna
+      // rooftop details: a water tank on legs, an aerial, or a stairwell hut with its door
       const r = Math.random();
+      g.beginPath();
       if (r < 0.25) {
-        const tx = x + bw * 0.3;
-        g.strokeRect(tx, top - 18, 18, 14);
-        g.beginPath();
-        g.moveTo(tx + 3, top - 4);
-        g.lineTo(tx + 1, top);
-        g.moveTo(tx + 15, top - 4);
-        g.lineTo(tx + 17, top);
-        g.stroke();
+        const qx = x + bw * 0.3;
+        g.strokeRect(qx, top - 20, 18, 13);
+        g.moveTo(qx - 1, top - 20);
+        g.quadraticCurveTo(qx + 9, top - 27, qx + 19, top - 20);
+        g.moveTo(qx + 3, top - 7);
+        g.lineTo(qx + 1, top);
+        g.moveTo(qx + 15, top - 7);
+        g.lineTo(qx + 17, top);
+        g.moveTo(qx + 2, top - 3);
+        g.lineTo(qx + 16, top - 3);
       } else if (r < 0.45) {
-        g.beginPath();
         g.moveTo(x + bw * 0.5, top);
         g.lineTo(x + bw * 0.5, top - 26);
         g.moveTo(x + bw * 0.5 - 7, top - 18);
         g.lineTo(x + bw * 0.5 + 7, top - 18);
-        g.stroke();
+        g.moveTo(x + bw * 0.5 - 4, top - 23);
+        g.lineTo(x + bw * 0.5 + 4, top - 23);
+      } else if (r < 0.65) {
+        const qx = x + bw * 0.15;
+        g.rect(qx, top - 14, 22, 14);
+        g.rect(qx + 13, top - 10, 5, 10);
       }
-      x += bw + rand(-6, 24);
+      g.stroke();
+      x += bw;
     }
-    // a pair of wires across the sky
-    g.globalAlpha = 0.5;
-    g.lineWidth = 1;
-    for (const [y, sag] of [[h * 0.7, 30], [h * 0.72, 34]]) {
+    // utility poles behind the railing, every so often; the wires between them are drawn each frame (they swing)
+    const gap = Math.max(260, Math.min(420, w / 3));
+    const first = rand(-gap * 0.4, gap * 0.2);
+    poles = [];
+    for (let px = first - gap; px < w + gap; px += gap) poles.push(px + rand(-20, 20));
+    poleTop = base - h * 0.42;
+    g.globalAlpha = 0.85;
+    g.strokeStyle = INK;
+    for (const px of poles) {
+      g.fillStyle = '#efe9dd';
+      g.fillRect(px - 3.5, poleTop, 7, base - poleTop);
+      g.globalAlpha = 0.3;
+      g.fillStyle = shadow;
+      g.fillRect(px + 0.5, poleTop, 3, base - poleTop);
+      g.globalAlpha = 0.85;
+      g.lineWidth = 1.4;
+      g.strokeRect(px - 3.5, poleTop, 7, base - poleTop);
+      // crossarms (one per wire) with insulators, and climbing pegs lower down
+      g.lineWidth = 1.2;
+      for (let k = 0; k < WIRES; k++) {
+        const y = poleTop + 10 + k * 11;
+        g.strokeRect(px - 20, y - 3, 40, 3);
+        g.fillStyle = INK;
+        g.fillRect(px + WIRE_AT[k] - 1.5, y - 6, 3, 3);
+      }
       g.beginPath();
-      g.moveTo(-10, y);
-      g.quadraticCurveTo(w / 2, y + sag, w + 10, y - 10);
+      for (let y = poleTop + 60; y < base - 30; y += 16) {
+        g.moveTo(px - 3.5, y);
+        g.lineTo(px - 8, y + 1);
+        g.moveTo(px + 3.5, y + 8);
+        g.lineTo(px + 8, y + 9);
+      }
       g.stroke();
     }
+    // a transformer drum on one of them
+    const tp = poles.find((px) => px > w * 0.15) ?? poles[1];
+    g.fillStyle = '#efe9dd';
+    g.fillRect(tp + 4, poleTop + 44, 13, 20);
+    g.strokeRect(tp + 4, poleTop + 44, 13, 20);
+    g.beginPath();
+    g.moveTo(tp + 4, poleTop + 49);
+    g.lineTo(tp + 17, poleTop + 49);
+    g.stroke();
     // rooftop railing in the foreground
     const ry = h - Math.min(70, h * 0.09);
     g.globalAlpha = 0.85;
@@ -181,10 +315,6 @@ export default function manga(_colors: string[]): Effect {
     g.globalAlpha = 0.18;
     g.fillStyle = tone(g, 4, 0.3);
     g.fillRect(0, ry + 22, w, h - ry - 22);
-    // panel border, like the edge of a page
-    g.globalAlpha = 0.6;
-    g.lineWidth = 3;
-    g.strokeRect(10, 10, w - 20, h - 20);
   };
 
   let cloudTone: CanvasPattern | null = null;
@@ -236,7 +366,7 @@ export default function manga(_colors: string[]): Effect {
       h = nh;
       buildLayer();
       // clouds: big cumulus, long flat streaks and small puffs, some shaded with screentone
-      const kinds = ['heap', 'streak', 'puff', 'heap', 'streak', 'puff', 'heap'];
+      const kinds = ['heap', 'streak', 'puff', 'streak'];
       clouds = kinds.map((kind, i) => {
         const n = kind === 'heap' ? 7 : kind === 'streak' ? 6 : 3;
         const puffs: [number, number, number][] = Array.from({ length: n }, (_, k) => {
@@ -246,10 +376,18 @@ export default function manga(_colors: string[]): Effect {
             : [(k - (n - 1) / 2) * 24 + rand(-6, 6), -mid * (kind === 'heap' ? 26 : 8) + rand(-6, 4), rand(14, 22) + mid * (kind === 'heap' ? 14 : 4)];
         });
         return {
-          x: (i / kinds.length) * w + rand(-40, 40), y: rand(h * 0.06, h * 0.48), s: kind === 'puff' ? rand(0.6, 0.9) : rand(0.9, 1.5),
+          x: (i / kinds.length) * w + rand(-40, 40), y: rand(h * 0.08, h * 0.32), s: kind === 'puff' ? rand(0.6, 0.9) : rand(0.9, 1.5),
           speed: rand(0.03, 0.09), puffs, toned: Math.random() < 0.4, stretch: kind === 'streak' ? 0.55 : 1,
         };
       });
+      // crows along the wires (only on spans you can see)
+      const seen = poles.slice(0, -1).map((_, i) => i).filter((i) => poles[i + 1] > 30 && poles[i] < w - 30);
+      crows = Array.from({ length: w < 700 ? 4 : 7 }, () => {
+        const c: Crow = { span: pick(seen), wire: Math.floor(rand(0, WIRES)), u: rand(0.15, 0.85), state: 'perch', x: 0, y: 0, vx: 0, vy: 0, flap: 0, back: 0, bob: 0 };
+        const p = wirePt(c.span, c.wire, c.u, 0);
+        return Object.assign(c, p);
+      });
+      petals = Array.from({ length: Math.min(18, Math.round(w / 80)) }, () => ({ x: rand(0, w), y: rand(0, h), vx: rand(0.2, 0.6), rot: rand(0, 6.28), vr: rand(-0.03, 0.03), s: rand(3, 5) }));
     },
     click(x, y) {
       bursts.push({
@@ -295,40 +433,73 @@ export default function manga(_colors: string[]): Effect {
         if (b.x < -200 || b.x > w + 200) birds = null;
       }
 
-      // crows on the wires: get close and they take off, circle away, and come back later
-      for (const c of crows) {
-        if (!c.flying) {
-          c.x = c.t * (w + 20) - 10;
-          c.y = wireY(c.wire, c.x);
-          if (m.active && Math.hypot(m.x - c.x, m.y - c.y) < 90) {
-            c.flying = 1;
-            c.vx = (c.x < m.x ? -1 : 1) * rand(2, 3);
-            c.vy = -rand(1.5, 2.5);
-            c.back = rand(8, 16);
-          }
-          drawCrow(ctx, c.x, c.y, false, 0, c.t > 0.5 ? -1 : 1);
-        } else {
-          c.flying += 1 / 60;
-          c.x += c.vx;
-          c.y += c.vy;
-          c.vy = Math.max(-2.5, c.vy - 0.01);
-          if (c.x > -30 && c.x < w + 30 && c.y > -30) drawCrow(ctx, c.x, c.y, true, c.flying * 12, Math.sign(c.vx));
-          if (c.flying > c.back) {
-            c.flying = 0; // lands again somewhere along the wire
-            c.t = rand(0.1, 0.9);
+      // the wires, swinging a little after a gust
+      swing *= 0.995;
+      ctx.globalAlpha = 0.6;
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let sp = 0; sp < poles.length - 1; sp++) {
+        for (let k = 0; k < WIRES; k++) {
+          for (let n = 0; n <= 8; n++) {
+            const p = wirePt(sp, k, n / 8, t);
+            if (n) ctx.lineTo(p.x, p.y);
+            else ctx.moveTo(p.x, p.y);
           }
         }
       }
+      ctx.stroke();
+
+      // crows on the wires: get close and they take off, circle round, and later glide back down to land
+      for (const c of crows) {
+        if (c.state === 'perch') {
+          const p = wirePt(c.span, c.wire, c.u, t);
+          c.x = p.x;
+          c.y = p.y;
+          c.bob = Math.max(0, c.bob - 1 / 30);
+          if (m.active && Math.hypot(m.x - c.x, m.y - c.y) < 90) {
+            c.state = 'fly';
+            c.vx = (c.x < m.x ? -1 : 1) * rand(2, 3);
+            c.vy = -rand(1.8, 2.6);
+            c.back = rand(5, 10);
+          }
+          drawCrow(ctx, c.x, c.y + Math.sin(c.bob * 9) * c.bob * 3, false, 0, c.u > 0.5 ? -1 : 1);
+          continue;
+        }
+        c.flap += c.state === 'land' ? 0.12 : 0.3;
+        if (c.state === 'fly') {
+          c.back -= 1 / 60;
+          c.x += c.vx;
+          c.y += c.vy;
+          c.vy = Math.max(-2.5, c.vy - 0.01);
+          if (c.back <= 0) {
+            // pick a free spot on a wire you can see and head for it
+            const seen = poles.slice(0, -1).map((_, i) => i).filter((i) => poles[i + 1] > 30 && poles[i] < w - 30);
+            Object.assign(c, { state: 'land', span: pick(seen), wire: Math.floor(rand(0, WIRES)), u: rand(0.15, 0.85) });
+            if (c.x < -30 || c.x > w + 30 || c.y < -30) Object.assign(c, { x: c.x < w / 2 ? -20 : w + 20, y: rand(h * 0.1, h * 0.3) });
+          }
+        } else {
+          const p = wirePt(c.span, c.wire, c.u, t);
+          const dx = p.x - c.x, dy = p.y - c.y, d = Math.hypot(dx, dy);
+          const sp = Math.min(3, 0.6 + d * 0.02); // slows as it comes in
+          c.vx += ((dx / (d || 1)) * sp - c.vx) * 0.08;
+          c.vy += ((dy / (d || 1)) * sp - c.vy) * 0.08;
+          c.x += c.vx;
+          c.y += c.vy;
+          if (d < 3) Object.assign(c, { state: 'perch', bob: 1 }); // a little bounce on the wire as it lands
+        }
+        if (c.x > -30 && c.x < w + 30 && c.y > -30) drawCrow(ctx, c.x, c.y, true, c.flap, Math.sign(c.vx) || 1);
+      }
 
       // every crow up in the air at once
-      if (home && crows.length >= 3 && crows.every((c) => c.flying)) badgeEvent('scatter');
+      if (home && crows.length >= 3 && crows.every((c) => c.state === 'fly')) badgeEvent('scatter');
 
       // line-art petals
       ctx.strokeStyle = INK;
       ctx.lineWidth = 1;
       for (const pt of petals) {
-        pt.x += pt.vx + (gust ? 2 : 0) + Math.sin(t + pt.s) * 0.2;
-        pt.y += 0.4;
+        pt.x += pt.vx + gustAt(pt.x) * 7 + Math.sin(t + pt.s) * 0.2;
+        pt.y += 0.4 - gustAt(pt.x) * 0.6;
         pt.rot += pt.vr;
         if (pt.y > h + 10 || pt.x > w + 10) {
           pt.x = rand(-20, w * 0.8);
@@ -349,21 +520,35 @@ export default function manga(_colors: string[]): Effect {
         ctx.restore();
       }
 
-      // a gust of wind: a few curved strokes sweeping across, now and then
-      if (!gust && Math.random() < 0.0015) gust = { y: rand(h * 0.2, h * 0.6), x: -200, life: 1 };
+      // a gust of wind now and then: long tapered strokes sweep across with curls at their heads
+      nextGust -= 1 / 60;
+      if (!gust && nextGust <= 0) {
+        const y0 = rand(h * 0.15, h * 0.5);
+        gust = { x: -100, strokes: Array.from({ length: 7 }, (_, i) => [y0 + i * rand(12, 22), rand(180, 420), rand(0, 160), rand(1.2, 2.6)]) };
+        nextGust = rand(14, 24);
+        swing = 1;
+      }
       if (gust) {
-        gust.x += 9;
-        ctx.globalAlpha = 0.35;
-        ctx.lineWidth = 1.2;
-        for (let k = 0; k < 3; k++) {
-          const gy = gust.y + k * 14, gx = gust.x - k * 40;
+        gust.x += 14;
+        ctx.fillStyle = INK;
+        ctx.strokeStyle = INK;
+        for (const [y, len, off, th] of gust.strokes) {
+          const hx = gust.x - off, tx = hx - len;
+          const wave = (x: number) => y + Math.sin(x * 0.012 + y) * 10;
+          ctx.globalAlpha = 0.5;
+          // a tapered ribbon: thin at the tail, thickest near the head
           ctx.beginPath();
-          ctx.moveTo(gx - 140, gy + 6);
-          ctx.bezierCurveTo(gx - 60, gy - 10, gx - 10, gy + 10, gx + 40, gy - 6);
-          ctx.arc(gx + 46, gy - 14, 8, Math.PI * 0.6, Math.PI * 2.1); // the little curl at the end
+          for (let x = tx; x <= hx; x += 12) ctx.lineTo(x, wave(x) - th * ((x - tx) / len));
+          for (let x = hx; x >= tx; x -= 12) ctx.lineTo(x, wave(x) + th * ((x - tx) / len) * 0.4);
+          ctx.closePath();
+          ctx.fill();
+          // the curl at its head
+          ctx.lineWidth = th * 0.8;
+          ctx.beginPath();
+          ctx.arc(hx + 6, wave(hx) - 8, 8, Math.PI * 0.5, Math.PI * 2.1);
           ctx.stroke();
         }
-        if (gust.x > w + 200) gust = null;
+        if (gust.x - 600 > w) gust = null;
       }
 
       // speed lines behind a fast cursor

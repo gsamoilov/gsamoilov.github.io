@@ -12,7 +12,9 @@ import { badgeCount, bit, pick, rand, stepBits, type Bit, type Effect } from './
 const RUNES = 'ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ';
 
 interface Trunk { x: number; w: number; layer: number }
-interface Draugr { trunk: Trunk; side: number; t: number; out: number; state: 'in' | 'peek' | 'back' | 'flee'; hold: number; dead: boolean; startle: number }
+/** the draugr's top and bottom (local px from its head), for crumbling it away */
+const CRUMBLE_TOP = -50, CRUMBLE_BOT = 160;
+interface Draugr { trunk: Trunk; side: number; t: number; out: number; state: 'in' | 'peek' | 'back' | 'flee'; hold: number; dead: boolean; startle: number; /** 0 alive; then 0 → 1 as it crumbles to ash */ die: number }
 
 export default function norse(colors: string[]): Effect {
   const [, frost] = colors; // colors[0] (blood red) is the page accent
@@ -104,7 +106,7 @@ export default function norse(colors: string[]): Effect {
     const tr = d.trunk;
     const s = Math.max(0.8, Math.min(1.5, h / 650)) * (tr.layer ? 1.1 : 0.85);
     const edge = tr.x + d.side * tr.w / 2;
-    const x = edge + d.side * easeOut(d.out) * 46 * s - d.side * 30 * s; // starts hidden behind the trunk
+    const x = edge + d.side * (easeOut(d.out) * 68 - 52) * s + (d.die ? Math.sin(d.die * 90) * 2 * (1 - d.die) : 0); // starts wholly hidden behind the trunk (its sword reaches 45 px out)
     const y = ground() - 150 * s;
     const dark = '#0a0e11', mid = '#151d22', rim = 'rgba(170,215,240,.6)';
     ctx.save();
@@ -116,6 +118,12 @@ export default function norse(colors: string[]): Effect {
     ctx.translate(x, y);
     ctx.scale(d.side, 1);
     ctx.scale(s, s);
+    // crumbling: everything above the line is already ash
+    if (d.die) {
+      ctx.beginPath();
+      ctx.rect(-120, CRUMBLE_TOP + d.die * (CRUMBLE_BOT - CRUMBLE_TOP), 260, 400);
+      ctx.clip();
+    }
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     const breathe = Math.sin(t * 1.6) * 1.2;
@@ -367,7 +375,7 @@ export default function norse(colors: string[]): Effect {
   const draugrHead = (d: Draugr) => {
     const s = Math.max(0.8, Math.min(1.5, h / 650)) * (d.trunk.layer ? 1.1 : 0.85);
     const edge = d.trunk.x + d.side * d.trunk.w / 2;
-    return { x: edge + d.side * easeOut(d.out) * 46 * s - d.side * 30 * s, y: ground() - 150 * s, s };
+    return { x: edge + d.side * (easeOut(d.out) * 68 - 52) * s, y: ground() - 150 * s, s };
   };
 
   return {
@@ -439,13 +447,30 @@ export default function norse(colors: string[]): Effect {
       if (!draugr && nextDraugr <= 0) {
         const tr = pick(trunks.filter((q) => q.x > 20 && q.x < w - 20));
         const side = tr.x < w * 0.3 ? 1 : tr.x > w * 0.7 ? -1 : Math.random() < 0.5 ? 1 : -1;
-        draugr = { trunk: tr, side, t: 0, out: 0, state: 'in', hold: rand(3.5, 6), dead: false, startle: 0 };
+        draugr = { trunk: tr, side, t: 0, out: 0, state: 'in', hold: rand(3.5, 6), dead: false, startle: 0, die: 0 };
         nextDraugr = rand(4, 8);
       }
       if (draugr) {
         const d = draugr;
         d.t += 1 / 60;
         const hd = draugrHead(d);
+        if (d.die) {
+          // struck: it stiffens, then crumbles from the helm down, ash falling and embers rising off the line;
+          // the eyes hang in the air a moment after the head has gone
+          d.die = Math.min(1, d.die + 1 / 60 / 1.4);
+          const cy = hd.y + (CRUMBLE_TOP + d.die * (CRUMBLE_BOT - CRUMBLE_TOP)) * hd.s;
+          for (let i = 0; i < 5; i++) {
+            const ember = Math.random() < 0.3;
+            bits.push(bit({ x: hd.x + rand(-26, 26) * hd.s, y: cy + rand(-3, 3), vx: rand(-0.6, 0.9), vy: ember ? rand(-1.6, -0.6) : rand(-0.4, 0.6), decay: rand(0.008, 0.02), r: rand(1, 2.6), c: ember ? '#ff8a1e' : pick(['#3a3f3c', '#565c58', '#7d8480']) }));
+          }
+          const eyes = Math.max(0, 1 - Math.max(0, d.die - 0.25) * 2.2);
+          if (eyes > 0 && d.die > 0.12) {
+            ctx.fillStyle = `rgba(255,140,40,${eyes})`;
+            for (const ex of [-5, 8]) ctx.fillRect(hd.x + d.side * ex * hd.s - 1.5 * hd.s, hd.y + 4.5 * hd.s - hd.s - (d.die - 0.12) * 14, 3 * hd.s, 1.8 * hd.s);
+          }
+          drawDraugr(ctx, d, t);
+          if (d.die >= 1) draugr = null;
+        } else {
         // the cursor startles him, but he's slow: he freezes for a moment, then shuffles back,
         // which leaves time for an axe throw (0.45 s in the air) to land
         if (d.state !== 'flee' && m.active && Math.hypot(m.x - hd.x, m.y - hd.y) < 110) d.startle += 1 / 60;
@@ -461,6 +486,7 @@ export default function norse(colors: string[]): Effect {
           if (d.out <= 0) draugr = null;
         }
         if (draugr) drawDraugr(ctx, d, t);
+        }
       }
 
       // near trunks with bark lines, drawn over the draugr so they're "behind" the trees
@@ -585,14 +611,16 @@ export default function norse(colors: string[]): Effect {
               bits.push(bit({ x: a.hx, y: a.hy, vx: Math.cos(an) * sp + a.spin * 1.5, vy: Math.sin(an) * sp - 1.5, decay: rand(0.018, 0.035), r: rand(0.8, 2.2), c: Math.random() < 0.3 ? '#ffffff' : frost }));
             }
             // a hit on a lurking draugr: it bursts into ash
-            if (draugr && draugr.out > 0.2) {
+            if (draugr && draugr.out > 0.2 && !draugr.die) {
               const hd = draugrHead(draugr);
               if (Math.hypot(hd.x - a.hx, hd.y + 40 * hd.s - a.hy) < 95 * hd.s) {
-                for (let i = 0; i < 40; i++) {
-                  const an = rand(0, Math.PI * 2), sp = rand(0.5, 4);
-                  bits.push(bit({ x: hd.x + rand(-20, 20), y: hd.y + rand(-10, 60), vx: Math.cos(an) * sp, vy: Math.sin(an) * sp - 1, decay: rand(0.01, 0.025), r: rand(1.5, 3.5), c: Math.random() < 0.3 ? '#ff8a1e' : '#3a3f3c' }));
+                // a puff of frost where it hit, then it crumbles (see the frame)
+                for (let i = 0; i < 16; i++) {
+                  const an = rand(0, Math.PI * 2), sp = rand(0.5, 2.5);
+                  bits.push(bit({ x: hd.x + rand(-12, 12), y: hd.y + rand(0, 40), vx: Math.cos(an) * sp, vy: Math.sin(an) * sp - 0.5, decay: rand(0.02, 0.04), r: rand(1, 2.2), c: frost }));
                 }
-                draugr = null;
+                draugr.die = 0.001;
+                draugr.state = 'peek';
                 badgeCount('draugr-slayer', 3);
               }
             }

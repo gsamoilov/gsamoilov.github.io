@@ -65,7 +65,7 @@ export function recentFromLibrary(platform: 'psn' | 'xbox', lib: ConsoleLibrary,
 }
 
 /** Everything on someone's public page. Only for people who left their page public. */
-export async function publicProfile(db: Db, key: string, viewerRole: 'user' | 'mod' | 'owner' = 'user'): Promise<PublicProfile> {
+export async function publicProfile(db: Db, key: string, viewerRole: 'user' | 'mod' | 'owner' = 'user', viewer: string | null = null): Promise<PublicProfile> {
   // the page address is either a SteamID or the custom link name
   const bySteamid = /^7656119\d{10}$/.test(key);
   const handle = key.trim().toLowerCase();
@@ -78,7 +78,9 @@ export async function publicProfile(db: Db, key: string, viewerRole: 'user' | 'm
   if (!p || (!visible && viewerRole === 'user')) throw new HttpError(404, 'This profile isn’t public.');
   const steamid = String(p.steamid);
   const quiet = (p: Promise<ConsoleLibrary>) => p.catch(() => ({ state: 'unlinked' }) as ConsoleLibrary);
-  const [stats, rec, links, badges, psn, xbox, self] = await Promise.all([
+  // how a secret badge is earned is only shown to viewers who have it too (and staff, and the owner)
+  const knowsAll = viewerRole !== 'user' || viewer === p.id;
+  const [stats, rec, links, badges, psn, xbox, self, viewerBadges] = await Promise.all([
     profileStats(db, steamid).catch(() => null),
     recent(db, steamid).catch(() => []),
     db.from('linked_accounts').select('platform, handle, verified').eq('user_id', p.id),
@@ -86,6 +88,7 @@ export async function publicProfile(db: Db, key: string, viewerRole: 'user' | 'm
     quiet(psnLibrary(db, p.id)),
     quiet(xboxLibrary(db, p.id)),
     selfLogged(db, p.id).catch(() => []),
+    knowsAll || !viewer ? Promise.resolve([] as string[]) : badgesFor(db, viewer).catch(() => [] as string[]),
   ]);
   const favs = (p.favorite_games ?? []) as PublicProfile['favorites'];
   const favStats = await favoriteStats(db, steamid, favs, stats, psn, xbox, self).catch(() => favs.map(() => ({ minutes: {}, ach: {} }) as FavStats));
@@ -96,7 +99,7 @@ export async function publicProfile(db: Db, key: string, viewerRole: 'user' | 'm
     handle: p.handle ?? null, bio: p.bio ?? '', bioTitle: p.bio_title ?? null, emojis: Array.isArray(p.emojis) ? p.emojis : [], favorites: favs.map((f, i) => ({ ...f, stats: favStats[i] })), showcaseMode: p.showcase_mode ?? 'rarest', showcase: p.showcase ?? [],
     layout: Array.isArray(p.layout) ? p.layout : null,
     badges: [...(p.role === 'owner' ? ['owner'] : p.role === 'mod' ? ['mod'] : []), ...badges, ...statBadges(stats)],
-    secretBadges: secretInfo(badges),
+    secretBadges: secretInfo(knowsAll ? badges : badges.filter((b) => viewerBadges.includes(b))),
     role: (p.role ?? 'user') as 'user' | 'mod' | 'owner',
     hidden: !visible,
     modHidden: !!p.mod_hidden,

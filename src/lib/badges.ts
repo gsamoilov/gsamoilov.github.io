@@ -14,7 +14,6 @@ export interface BadgeInfo { id: string; name: string; how: string; icon: string
 export const BADGES: BadgeInfo[] = [
   { id: 'owner', name: 'Owner', how: 'Runs samoilov.org', icon: '♛' },
   { id: 'mod', name: 'Moderator', how: 'Keeps samoilov.org tidy', icon: '⚑' },
-  { id: 'nat20', name: 'Natural 20', how: 'Rolled a 20 on the D20', icon: '⬢' },
   { id: 'theme-hopper', name: 'Theme hopper', how: 'Tried every theme', icon: '◐' },
   { id: 'save-made', name: 'Saved', how: 'Marked a game as Playing', icon: '◆' },
   { id: 'all-platforms', name: 'Everywhere', how: 'Linked both PlayStation and Xbox', icon: '✦' },
@@ -43,13 +42,39 @@ export function countTowards(badge: string, key: string, goal: number) {
   }
 }
 /**
- * Secret badges: their names and how to get them are kept on the server (supabase/functions/steam/secretBadges.ts)
- * and only sent once you've earned one. Locked, they show as a blurred "?" with no text.
+ * Secret badges: anyone may see a name and a short hint; how you actually get one stays on the server
+ * (supabase/functions/steam/secretBadges.ts) and is only sent to people who have earned it.
  */
-export const SECRET_BADGE_IDS = ['glitched', 'snack', 'night-owl', 'konami', 'sharpshooter', 'golden-berry', 'astral', 'realm',
-  // one per theme (Round 64)
-  'over-overkill', 'unrelenting-force', 'close-encounter', 'liftoff', 'wish', 'scatter', 'determined', 'draugr-slayer', 'rested', 'most-wanted', 'moth', 'birdwatcher', 'shadow-boxing', 'eye-beaten', 'devourer', 'firestorm', 'salvager', 'root',
-];
+export const SECRET_HINTS: Record<string, { name: string; hint: string }> = {
+  glitched: { name: 'Glitched', hint: 'Push it past its limit.' },
+  snack: { name: 'Snack', hint: 'Something big lives down there.' },
+  'night-owl': { name: 'Night owl', hint: 'Keep late hours.' },
+  konami: { name: 'Cheat code', hint: 'An old code still works.' },
+  sharpshooter: { name: 'Sharpshooter', hint: 'Don’t waste a bullet.' },
+  'golden-berry': { name: 'Golden', hint: 'Leave nothing on the mountain.' },
+  astral: { name: 'Infected', hint: 'Speak the old word for star.' },
+  realm: { name: 'Sunlit', hint: 'Some doors are just an address.' },
+  nat20: { name: 'Natural 20', hint: 'Luck of the roll.' },
+  'over-overkill': { name: 'Over-overkill', hint: 'One target, every mark.' },
+  'unrelenting-force': { name: 'Unrelenting force', hint: 'Use your whole voice.' },
+  'close-encounter': { name: 'Close encounter', hint: 'Not everything up there is a star.' },
+  liftoff: { name: 'Liftoff', hint: 'Something leaves for the moon.' },
+  wish: { name: 'Make a wish', hint: 'Catch it before it fades.' },
+  scatter: { name: 'Scatter', hint: 'Clear the wires.' },
+  determined: { name: 'Determined', hint: 'Hear them out.' },
+  'draugr-slayer': { name: 'Draugr slayer', hint: 'Put the dead back to rest.' },
+  rested: { name: 'Rested', hint: 'Take a seat.' },
+  'most-wanted': { name: 'Most wanted', hint: 'Two getaways at once.' },
+  moth: { name: 'Like a moth', hint: 'Stay in the light.' },
+  birdwatcher: { name: 'Birdwatcher', hint: 'Disturb the flock. A lot.' },
+  'shadow-boxing': { name: 'Shadow boxing', hint: 'You’re not alone up there.' },
+  'eye-beaten': { name: 'Not so suspicious', hint: 'Something is watching you.' },
+  devourer: { name: 'Devoured', hint: 'The infection has a source.' },
+  firestorm: { name: 'Firestorm', hint: 'Light up the whole sky.' },
+  salvager: { name: 'Salvager', hint: 'Look closer at what sank.' },
+  root: { name: 'Root access', hint: 'You knew the magic word.' },
+};
+export const SECRET_BADGE_IDS = Object.keys(SECRET_HINTS);
 export const isSecretBadge = (id: string) => SECRET_BADGE_IDS.includes(id);
 
 const SECRET_KEY = 'samoilov:secret-badges';
@@ -75,7 +100,7 @@ export const badgeInfo = (id: string): BadgeInfo | undefined => BADGES.find((b) 
 
 const toastBadge = (b: Pick<BadgeInfo, 'id' | 'name' | 'how' | 'icon'>) =>
   dispatchEvent(new CustomEvent('samoilov:toast', { detail: { title: `Badge unlocked: ${b.name}`, body: b.how, icon: b.icon, badge: b.id } }));
-const SECRET_FOUND = { title: 'Secret badge found!', body: 'Sign in to keep it, and to see what it is.', icon: '?' };
+const secretFound = (id: string) => ({ title: `Secret badge found: ${SECRET_HINTS[id]?.name ?? '?'}`, body: 'Sign in to keep it.', icon: '?', badge: id });
 
 /** Saves a badge to the account; for a secret one, the answer says what it was, so show that. */
 async function upload(id: string, announce: boolean) {
@@ -88,7 +113,7 @@ async function upload(id: string, announce: boolean) {
 
 const KEY = 'samoilov:badges';
 /** Badges the browser hands out (the server works the others out itself). Same list as CLIENT_BADGES on the server. */
-const CLIENT_SIDE = ['glitched', 'snack', 'nat20', 'theme-hopper', 'wiki-reader', 'explorer', 'night-owl', 'konami', 'sharpshooter', 'golden-berry', 'astral', 'realm', ...SECRET_BADGE_IDS];
+const CLIENT_SIDE = ['glitched', 'snack', 'theme-hopper', 'wiki-reader', 'explorer', 'night-owl', 'konami', 'sharpshooter', 'golden-berry', 'astral', 'realm', ...SECRET_BADGE_IDS];
 /** Badges for finding a secret theme. Signed-in only: signed out nothing shows (and nothing is kept); once you
  *  sign in, any of these themes already unlocked on this device earns its badge. Badge id = theme id. */
 const THEME_BADGES = ['astral', 'realm'];
@@ -110,10 +135,10 @@ export function earnBadge(id: string) {
   localStorage.setItem(KEY, JSON.stringify([...have, id]));
   if (isSecretBadge(id)) {
     // the name comes back from the server; signed out, it stays a mystery until you sign in
-    if (signedIn) void upload(id, true).catch(() => (queue(id), dispatchEvent(new CustomEvent('samoilov:toast', { detail: SECRET_FOUND }))));
+    if (signedIn) void upload(id, true).catch(() => (queue(id), dispatchEvent(new CustomEvent('samoilov:toast', { detail: secretFound(id) }))));
     else {
       queue(id);
-      dispatchEvent(new CustomEvent('samoilov:toast', { detail: SECRET_FOUND }));
+      dispatchEvent(new CustomEvent('samoilov:toast', { detail: secretFound(id) }));
     }
     return;
   }

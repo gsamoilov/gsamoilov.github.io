@@ -64,8 +64,8 @@ Deno.test('secret badges: details only come back once earned', async () => {
   const db = { from: () => ({ upsert: async () => ({ error: null }) }) } as any;
   const r = await awardBadge(db, 'u', 'konami');
   assertEquals((r as any).secret?.name, 'Cheat code');
-  assertEquals('secret' in (await awardBadge(db, 'u', 'nat20')), false);
-  assertEquals(secretInfo(['nat20', 'golden-berry', 'nope']).map((b) => b.id), ['golden-berry']);
+  assertEquals('secret' in (await awardBadge(db, 'u', 'theme-hopper')), false);
+  assertEquals(secretInfo(['theme-hopper', 'golden-berry', 'nope']).map((b) => b.id), ['golden-berry']);
 });
 
 Deno.test('layout: known showcases only, each once, order kept', () => {

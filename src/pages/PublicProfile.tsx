@@ -14,7 +14,7 @@ import { useAsync, useTitle } from '../lib/useAsync';
 import { callSteam, getPublicProfile, nameHref, type FavStats, type PublicProfile } from '../platform/steamClient';
 import { SplitValue } from '../components/PlatSplit';
 import { formatPlaytime, timeAgo } from '../lib/useAsync';
-import { badgeInfo, BADGES, SECRET_BADGE_IDS, type BadgeInfo } from '../lib/badges';
+import { badgeInfo, BADGES, SECRET_BADGE_IDS, SECRET_HINTS, isSecretBadge, type BadgeInfo } from '../lib/badges';
 import { Shelves, PlatMark, PlayTime } from '../components/Shelf';
 import { ModPanel } from '../components/ModPanel';
 import { BadgeIcon, SYMBOLS, SymbolSvg } from '../components/BadgeIcon';
@@ -81,7 +81,22 @@ function BadgeBox({ ids, secrets, mine, staff }: { ids: string[]; secrets: Badge
   const [peeked, setPeeked] = useState<Record<string, BadgeInfo> | null>(null);
   const [peekErr, setPeekErr] = useState('');
   const info = (id: string) => secrets.find((s) => s.id === id) ?? badgeInfo(id);
-  const list = ids.map(info).filter((b): b is BadgeInfo => !!b);
+  const list = ids.map((id) => info(id) ?? (isSecretBadge(id) ? { id, name: SECRET_HINTS[id].name, how: '', icon: '?' } : undefined)).filter((b): b is BadgeInfo => !!b);
+  /** A secret badge shown blurred: hovering it clears the blur and gives its name and hint (staff can click for the rest). */
+  const hinted = (id: string, notYet: boolean) => {
+    const p = peeked?.[id], s = SECRET_HINTS[id];
+    return (
+      <Badge
+        locked={notYet}
+        secret={!p}
+        id={id}
+        icon="?"
+        name={s.name}
+        onClick={staff && !p ? peek : undefined}
+        tip={<><b>{s.name} {p && <span class="badge-tip-tag">staff peek</span>}</b>{p ? p.how : <span class="muted">{notYet ? 'Secret. Not found yet.' : 'Secret. Find it yourself to see how.'}{staff && ' Click to peek.'}</span>}<small class="badge-hint">{s.hint}</small></>}
+      />
+    );
+  };
   const locked: Locked[] = mine
     ? [
         ...BADGES.filter((b) => b.id !== 'owner' && b.id !== 'mod' && !ids.includes(b.id)),
@@ -135,21 +150,13 @@ function BadgeBox({ ids, secrets, mine, staff }: { ids: string[]; secrets: Badge
     <section class="card pad badge-box" ref={box}>
       <h2 class="bio-title">Site achievements <span class="badge-count">{mine ? `${list.length}/${total}` : list.length}</span></h2>
       <ul class="badge-row">
-        {shown.map((b) => <Badge id={b.id} icon={b.icon} name={b.name} tip={<><b>{b.name}</b>{b.how}</>} />)}
-        {open && locked.map((b) => {
-          if (!b.secret) return <Badge locked id={b.id} icon={b.icon} name={b.name} tip={<><b>{b.name}</b><span><span class="muted">Not yet:</span> {b.how}</span></>} />;
-          const p = peeked?.[b.id];
-          if (p) return <Badge locked id={b.id} icon={p.icon} name={p.name} tip={<><b>{p.name} <span class="badge-tip-tag">secret · staff peek</span></b>{p.how}</>} />;
-          return (
-            <Badge
-              locked
-              secret
-              icon="?"
-              onClick={staff ? peek : undefined}
-              tip={<><b>Secret badge</b>{staff ? 'Not found yet. You’re staff: click to peek.' : 'Not found yet. Keep exploring the site to find it.'}</>}
-            />
-          );
+        {shown.map((b) => {
+          const hint = SECRET_HINTS[b.id]?.hint;
+          // a secret badge the viewer hasn't earned: blurred, name and hint only (how stays a secret)
+          if (hint && !b.how) return hinted(b.id, false);
+          return <Badge id={b.id} icon={b.icon} name={b.name} tip={<><b>{b.name}</b>{b.how}{hint && <small class="badge-hint">{hint}</small>}</>} />;
         })}
+        {open && locked.map((b) => (b.secret ? hinted(b.id, true) : <Badge locked id={b.id} icon={b.icon} name={b.name} tip={<><b>{b.name}</b><span><span class="muted">Not yet:</span> {b.how}</span></>} />))}
         {(more || open) && (
           <li><button class="ach-more" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={open ? 'Show fewer' : `Show all ${all}`}>
             {open ? '−' : `+${all - shown.length}`}

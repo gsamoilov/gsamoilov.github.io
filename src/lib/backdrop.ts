@@ -202,8 +202,10 @@ export function startBackdrop(canvas: HTMLCanvasElement, kind: BackdropKind, col
   // phones have no keyboard to type a scene's code on: typing it into a search box on the home page counts too
   const onInput = (e: Event) => {
     const el = e.target as HTMLInputElement;
-    if (el.type !== 'search' || !effect?.key || !onHome() || el.value.trim().toLowerCase() !== 'astrum') return;
-    for (const k of 'astrum') effect.key(k);
+    const word = el.value.trim().toLowerCase();
+    // the scenes' secret words also work typed into the search box (astrum: Overworld, sudo: Terminal)
+    if (el.type !== 'search' || !effect?.key || !onHome() || (word !== 'astrum' && word !== 'sudo')) return;
+    for (const k of word) effect.key(k);
     el.value = '';
     el.dispatchEvent(new Event('input', { bubbles: true }));
     el.blur();

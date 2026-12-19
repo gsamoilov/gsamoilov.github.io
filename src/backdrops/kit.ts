@@ -175,3 +175,43 @@ export function pageCovers(x: number, y: number, w: number, h: number, pad = 30)
   }
   return false;
 }
+
+/**
+ * A big pixel title over the middle of the screen, above the page (so the hero's text can't hide it), for a
+ * boss beaten in a background scene. The text is drawn small, snapped to hard pixels, then scaled up.
+ */
+export function bossTitle(lines: string[], color: string) {
+  document.querySelector('.boss-title')?.remove();
+  const px = 11, k = Math.max(3, Math.min(6, Math.floor(innerWidth / 170))); // art font size; how big each art pixel is
+  const c = document.createElement('canvas');
+  const g = c.getContext('2d')!;
+  const font = `700 ${px}px "Chakra Petch", monospace`;
+  g.font = font;
+  const width = Math.ceil(Math.max(...lines.map((l) => g.measureText(l).width))) + 4;
+  c.width = width;
+  c.height = lines.length * (px + 3) + 4;
+  g.font = font;
+  g.textAlign = 'center';
+  g.textBaseline = 'top';
+  lines.forEach((l, i) => g.fillText(l, width / 2, 2 + i * (px + 3)));
+  // hard edges: every pixel fully on or off, then a dark outline round the letters
+  const img = g.getImageData(0, 0, c.width, c.height), d = img.data;
+  const on = (x: number, y: number) => x >= 0 && y >= 0 && x < c.width && y < c.height && d[(y * c.width + x) * 4 + 3] > 110;
+  const mask = Array.from({ length: c.width * c.height }, (_, i) => on(i % c.width, Math.floor(i / c.width)));
+  const [r, gg, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
+  for (let y = 0; y < c.height; y++)
+    for (let x = 0; x < c.width; x++) {
+      const i = (y * c.width + x) * 4, m = mask[y * c.width + x];
+      const edge = !m && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => mask[(y + dy) * c.width + x + dx] && x + dx >= 0 && x + dx < c.width);
+      [d[i], d[i + 1], d[i + 2], d[i + 3]] = m ? [r, gg, b, 255] : edge ? [10, 6, 14, 255] : [0, 0, 0, 0];
+    }
+  g.putImageData(img, 0, 0);
+  c.className = 'boss-title';
+  c.setAttribute('role', 'status');
+  c.setAttribute('aria-label', lines.join(' '));
+  c.style.cssText = `position:fixed;left:50%;top:50%;z-index:95;pointer-events:none;image-rendering:pixelated;width:${c.width * k}px;max-width:94vw;transform:translate(-50%,-50%);filter:drop-shadow(0 0 ${k * 3}px rgba(0,0,0,.6));transition:opacity .5s;opacity:0`;
+  document.body.append(c);
+  requestAnimationFrame(() => (c.style.opacity = '1'));
+  setTimeout(() => (c.style.opacity = '0'), 2800);
+  setTimeout(() => c.remove(), 3400);
+}

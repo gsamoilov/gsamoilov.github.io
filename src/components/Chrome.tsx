@@ -35,7 +35,8 @@ export function TopNav() {
           {/* symbols only, each named for screen readers by its word; the tooltip shows the word (and what it is).
               Profile is the avatar at the end of the bar, so it isn't here twice */}
           {NAV.filter((n) => n.href !== '/profile').map((n) => (
-            <span class="has-tip nav-tip">
+            // a click hides the name until the pointer leaves (it would hang over the page you just opened)
+            <span class="has-tip nav-tip" onClick={(e) => (e.currentTarget as HTMLElement).classList.add('tip-off')} onMouseLeave={(e) => (e.currentTarget as HTMLElement).classList.remove('tip-off')}>
               <a href={n.href} aria-label={n.label} aria-describedby={'hint' in n ? `nav-tip-${n.label}` : undefined} aria-current={n.match(path) ? 'page' : undefined}>
                 <n.Icon class="nav-ic" />
               </a>

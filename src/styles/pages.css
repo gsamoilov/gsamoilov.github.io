@@ -1935,3 +1935,11 @@ html.a11y-text { font-size: 112.5%; }
 html.a11y-contrast .card, html.a11y-contrast .c-panel, html.a11y-contrast .btn-ghost { border-color: rgba(255, 255, 255, .3); }
 html.a11y-links .prose a, html.a11y-links .wiki-content a, html.a11y-links p a, html.a11y-links li a:not(.btn) { text-decoration: underline; text-underline-offset: 2px; }
 @media (max-width: 1239px) { html.a11y-text .nav-search-btn { display: grid; } html.a11y-text .nav-search:not(.open) .nav-search-box { display: none; } }
+/* top bar: the name shows on hover or keyboard focus, not after a click (focus stays on the link) */
+.nav-tip:focus-within:not(:hover):not(:has(:focus-visible)) > .tip { opacity: 0; visibility: hidden; }
+.nav-tip.tip-off > .tip, .nav-tip:has(> a:active) > .tip { opacity: 0; visibility: hidden; transition: none; }
+/* secret badges: blurred until hovered or focused, then name + hint; the hint is small grey subtext */
+.ach-secret > .badge-ic { filter: blur(3.5px); transition: filter .25s; }
+.ach-secret:hover > .badge-ic, .ach-secret:focus-visible > .badge-ic { filter: none; }
+.ach-secret.ach-locked:hover > .badge-ic, .ach-secret.ach-locked:focus-visible > .badge-ic { filter: grayscale(1); }
+.badge-hint { font-size: .72rem; color: var(--muted); font-style: italic; }

@@ -18,6 +18,7 @@ export default function code(colors: string[]): Effect {
   const popups: { x: number; y: number; text: string; life: number; shown: number }[] = [];
 
   let typed = '';
+  let root = 0; // seconds of the sudo surge left
   return {
     resize(nw, nh) {
       w = nw;
@@ -27,13 +28,20 @@ export default function code(colors: string[]): Effect {
     // type "sudo" anywhere: root access
     key(k) {
       typed = (typed + k).slice(-4);
-      if (typed === 'sudo') badgeEvent('root');
+      if (typed !== 'sudo') return;
+      badgeEvent('root');
+      // root: the rain surges bright for a few seconds and a little session types itself out in the middle
+      root = 6;
+      const lines = ['$ sudo', '[sudo] password for player: ********', 'root@samoilov:~# rm -rf /bugs', 'ACCESS GRANTED'];
+      lines.forEach((text, i) => popups.push({ x: Math.max(12, w / 2 - 170), y: 100 + i * 26, text, life: 1.6, shown: -i * 18 })); // the clear band under the top bar
+      for (const c of cols) c.speed = rand(6, 10);
     },
     click(x, y) {
       ripples.push({ x, y, r: 0 });
       popups.push({ x: Math.min(x + 12, w - 220), y: y - 10, text: pick(POPUPS), life: 1, shown: 0 });
     },
-    frame({ ctx, t, mouse: m }) {
+    frame({ ctx, t, dt, mouse: m }) {
+      root = Math.max(0, root - dt);
       ctx.font = `14px ui-monospace, Menlo, monospace`;
       for (const r of ripples) r.r += 8;
       for (let i = ripples.length - 1; i >= 0; i--) if (ripples[i].r > Math.max(w, h)) ripples.splice(i, 1);
@@ -61,7 +69,7 @@ export default function code(colors: string[]): Effect {
           const isMsg = !!c.msg && j < c.msg.length;
           const fade = 1 - j / c.chars.length;
           ctx.fillStyle = j === 0 || bright > 0.3 || isMsg ? '#d6ffe4' : colors[0];
-          ctx.globalAlpha = Math.min(1, (j === 0 ? 0.7 : fade * 0.22) * (0.5 + near * 0.9) + bright * 0.8 + (isMsg ? 0.6 : 0));
+          ctx.globalAlpha = Math.min(1, (j === 0 ? 0.7 : fade * 0.22) * (0.5 + near * 0.9) + bright * 0.8 + (isMsg ? 0.6 : 0) + Math.min(1, root / 2) * fade * 0.5);
           ctx.fillText(bright > 0.5 ? pick(GLYPHS) : ch, x, y);
         });
       });
@@ -80,6 +88,7 @@ export default function code(colors: string[]): Effect {
         if (p.shown >= p.text.length) p.life -= 0.012;
         ctx.globalAlpha = Math.max(0, p.life);
         ctx.fillStyle = 'rgba(2,10,4,0.85)';
+        if (p.shown <= 0) continue; // still waiting its turn
         const shown = p.text.slice(0, Math.floor(p.shown));
         const tw = ctx.measureText(p.text).width;
         ctx.fillRect(p.x - 6, p.y - 16, tw + 12, 24);

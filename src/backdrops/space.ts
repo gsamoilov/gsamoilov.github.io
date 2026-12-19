@@ -17,7 +17,8 @@ export default function space(colors: string[]): Effect {
   const waves: { x: number; y: number; r: number }[] = [];
   // distant visitors: rare, small and dark so they stay part of the background
   let visitor: { kind: 'ufo' | 'ship' | 'convoy'; x: number; y: number; y0: number; dir: number; speed: number; t: number; tilt: number } | null = null;
-  let nextVisitor = rand(20, 40);
+  let nextVisitor = 10; // the first visitor (always the UFO) comes ten seconds in
+  let first = true;
 
   const drawUfo = (ctx: CanvasRenderingContext2D, x: number, y: number, t: number) => {
     ctx.globalAlpha = 0.75;
@@ -103,7 +104,8 @@ export default function space(colors: string[]): Effect {
       if (!visitor && nextVisitor <= 0) {
         const dir = Math.random() < 0.5 ? 1 : -1;
         const r = Math.random();
-        const kind = r < 0.45 ? 'ufo' : r < 0.8 ? 'ship' : 'convoy';
+        const kind = first || r < 0.45 ? 'ufo' : r < 0.8 ? 'ship' : 'convoy';
+        first = false;
         const y0 = rand(h * 0.12, h * 0.55);
         visitor = { kind, x: dir > 0 ? -40 : w + 40, y: y0, y0, dir, speed: kind === 'ufo' ? rand(0.9, 1.3) : rand(1.4, 2.2), t: 0, tilt: rand(-0.12, 0.12) };
         nextVisitor = rand(45, 90);

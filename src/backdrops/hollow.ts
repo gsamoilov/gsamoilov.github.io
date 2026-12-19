@@ -96,26 +96,88 @@ export default function hollow(colors: string[]): Effect {
     }
   };
 
+  /** The bench: pale wrought iron, a slatted seat, an arched back filled with scrolled hearts, curled arms and
+   *  curved legs, and a little glowing orb on a post at each end. */
   const bench = (ctx: CanvasRenderingContext2D, t: number) => {
-    const bx = w * (w > h ? 0.1 : 0.16), by = ground();
-    const s = Math.max(0.8, Math.min(1.3, w / 700));
-    const lg = ctx.createRadialGradient(bx, by - 20 * s, 0, bx, by - 20 * s, 110 * s);
-    lg.addColorStop(0, `rgba(230,240,255,${0.22 + Math.sin(t * 1.2) * 0.04})`);
+    const bx = w * (w > h ? 0.12 : 0.18), by = ground();
+    const s = Math.max(0.7, Math.min(1.15, w / 800));
+    const X = (x: number) => bx + x * s, Y = (y: number) => by + y * s;
+    const lg = ctx.createRadialGradient(bx, by - 30 * s, 0, bx, by - 30 * s, 130 * s);
+    lg.addColorStop(0, `rgba(230,240,255,${0.2 + Math.sin(t * 1.2) * 0.04})`);
     lg.addColorStop(1, 'rgba(230,240,255,0)');
     ctx.fillStyle = lg;
-    ctx.fillRect(bx - 120 * s, by - 140 * s, 240 * s, 160 * s);
-    ctx.fillStyle = '#c7d3e3';
-    ctx.fillRect(bx - 36 * s, by - 20 * s, 72 * s, 5 * s); // seat
-    ctx.fillRect(bx - 36 * s, by - 38 * s, 72 * s, 4 * s); // back rail
-    ctx.fillStyle = '#8fa0b8';
-    for (const lx of [-30, 26]) ctx.fillRect(bx + lx * s, by - 40 * s, 4 * s, 40 * s); // legs/posts
-    ctx.strokeStyle = '#c7d3e3';
-    ctx.lineWidth = 2 * s;
-    for (const cx of [-14, 0, 14]) {
-      ctx.beginPath(); // curled ironwork on the back
-      ctx.arc(bx + cx * s, by - 29 * s, 4 * s, 0, Math.PI * 1.6);
+    ctx.fillRect(bx - 140 * s, by - 170 * s, 280 * s, 180 * s);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    // posts with their orbs
+    for (const side of [-1, 1]) {
+      ctx.strokeStyle = '#6f7f96';
+      ctx.lineWidth = 2 * s;
+      ctx.beginPath();
+      ctx.moveTo(X(side * 74), Y(0));
+      ctx.lineTo(X(side * 74), Y(-70));
+      ctx.moveTo(X(side * 70), Y(0));
+      ctx.lineTo(X(side * 78), Y(0));
       ctx.stroke();
+      const pulse = 0.8 + Math.sin(t * 1.6 + side) * 0.2;
+      const og = ctx.createRadialGradient(X(side * 74), Y(-76), 0, X(side * 74), Y(-76), 22 * s);
+      og.addColorStop(0, `rgba(235,245,255,${0.55 * pulse})`);
+      og.addColorStop(1, 'rgba(235,245,255,0)');
+      ctx.fillStyle = og;
+      ctx.fillRect(X(side * 74) - 22 * s, Y(-76) - 22 * s, 44 * s, 44 * s);
+      ctx.fillStyle = '#eef4ff';
+      ctx.beginPath();
+      ctx.arc(X(side * 74), Y(-76), 4.5 * s, 0, Math.PI * 2);
+      ctx.fill();
     }
+    ctx.strokeStyle = '#c7d3e3';
+    ctx.lineWidth = 2.2 * s;
+    ctx.beginPath();
+    // legs: curving out to the floor, each ending in a little curl
+    for (const side of [-1, 1]) {
+      ctx.moveTo(X(side * 40), Y(-18));
+      ctx.bezierCurveTo(X(side * 44), Y(-10), X(side * 50), Y(-6), X(side * 50), Y(-2));
+      ctx.arc(X(side * 47.5), Y(-2), 2.5 * s, side > 0 ? 0 : Math.PI, side > 0 ? Math.PI * 0.9 : Math.PI * 0.1, side < 0);
+      ctx.moveTo(X(side * 30), Y(-18));
+      ctx.bezierCurveTo(X(side * 30), Y(-10), X(side * 26), Y(-5), X(side * 24), Y(-1));
+    }
+    // the back: side posts and an arched top rail
+    ctx.moveTo(X(-46), Y(-20));
+    ctx.lineTo(X(-46), Y(-46));
+    ctx.quadraticCurveTo(X(0), Y(-64), X(46), Y(-46));
+    ctx.lineTo(X(46), Y(-20));
+    ctx.moveTo(X(-46), Y(-25));
+    ctx.lineTo(X(46), Y(-25));
+    // arms: a scroll from the back post out over the seat end, curling down
+    for (const side of [-1, 1]) {
+      ctx.moveTo(X(side * 46), Y(-38));
+      ctx.bezierCurveTo(X(side * 58), Y(-40), X(side * 62), Y(-30), X(side * 56), Y(-24));
+      ctx.arc(X(side * 53.5), Y(-26), 3 * s, side > 0 ? 0.6 : Math.PI - 0.6, side > 0 ? Math.PI * 1.6 : -Math.PI * 0.6, side < 0);
+    }
+    ctx.stroke();
+    // scrolled hearts filling the back, a small curl between each pair
+    ctx.lineWidth = 1.6 * s;
+    ctx.beginPath();
+    for (const cx of [-28, 0, 28]) {
+      const top = -41 - (1 - Math.abs(cx) / 46) * 6; // they follow the arch
+      ctx.moveTo(X(cx), Y(-26));
+      ctx.bezierCurveTo(X(cx - 11), Y(-31), X(cx - 10), Y(top - 2), X(cx - 4), Y(top));
+      ctx.bezierCurveTo(X(cx - 1), Y(top + 1), X(cx), Y(top + 3), X(cx), Y(top + 5));
+      ctx.bezierCurveTo(X(cx), Y(top + 3), X(cx + 1), Y(top + 1), X(cx + 4), Y(top));
+      ctx.bezierCurveTo(X(cx + 10), Y(top - 2), X(cx + 11), Y(-31), X(cx), Y(-26));
+    }
+    for (const cx of [-14, 14]) {
+      ctx.moveTo(X(cx), Y(-27));
+      ctx.bezierCurveTo(X(cx - 3), Y(-32), X(cx + 3), Y(-37), X(cx), Y(-43 - (1 - Math.abs(cx) / 46) * 4));
+    }
+    ctx.stroke();
+    // the seat: slats with a lighter front edge
+    ctx.fillStyle = '#8fa0b8';
+    ctx.fillRect(X(-50), Y(-21), 100 * s, 5 * s);
+    ctx.fillStyle = '#c7d3e3';
+    ctx.fillRect(X(-50), Y(-21), 100 * s, 2 * s);
+    ctx.fillStyle = '#5d6c82';
+    for (let x = -40; x < 50; x += 12) ctx.fillRect(X(x), Y(-19), 1 * s, 3 * s);
   };
 
   return {
@@ -131,8 +193,8 @@ export default function hollow(colors: string[]): Effect {
     },
     click(x, y) {
       // sit on the bench
-      const bx = w * (w > h ? 0.1 : 0.16), by = ground(), bs = Math.max(0.8, Math.min(1.3, w / 700));
-      if (Math.abs(x - bx) < 44 * bs && y > by - 46 * bs && y < by + 6) badgeEvent('rested');
+      const bx = w * (w > h ? 0.12 : 0.18), by = ground(), bs = Math.max(0.7, Math.min(1.15, w / 800));
+      if (Math.abs(x - bx) < 62 * bs && y > by - 64 * bs && y < by + 6) badgeEvent('rested');
       for (let i = 0; i < 18; i++) {
         const a = rand(0, Math.PI * 2), r = rand(80, 160);
         wisps.push({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, tx: x, ty: y, vx: 0, vy: 0, life: 1, phase: 'in' });

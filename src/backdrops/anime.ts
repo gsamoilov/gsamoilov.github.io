@@ -7,7 +7,7 @@
  * - little houses with warm windows on the hills, a street lamp, cars passing on the road below
  * - now and then: a little train crosses the far hills with lit windows, or a shooting star
  */
-import { badgeEvent, bit, clamp, rand, stepBits, type Bit, type Effect } from './kit';
+import { badgeEvent, bit, clamp, drawGlow, rand, stepBits, type Bit, type Effect } from './kit';
 
 interface Cloud { x: number; y: number; s: number; speed: number; puffs: [number, number, number][] }
 
@@ -24,7 +24,12 @@ export default function anime(colors: string[]): Effect {
   let poles: number[] = [];
   let train: { x: number; dir: number; cars: number } | null = null;
   let nextTrain = rand(15, 30);
-  let shoot: { x: number; y: number; life: number } | null = null;
+  // shooting stars: a big one with a long trail ten seconds in, then now and then (catch one to make a wish);
+  // small quick ones in between
+  let shoot: { x: number; y: number; life: number; big: boolean } | null = null;
+  let nextBig = 10;
+  const SHOOT_DIR = { x: -0.93, y: 0.37 }; // falling to the left
+  const trailLen = (sh: { big: boolean }) => (sh.big ? 260 : 55);
   let wind = 0;
   let houses: { x: number; w: number; h: number; lit: number[] }[] = [];
   let cars: { x: number; dir: number; speed: number; c: string }[] = [];
@@ -107,7 +112,7 @@ export default function anime(colors: string[]): Effect {
     resize(nw, nh) {
       w = nw;
       h = nh;
-      stars = Array.from({ length: 70 }, () => ({ x: rand(0, w), y: rand(0, h * 0.35), r: rand(0.4, 1.3), seed: rand(0, 50) }));
+      stars = Array.from({ length: Math.min(140, Math.round(w / 9)) }, () => ({ x: rand(0, w), y: rand(0, h * 0.42), r: rand(0.8, 2.1), seed: rand(0, 50) }));
       const puffs = (): [number, number, number][] => {
         const list: [number, number, number][] = [];
         for (let i = 0; i < 9; i++) list.push([rand(-110, 110), rand(-30, 10) - Math.max(0, 50 - Math.abs(i - 4) * 14), rand(30, 55)]);
@@ -119,7 +124,7 @@ export default function anime(colors: string[]): Effect {
         { x: w * 0.95, y: h * 0.42, s: Math.min(1.1, w / 1100), speed: 0.05, puffs: puffs() },
       ];
       hills = [];
-      for (let x = -20; x <= w + 40; x += 40) hills.push([x, horizon() - 18 - Math.sin(x * 0.006) * 22 - Math.sin(x * 0.017) * 8]);
+      for (let x = -20; x <= w + 40; x += 6) hills.push([x, horizon() - 18 - Math.sin(x * 0.006) * 22 - Math.sin(x * 0.017) * 8]);
       const S = clamp(h / 620, 0.75, 1.45);
       // wide screens: on the right edge, clear of the hero text; phones: left corner
       tree = { x: w > 900 ? w * 0.97 : w * 0.06, base: h + 4, size: S, shake: 0 };
@@ -138,7 +143,11 @@ export default function anime(colors: string[]): Effect {
     },
     click(x, y) {
       // catch the shooting star (anywhere along its streak): make a wish
-      if (shoot && x > shoot.x - 25 && x < shoot.x + 65 && Math.abs(y - (shoot.y - (x - shoot.x) * 0.36)) < 28) badgeEvent('wish');
+      if (shoot) {
+        // distance to the streak: from the head back along the trail
+        const along = clamp((x - shoot.x) * -SHOOT_DIR.x + (y - shoot.y) * -SHOOT_DIR.y, -20, trailLen(shoot));
+        if (Math.hypot(x - (shoot.x - SHOOT_DIR.x * along), y - (shoot.y - SHOOT_DIR.y * along)) < (shoot.big ? 34 : 24)) badgeEvent('wish');
+      }
       for (let i = 0; i < 18; i++) {
         const a = rand(0, Math.PI * 2), s = rand(0.8, 3);
         petals.push(newPetal(x, y, Math.cos(a) * s, Math.sin(a) * s - 0.8));
@@ -165,25 +174,56 @@ export default function anime(colors: string[]): Effect {
       ctx.fillStyle = sun;
       ctx.fillRect(0, 0, w, hy);
 
-      // stars
+      // stars: brighter higher up where the sky is darkest; the biggest get a soft glow and a little cross
       ctx.fillStyle = '#fff6fb';
       for (const s of stars) {
-        ctx.globalAlpha = 0.25 + Math.sin(t * 1.5 + s.seed) * 0.2;
-        ctx.fillRect(s.x, s.y, s.r, s.r);
+        const tw = Math.sin(t * 1.5 + s.seed);
+        ctx.globalAlpha = (0.55 + tw * 0.3) * (1 - (s.y / (h * 0.42)) * 0.45);
+        ctx.fillRect(s.x - s.r / 2, s.y - s.r / 2, s.r, s.r);
+        if (s.r > 1.7) {
+          ctx.globalAlpha *= 0.5;
+          ctx.fillRect(s.x - s.r * 2.2, s.y - 0.4, s.r * 4.4, 0.8);
+          ctx.fillRect(s.x - 0.4, s.y - s.r * 2.2, 0.8, s.r * 4.4);
+        }
       }
-      if (!shoot && Math.random() < 0.0015) shoot = { x: rand(w * 0.2, w), y: rand(0, h * 0.2), life: 1 };
+      nextBig -= 1 / 60;
+      if (!shoot && nextBig <= 0) (shoot = { x: rand(w * 0.45, w * 0.95), y: rand(h * 0.04, h * 0.18), life: 1, big: true }), (nextBig = rand(25, 55));
+      else if (!shoot && Math.random() < 0.0012) shoot = { x: rand(w * 0.2, w), y: rand(0, h * 0.2), life: 1, big: false };
       if (shoot) {
-        ctx.globalAlpha = shoot.life * 0.8;
-        ctx.strokeStyle = '#fff';
-        ctx.lineWidth = 1.5;
+        const sh = shoot, len = trailLen(sh) * Math.min(1, (1 - sh.life) * 6 + 0.15);
+        const tx = sh.x - SHOOT_DIR.x * len, ty = sh.y - SHOOT_DIR.y * len;
+        const fade = Math.min(1, sh.life * 3);
+        const tr = ctx.createLinearGradient(sh.x, sh.y, tx, ty);
+        tr.addColorStop(0, 'rgba(255,250,240,1)');
+        tr.addColorStop(0.25, sh.big ? 'rgba(255,200,230,.55)' : 'rgba(255,240,250,.4)');
+        tr.addColorStop(1, 'rgba(255,190,220,0)');
+        ctx.globalAlpha = fade;
+        ctx.strokeStyle = tr;
+        ctx.lineCap = 'round';
+        ctx.lineWidth = sh.big ? 4 : 1.5;
         ctx.beginPath();
-        ctx.moveTo(shoot.x, shoot.y);
-        ctx.lineTo(shoot.x + 50, shoot.y - 18);
+        ctx.moveTo(sh.x, sh.y);
+        ctx.lineTo(tx, ty);
         ctx.stroke();
-        shoot.x -= 8;
-        shoot.y += 3;
-        shoot.life -= 0.025;
-        if (shoot.life <= 0) shoot = null;
+        if (sh.big) {
+          // a wider, fainter glow along the trail and a bright head
+          ctx.lineWidth = 12;
+          ctx.globalAlpha = fade * 0.25;
+          ctx.stroke();
+          ctx.globalAlpha = fade;
+          drawGlow(ctx, sh.x, sh.y, 4.5, '#fff3fa', fade * 0.9);
+          ctx.globalAlpha = fade;
+          ctx.fillStyle = '#fff';
+          ctx.beginPath();
+          ctx.arc(sh.x, sh.y, 2.6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.lineCap = 'butt';
+        const sp = sh.big ? 6 : 8.5;
+        sh.x += SHOOT_DIR.x * sp;
+        sh.y += SHOOT_DIR.y * sp;
+        sh.life -= sh.big ? 0.008 : 0.025;
+        if (sh.life <= 0 || sh.x < -300) shoot = null;
       }
 
       // clouds drift
@@ -215,13 +255,19 @@ export default function anime(colors: string[]): Effect {
         train.x += train.dir * 1.1;
         for (let k = 0; k < train.cars; k++) {
           const cx = train.x - train.dir * k * 30;
-          const cy = trackY(cx);
+          // the car's wheels both on the rails: tilt it to the slope between them
+          const ly = trackY(cx - 12), ry = trackY(cx + 12);
+          ctx.save();
+          ctx.translate(cx, (ly + ry) / 2 + 1);
+          ctx.rotate(Math.atan2(ry - ly, 24));
           ctx.fillStyle = '#1a1028';
-          ctx.fillRect(cx - 13, cy - 9, 26, 9);
+          ctx.fillRect(-13, -9, 26, 9);
+          if (k < train.cars - 1) ctx.fillRect(train.dir > 0 ? -17 : 13, -4, 4, 2); // coupling
           ctx.fillStyle = '#ffd9a0';
           ctx.globalAlpha = 0.85;
-          for (let wdw = 0; wdw < 4; wdw++) ctx.fillRect(cx - 11 + wdw * 6, cy - 7, 3, 3);
+          for (let wdw = 0; wdw < 4; wdw++) ctx.fillRect(-11 + wdw * 6, -7, 3, 3);
           ctx.globalAlpha = 1;
+          ctx.restore();
         }
         if (train.x < -300 || train.x > w + 300) train = null;
       }

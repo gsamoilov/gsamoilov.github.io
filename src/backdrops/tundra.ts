@@ -287,56 +287,112 @@ export default function tundra(colors: string[]): Effect {
     paintVillage(g, s);
   }
 
-  /** a village in a dip of the near ridge: snowy roofs, lit windows, smoking chimneys */
+  /** a village in a dip of the near ridge: a mead hall, longhouses and huts with crossed gable beams and
+   *  snowy roofs, lit windows and smoking chimneys, behind a palisade with a torch-lit gate */
   function paintVillage(g: CanvasRenderingContext2D, s: number) {
     s *= 1.5;
     let vx = Math.round(w * 0.62);
     for (let x = Math.round(w * 0.6); x < w * 0.8; x++) if (ridgeNear[x] > ridgeNear[vx]) vx = x;
-    const n = w < 700 ? 4 : 7;
-    const spots: number[] = [];
-    for (let i = 0; i < n; i++) spots.push(vx + (i - (n - 1) / 2) * 30 * s + (hash(i * 9.1) - 0.5) * 12 * s);
-    spots.sort((a, b) => ridgeNear[Math.round(b)] - ridgeNear[Math.round(a)]); // the higher houses behind
-    for (const [i, hx] of spots.entries()) {
-      const xi = clamp(Math.round(hx), 0, w);
-      const gy = ridgeNear[xi] + 4 * s;
-      const hw = (16 + hash(i * 3.7) * 12) * s, hh = (10 + hash(i * 1.9) * 7) * s, roof = hw * 0.42;
-      const x0 = hx - hw / 2;
-      // the house and its pitched roof
-      g.fillStyle = '#1c2629';
-      g.fillRect(x0, gy - hh, hw, hh + 6 * s);
-      g.fillStyle = 'rgba(0,0,0,.25)';
-      g.fillRect(x0 + hw * 0.6, gy - hh, hw * 0.4, hh + 6 * s);
-      g.fillStyle = '#2a2220';
+    const n = w < 700 ? 5 : 8;
+    const gyAt = (x: number) => ridgeNear[clamp(Math.round(x), 0, w)] + 4 * s;
+    // the hall in the middle, the rest round it; two rows, the back one a little higher up the slope
+    const spots = Array.from({ length: n }, (_, i) => {
+      const k = i - (n - 1) / 2;
+      return { x: vx + k * 26 * s + (hash(i * 9.1) - 0.5) * 10 * s, back: i % 2 === 1, hall: i === Math.floor(n / 2), i };
+    }).sort((a, b) => Number(b.back) - Number(a.back) || gyAt(a.x) - gyAt(b.x));
+    for (const { x: hx, back, hall, i } of spots) {
+      const gy = gyAt(hx) - (back ? 5 * s : 0);
+      const k = back ? 0.82 : 1;
+      const hw = (hall ? 40 : 15 + hash(i * 3.7) * 12) * s * k, hh = (hall ? 15 : 9 + hash(i * 1.9) * 5) * s * k;
+      const roof = hw * (hall ? 0.5 : 0.62); // steep, to shed the snow
+      const x0 = hx - hw / 2, top = gy - hh;
+      // walls: dark timber, upright planks, the shaded side
+      g.fillStyle = back ? '#182124' : '#1f2a2c';
+      g.fillRect(x0, top, hw, hh + 6 * s);
+      g.fillStyle = 'rgba(0,0,0,.28)';
+      g.fillRect(x0 + hw * 0.62, top, hw * 0.38, hh + 6 * s);
+      g.fillStyle = 'rgba(0,0,0,.35)';
+      for (let px = x0 + 3 * s; px < x0 + hw - 1; px += 3 * s) g.fillRect(px, top + 1, 0.8, hh + 5 * s);
+      // a door (the hall's is wide, under a little porch)
+      const dw = (hall ? 7 : 4) * s * k, dh = (hall ? 9 : 6) * s * k;
+      g.fillStyle = '#0b0f10';
+      g.fillRect(hx - dw / 2, gy - dh + 2 * s, dw, dh);
+      // the roof
+      g.fillStyle = '#231d1a';
       g.beginPath();
-      g.moveTo(x0 - 3 * s, gy - hh);
-      g.lineTo(hx, gy - hh - roof);
-      g.lineTo(x0 + hw + 3 * s, gy - hh);
+      g.moveTo(x0 - 3 * s, top + 1);
+      g.lineTo(hx, top - roof);
+      g.lineTo(x0 + hw + 3 * s, top + 1);
       g.closePath();
       g.fill();
-      // snow on the roof
-      g.fillStyle = 'rgba(215,226,223,.85)';
+      // a thick cap of snow, sagging a little between the eaves
+      g.fillStyle = 'rgba(222,232,229,.9)';
       g.beginPath();
-      g.moveTo(x0 - 3 * s, gy - hh);
-      g.lineTo(hx, gy - hh - roof);
-      g.lineTo(x0 + hw + 3 * s, gy - hh);
-      g.lineTo(x0 + hw, gy - hh + 1.5 * s);
-      g.lineTo(hx, gy - hh - roof + 3 * s);
-      g.lineTo(x0, gy - hh + 1.5 * s);
+      g.moveTo(x0 - 3.5 * s, top + 1.5);
+      g.lineTo(hx, top - roof - 1);
+      g.lineTo(x0 + hw + 3.5 * s, top + 1.5);
+      g.lineTo(x0 + hw + 1 * s, top + 2.5 * s);
+      g.quadraticCurveTo(hx + hw * 0.25, top - roof * 0.35, hx, top - roof + 4 * s);
+      g.quadraticCurveTo(hx - hw * 0.25, top - roof * 0.35, x0 - 1 * s, top + 2.5 * s);
       g.closePath();
       g.fill();
-      // a chimney on some
-      if (hash(i * 5.3) < 0.6) {
-        const cx = hx + hw * 0.22;
+      // crossed gable beams at the peak, carved into little heads on the hall
+      g.strokeStyle = '#120e0c';
+      g.lineWidth = 1.4 * s;
+      g.lineCap = 'round';
+      const bl = (hall ? 7 : 5) * s;
+      g.beginPath();
+      g.moveTo(hx - bl * 0.3, top - roof + bl * 0.5);
+      g.lineTo(hx + bl * 0.6, top - roof - bl * 0.6);
+      g.moveTo(hx + bl * 0.3, top - roof + bl * 0.5);
+      g.lineTo(hx - bl * 0.6, top - roof - bl * 0.6);
+      g.stroke();
+      if (hall) {
+        g.fillStyle = '#120e0c';
+        for (const d of [-1, 1]) g.fillRect(hx + d * bl * 0.6 - (d > 0 ? 0 : 2 * s), top - roof - bl * 0.6 - 1 * s, 2 * s, 1.6 * s);
+      }
+      // snow drifted up against the walls
+      g.fillStyle = 'rgba(215,226,223,.75)';
+      g.beginPath();
+      g.ellipse(hx, gy + 4 * s, hw * 0.62, 3 * s, 0, Math.PI, 0);
+      g.fill();
+      // a chimney on some (the hall always): smoke at frame time
+      if (hall || hash(i * 5.3) < 0.6) {
+        const cx = hx + hw * 0.2;
         g.fillStyle = '#0a1012';
-        g.fillRect(cx, gy - hh - roof * 0.75, 3 * s, roof * 0.55);
-        smoke.push({ x: cx + 1.5 * s, y: gy - hh - roof * 0.75 });
+        g.fillRect(cx, top - roof * 0.62, 3 * s, roof * 0.45);
+        g.fillStyle = 'rgba(222,232,229,.9)';
+        g.fillRect(cx - 0.5, top - roof * 0.62 - 1, 3 * s + 1, 1.5 * s);
+        smoke.push({ x: cx + 1.5 * s, y: top - roof * 0.62 });
       }
-      // windows (lit at frame time)
-      const nw = hw > 22 * s ? 2 : 1;
-      for (let k = 0; k < nw; k++) {
-        const wx = nw === 1 ? hx : x0 + hw * (k ? 0.72 : 0.28);
-        lights.push({ x: wx, y: gy - hh * 0.55, ph: hash(i * 7 + k) * 20, r: s * 0.8, win: true });
+      // windows either side of the door (lit at frame time)
+      for (const d of hw > 20 * s ? [-1, 1] : [hash(i) < 0.5 ? -1 : 1]) {
+        lights.push({ x: hx + d * hw * 0.3, y: top + hh * 0.4, ph: hash(i * 7 + d) * 20, r: s * 0.7 * k, win: true });
       }
+    }
+    // the palisade in front: sharpened stakes with snow on their tips, a gap for the gate, a torch either side
+    const half = (n / 2) * 26 * s + 14 * s;
+    for (let x = vx - half; x <= vx + half; x += 3.2 * s) {
+      if (Math.abs(x - vx) < 6 * s) continue;
+      const gy = gyAt(x) + 8 * s, sh = (7 + hash(x * 0.7) * 2.5) * s;
+      g.fillStyle = '#100c0a';
+      g.beginPath();
+      g.moveTo(x - 1.3 * s, gy);
+      g.lineTo(x - 1.3 * s, gy - sh);
+      g.lineTo(x, gy - sh - 2.2 * s);
+      g.lineTo(x + 1.3 * s, gy - sh);
+      g.lineTo(x + 1.3 * s, gy);
+      g.closePath();
+      g.fill();
+      g.fillStyle = 'rgba(225,234,231,.85)';
+      g.fillRect(x - 0.6 * s, gy - sh - 1.6 * s, 1.2 * s, 1 * s);
+    }
+    g.fillStyle = '#100c0a';
+    g.fillRect(vx - half, gyAt(vx - half) + 4 * s, half * 2, 1.2 * s); // the rail holding them together
+    for (const d of [-1, 1]) {
+      const tx = vx + d * 7 * s, ty = gyAt(tx) + 8 * s;
+      g.fillRect(tx - 0.8 * s, ty - 12 * s, 1.6 * s, 12 * s);
+      lights.push({ x: tx, y: ty - 13 * s, ph: hash(tx) * 20, r: s * 0.9, win: false });
     }
   }
 

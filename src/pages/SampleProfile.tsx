@@ -65,7 +65,7 @@ const sample = (): PublicProfile => ({
   combined: EXAMPLE_STATS,
   showcaseMode: 'rarest', showcase: [],
   layout: ['bio', 'badges', 'favorites', 'recent', 'stats', 'top'],
-  badges: ['save-made', 'curator', 'note-taker', 'perfectionist', 'nat20'],
+  badges: ['save-made', 'curator', 'note-taker', 'perfectionist', 'theme-hopper'],
   secretBadges: [],
   consoleRecent: [],
   theme: '',

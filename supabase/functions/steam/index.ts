@@ -127,7 +127,7 @@ async function handle(req: Request, db: ReturnType<typeof adminClient>, body: an
       case 'public-profile': {
         // signed-in moderators may also see hidden pages
         const viewer = await userIdFor(db, req).catch(() => null);
-        return json(req, await publicProfile(db, String(body.steamid ?? body.id ?? ''), await roleOf(db, viewer)));
+        return json(req, await publicProfile(db, String(body.steamid ?? body.id ?? ''), await roleOf(db, viewer), viewer));
       }
       case 'mod-edit':
         return json(req, await modEdit(db, await userIdFor(db, req), String(body.id ?? ''), String(body.op ?? ''), body));
