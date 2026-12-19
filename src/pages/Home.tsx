@@ -16,6 +16,7 @@ import { Countdown } from '../components/Countdown';
 import { PriceAlerts } from '../components/Price';
 import { SteamImg } from '../components/Poster';
 import { IconBook, IconNote, IconTrophy, IconNews, IconEye, IconEyeOff, IconArrow, IconLock } from '../components/Icons';
+import { reducedMotion } from '../lib/a11y';
 
 /**
  * A tiny, static sketch of the companion page (lines and boxes, no text), with the part a feature card talks about
@@ -124,7 +125,7 @@ function useHeroPin() {
   useEffect(() => {
     const el = pin.current;
     if (!el) return;
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduced = reducedMotion();
     // browsers with scroll-driven animations run the fade in CSS, off the main thread (see pages.css)
     const native = CSS.supports?.('animation-timeline: scroll()') ?? false;
     const inner = el.querySelector<HTMLElement>('.hero-inner');
@@ -224,7 +225,7 @@ function WishCountdowns({ userId }: { userId: string }) {
 
 /** A hero chip: glide down to its card in "What you get". */
 function showFeature(id: string) {
-  document.getElementById(id)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+  document.getElementById(id)?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'center' });
 }
 
 export function Home() {

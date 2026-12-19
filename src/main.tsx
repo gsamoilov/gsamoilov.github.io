@@ -1,5 +1,6 @@
 import { render } from 'preact';
 import { LocationProvider, Router, Route, lazy } from 'preact-iso';
+import './styles/fonts.css';
 import './styles/themes.css';
 import './styles/base.css';
 import './styles/pages.css';
@@ -117,7 +118,7 @@ function App() {
       <main>
         <Announcement />
         <Router onRouteChange={() => window.scrollTo(0, 0)}>
-          {/* shortcut: fixed paths here are also copied to dist/<path>.html in package.json "build" so they answer 200, not 404; add new ones there. /game/:id, /u/:x etc. still answer 404 until the site moves to a host with rewrites */}
+          {/* shortcut: fixed paths here are also copied to dist/<path>.html in package.json "build" so they answer 200, not 404; add new ones there. /game/:id for the ~1,200 games in scripts/prerender.mjs get files too; other games, /u/:x etc. still answer 404 until the site moves to a host with rewrites */}
           <Route path="/" component={Home} />
           <Route path="/game/:appid" component={SteamLandingPage} />
           <Route path="/game/:appid/play" component={Game} />
@@ -152,4 +153,6 @@ applyTheme(getTheme());
 render(<App />, document.getElementById('app')!);
 // fetch the other pages quietly once this one has settled, so moving around never waits on a download
 const preload = () => PAGE_FILES.forEach((f) => f().catch(() => {}));
-setTimeout(() => ('requestIdleCallback' in window ? requestIdleCallback(preload, { timeout: 4000 }) : preload()), 2500);
+// not on data saver or a slow connection: there each page downloads when it's opened
+const conn = (navigator as any).connection;
+if (!conn?.saveData && !/2g|3g/.test(conn?.effectiveType ?? '')) setTimeout(() => ('requestIdleCallback' in window ? requestIdleCallback(preload, { timeout: 4000 }) : preload()), 2500);

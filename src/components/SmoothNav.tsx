@@ -1,5 +1,6 @@
 import { useEffect } from 'preact/hooks';
 import { useLocation } from 'preact-iso';
+import { reducedMotion } from '../lib/a11y';
 
 /**
  * Page changes flow instead of snapping: the old page fades away while the new one rises in (View Transitions,
@@ -10,7 +11,7 @@ export function SmoothNav() {
   const { route } = useLocation();
   useEffect(() => {
     const vt = (document as any).startViewTransition?.bind(document) as ((cb: () => Promise<void>) => unknown) | undefined;
-    if (!vt || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!vt || reducedMotion()) return;
     // let Preact render the new route before the browser takes the "after" picture
     const settle = () => new Promise<void>((r) => setTimeout(r, 0));
     const go = (url: string, replace = false) => {

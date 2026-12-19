@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'preact/hooks';
-import type { Async } from '../../lib/useAsync';
+import { useAsync, type Async } from '../../lib/useAsync';
+import { getAchievementsPreview } from '../../platform/steamClient';
 import type { MyAchievement, MyGameStats } from '../../platform/steamClient';
 import { SignInPreview } from '../SteamButton';
 import { IconEye } from '../Icons';
@@ -35,14 +36,6 @@ function Row({ a }: { a: MyAchievement }) {
   );
 }
 
-// made up, for the signed-out preview
-const EXAMPLE: MyAchievement[] = [
-  { id: 'a', name: 'Second Wind', description: 'Win a fight with 1 HP left', icon: '', hidden: false, achieved: false, globalPercent: 41 },
-  { id: 'b', name: 'Cartographer', description: 'Uncover every region of the map', icon: '', hidden: false, achieved: false, globalPercent: 18 },
-  { id: 'c', name: 'Untouchable', description: 'Beat a boss without taking a hit', icon: '', hidden: false, achieved: false, globalPercent: 6.2 },
-  { id: 'd', name: '', description: '', icon: '', hidden: true, achieved: false, globalPercent: 0.8 },
-];
-
 /** Add ?debug to the game page URL to see what Steam answered (no secrets in here). */
 export function Diagnostics({ me }: { me: Async<MyGameStats> }) {
   if (!new URLSearchParams(location.search).has('debug') || me.status !== 'ok') return null;
@@ -59,7 +52,25 @@ function SortButton({ rare, set }: { rare: boolean; set: (r: boolean) => void })
   );
 }
 
-export function Achievements({ signedIn, me }: { signedIn: boolean; me: Async<MyGameStats> }) {
+/** Signed out: this game's real achievements (four, most to least common), so the preview is true at a glance. */
+function Preview({ appid }: { appid: number }) {
+  const prev = useAsync(() => getAchievementsPreview(appid), [appid]);
+  const p = prev.status === 'ok' && prev.data.sample.length ? prev.data : null;
+  return (
+    <SignInPreview small label="This game" text="Sign in to see which achievements you're still missing.">
+      {prev.status === 'loading' || prev.status === 'idle' ? (
+        <div class="pending">{[0, 1, 2, 3].map(() => <div class="skel" style={{ height: '48px' }} />)}</div>
+      ) : p ? (
+        <>
+          <p class="panel-note">{p.total} achievements · a few of them, most common first</p>
+          <ul class="ach-list">{p.sample.map((a) => <Row key={a.id} a={a} />)}</ul>
+        </>
+      ) : null}
+    </SignInPreview>
+  );
+}
+
+export function Achievements({ signedIn, me, appid }: { signedIn: boolean; me: Async<MyGameStats>; appid: number }) {
   const [rare, setRare] = useState(false);
   const missed = useMemo(() => {
     if (me.status !== 'ok') return [];
@@ -69,12 +80,7 @@ export function Achievements({ signedIn, me }: { signedIn: boolean; me: Async<My
   }, [me, rare]);
 
   if (!signedIn) {
-    return (
-      <SignInPreview small text="Sign in to see which achievements you're still missing.">
-        <p class="panel-note">4 of 38 left · most common first</p>
-        <ul class="ach-list">{EXAMPLE.map((a) => <Row key={a.id} a={a} />)}</ul>
-      </SignInPreview>
-    );
+    return <Preview appid={appid} />;
   }
   if (me.status === 'loading' || me.status === 'idle') {
     return <div class="pending">{[0, 1, 2, 3, 4].map(() => <div class="skel" style={{ height: '48px' }} />)}</div>;

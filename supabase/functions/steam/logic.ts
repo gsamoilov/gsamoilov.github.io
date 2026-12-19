@@ -381,6 +381,19 @@ export async function me(db: ReturnType<typeof adminClient>, steamid: string, ap
   };
 }
 
+/** For signed-out visitors: four of a game's real achievements, spread from most to least common (hidden ones never
+ *  picked, so the preview spoils nothing), and how many there are. Public data, from the same day-long caches. */
+export async function achievementsPreview(db: ReturnType<typeof adminClient>, appid: number) {
+  const [schema, global] = await Promise.all([loadSchema(db, appid), loadGlobalPercents(db, appid)]);
+  const known = schema
+    .filter((a) => !a.hidden && global[a.id] !== undefined)
+    .map((a) => ({ ...a, achieved: false, globalPercent: global[a.id] }))
+    .sort((x, y) => y.globalPercent - x.globalPercent);
+  const n = Math.min(4, known.length);
+  const sample = Array.from({ length: n }, (_, i) => known[Math.round((i * (known.length - 1)) / Math.max(1, n - 1))]);
+  return { total: schema.length, sample };
+}
+
 /** Signed-in user's recently played games (last 2 weeks, most played first). Also saves their playtimes. */
 export async function recent(db: ReturnType<typeof adminClient>, steamid: string) {
   const games = await cached(db, `recent:${steamid}`, 10 * MIN, async () => {

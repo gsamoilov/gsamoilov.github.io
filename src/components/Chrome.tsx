@@ -17,6 +17,8 @@ const NAV = [
   { href: '/popular', label: 'Popular', hint: 'Most played on Steam this week', Icon: IconFlame, match: (p: string) => p === '/popular' },
   { href: '/playing', label: 'Playing', hint: 'Games you’re playing, one tap from their companion', Icon: IconPlay, match: (p: string) => p.endsWith('/play') || p === '/playing' },
   { href: '/profile', label: 'Profile', Icon: IconUser, match: (p: string) => p.startsWith('/profile') },
+  // wide screens only (CSS): narrower ones keep Settings in the footer
+  { href: '/settings', label: 'Settings', Icon: IconGear, match: (p: string) => p === '/settings', cls: 'nav-settings' },
 ];
 
 export function TopNav() {
@@ -39,7 +41,7 @@ export function TopNav() {
                 <span class="tip" role="tooltip" id={`nav-tip-${n.label}`}>{n.hint}</span>
               </span>
             ) : (
-              <a href={n.href} aria-current={n.match(path) ? 'page' : undefined}>{n.label}</a>
+              <a href={n.href} class={'cls' in n ? n.cls : undefined} aria-current={n.match(path) ? 'page' : undefined}>{n.label}</a>
             )
           ))}
         </nav>

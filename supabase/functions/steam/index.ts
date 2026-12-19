@@ -4,6 +4,7 @@
  * Public actions (no sign-in needed):
  *   game   { appid }            store details + live player count
  *   news   { appid }            latest announcements / patch notes
+ *   achievements-preview { appid }  four real achievements + total, for the signed-out preview
  *   search { term }             game search across all platforms (IGDB; Steam store search if IGDB isn't set up),
  *                               plus `people`: samoilov users with public pages whose Steam name matches
  *   public-profile { steamid | id }  someone's public page by SteamID or custom link, if they made it public
@@ -60,7 +61,7 @@ import { fandomWiki } from './fandom.ts';
 import { adminClient } from '../_shared/clients.ts';
 import { steamArt, steamArts } from './art.ts';
 import { corsHeaders, json } from '../_shared/http.ts';
-import { appidOf, game, HttpError, me, news, recent, steamidFor, userIdFor, wiki } from './logic.ts';
+import { achievementsPreview, appidOf, game, HttpError, me, news, recent, steamidFor, userIdFor, wiki } from './logic.ts';
 import { psnLibrary, psnLinkStart, psnLinkVerify, psnTrophies } from './psn.ts';
 import { xboxAchievements, xboxLibrary, xboxLinkStart } from './xbox.ts';
 import { combinedStats, friendsNow, friendsOnSite, prices, profileStats, slimStats } from './profile.ts';
@@ -110,6 +111,8 @@ async function handle(req: Request, db: ReturnType<typeof adminClient>, body: an
     switch (body?.action) {
       case 'game':
         return json(req, await game(db, appidOf(body.appid)));
+      case 'achievements-preview':
+        return json(req, await achievementsPreview(db, appidOf(body.appid)));
       case 'news':
         return json(req, await news(db, appidOf(body.appid)));
       case 'search-index':

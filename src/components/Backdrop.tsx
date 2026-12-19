@@ -1,16 +1,23 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { A11Y_EVENT } from '../lib/a11y';
 import { useTheme } from '../lib/theme';
-import { preloadBackdrops, startBackdrop } from '../lib/backdrop';
+import { startBackdrop } from '../lib/backdrop';
 
 /** Full-screen animated background for the current theme (behind all content). */
 export function Backdrop() {
   const ref = useRef<HTMLCanvasElement>(null);
   const theme = useTheme();
+  // Settings → Reduce motion: restart, so the scene turns still (or moves again) right away
+  const [motion, setMotion] = useState(0);
+  useEffect(() => {
+    const f = () => setMotion((n) => n + 1);
+    addEventListener(A11Y_EVENT, f);
+    return () => removeEventListener(A11Y_EVENT, f);
+  }, []);
   useEffect(() => {
     if (!ref.current) return;
     return startBackdrop(ref.current, theme.backdrop.kind, theme.backdrop.colors);
-  }, [theme.id, theme.backdrop.colors.join()]);
-  useEffect(preloadBackdrops, []);
+  }, [theme.id, theme.backdrop.colors.join(), motion]);
   // the scene is strongest at the top of a page and fades as you scroll into content (less so for the
   // Overworld, whose view sinks into the caves as you scroll: that's the point of scrolling it)
   const floor = theme.backdrop.kind === 'sandbox' ? 0.6 : 0.3;

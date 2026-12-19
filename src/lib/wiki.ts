@@ -62,12 +62,33 @@ export async function fetchArticle(wiki: WikiEntry, title: string): Promise<Wiki
   return { title: t, html: cleanArticleHtml(r.parse.text, wiki), url: articleUrl(wiki, t) };
 }
 
+/** Search snippets are raw wikitext ({{templates}}, [[links]], '''bold''') with the matches in spans: keep only the
+ *  readable words and the match highlights. Null for a redirect page (it only points at another article). Exported for tests. */
+export function cleanSnippet(raw: string): string | null {
+  let t = raw.replace(/<span class="searchmatch">/g, '\u0001').replace(/<\/span>/g, '\u0002').replace(/<[^>]*>/g, '');
+  if (/^\s*#\s*redirect/i.test(t.replace(/[\u0001\u0002]/g, ''))) return null;
+  t = t.replace(/&lt;ref[^&]*?&gt;[\s\S]*?&lt;\/ref&gt;/gi, ' ').replace(/&lt;[\s\S]*?&gt;/g, ' '); // footnotes, then <br>, <gallery>… written in the wikitext
+  for (let i = 0; i < 5 && /\{\{[^{}]*\}\}/.test(t); i++) t = t.replace(/\{\{[^{}]*\}\}/g, ' '); // templates, innermost first
+  t = t
+    .replace(/\[\[(?:file|image|category|datei|media):[^\]]*\]\]/gi, ' ')
+    .replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, '$1') // [[target|text]] -> text
+    .replace(/\{\{[^}]*$/, ' ').replace(/^[^{}]*?[=|][^{}]*?\}\}/, ' ') // a template cut off by the snippet's edges (its params)
+    .replace(/\[https?:\/\/\S+\s+([^\]]*)\]/g, '$1')
+    .replace(/\[\[|\]\]|\{\||\|\}|\|-|'{2,}|={2,}|__[A-Z]+__|[{}]/g, ' ')
+    .replace(/(^|\n)\s*[*#:;!|]+/g, ' ') // list bullets, table cells
+    .replace(/\s*\|\s*/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  t = t.replace(/\u0001/g, '<span class="searchmatch">').replace(/\u0002/g, '</span>');
+  return DOMPurify.sanitize(t, { ALLOWED_TAGS: ['span'], ALLOWED_ATTR: ['class'] });
+}
+
 export async function searchWiki(wiki: WikiEntry, q: string): Promise<WikiSearchHit[]> {
   const r = await apiGet(wiki, { action: 'query', list: 'search', srsearch: q, srlimit: '12', srprop: 'snippet' });
-  return ((r?.query?.search ?? []) as any[]).map((h) => ({
-    title: String(h.title),
-    snippet: DOMPurify.sanitize(String(h.snippet ?? ''), { ALLOWED_TAGS: ['span'], ALLOWED_ATTR: ['class'] }),
-  }));
+  return ((r?.query?.search ?? []) as any[]).flatMap((h) => {
+    const snippet = cleanSnippet(String(h.snippet ?? ''));
+    return snippet === null ? [] : [{ title: String(h.title), snippet }];
+  });
 }
 
 const licenseCache = new Map<string, Promise<WikiLicense | null>>();

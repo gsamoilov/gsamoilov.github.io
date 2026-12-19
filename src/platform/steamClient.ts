@@ -1,5 +1,5 @@
 import { supabase } from '../lib/supabase';
-import { createMemo, MIN } from '../lib/memo';
+import { createMemo, lastSeen, MIN } from '../lib/memo';
 import type { IndexRow } from '../lib/quickSearch';
 
 /** Calls the `steam` Edge Function. All Steam traffic goes through it (key + caching live there). */
@@ -122,7 +122,6 @@ export interface ChartEntry {
   appid: number;
   name: string;
   peak: number;
-  current?: number | null;
   lastWeekRank: number | null;
   change: number | null;
   software?: boolean;
@@ -303,7 +302,16 @@ export const getPrices = (appids: number[]) =>
   once(`prices:${[...appids].sort().join(',')}`, DAILY, () => callSteam<PriceInfo[]>('prices', { appids }));
 
 export const getIgdbGame = (id: number) => once(`igdb:${id}`, STATIC, () => callSteam<IgdbGame>('igdb', { id }));
-export const getCharts = (kind: 'popular' | 'trending') => once(`charts:${kind}`, DAILY, () => callSteam<ChartEntry[]>('charts', { kind }));
+/** Signed out: four of a game's real achievements (most to least common) and how many it has. */
+export const getAchievementsPreview = (appid: number) =>
+  once(`achprev:${appid}`, STATIC, () => callSteam<{ total: number; sample: MyAchievement[] }>('achievements-preview', { appid }));
+/** Weekly charts: last visit's copy shows at once (they change slowly), a fresh one is saved for next time. */
+export const getCharts = (kind: 'popular' | 'trending') =>
+  once(`charts:${kind}`, DAILY, () => {
+    const fresh = callSteam<ChartEntry[]>('charts', { kind }).then((d) => (lastSeen.set(`charts:${kind}`, d), d));
+    const last = lastSeen.get<ChartEntry[]>(`charts:${kind}`);
+    return last?.length ? (fresh.catch(() => {}), Promise.resolve(last)) : fresh;
+  });
 /** Where a search hit's page lives: the full Steam page when it's on Steam, else the all-platforms page. */
 /** A game we only know by name (PlayStation/Xbox): its page when search finds it exactly, else the search. */
 export const nameHref = (name: string) => `/search?q=${encodeURIComponent(name)}&open`;

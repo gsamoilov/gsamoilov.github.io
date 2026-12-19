@@ -5,6 +5,7 @@ import { askConfirm } from '../components/Dialog';
 import { signOut, useAuth } from '../lib/auth';
 import { callSteam } from '../platform/steamClient';
 import { IconGear } from '../components/Icons';
+import { A11Y, a11yOn, setA11y, type A11yId } from '../lib/a11y';
 
 /** Every device setting the site keeps (themes live in the theme picker). Keys are the ones the features read. */
 function Toggle({ k, title, help }: { k: string; title: string; help: string }) {
@@ -40,8 +41,23 @@ export function Settings() {
           </div>
         )}
       </section>
+      <h2 class="set-head">Accessibility</h2>
+      <section class="card set-card">
+        {A11Y.map((a) => <A11yToggle id={a.id} title={a.title} help={a.help} />)}
+      </section>
       <DeleteAccount />
     </div>
+  );
+}
+
+function A11yToggle({ id, title, help }: { id: A11yId; title: string; help: string }) {
+  const [on, setOn] = useState(() => a11yOn(id));
+  return (
+    <label class="switch-row">
+      <input type="checkbox" checked={on} onChange={(e) => { const v = (e.target as HTMLInputElement).checked; setOn(v); setA11y(id, v); }} />
+      <span class="switch" aria-hidden="true" />
+      <span><b>{title}</b><span class="set-help">{help}</span></span>
+    </label>
   );
 }
 

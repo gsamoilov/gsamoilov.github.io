@@ -62,6 +62,11 @@ export function About() {
       <ul>
         <li>Game data and artwork come from Steam. This site isn't affiliated with or endorsed by Valve. “Steam” is a trademark of Valve Corporation.</li>
         <li>
+          Games on every platform, release dates, covers and critic scores come from{' '}
+          <a href="https://www.igdb.com" target="_blank" rel="noopener">IGDB</a> (by Twitch). Metacritic scores come from Steam's store data;
+          game logos from <a href="https://www.steamgriddb.com" target="_blank" rel="noopener">SteamGridDB</a>.
+        </li>
+        <li>
           Which wiki belongs to which game comes from{' '}
           <a href="https://github.com/KevinPayravi/indie-wiki-buddy" target="_blank" rel="noopener">Indie Wiki Buddy</a> by Kevin Payravi
           (MIT License), the community list of independent wikis. Thank you!
@@ -127,9 +132,10 @@ export function Privacy() {
       <h2>Who else is involved</h2>
       <ul>
         <li>Steam (sign-in and game data), and PlayStation / Xbox if you link them.</li>
-        <li>Supabase hosts our database and server code.</li>
-        <li>Prices come from CheapShark and exchange rates from Exchange Rate API; none of your data is sent to them.</li>
-        <li>Wiki articles and game images load from the wikis' and Steam's own servers, which see your browser's request like any website would.</li>
+        <li>GitHub Pages serves the site itself, and Supabase hosts our database and server code. Like any web host, they see your IP address when your browser asks them for something.</li>
+        <li>Game info and critic scores come from IGDB (Twitch), logos from SteamGridDB, prices from CheapShark and exchange rates from Exchange Rate API. Our server asks them; none of your data is sent.</li>
+        <li>Wiki articles and game pictures load straight from the wikis', Steam's, IGDB's and SteamGridDB's servers, which see your browser's request like any website would.</li>
+        <li>Fonts are hosted on this site: no request to Google Fonts or any other font service.</li>
       </ul>
       <p>Questions? Use “Send feedback” at the bottom of any page.</p>
     </div>

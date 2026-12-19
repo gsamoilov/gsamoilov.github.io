@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { artPixel } from '../backdrops/kit';
 import { themeById } from '../lib/theme';
+import { reducedMotion as motionOff } from '../lib/a11y';
 
 export const EMBER = 0xff5a4e;
 
@@ -369,7 +370,7 @@ export function createStage(
   };
   setFx(opts.fx, opts.rim ?? EMBER);
 
-  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reducedMotion = motionOff();
   const stage: Stage = {
     scene, camera, root,
     vel: { x: 0, y: 0 },

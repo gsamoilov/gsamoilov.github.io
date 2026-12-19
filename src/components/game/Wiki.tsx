@@ -191,11 +191,35 @@ function SearchResults({ wiki, q, onOpen }: { wiki: WikiEntry; q: string; onOpen
   );
 }
 
+/** "/" anywhere on the companion (not while typing) jumps to the wiki search: handy from a second screen. */
+function useSlashToSearch() {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = e.target as HTMLElement;
+      if (t.closest('input, textarea, select, [contenteditable]')) return;
+      const box = document.getElementById('wiki-q') as HTMLInputElement | null;
+      if (!box) return;
+      e.preventDefault();
+      // phones show one section at a time: open the wiki's first
+      if (!box.offsetParent) (document.querySelector('.game-tabs [role=tab]') as HTMLElement | null)?.click();
+      requestAnimationFrame(() => {
+        box.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        box.focus({ preventScroll: true });
+        box.select();
+      });
+    };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  }, []);
+}
+
 export function Wiki({ gameName, match }: { gameName: string; match: WikiMatch | null }) {
   const [stack, setStack] = useState<View[]>([]);
   const [q, setQ] = useState('');
   const top = useRef<HTMLDivElement>(null);
   const wiki = match?.kind === 'independent' ? match.wiki : null;
+  useSlashToSearch();
 
   useEffect(() => {
     setStack(wiki ? [{ kind: 'article', title: wiki.main.replace(/_/g, ' ') }] : []);
@@ -256,8 +280,9 @@ export function Wiki({ gameName, match }: { gameName: string; match: WikiMatch |
       >
         <IconSearch class="ic" />
         <label class="sr-only" for="wiki-q">Search {w.name}</label>
-        <input id="wiki-q" type="search" enterkeyhint="search" placeholder={`Search ${w.name}`} value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
-        <SearchEnd show={!!q.trim()} />
+        <input id="wiki-q" type="search" enterkeyhint="search" placeholder={`Search the ${w.name.replace(/^the /i, '')}`} value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
+        {/* keyboards only (CSS hides it on touch): the shortcut, until you start typing */}
+        {q.trim() ? <SearchEnd show /> : <kbd class="slash-key">/<span class="sr-only"> jumps here from anywhere on the page</span></kbd>}
       </form>
       {stack.length > 1 && (
         <button class="wiki-back" onClick={() => setStack((s) => s.slice(0, -1))}>

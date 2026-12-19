@@ -7,7 +7,7 @@ import type { adminClient } from '../_shared/clients.ts';
 import { steamArts } from './art.ts';
 import { cached, forget } from '../_shared/steamApi.ts';
 import { mapLimit, nonGames } from './profile.ts';
-import { api, currentPlayers, getJson, HOUR, MIN, search as steamSearch } from './logic.ts';
+import { api, getJson, HOUR, MIN, search as steamSearch } from './logic.ts';
 
 type Db = ReturnType<typeof adminClient>;
 const STEAM_SOURCE = 1; // IGDB external game source id for Steam
@@ -294,8 +294,6 @@ export interface ChartEntry {
   appid: number;
   name: string;
   peak: number;
-  /** in the game right now (Popular only; null if Steam didn't say) */
-  current?: number | null;
   lastWeekRank: number | null; // null = new on the chart this week
   change: number | null; // positive = climbed
   /** software, a mod or a tool (Wallpaper Engine) */
@@ -359,10 +357,8 @@ export async function steamChart(db: Db): Promise<ChartEntry[]> {
 
 /** Popular = the chart as-is (most played this week), with how many are playing each right now (one cached blob, 15 min). */
 export async function popular(db: Db): Promise<ChartEntry[]> {
-  const chart = (await steamChart(db)).sort((a, b) => a.rank - b.rank);
-  const now = await cached(db, 'chart:current', 15 * MIN, async () =>
-    Object.fromEntries(await mapLimit(chart, 8, async (e) => [e.appid, await currentPlayers(e.appid).catch(() => null)] as const))).catch(() => ({} as Record<number, number | null>));
-  return chart.map((e) => ({ ...e, current: (now as Record<number, number | null>)[e.appid] ?? null }));
+  // ranked and shown by this week's peak; live player counts for all 100 made every 15th minute's visitor wait seconds
+  return (await steamChart(db)).sort((a, b) => a.rank - b.rank);
 }
 
 /** Trending = new on the chart, or climbed since last week; biggest movers first. */

@@ -5,20 +5,27 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#0b0406" />
     <script>
-      // apply the saved theme before first paint (no flash)
+      // apply the saved accessibility settings and theme before first paint (no flash)
+      try { ['motion', 'text', 'contrast', 'links'].forEach(function (k) { if (localStorage.getItem('samoilov:a11y-' + k) === '1') document.documentElement.classList.add('a11y-' + k); }); } catch (e) {}
       try { var t = localStorage.getItem('samoilov:theme'); var r = { abyss: 'aliensea', frost: 'ragnarok', synthwave: 'neoncoast', lofi: 'realm', catnap: 'realm', autumn: 'western' }; if (t) document.documentElement.dataset.theme = r[t] || t; } catch (e) {}
     </script>
     <meta name="color-scheme" content="dark" />
     <title>samoilov.org · your save point for every game</title>
     <meta name="description" content="A fast, ad-free gaming companion. Wiki, missed achievements, notes and patch notes for the game you're playing right now." />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="samoilov.org" />
+    <meta property="og:title" content="samoilov.org · your save point for every game" />
+    <meta property="og:description" content="A fast, ad-free gaming companion. Wiki, missed achievements, notes and patch notes for the game you're playing right now." />
+    <meta property="og:url" content="https://samoilov.org/" />
+    <meta property="og:image" content="https://samoilov.org/images/apple-touch-icon.png" />
+    <meta name="twitter:card" content="summary" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" sizes="64x64" href="/images/favicon.png" />
     <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Outfit:wght@400;500;600;700&family=Unbounded:wght@500;600;700&display=swap" rel="stylesheet" />
+    <!-- fonts are self-hosted (src/styles/fonts.css): no third-party request on page load -->
+    <link rel="preload" href="/fonts/outfit-latin-7.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preconnect" href="https://cdn.akamai.steamstatic.com" crossorigin />
   </head>
   <body>

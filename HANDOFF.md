@@ -1077,3 +1077,15 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
 - Missed achievements: sort button, Closest first (most common) / Rarest first; unknown % last.
 - Playing lately: console games no longer show the device chip next to the platform mark.
 - Session timer: ↺ reset button (`IconRefresh`) shows while paused and above 0:00; resets to 0:00, paused.
+
+## Round 63
+
+- 404s on GitHub Pages: `scripts/prerender.mjs` (runs after `vite build`, needs the VITE_SUPABASE_* vars; skips quietly without them or if the backend fails) writes `dist/game/<appid>.html` and `dist/game/<appid>/play.html` for the search index + charts (~1,170 games, ~14 MB), each with its own title, description and og:image (Steam header). index.html has site-wide og/twitter tags. Other games and /u/ pages still answer 404 (real fix = a host with rewrites; Cloudflare was declined).
+- Fonts self-hosted: `public/fonts/*.woff2` (latin + latin-ext) + `src/styles/fonts.css`; no Google Fonts request. Privacy/About list IGDB, Metacritic (via Steam), SteamGridDB, GitHub Pages and the fonts.
+- Wiki search: `cleanSnippet` (lib/wiki.ts) strips wikitext and drops `#REDIRECT` hits; test in tests/wikiSnippet.test.ts.
+- Popular no longer fetches live player counts for all 100 games (that made a visitor wait every 15 min); `getCharts` shows last visit's copy (`lastSeen`) at once.
+- No more preloading every theme's backdrop; page preloading skipped on data saver / 2g / 3g.
+- Signed-out achievements preview uses the game's real achievements: new server action `achievements-preview` (four non-hidden ones spread from most to least common + total). Deno test.
+- Settings → Accessibility (`lib/a11y.ts`): Reduce motion (also used everywhere prefers-reduced-motion was), Larger text, More contrast, Underline links; classes on <html> set before paint in index.html. Settings is a top-bar link ≥1240px (≥1500 with larger text), else in the footer.
+- Companion: "/" focuses the wiki search (`useSlashToSearch` in Wiki.tsx), "/" key hint in the box on keyboard devices, placeholder "Search the X Wiki"; tour mentions it and has a Session timer step; notes step mentions checklists.
+- Theme nudge only from the second visit (`samoilov:visits`, per tab session) or once something is in Playing.

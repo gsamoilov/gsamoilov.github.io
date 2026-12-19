@@ -156,7 +156,7 @@ export function Game() {
       achievements={
         platform === 'pc' ? (
           <>
-            <Achievements signedIn={!!userId} me={me} />
+            <Achievements signedIn={!!userId} me={me} appid={appid} />
             <Diagnostics me={me} />
           </>
         ) : (

@@ -1,9 +1,10 @@
+import { reducedMotion } from './a11y';
 /**
  * Slides an element out and collapses the space it took, then resolves (so the list can drop it).
  * Instant with reduced motion, or if the element is already gone.
  */
 export function animateOut(el: Element | null | undefined, ms = 380): Promise<void> {
-  if (!el || !(el instanceof HTMLElement) || !el.isConnected || matchMedia('(prefers-reduced-motion: reduce)').matches || !el.animate) return Promise.resolve();
+  if (!el || !(el instanceof HTMLElement) || !el.isConnected || reducedMotion() || !el.animate) return Promise.resolve();
   const cs = getComputedStyle(el);
   const a = el.animate(
     [

@@ -3,6 +3,7 @@ import { createPortal } from 'preact/compat';
 import { PEEK_EVENT, THEMES, peekTheme, setTheme, themeById, useMenuThemes, useTheme } from '../lib/theme';
 import { crystalSvg } from '../lib/crystalIcon';
 import { showStillBackdrop } from '../lib/backdrop';
+import { usePlaying } from '../lib/playing';
 
 /**
  * Splits n tiles into rows of near-equal size (at most `max` per row), preferring a column count that divides
@@ -31,7 +32,24 @@ export const THEME_ASK = 'samoilov:theme-ask';
  * can try a few.
  */
 /** `nudge`: show the "Check out other themes!" bubble (home page only, so it never covers a page you are using). */
-export function ThemeSwitcher({ nudge }: { nudge: boolean }) {
+/** Visits to the site (a visit = a browser tab session). */
+const visits = (() => {
+  try {
+    let n = Number(localStorage.getItem('samoilov:visits') ?? 0);
+    if (!sessionStorage.getItem('samoilov:visit')) {
+      sessionStorage.setItem('samoilov:visit', '1');
+      localStorage.setItem('samoilov:visits', String(++n));
+    }
+    return n;
+  } catch {
+    return 1;
+  }
+})();
+
+export function ThemeSwitcher({ nudge: onHome }: { nudge: boolean }) {
+  // not on someone's first look: from their second visit, or once they've marked a game as Playing
+  const playingSome = usePlaying().games.length > 0;
+  const nudge = onHome && (visits >= 2 || playingSome);
   const current = useTheme();
   const themes = useMenuThemes();
   const [open, setOpen] = useState(false);

@@ -1,3 +1,4 @@
+import { reducedMotion } from './a11y';
 /**
  * Horizontal sliders: when scrolling stops, glide to the nearest item edge, slowly and softly,
  * like the row settled into place on its own.
@@ -31,7 +32,7 @@ export function attachDirectionalSnap(el: HTMLElement): () => void {
   let timer = 0;
   let wheelIdle = 0;
 
-  const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduce = () => reducedMotion();
   const max = () => el.scrollWidth - el.clientWidth;
   const snapPoints = () => {
     const pad = parseFloat(getComputedStyle(el).paddingLeft) || 0;

@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && cp dist/index.html dist/404.html && for r in search trending popular playing profile go about privacy settings start staff auth/steam; do mkdir -p dist/$(dirname $r) && cp dist/index.html dist/$r.html; done",
+    "build": "tsc --noEmit && vite build && cp dist/index.html dist/404.html && for r in search trending popular playing profile go about privacy settings start staff auth/steam; do mkdir -p dist/$(dirname $r) && cp dist/index.html dist/$r.html; done && node scripts/prerender.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "wikis": "node scripts/build-wiki-map.mjs"

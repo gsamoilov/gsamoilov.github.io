@@ -214,3 +214,17 @@ Deno.test('upcoming: anticipated games, soonest first, Steam appid when known, D
   Deno.env.delete('IGDB_CLIENT_ID');
   Deno.env.delete('IGDB_CLIENT_SECRET');
 });
+
+Deno.test('achievementsPreview: four real ones from most to least common, never hidden', async () => {
+  const { achievementsPreview } = await import('../../supabase/functions/steam/logic.ts');
+  const ach = (name: string, hidden = 0) => ({ name, displayName: name.toUpperCase(), description: '', icon: '', hidden });
+  stubFetch([
+    [/GetSchemaForGame/, 200, { game: { availableGameStats: { achievements: [ach('a'), ach('b'), ach('c'), ach('d'), ach('e'), ach('secret', 1)] } } }],
+    [/GetGlobalAchievementPercentages/, 200, { achievementpercentages: { achievements: [
+      { name: 'a', percent: 90 }, { name: 'b', percent: 50 }, { name: 'c', percent: 20 }, { name: 'd', percent: 5 }, { name: 'e', percent: 1 }, { name: 'secret', percent: 0.1 },
+    ] } }],
+  ]);
+  const p = await achievementsPreview(fakeDb(), 1);
+  assertEquals(p.total, 6);
+  assertEquals(p.sample.map((a) => a.id), ['a', 'b', 'd', 'e']);
+});

@@ -5,6 +5,7 @@
  */
 import type { BackdropKind } from './theme';
 import type { Effect, Frame, Mouse } from '../backdrops/kit';
+import { reducedMotion } from './a11y';
 
 const LOADERS: Record<BackdropKind, () => Promise<{ default: (colors: string[]) => Effect }>> = {
   embers: () => import('../backdrops/embers'),
@@ -28,7 +29,7 @@ const LOADERS: Record<BackdropKind, () => Promise<{ default: (colors: string[]) 
 
 export function startBackdrop(canvas: HTMLCanvasElement, kind: BackdropKind, colors: string[]): () => void {
   const ctx = canvas.getContext('2d')!;
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced = reducedMotion();
   let alive = true;
   let effect: Effect | null = null;
   let w = 0, h = 0;
@@ -231,12 +232,6 @@ export function startBackdrop(canvas: HTMLCanvasElement, kind: BackdropKind, col
     document.removeEventListener('pointerleave', onLeave);
     ctx.clearRect(0, 0, w, h);
   };
-}
-
-/** Fetch every theme's background code in the background, so switching themes later is instant. */
-export function preloadBackdrops() {
-  const idle = (window as any).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 1500));
-  idle(() => Object.values(LOADERS).forEach((load) => load().catch(() => {})), { timeout: 4000 });
 }
 
 // ---------- still previews (theme menu) ----------

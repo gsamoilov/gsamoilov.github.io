@@ -17,15 +17,21 @@ const steps = (game: string): Step[] => [
   },
   {
     sel: '.c-wiki', tab: 0, title: 'The wiki',
-    body: <>The community wiki, without the ads. <FloatTip class="tour-why" tip="Most big game wikis left Fandom for their own sites. The editors went with them, so the Fandom copies are often out of date, and buried in ads.">Independent wikis first, Fandom only when there’s nothing else.</FloatTip></>,
+    body: <>The community wiki, without the ads. <FloatTip class="tour-why" tip="Most big game wikis left Fandom for their own sites. The editors went with them, so the Fandom copies are often out of date, and buried in ads.">Independent wikis first, Fandom only when there’s nothing else.</FloatTip>
+      {/* keyboards only: phones have no "/" to press */}
+      {matchMedia('(hover: hover)').matches && <> Press <kbd class="slash-key">/</kbd> anywhere on the page to search it.</>}</>,
   },
   {
     sel: '.c-ach', tab: 1, title: 'Missing achievements',
     body: 'Only the ones you haven’t got yet. Hidden ones stay blurred until you tap.',
   },
   {
+    sel: '.session-timer', title: 'Session timer',
+    body: 'It started when you opened this page. Pause it while you’re away; log it to your notes when you’re done.',
+  },
+  {
     sel: '.notes-strip', title: 'Notes',
-    body: 'Where you left off, that door code. Saves as you type, no account needed.',
+    body: 'Where you left off, that door code, a checklist of collectibles. Saves as you type, no account needed.',
   },
   {
     sel: '.c-news', tab: 2, title: 'Patch notes',
