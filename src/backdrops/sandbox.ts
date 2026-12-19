@@ -19,7 +19,7 @@
  *   or two to open), stone caverns with richer ore, down to an underworld of ash, hellstone and lava
  * Calm on purpose: dim colours, slow movement, nothing flashes.
  */
-import { artPixel, bit, clamp, drawGlow, pixelDisc, rand, stepBits, type Bit, type Effect } from './kit';
+import { artPixel, badgeEvent, bit, clamp, drawGlow, pixelDisc, rand, stepBits, type Bit, type Effect } from './kit';
 
 const hash = (n: number) => {
   const s = Math.sin(n * 127.1) * 43758.5453;
@@ -325,6 +325,7 @@ export default function sandbox(colors: string[]): Effect {
             drop(-2, 5);
             quake = Math.max(quake, 0.7);
             dispatchEvent(new CustomEvent('samoilov:toast', { detail: { title: 'The Astral Devourer has been defeated!', body: 'It dropped Star Soot, Celestial Shards and a few coins.', icon: '✦' } }));
+            badgeEvent('devourer');
             worm = null;
             nextWorm = rand(90, 180);
           }
@@ -1283,6 +1284,7 @@ export default function sandbox(colors: string[]): Effect {
           for (let i = 0; i < 40; i++) bits.push(bit({ x: e.x + rand(-5, 5), y: e.y + rand(-5, 5), vx: rand(-2.2, 2.2), vy: rand(-3, 0.5), decay: rand(0.015, 0.03), r: 1, c: ['#b8323a', '#e9e1d3', '#7a1c22', '#f3ecd8'][i % 4] }));
           for (let i = 0; i < 6; i++) items.push({ x: e.x, y: e.y, vx: rand(-1.2, 1.2), vy: rand(-2.4, -1), kind: -2, star: false, age: 0, landed: false });
           dispatchEvent(new CustomEvent('samoilov:toast', { detail: { title: 'The Suspicious Looking Eye has been defeated!', body: 'It dropped a few coins.', icon: '◉' } }));
+          badgeEvent('eye-beaten');
           eye = null;
           nextEye = rand(90, 180);
         }

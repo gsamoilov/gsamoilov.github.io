@@ -4,7 +4,7 @@
  * - hold the mouse button: embers swirl into a vortex around the cursor; release and they scatter
  * - click: an ember firework
  */
-import { bit, drawGlow, rand, pick, stepBits, type Bit, type Effect } from './kit';
+import { badgeEvent, bit, drawGlow, rand, pick, stepBits, type Bit, type Effect } from './kit';
 
 interface Ember { x: number; y: number; vx: number; vy: number; r: number; a: number; seed: number; c: string }
 
@@ -12,6 +12,7 @@ export default function embers(colors: string[]): Effect {
   let w = 0, h = 0;
   let list: Ember[] = [];
   let sparks: Bit[] = [];
+  let held = 0;
   let wasDown = false;
   const spawn = (initial: boolean): Ember => ({
     x: rand(0, w), y: initial ? rand(0, h) : h + 10, vx: 0, vy: -rand(0.3, 0.9), r: rand(0.8, 2.4), a: rand(0.4, 0.95), seed: Math.random() * 100, c: pick(colors),
@@ -31,7 +32,10 @@ export default function embers(colors: string[]): Effect {
         sparks.push(bit({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, decay: rand(0.012, 0.025), r: rand(1, 2.4), c: pick(colors) }));
       }
     },
-    frame({ ctx, t, mouse: m }) {
+    frame({ ctx, t, dt, mouse: m, home }) {
+      // keep the vortex spinning for ten seconds straight
+      held = home && m.down && m.active ? held + dt : 0;
+      if (held > 10) (held = -1e9), badgeEvent('firestorm');
       // cursor spark trail
       const speed = Math.hypot(m.vx, m.vy);
       if (m.active && speed > 2 && Math.random() < Math.min(1, speed / 12)) {

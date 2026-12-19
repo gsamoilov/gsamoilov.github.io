@@ -8,7 +8,7 @@
  * - square specks float up; near the cursor they drift towards it
  * - click: a pixel ring of light runs out across the ground, lighting every speck it touches
  */
-import { artPixel, rand, type Effect } from './kit';
+import { artPixel, badgeEvent, rand, type Effect } from './kit';
 
 export default function phosphor(colors: string[]): Effect {
   const [glowCol, deep] = colors;
@@ -20,6 +20,7 @@ export default function phosphor(colors: string[]): Effect {
   let specks: { x: number; y: number; vx: number; vy: number }[] = [];
   const waves: { x: number; y: number; r: number }[] = [];
   let beam = { x: 0, foot: 0, wide: 0 };
+  let inBeam = 0;
   /** The hill's top edge (a broad dome, highest to the right of centre). */
   const crest = (x: number) => Math.round(H * 0.72 - Math.cos((x / W - 0.62) * 2.4) * H * 0.1 + Math.sin(x * 0.05) * 1.5);
 
@@ -142,11 +143,14 @@ export default function phosphor(colors: string[]): Effect {
         specks.push({ x: x / S, y: y / S, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp });
       }
     },
-    frame({ ctx, t, mouse: m }) {
+    frame({ ctx, t, dt, mouse: m, home }) {
       if (!lc || !low || !bg) return;
       const c = lc;
       c.drawImage(bg, 0, 0);
       const mx = m.x / S, my = m.y / S;
+      // drawn to the light: keep the cursor in the beam for six seconds
+      inBeam = home && m.active && Math.abs(mx - beam.x) <= Math.max(3, beam.wide / 2) && my < beam.foot ? inBeam + dt : 0;
+      if (inBeam > 6) (inBeam = -1e9), badgeEvent('moth');
       for (const s of stars) {
         c.fillStyle = Math.sin(t * 1.3 + s.s * 3) > 0.7 ? '#cfc8ff' : '#3c3366';
         c.fillRect(s.x, s.y, 1, 1);

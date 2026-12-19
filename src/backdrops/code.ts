@@ -4,7 +4,7 @@
  * - hidden messages occasionally drip down a column
  * - click: a "hack" ripple that flips characters bright, plus a little terminal message where you clicked
  */
-import { pick, rand, type Effect } from './kit';
+import { badgeEvent, pick, rand, type Effect } from './kit';
 
 const GLYPHS = [...'アイウエオカキクケコサシスセソタチツテト0123456789ABCDEF<>/*+=$#'];
 const MESSAGES = ['SAVE POINT', 'SAMOILOV', 'WAKE UP', 'GG', 'PRESS START', 'CONTINUE?'];
@@ -17,11 +17,17 @@ export default function code(colors: string[]): Effect {
   const ripples: { x: number; y: number; r: number }[] = [];
   const popups: { x: number; y: number; text: string; life: number; shown: number }[] = [];
 
+  let typed = '';
   return {
     resize(nw, nh) {
       w = nw;
       h = nh;
       cols = Array.from({ length: Math.ceil(w / colW) }, () => ({ y: rand(-h, h), speed: rand(1.5, 4), chars: Array.from({ length: 26 }, () => pick(GLYPHS)), msg: null }));
+    },
+    // type "sudo" anywhere: root access
+    key(k) {
+      typed = (typed + k).slice(-4);
+      if (typed === 'sudo') badgeEvent('root');
     },
     click(x, y) {
       ripples.push({ x, y, r: 0 });

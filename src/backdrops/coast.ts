@@ -6,7 +6,7 @@
  * - click: six "wanted" stars pop up in an arc and fade. Click the car and it gets six stars of its own and
  *   floors it with police cars after it; click the boat and police boats and a helicopter give chase
  */
-import { drawGlow, rand, type Effect } from './kit';
+import { badgeEvent, drawGlow, rand, type Effect } from './kit';
 
 const hash = (n: number) => {
   const s = Math.sin(n * 127.1) * 43758.5453;
@@ -456,12 +456,14 @@ export default function coast(colors: string[]): Effect {
         car.wanted = performance.now();
         const from = car.dir > 0 ? -90 : w + 90;
         cops.push({ kind: 'car', x: from, lane: 0, dir: car.dir, v: 6.4 }, { kind: 'car', x: from - car.dir * 120, lane: (h - ry) * 0.24, dir: car.dir, v: 6.8 }, { kind: 'car', x: from - car.dir * 260, lane: 0, dir: car.dir, v: 6.2 });
+        if (boat?.wanted) badgeEvent('most-wanted'); // land and sea at once
         return;
       }
       if (boat && !boat.wanted && Math.abs(x - boat.x) < 45 && Math.abs(y - by) < 26) {
         boat.wanted = performance.now();
         const from = boat.dir > 0 ? -80 : w + 80;
         cops.push({ kind: 'boat', x: from, lane: -6, dir: boat.dir, v: 4.6 }, { kind: 'boat', x: from - boat.dir * 110, lane: 10, dir: boat.dir, v: 4.9 }, { kind: 'heli', x: from - boat.dir * 60, lane: -h * 0.2, dir: boat.dir, v: 4.4 });
+        if (car?.wanted) badgeEvent('most-wanted');
         return;
       }
       // the six stars, in a small arc above the spot

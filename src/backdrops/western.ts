@@ -884,6 +884,8 @@ export default function western(colors: string[]): Effect {
         if (dead.left <= 0) {
           dead.on = false;
           dead.meter = 0;
+          // all six on one tumbleweed: the first shot is plenty, the other five are for style
+          if (dead.marks.length >= 6 && dead.marks.every((mk) => mk.lock && mk.lock === dead.marks[0].lock)) badgeEvent('over-overkill');
           dead.volley = dead.marks.map((mk, i) => ({ ...mk, at: realT + 0.15 + i * 0.13 }));
           dead.marks = [];
         }

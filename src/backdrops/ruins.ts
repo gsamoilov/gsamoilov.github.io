@@ -4,7 +4,7 @@
  * - a pile of red leaves on the floor, more drifting down slowly; dust motes floating up in the light
  * - click: a burst of little four-point sparkles and a typed-out text box with a quiet line
  */
-import { artPixel, pick, rand, type Effect } from './kit';
+import { artPixel, badgeEvent, pick, rand, type Effect } from './kit';
 
 const PX = artPixel('ruins', 0, 0); // size of one "pixel"
 const LINES = [
@@ -29,6 +29,7 @@ function nextLine() {
   }
   const n = left.pop()!;
   try { localStorage.setItem(BAG, JSON.stringify(left)); } catch { /* private mode: it just repeats sooner */ }
+  if (!left.length) badgeEvent('determined'); // that was the last one you hadn't read
   return LINES[n];
 }
 

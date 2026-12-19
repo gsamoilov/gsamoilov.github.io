@@ -9,7 +9,7 @@
  * - a holographic scanner follows the cursor and glitches the slices around it
  * - click: a glitch burst with data packets streaking out
  */
-import { bit, pick, rand, stepBits, type Bit, type Effect } from './kit';
+import { badgeEvent, bit, pick, rand, stepBits, type Bit, type Effect } from './kit';
 
 interface Ad { w: number; h: number; y: number; words: string[]; c1: string; c2: string; seed: number; side: number }
 interface Building {
@@ -314,7 +314,12 @@ export default function cyberpunk(colors: string[]): Effect {
       rocket = null;
       rain = Array.from({ length: Math.min(160, Math.round((w * h) / 9000)) }, () => ({ x: rand(0, w), y: rand(0, h), l: rand(8, 18), s: rand(7, 13) }));
     },
-    click(x, y) {
+    click(x, y, f) {
+      // tap the rocket on its way up
+      if (rocket) {
+        const p = rocketAt(rocket.x0, f.t - rocket.t0);
+        if (!p.done && Math.hypot(x - p.x, y - p.y) < 28) badgeEvent('liftoff');
+      }
       for (let i = 0; i < 14; i++) glitch.push({ x: x + rand(-120, 120), y: y + rand(-60, 60), w: rand(20, 140), h: rand(2, 12), c: pick([yellow, cyan, magenta]), life: 1 });
       for (let i = 0; i < 18; i++) {
         const a = rand(0, Math.PI * 2), s = rand(4, 9);

@@ -46,7 +46,10 @@ export function countTowards(badge: string, key: string, goal: number) {
  * Secret badges: their names and how to get them are kept on the server (supabase/functions/steam/secretBadges.ts)
  * and only sent once you've earned one. Locked, they show as a blurred "?" with no text.
  */
-export const SECRET_BADGE_IDS = ['glitched', 'snack', 'night-owl', 'konami', 'sharpshooter', 'golden-berry', 'astral', 'realm'];
+export const SECRET_BADGE_IDS = ['glitched', 'snack', 'night-owl', 'konami', 'sharpshooter', 'golden-berry', 'astral', 'realm',
+  // one per theme (Round 64)
+  'over-overkill', 'unrelenting-force', 'close-encounter', 'liftoff', 'wish', 'scatter', 'determined', 'draugr-slayer', 'rested', 'most-wanted', 'moth', 'birdwatcher', 'shadow-boxing', 'eye-beaten', 'devourer', 'firestorm', 'salvager', 'root',
+];
 export const isSecretBadge = (id: string) => SECRET_BADGE_IDS.includes(id);
 
 const SECRET_KEY = 'samoilov:secret-badges';
@@ -85,7 +88,7 @@ async function upload(id: string, announce: boolean) {
 
 const KEY = 'samoilov:badges';
 /** Badges the browser hands out (the server works the others out itself). Same list as CLIENT_BADGES on the server. */
-const CLIENT_SIDE = ['glitched', 'snack', 'nat20', 'theme-hopper', 'wiki-reader', 'explorer', 'night-owl', 'konami', 'sharpshooter', 'golden-berry', 'astral', 'realm'];
+const CLIENT_SIDE = ['glitched', 'snack', 'nat20', 'theme-hopper', 'wiki-reader', 'explorer', 'night-owl', 'konami', 'sharpshooter', 'golden-berry', 'astral', 'realm', ...SECRET_BADGE_IDS];
 /** Badges for finding a secret theme. Signed-in only: signed out nothing shows (and nothing is kept); once you
  *  sign in, any of these themes already unlocked on this device earns its badge. Badge id = theme id. */
 const THEME_BADGES = ['astral', 'realm'];

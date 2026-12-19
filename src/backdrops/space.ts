@@ -6,7 +6,7 @@
  * - click: a supernova shockwave that shoves stars outward (they drift back)
  * - rarely, far in the background: a small dark UFO wobbling past in a wave, or a spaceship (sometimes a convoy) cruising by
  */
-import { rand, pick, type Effect } from './kit';
+import { badgeEvent, rand, pick, type Effect } from './kit';
 
 interface Star { x: number; y: number; ox: number; oy: number; z: number; r: number; a: number; seed: number; c: string; px: number; py: number }
 
@@ -74,6 +74,11 @@ export default function space(colors: string[]): Effect {
     },
     click(x, y) {
       waves.push({ x, y, r: 0 });
+      // tag the UFO and it bolts
+      if (visitor?.kind === 'ufo' && Math.hypot(x - visitor.x, y - visitor.y) < 32) {
+        visitor.speed = 9;
+        badgeEvent('close-encounter');
+      }
     },
     frame({ ctx, t, mouse: m }) {
       // planet

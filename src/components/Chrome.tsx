@@ -17,8 +17,7 @@ const NAV = [
   { href: '/popular', label: 'Popular', hint: 'Most played on Steam this week', Icon: IconFlame, match: (p: string) => p === '/popular' },
   { href: '/playing', label: 'Playing', hint: 'Games you’re playing, one tap from their companion', Icon: IconPlay, match: (p: string) => p.endsWith('/play') || p === '/playing' },
   { href: '/profile', label: 'Profile', Icon: IconUser, match: (p: string) => p.startsWith('/profile') },
-  // wide screens only (CSS): narrower ones keep Settings in the footer
-  { href: '/settings', label: 'Settings', Icon: IconGear, match: (p: string) => p === '/settings', cls: 'nav-settings' },
+  { href: '/settings', label: 'Settings', Icon: IconGear, match: (p: string) => p === '/settings' },
 ];
 
 export function TopNav() {
@@ -33,16 +32,18 @@ export function TopNav() {
           <span>samoilov<small>.org</small></span>
         </a>
         <nav class="links" aria-label="Main">
-          {NAV.map((n) => (
-            // the link is named by its visible word; the description is a tooltip beside it, not part of the name
-            'hint' in n ? (
-              <span class="has-tip nav-tip">
-                <a href={n.href} aria-describedby={`nav-tip-${n.label}`} aria-current={n.match(path) ? 'page' : undefined}>{n.label}</a>
-                <span class="tip" role="tooltip" id={`nav-tip-${n.label}`}>{n.hint}</span>
+          {/* symbols only, each named for screen readers by its word; the tooltip shows the word (and what it is).
+              Profile is the avatar at the end of the bar, so it isn't here twice */}
+          {NAV.filter((n) => n.href !== '/profile').map((n) => (
+            <span class="has-tip nav-tip">
+              <a href={n.href} aria-label={n.label} aria-describedby={'hint' in n ? `nav-tip-${n.label}` : undefined} aria-current={n.match(path) ? 'page' : undefined}>
+                <n.Icon class="nav-ic" />
+              </a>
+              <span class="tip" role="tooltip">
+                <b aria-hidden="true">{n.label}</b>
+                {'hint' in n && <span class="nav-hint" id={`nav-tip-${n.label}`}>{n.hint}</span>}
               </span>
-            ) : (
-              <a href={n.href} class={'cls' in n ? n.cls : undefined} aria-current={n.match(path) ? 'page' : undefined}>{n.label}</a>
-            )
+            </span>
           ))}
         </nav>
         <div class="spacer" />

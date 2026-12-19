@@ -106,6 +106,14 @@ export function stepBits(bits: Bit[], gravity = 0, drag = 0.99): Bit[] {
 
 /** Tell the app something badge-worthy happened (it decides whether that earns a badge). */
 export const badgeEvent = (id: string) => dispatchEvent(new CustomEvent('samoilov:badge', { detail: id }));
+/** Counts towards a badge on this device, across visits (rare sights), and earns it at `goal`. */
+export function badgeCount(id: string, goal: number, by = 1) {
+  try {
+    const k = `samoilov:tally:${id}`, n = Number(localStorage.getItem(k) ?? 0) + by;
+    localStorage.setItem(k, String(n));
+    if (n >= goal) badgeEvent(id);
+  } catch { /* storage blocked */ }
+}
 
 /** '#rrggbb' (or '#rgb') → 'rgba(r,g,b,a)'. Anything else is returned unchanged. */
 export function hexA(c: string, a: number) {

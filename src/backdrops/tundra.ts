@@ -11,7 +11,7 @@
  *   and the words build (FUS… RO… DAH!), the last one a real blast that shakes the view. Shout at the dragon and
  *   it's knocked off course and flees
  */
-import { clamp, drawGlow, rand, type Effect } from './kit';
+import { badgeEvent, clamp, drawGlow, rand, type Effect } from './kit';
 
 const hash = (n: number) => {
   const s = Math.sin(n * 127.1) * 43758.5453;
@@ -556,6 +556,7 @@ export default function tundra(colors: string[]): Effect {
       // the dragon takes it badly
       if (dragon && Math.hypot(dragon.x - x, dragon.y - y) < 160 * power) {
         dragon.hit = 1;
+        if (power > 2) badgeEvent('unrelenting-force'); // the full DAH!, right at it
         dragon.vy = -120;
         dragon.vx = Math.sign(dragon.vx || 1) * 260;
       }

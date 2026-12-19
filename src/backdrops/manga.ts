@@ -8,7 +8,7 @@
  * - moving the cursor fast leaves speed lines behind it
  * - click: focus lines burst around the spot, with a little sound effect in katakana
  */
-import { pick, rand, type Effect } from './kit';
+import { badgeEvent, pick, rand, type Effect } from './kit';
 
 const INK = '#1d1a16';
 const SFX = ['ドン', 'バン', 'ゴゴゴ', 'キラッ', 'シュッ', 'パッ'];
@@ -259,7 +259,7 @@ export default function manga(_colors: string[]): Effect {
         debris: Array.from({ length: 6 }, () => [rand(0, Math.PI * 2), rand(0.7, 1.3)]),
       });
     },
-    frame({ ctx, t, mouse: m }) {
+    frame({ ctx, t, mouse: m, home }) {
       if (layer) {
         ctx.globalAlpha = 1;
         ctx.drawImage(layer, 0, 0, w, h);
@@ -319,6 +319,9 @@ export default function manga(_colors: string[]): Effect {
           }
         }
       }
+
+      // every crow up in the air at once
+      if (home && crows.length >= 3 && crows.every((c) => c.flying)) badgeEvent('scatter');
 
       // line-art petals
       ctx.strokeStyle = INK;

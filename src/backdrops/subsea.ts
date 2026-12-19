@@ -151,6 +151,7 @@ function drawLeviathan(ctx: CanvasRenderingContext2D, x: number, y: number, len:
 }
 
 export default function subsea(colors: string[]): Effect {
+  let wreckScans = 0;
   const [teal, glow, coralPink] = colors;
   let w = 0, h = 0;
   let back: HTMLCanvasElement | null = null;
@@ -296,6 +297,9 @@ export default function subsea(colors: string[]): Effect {
     },
     click(x, y) {
       scans.push({ x, y, r: 0 });
+      // scan the far wreck five times: the scanner has it all mapped
+      const wx = w * 0.78, wy = bed() - h * 0.1, ws = Math.min(w, h) * 0.45;
+      if (Math.abs(x - wx) < ws * 0.45 && y < wy && y > wy - ws * 0.4 && ++wreckScans === 5) badgeEvent('salvager');
       for (let i = 0; i < 12; i++) bubbles.push({ x: x + rand(-12, 12), y: y + rand(-8, 8), r: rand(1.5, 4.5), vy: rand(0.8, 2) });
     },
     frame({ ctx, t, mouse: m }) {

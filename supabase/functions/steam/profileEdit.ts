@@ -5,7 +5,7 @@
  */
 import type { adminClient } from '../_shared/clients.ts';
 import { game as steamGame, HttpError, me } from './logic.ts';
-import { secretInfo } from './secretBadges.ts';
+import { SECRET_IDS, secretInfo } from './secretBadges.ts';
 
 type Db = ReturnType<typeof adminClient>;
 
@@ -212,7 +212,7 @@ export async function saveProfile(db: Db, userId: string, body: any) {
 // ---------- badges ----------
 
 /** Badges the browser may award (fun, unverifiable events); the rest are worked out on the server. */
-export const CLIENT_BADGES = new Set(['glitched', 'snack', 'nat20', 'theme-hopper', 'wiki-reader', 'explorer', 'night-owl', 'konami', 'sharpshooter', 'golden-berry', 'astral', 'realm']);
+export const CLIENT_BADGES = new Set(['glitched', 'snack', 'nat20', 'theme-hopper', 'wiki-reader', 'explorer', 'night-owl', 'konami', 'sharpshooter', 'golden-berry', 'astral', 'realm', ...SECRET_IDS]);
 
 export async function awardBadge(db: Db, userId: string, badge: string) {
   if (!CLIENT_BADGES.has(badge)) throw new HttpError(400, 'unknown badge');

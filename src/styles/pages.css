@@ -1891,8 +1891,19 @@ body:has(.theme-ask) .gui-toggle { visibility: hidden; }
 .hit-plats.poster-plats { gap: 5px; color: inherit; }
 .hit-plats .plat-ic { width: 12px; height: 12px; filter: none; }
 /* top-bar link descriptions: a beat before they show, so sweeping across the bar doesn't flash them */
-.nav-tip { display: flex; }
-.nav-tip:hover > .tip { transition-delay: .6s; }
+.nav-tip { display: flex; position: relative; }
+.nav-tip:hover > .tip { transition-delay: .25s; }
+/* top bar: symbols, not words (the tooltip names them) */
+.topnav .links .nav-tip > a { display: grid; place-items: center; width: 40px; height: 38px; padding: 0; }
+.nav-ic { width: 21px; height: 21px; }
+.nav-tip > .tip { text-align: center; }
+.nav-tip > .tip b { display: block; }
+.nav-hint { display: block; font-size: .78rem; color: var(--muted); max-width: 200px; }
+/* the bar has Settings now: the footer link is for phones (no top-bar links there) */
+@media (min-width: 860px) { .footer-links .footer-settings { display: none; } }
+/* the guest avatar is the way to the example profile; its word was one too many */
+.topnav .account-guest .account-name { display: none; }
+.topnav .account-guest { padding: 3px; }
 .ach-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
 .ach-head .panel-note { margin: 0; }
 /* companion: this session's play time, with pause/play */
@@ -1923,21 +1934,4 @@ html.a11y-text { font-size: 112.5%; }
 :root:root.a11y-contrast { --muted: var(--ink-soft); --faint: var(--muted-c, #a9a9b6); --bd: rgba(255, 255, 255, .3); }
 html.a11y-contrast .card, html.a11y-contrast .c-panel, html.a11y-contrast .btn-ghost { border-color: rgba(255, 255, 255, .3); }
 html.a11y-links .prose a, html.a11y-links .wiki-content a, html.a11y-links p a, html.a11y-links li a:not(.btn) { text-decoration: underline; text-underline-offset: 2px; }
-/* Settings sits in the top bar beside Profile when there's room, else in the footer */
-.topnav .links .nav-settings { display: none; }
-@media (min-width: 1240px) {
-  .topnav .links .nav-settings { display: inline-block; }
-  .footer-links .footer-settings { display: none; }
-}
-/* wiki search: the "/" shortcut key at the box's end (keyboards only) */
-.slash-key { flex: none; display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 6px; border: 1px solid var(--bd); background: rgba(255,255,255,.06); color: var(--muted); font: 600 .78rem/1 var(--font); }
-.search:focus-within .slash-key { opacity: 0; }
-@media (hover: none) { .slash-key { display: none; } }
-/* Larger text: the top bar needs more room before Settings and your name fit in it */
-@media (max-width: 1499px) {
-  html.a11y-text .topnav .links .nav-settings { display: none; }
-  html.a11y-text .footer-links .footer-settings { display: inline-flex; }
-  html.a11y-text .topnav .account-name { display: none; }
-}
 @media (max-width: 1239px) { html.a11y-text .nav-search-btn { display: grid; } html.a11y-text .nav-search:not(.open) .nav-search-box { display: none; } }
-@media (max-width: 999px) { html.a11y-text .topnav .account-guest { display: none; } } /* the Profile link is right there in the bar */

@@ -7,7 +7,7 @@
  * - little houses with warm windows on the hills, a street lamp, cars passing on the road below
  * - now and then: a little train crosses the far hills with lit windows, or a shooting star
  */
-import { bit, clamp, rand, stepBits, type Bit, type Effect } from './kit';
+import { badgeEvent, bit, clamp, rand, stepBits, type Bit, type Effect } from './kit';
 
 interface Cloud { x: number; y: number; s: number; speed: number; puffs: [number, number, number][] }
 
@@ -137,6 +137,8 @@ export default function anime(colors: string[]): Effect {
       petals = Array.from({ length: Math.min(45, Math.round(w / 30)) }, () => newPetal(rand(0, w), rand(0, h)));
     },
     click(x, y) {
+      // catch the shooting star (anywhere along its streak): make a wish
+      if (shoot && x > shoot.x - 25 && x < shoot.x + 65 && Math.abs(y - (shoot.y - (x - shoot.x) * 0.36)) < 28) badgeEvent('wish');
       for (let i = 0; i < 18; i++) {
         const a = rand(0, Math.PI * 2), s = rand(0.8, 3);
         petals.push(newPetal(x, y, Math.cos(a) * s, Math.sin(a) * s - 0.8));

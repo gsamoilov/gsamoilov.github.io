@@ -9,7 +9,7 @@
  * - tap: a burst of golden light, and birds lift out of the grass
  * Works with touch.
  */
-import { drawGlow, rand, type Effect } from './kit';
+import { badgeCount, drawGlow, rand, type Effect } from './kit';
 
 interface Bird { x: number; y: number; vx: number; vy: number; flap: number; wait: number; layer: number; s: number }
 /** Where a pillar stands (layer coordinates), so birds can burst out from behind it. */
@@ -476,7 +476,9 @@ export default function realm(colors: string[]): Effect {
         const a = rand(0, Math.PI * 2), sp = rand(1, 4);
         motes.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, s: rand(1.5, 3), life: 1 });
       }
-      flock(Math.round(rand(4, 8)));
+      const n = Math.round(rand(4, 8));
+      flock(n);
+      badgeCount('birdwatcher', 100, n); // birds you've sent up, across visits
     },
     frame({ ctx, t, mouse: m }) {
       ctxRef = ctx;

@@ -508,6 +508,11 @@ export default function summit(_colors: string[]): Effect {
       placeTimer = window.setTimeout(placeBerries, 1500);
     },
     click(x, y) {
+      // catch your own shadow (it follows where your cursor was a moment ago): it vanishes in a puff
+      if (twin.on && Math.hypot(x - (twin.x + 6), y - (twin.y + 10)) < 24) {
+        twin.until = 0;
+        badgeEvent('shadow-boxing');
+      }
       bursts.push({ x, y, life: 1, c: '#ffffff' });
       const n = 26;
       for (let i = 0; i < n; i++) {

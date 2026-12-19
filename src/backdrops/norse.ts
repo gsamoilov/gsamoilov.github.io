@@ -7,7 +7,7 @@
  * - click: a frost axe spins in, bites into the spot with frost cracks and flies back to the thrower's hand;
  *   hit a lurking draugr and it bursts into ash
  */
-import { bit, pick, rand, stepBits, type Bit, type Effect } from './kit';
+import { badgeCount, bit, pick, rand, stepBits, type Bit, type Effect } from './kit';
 
 const RUNES = 'ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ';
 
@@ -593,6 +593,7 @@ export default function norse(colors: string[]): Effect {
                   bits.push(bit({ x: hd.x + rand(-20, 20), y: hd.y + rand(-10, 60), vx: Math.cos(an) * sp, vy: Math.sin(an) * sp - 1, decay: rand(0.01, 0.025), r: rand(1.5, 3.5), c: Math.random() < 0.3 ? '#ff8a1e' : '#3a3f3c' }));
                 }
                 draugr = null;
+                badgeCount('draugr-slayer', 3);
               }
             }
           }

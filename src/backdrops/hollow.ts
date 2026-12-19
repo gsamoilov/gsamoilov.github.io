@@ -5,7 +5,7 @@
  * - thorny vines curling up from the corners; a small bench on the left with a soft light: a place to rest
  * - click: pale soul wisps rush in to the spot and burst outwards
  */
-import { rand, type Effect } from './kit';
+import { badgeEvent, rand, type Effect } from './kit';
 
 export default function hollow(colors: string[]): Effect {
   const [soul, pale] = colors;
@@ -130,6 +130,9 @@ export default function hollow(colors: string[]): Effect {
       motes = Array.from({ length: 40 }, () => ({ x: rand(0, w), y: rand(0, h), s: rand(0.2, 0.5) }));
     },
     click(x, y) {
+      // sit on the bench
+      const bx = w * (w > h ? 0.1 : 0.16), by = ground(), bs = Math.max(0.8, Math.min(1.3, w / 700));
+      if (Math.abs(x - bx) < 44 * bs && y > by - 46 * bs && y < by + 6) badgeEvent('rested');
       for (let i = 0; i < 18; i++) {
         const a = rand(0, Math.PI * 2), r = rand(80, 160);
         wisps.push({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, tx: x, ty: y, vx: 0, vy: 0, life: 1, phase: 'in' });
