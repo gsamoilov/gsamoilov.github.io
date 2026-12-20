@@ -611,6 +611,7 @@ export default function tundra(colors: string[]): Effect {
   }
 
   return {
+    dev: { Dragon: () => (nextDragon = 0) },
     // soft light and snow: no need for every device pixel
     maxDpr: 1,
     resize(nw, nh) {

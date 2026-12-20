@@ -109,6 +109,7 @@ export default function anime(colors: string[]): Effect {
   };
 
   return {
+    dev: { 'Shooting star': () => (nextBig = 0), Train: () => (nextTrain = 0) },
     resize(nw, nh) {
       w = nw;
       h = nh;

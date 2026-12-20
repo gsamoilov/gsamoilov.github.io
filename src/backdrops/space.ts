@@ -65,6 +65,7 @@ export default function space(colors: string[]): Effect {
   };
 
   return {
+    dev: { Visitor: () => (nextVisitor = 0) },
     resize(nw, nh) {
       w = nw;
       h = nh;

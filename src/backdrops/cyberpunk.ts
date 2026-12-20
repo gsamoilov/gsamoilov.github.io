@@ -315,6 +315,7 @@ export default function cyberpunk(colors: string[]): Effect {
   };
 
   return {
+    dev: { Rocket: () => (nextLaunch = 0) },
     resize(nw, nh) {
       w = nw;
       h = nh;

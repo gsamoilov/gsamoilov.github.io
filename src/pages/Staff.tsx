@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { isDebug } from '../lib/debug';
 import { animateOut } from '../lib/animateOut';
 import { useAuth } from '../lib/auth';
 import { useAsync, useLiveAsync, timeAgo, useTitle } from '../lib/useAsync';
@@ -84,7 +85,11 @@ export function StaffPage() {
           <p class="eyebrow">Control panel</p>
           <h1 class="page-title">Staff</h1>
         </div>
-        <span class="pill">{ROLE_MARK[myRole]} · {profile.persona_name}</span>
+        <div class="staff-head-r">
+          {/* debug mode: summon scene events, test badges, view as a visitor */}
+          <a class="btn btn-ghost btn-sm" href={isDebug() ? '/?debug=off' : '/?debug'}>{isDebug() ? 'Debug off' : 'Debug mode'}</a>
+          <span class="pill">{ROLE_MARK[myRole]} · {profile.persona_name}</span>
+        </div>
       </div>
       <div class="seg staff-tabs" role="tablist">
         {TABS.map((t) => (

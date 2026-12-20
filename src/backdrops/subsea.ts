@@ -292,6 +292,17 @@ function wreckSprite(ws: number) {
   return { img: c, shape };
 }
 
+/** One 14 px tile of the scanner pulse's vertical lines. */
+function stripeTile(c: string) {
+  const t = document.createElement('canvas');
+  t.width = 14;
+  t.height = 1;
+  const q = t.getContext('2d')!;
+  q.fillStyle = c;
+  q.fillRect(0, 0, 1, 1);
+  return t;
+}
+
 /** The scan's "graph paper" over the wreck, at the screen's own pixel scale so every line is exactly 1 px. */
 function scanGrid(shape: HTMLCanvasElement, sc: number) {
   const W = Math.round(shape.width * sc), H = Math.round(shape.height * sc);
@@ -323,11 +334,11 @@ export default function subsea(colors: string[]): Effect {
   let fish: Fish[] = [];
   let bubbles: { x: number; y: number; r: number; vy: number }[] = [];
   let scans: { x: number; y: number; r: number }[] = [];
-  let big: { x: number; y: number; dir: number; t: number } | null = null;
+  let stripes: CanvasPattern | null = null;
+  let big: { x: number; y: number; dir: number; t: number; lunge: number } | null = null;
   let nextBig = rand(12, 22);
   let giant: { x: number; y: number; dir: number; len: number } | null = null;
   let giantLayer: HTMLCanvasElement | null = null;
-  if (import.meta.env.DEV) (window as any).__sea = { fish: () => (nextBig = 0), giant: () => (nextGiant = 0) };
   let nextGiant = rand(15, 30);
   let shafts: CanvasGradient | null = null;
   let fanSprites: HTMLCanvasElement[] = [];
@@ -466,6 +477,7 @@ export default function subsea(colors: string[]): Effect {
   };
 
   return {
+    dev: { 'Big fish': () => (nextBig = 0), Leviathan: () => (nextGiant = 0) },
     maxDpr: 1.25,
     resize(nw, nh) {
       w = nw;
@@ -593,15 +605,22 @@ export default function subsea(colors: string[]): Effect {
       nextBig -= 1 / 60;
       if (!big && nextBig <= 0) {
         const dir = Math.random() < 0.5 ? 1 : -1;
-        big = { x: dir > 0 ? -120 : w + 120, y: rand(h * 0.3, h * 0.6), dir, t: 0 };
+        big = { x: dir > 0 ? -120 : w + 120, y: rand(h * 0.3, h * 0.6), dir, t: 0, lunge: 0 };
         nextBig = rand(25, 45);
       }
       if (big) {
         const B = big, s = Math.max(0.9, Math.min(1.6, w / 800));
         B.t += 1 / 60;
-        B.x += B.dir * 1.1;
-        const gulp = Math.max(0, Math.sin(B.t * 2.2)); // mouth opening
-        const by = B.y + Math.sin(B.t * 0.9) * 10 * s; // a slow bob as it swims
+        // it only sees what's ahead: the cursor inside a 30° cone in front of its head (and not too far)
+        const hx = B.x + B.dir * 40 * s, hy = B.y + Math.sin(B.t * 0.9) * 10 * s;
+        const fdx = (m.x - hx) * B.dir, fdy = m.y - hy;
+        const sees = m.active && fdx > 0 && fdx < 420 * s && Math.abs(Math.atan2(fdy, fdx)) < Math.PI / 12;
+        // spotted: it lunges, mouth wide, steering at the cursor; lose it and it slows back to a cruise
+        B.lunge = sees ? Math.min(1, B.lunge + (1 / 60) * 3) : Math.max(0, B.lunge - (1 / 60) * 1.2);
+        if (sees) B.y += Math.sign(fdy) * Math.min(Math.abs(fdy), 1.6 * s);
+        B.x += B.dir * (1.1 + B.lunge * 4.5);
+        const gulp = Math.max(B.lunge, Math.sin(B.t * 2.2), 0); // mouth opening
+        const by = hy; // a slow bob as it swims
         const mx = B.x + B.dir * 48 * s, my = by + 6 * s;
         if (m.active && gulp > 0.4 && Math.hypot(m.x - mx, m.y - my) < 26 * s) badgeEvent('snack');
         // a few bubbles out of the mouth as it shuts
@@ -636,15 +655,19 @@ export default function subsea(colors: string[]): Effect {
         // dorsal and lower fins, rippling
         ctx.fillStyle = finFill('#e8742a', 'rgba(255,170,90,.6)', 0, -30, 0, -58);
         ctx.beginPath();
-        ctx.moveTo(-26, -28);
+        ctx.moveTo(-28, -18);
+        ctx.lineTo(-26, -26);
         ctx.quadraticCurveTo(-10, -58 + wag * 2, 6, -52 + wag * 3);
-        ctx.quadraticCurveTo(14, -44, 16, -34);
+        ctx.quadraticCurveTo(14, -44, 16, -32);
+        ctx.lineTo(16, -24); // the fin's root, hidden under the body
         ctx.fill();
         ctx.fillStyle = finFill('#f08a3a', 'rgba(255,190,110,.55)', 0, 28, 0, 48);
         ctx.beginPath();
-        ctx.moveTo(-28, 26);
+        ctx.moveTo(-28, 20);
+        ctx.lineTo(-28, 26);
         ctx.quadraticCurveTo(-24, 46 - wag * 2, -10, 44 - wag * 2);
         ctx.quadraticCurveTo(-6, 36, -2, 33);
+        ctx.lineTo(-2, 26);
         ctx.fill();
         // body: round, shaded from a darker back to a pale belly
         const body = ctx.createLinearGradient(0, -38, 0, 36);
@@ -726,7 +749,7 @@ export default function subsea(colors: string[]): Effect {
         // eye, with a highlight; the pupil follows your cursor
         const ex = 26, ey = -12;
         let lx = 2, ly = 0;
-        if (m.active) {
+        if (sees) {
           const dx = (m.x - (B.x + B.dir * ex * s)) * B.dir, dy = m.y - (by + ey * s), d = Math.hypot(dx, dy) || 1;
           lx = (dx / d) * 3;
           ly = (dy / d) * 3;
@@ -840,19 +863,11 @@ export default function subsea(colors: string[]): Effect {
         ctx.beginPath();
         ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
         ctx.stroke();
-        ctx.lineWidth = 1;
+        // the lines inside: one fill with a cached stripe pattern (it used to clip and stroke ~40 lines per pulse)
+        stripes ??= ctx.createPattern(stripeTile(teal), 'repeat');
         ctx.globalAlpha = a * 0.5;
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-        ctx.clip();
-        for (let gx = s.x - s.r; gx < s.x + s.r; gx += 14) {
-          ctx.beginPath();
-          ctx.moveTo(gx, s.y - s.r);
-          ctx.lineTo(gx, s.y + s.r);
-          ctx.stroke();
-        }
-        ctx.restore();
+        ctx.fillStyle = stripes!;
+        ctx.fill();
         ctx.globalAlpha = 1;
         if (s.r > 260) scans.splice(i, 1);
       }

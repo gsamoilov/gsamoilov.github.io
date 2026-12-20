@@ -6,6 +6,7 @@
 import type { BackdropKind } from './theme';
 import type { Effect, Frame, Mouse } from '../backdrops/kit';
 import { reducedMotion } from './a11y';
+import { reloadOnce } from './stale';
 
 const LOADERS: Record<BackdropKind, () => Promise<{ default: (colors: string[]) => Effect }>> = {
   embers: () => import('../backdrops/embers'),
@@ -25,6 +26,15 @@ const LOADERS: Record<BackdropKind, () => Promise<{ default: (colors: string[]) 
   phosphor: () => import('../backdrops/phosphor'),
   ruins: () => import('../backdrops/ruins'),
   tundra: () => import('../backdrops/tundra'),
+};
+
+/** The live scene's debug actions (summon its rare events), for the debug panel; DEV_EVENT fires when they change. */
+let liveDev: Record<string, () => void> = {};
+export const sceneDev = () => liveDev;
+export const DEV_EVENT = 'samoilov:scene-dev';
+const setDev = (d: Record<string, () => void> | undefined) => {
+  liveDev = d ?? {};
+  dispatchEvent(new Event(DEV_EVENT));
 };
 
 export function startBackdrop(canvas: HTMLCanvasElement, kind: BackdropKind, colors: string[]): () => void {
@@ -159,9 +169,11 @@ export function startBackdrop(canvas: HTMLCanvasElement, kind: BackdropKind, col
     }
   };
 
-  LOADERS[kind]().then((m) => {
+  // (a tab left open across a deploy can't fetch the old scene file: that used to leave the background blank)
+  LOADERS[kind]().catch(reloadOnce<Awaited<ReturnType<(typeof LOADERS)[BackdropKind]>>>).then((m) => {
     if (!alive) return;
     effect = m.default(colors);
+    setDev(effect.dev);
     // with the page hidden (the eye button), a scene that follows the scroll still needs the page to scroll
     document.body.classList.toggle('scene-scrolls', !!effect.scrolls);
     resize();
@@ -218,6 +230,7 @@ export function startBackdrop(canvas: HTMLCanvasElement, kind: BackdropKind, col
 
   return () => {
     alive = false;
+    if (effect) setDev(undefined);
     document.body.classList.remove('scene-scrolls');
     document.documentElement.classList.remove('astral');
     removeEventListener('samoilov:astral', onAstral);

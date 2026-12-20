@@ -419,6 +419,7 @@ export default function coast(colors: string[]): Effect {
   };
 
   return {
+    dev: { Boat: () => (nextBoat = 0), Car: () => (nextCar = 0) },
     resize(nw, nh) {
       w = nw;
       h = nh;

@@ -21,6 +21,10 @@
  */
 import { artPixel, badgeEvent, bit, bossTitle, clamp, drawGlow, pixelDisc, rand, stepBits, type Bit, type Effect } from './kit';
 
+// the boss banners' gradients: warm for the Overworld, cold for the Astral
+const WORLD_TITLE: [string, string] = ['#ffe07a', '#e8463a'];
+const ASTRAL_TITLE: [string, string] = ['#8ff6ff', '#a86bff'];
+
 const hash = (n: number) => {
   const s = Math.sin(n * 127.1) * 43758.5453;
   return s - Math.floor(s);
@@ -28,6 +32,8 @@ const hash = (n: number) => {
 
 const B = 8; // art pixels per block
 const WORM_GAP = 9; // art px between the sky-worm's segments
+// the eye's sprite: its size, and where the middle of the ball sits in it
+const EYE_W = 44, EYE_H = 27, EYE_CX = 30, EYE_CY = 13.5, EYE_HIT = 15;
 const EYE_HITS = 8; // hits to make the eye transform, and as many again to beat it
 
 // block kinds
@@ -141,44 +147,47 @@ function sprite(rows: string[], colors: Record<string, string>): HTMLCanvasEleme
  */
 function eyeSprite(m: number, wig: number): HTMLCanvasElement {
   const c = document.createElement('canvas');
-  c.width = 30;
-  c.height = 18;
+  c.width = EYE_W;
+  c.height = EYE_H;
   const g = c.getContext('2d')!;
-  const cx = 19, cy = 9;
+  const cx = EYE_CX, cy = EYE_CY, R = 9.8;
+  // tendrils from the back
   g.fillStyle = '#7a1c22';
-  for (let k = 0; k < 4; k++) {
-    const y0 = cy - 4.5 + k * 3;
-    for (let i = 0; i < 9; i++) g.fillRect(cx - 5 - i, Math.round(y0 + Math.sin(i * 0.8 + k * 1.7 + wig * Math.PI) * 1.2 + (y0 - cy) * i * 0.07), 1, 1);
+  for (let k = 0; k < 5; k++) {
+    const y0 = cy - 6 + k * 3;
+    for (let i = 0; i < 14; i++) g.fillRect(cx - 8 - i, Math.round(y0 + Math.sin(i * 0.6 + k * 1.7 + wig * Math.PI) * 1.4 + (y0 - cy) * i * 0.06), 1, i < 6 ? 2 : 1);
   }
-  g.fillStyle = '#b8a998';
-  pixelDisc(g, cx, cy, 6.5);
-  g.fillStyle = '#e9e1d3';
-  pixelDisc(g, cx - 0.5, cy - 1, 5.5);
-  g.fillStyle = '#fff';
-  g.fillRect(cx - 3, cy - 4, 2, 1);
-  g.fillStyle = '#b8323a';
-  for (const [x, y] of [[-5, -2], [-4, -2], [-3, -3], [-5, -1], [-5, 1], [-4, 2], [-3, 2], [-2, 3]]) g.fillRect(cx + x, cy + y, 1, 1);
-  const ir = 3.2 * (1 - m);
-  if (ir > 0.6) {
-    g.fillStyle = '#5f8f2e';
-    pixelDisc(g, cx + 3, cy, ir);
-    g.fillStyle = '#0d0a0a';
-    pixelDisc(g, cx + 3.6, cy, ir * 0.45);
-  }
-  // the mouth: a wedge of jaw opening forwards, lipped, with teeth along both edges
-  for (let x = 1; x <= 8 && m > 0; x++) {
-    const hh = Math.round(x * 0.75 * m);
-    if (hh < 1) continue;
-    g.fillStyle = '#b8a998';
-    g.fillRect(cx + x, cy - hh - 1, 1, hh * 2 + 3);
-    g.fillStyle = '#3b070c';
-    g.fillRect(cx + x, cy - hh, 1, hh * 2 + 1);
-    if (m > 0.4 && x % 2 === 0) {
-      const tl = x % 4 === 0 && m > 0.8 ? 2 : 1;
-      g.fillStyle = '#f3ecd8';
-      g.fillRect(cx + x, cy - hh, 1, tl);
-      g.fillRect(cx + x, cy + hh - tl + 1, 1, tl);
+  // the ball, pixel by pixel: shaded rim, pale face, and (second phase) a mouth cut into its front, so the
+  // teeth sit inside the opening instead of jutting out
+  const half = m * 1.05; // the mouth's half-angle
+  const toothLen = (d: number) => (d < 3 ? 0 : [2.6, 1.4, 0][Math.floor(d) % 3]);
+  for (let y = 0; y < EYE_H; y++) {
+    for (let x = 0; x < EYE_W; x++) {
+      const dx = x + 0.5 - cx, dy = y + 0.5 - cy, d = Math.hypot(dx, dy);
+      if (d > R) continue;
+      const ang = Math.abs(Math.atan2(dy, dx));
+      let col = d > R - 1.3 ? '#8f7f70' : Math.hypot(dx + 1.5, dy + 1.8) < R - 2.6 ? '#ece5d8' : '#c9bcab';
+      if (half > 0.05 && d > 1.2) {
+        const perp = d * Math.sin(half - ang); // px inside the opening, from its edge
+        if (ang < half) col = perp < toothLen(d) && d < R - 1 ? '#f3ecd8' : d > R - 1.3 ? '#5a0d14' : '#2a0508';
+        else if (ang < half + 0.22) col = '#8a2a2e'; // the lip
+      }
+      g.fillStyle = col;
+      g.fillRect(x, y, 1, 1);
     }
+  }
+  g.fillStyle = '#fff';
+  g.fillRect(cx - 5, cy - 6, 3, 1);
+  g.fillRect(cx - 6, cy - 5, 1, 1);
+  // red veins creeping in from the back
+  g.fillStyle = '#b8323a';
+  for (const [x, y] of [[-8, -3], [-7, -3], [-6, -4], [-5, -5], [-8, -1], [-7, 0], [-8, 2], [-7, 3], [-6, 3], [-5, 4], [-4, 5], [-6, -6], [-3, 7], [-4, 6]]) g.fillRect(cx + x, cy + y, 1, 1);
+  const ir = 4.8 * (1 - m);
+  if (ir > 0.8) {
+    g.fillStyle = '#5f8f2e';
+    pixelDisc(g, cx + 4.5, cy, ir);
+    g.fillStyle = '#0d0a0a';
+    pixelDisc(g, cx + 5.3, cy, ir * 0.45);
   }
   return c;
 }
@@ -253,7 +262,6 @@ export default function sandbox(colors: string[]): Effect {
   let ws = 1; // the worm's scale: its art is drawn at 2× on bigger screens, so it reads as a big beast
   let wormArt: { head: HTMLCanvasElement; body: HTMLCanvasElement; tail: HTMLCanvasElement } | null = null;
   // dev builds only: lets a test summon the worm and find it
-  if (import.meta.env.DEV) (window as any).__worm = { summon: () => (nextWorm = 0), get: () => worm && { phase: worm.phase, hits: worm.hits, segs: worm.segs.map((q) => [q.x, q.y - camY]), P } };
   let slime: { x: number; y: number; vx: number; vy: number; dir: number; air: boolean; wait: number; squash: number } | null = null;
   let nextSlime = rand(12, 25);
   // the suspicious looking eye: flies across the sky now and then. Hit it and it turns on you; keep at it and it spins,
@@ -327,7 +335,7 @@ export default function sandbox(colors: string[]): Effect {
             drop(-6, 3);
             drop(-2, 5);
             quake = Math.max(quake, 0.7);
-            bossTitle(['THE ASTRAL DEVOURER', 'HAS BEEN DEFEATED!'], '#7af0ff');
+            bossTitle(['THE ASTRAL DEVOURER', 'HAS BEEN DEFEATED!'], ASTRAL_TITLE);
             badgeEvent('devourer');
             worm = null;
             nextWorm = rand(90, 180);
@@ -1182,6 +1190,7 @@ export default function sandbox(colors: string[]): Effect {
   }
 
   return {
+    dev: { Eye: () => (nextEye = 0), Devourer: () => (nextWorm = 0), Slime: () => (nextSlime = 0), 'Boss title': () => bossTitle(['THE SUSPICIOUS LOOKING EYE', 'HAS AWOKEN!'], WORLD_TITLE) },
     maxDpr: 1,
     scrolls: true,
     resize(nw, nh) {
@@ -1259,7 +1268,7 @@ export default function sandbox(colors: string[]): Effect {
               Object.assign(wv, { phase: 2, hits: 0, leaving: false, retarget: 0 });
               quake = Math.max(quake, 0.5);
               burst(wv.segs[0].x, wv.segs[0].y, true);
-              bossTitle(['THE ASTRAL DEVOURER', 'HAS AWOKEN!'], '#7af0ff');
+              bossTitle(['THE ASTRAL DEVOURER', 'HAS AWOKEN!'], ASTRAL_TITLE);
             } else if (wv.phase === 2 && wv.hits >= 18) {
               wv.dying = 0;
               quake = Math.max(quake, 0.6);
@@ -1269,7 +1278,7 @@ export default function sandbox(colors: string[]): Effect {
         }
       }
       // the eye: the first hit makes it turn on you; EYE_HITS and it transforms, EYE_HITS more and it's beaten
-      if (eye && eye.spin === 0 && Math.hypot(ax - eye.x, ay - eye.y) < 11) {
+      if (eye && eye.spin === 0 && Math.hypot(ax - eye.x, ay - eye.y) < EYE_HIT) {
         const e = eye;
         e.hits++;
         e.hurt = 0.12;
@@ -1279,12 +1288,15 @@ export default function sandbox(colors: string[]): Effect {
         pops.push({ x: e.x * P, y: (e.y - 8) * P, text: String(Math.round(rand(11, 24))), life: 1 });
         for (let i = 0; i < 6; i++) bits.push(bit({ x: e.x, y: e.y, vx: rand(-1.2, 1.2), vy: rand(-1.6, 0), decay: rand(0.03, 0.05), r: 1, c: Math.random() < 0.5 ? '#b8323a' : '#e9e1d3' }));
         // aggro: it stops passing by and starts hovering and dashing at you (phase 1.5: still the eye)
-        if (e.phase === 1) Object.assign(e, { phase: 1.5, mode: 0.5, vx: 0, vy: 0 });
+        if (e.phase === 1) {
+          Object.assign(e, { phase: 1.5, mode: 0.5, vx: 0, vy: 0 });
+          bossTitle(['THE SUSPICIOUS LOOKING EYE', 'HAS AWOKEN!'], WORLD_TITLE);
+        }
         if (e.phase === 1.5 && e.hits >= EYE_HITS) e.spin = 0.001;
         if (e.phase === 2 && e.hits >= EYE_HITS) {
           for (let i = 0; i < 40; i++) bits.push(bit({ x: e.x + rand(-5, 5), y: e.y + rand(-5, 5), vx: rand(-2.2, 2.2), vy: rand(-3, 0.5), decay: rand(0.015, 0.03), r: 1, c: ['#b8323a', '#e9e1d3', '#7a1c22', '#f3ecd8'][i % 4] }));
           for (let i = 0; i < 6; i++) items.push({ x: e.x, y: e.y, vx: rand(-1.2, 1.2), vy: rand(-2.4, -1), kind: -2, star: false, age: 0, landed: false });
-          bossTitle(['THE SUSPICIOUS LOOKING EYE', 'HAS BEEN DEFEATED!'], '#b98cff');
+          bossTitle(['THE SUSPICIOUS LOOKING EYE', 'HAS BEEN DEFEATED!'], WORLD_TITLE);
           badgeEvent('eye-beaten');
           eye = null;
           nextEye = rand(90, 180);
@@ -1628,7 +1640,7 @@ export default function sandbox(colors: string[]): Effect {
         const dir = Math.random() < 0.5 ? 1 : -1;
         const y0 = lh * rand(0.12, 0.3);
         eyeSeen = true;
-        eye = { x: dir > 0 ? -16 : lw + 16, y: y0, vx: dir * rand(12, 16), vy: 0, kx: 0, ky: 0, ang: dir > 0 ? 0 : Math.PI, hits: 0, spin: 0, phase: 1, m: 0, hurt: 0, mode: 0, tx: 0, ty: 0, y0 };
+        eye = { x: dir > 0 ? -22 : lw + 22, y: y0, vx: dir * rand(12, 16), vy: 0, kx: 0, ky: 0, ang: dir > 0 ? 0 : Math.PI, hits: 0, spin: 0, phase: 1, m: 0, hurt: 0, mode: 0, tx: 0, ty: 0, y0 };
       }
       if (eye) {
         const e = eye;
@@ -1647,7 +1659,7 @@ export default function sandbox(colors: string[]): Effect {
           e.x += e.vx * dt;
           e.y += e.vy * dt;
           face = Math.atan2(e.vy, e.vx);
-          if (e.x < -30 || e.x > lw + 30 || e.y < -30) (eye = null), (nextEye = rand(60, 120));
+          if (e.x < -40 || e.x > lw + 40 || e.y < -40) (eye = null), (nextEye = rand(60, 120));
         } else {
           // hover a moment (eyeing the cursor), then dash across to somewhere else in the sky
           e.mode -= dt;
@@ -1656,8 +1668,8 @@ export default function sandbox(colors: string[]): Effect {
             if (dash) {
               // aggro: it dashes at the cursor (overshooting a little), else across the sky
               const at = mx > -999;
-              e.tx = clamp(at ? mx + (mx - e.x) * 0.3 + rand(-12, 12) : e.x + (e.x < lw / 2 ? 1 : -1) * rand(lw * 0.3, lw * 0.6), 20, lw - 20);
-              e.ty = clamp(at ? my + rand(-10, 10) : lh * rand(0.1, 0.38), 10, lh * 0.45);
+              e.tx = clamp(at ? mx + (mx - e.x) * 0.3 + rand(-12, 12) : e.x + (e.x < lw / 2 ? 1 : -1) * rand(lw * 0.3, lw * 0.6), 24, lw - 24);
+              e.ty = clamp(at ? my + rand(-10, 10) : lh * rand(0.1, 0.38), 14, lh * 0.45);
               const d = Math.hypot(e.tx - e.x, e.ty - e.y) || 1;
               e.vx = ((e.tx - e.x) / d) * 65;
               e.vy = ((e.ty - e.y) / d) * 65;
@@ -1678,7 +1690,7 @@ export default function sandbox(colors: string[]): Effect {
           e.y += e.ky * dt;
           e.kx *= Math.exp(-dt * 6);
           e.ky *= Math.exp(-dt * 6);
-          if (e.phase > 1) (e.x = clamp(e.x, 10, lw - 10)), (e.y = clamp(e.y, 8, lh * 0.45));
+          if (e.phase > 1) (e.x = clamp(e.x, 15, lw - 15)), (e.y = clamp(e.y, 12, lh * 0.45));
           // keep a few px clear of the save point's round middle (it would hide the eye, and eat the clicks)
           if (t > gemCheck) {
             gemCheck = t + 0.5;
@@ -1686,7 +1698,7 @@ export default function sandbox(colors: string[]): Effect {
             gemAt = r?.width ? { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2, r: Math.min(r.width, r.height) * 0.36 } : null;
           }
           if (gemAt) {
-            const dx = e.x * P - gemAt.x, dy = (e.y - camY) * P - gemAt.y, d = Math.hypot(dx, dy) || 1, min = gemAt.r + 11 * P + 6;
+            const dx = e.x * P - gemAt.x, dy = (e.y - camY) * P - gemAt.y, d = Math.hypot(dx, dy) || 1, min = gemAt.r + EYE_HIT * P + 6;
             if (d < min) (e.x += (dx / d) * (min - d) / P), (e.y += (dy / d) * (min - d) / P);
           }
           if (face !== null) {
@@ -1701,11 +1713,11 @@ export default function sandbox(colors: string[]): Effect {
           g.rotate(e.ang);
           // flipped when it heads left, so it never flies upside down
           if (Math.cos(e.ang) < 0) g.scale(1, -1);
-          g.drawImage(img, -19, -9);
+          g.drawImage(img, -EYE_CX, -Math.floor(EYE_CY));
           if (e.hurt > 0) {
             g.globalCompositeOperation = 'lighter';
             g.globalAlpha = 0.6;
-            g.drawImage(img, -19, -9);
+            g.drawImage(img, -EYE_CX, -Math.floor(EYE_CY));
           }
           g.restore();
         }

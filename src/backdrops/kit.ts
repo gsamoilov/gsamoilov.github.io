@@ -52,6 +52,8 @@ export interface Effect {
   scrolls?: boolean;
   /** true while the effect is holding the pointer (dragging something): the page shouldn't scroll */
   capturing?(): boolean;
+  /** debug panel buttons: make the scene's rare events happen now */
+  dev?: Record<string, () => void>;
 }
 
 export const rand = (a: number, b: number) => a + Math.random() * (b - a);
@@ -198,11 +200,13 @@ const PIXEL_FONT: Record<string, string> = {
  * A big pixel title over the middle of the screen, above the page (so the hero's text can't hide it), for a
  * boss waking or beaten in a background scene: PIXEL_FONT letters with a drop shadow, scaled up with hard edges.
  */
-export function bossTitle(lines: string[], color: string) {
+export function bossTitle(lines: string[], [top, bottom]: [string, string]) {
   document.querySelector('.boss-title')?.remove();
   const GW = 6, GH = 10; // a letter's cell (with spacing), a line's height, in font pixels
   const cols = Math.max(...lines.map((l) => l.length)) * GW + 3, rows = lines.length * GH + 1;
-  const k = Math.max(2, Math.min(5, Math.floor((innerWidth * 0.9) / cols))); // screen px per font pixel
+  const k = Math.max(2, Math.min(4, Math.floor((innerWidth * 0.9) / cols))); // screen px per font pixel
+  // at the top, just under the nav bar: clear of the page's own text
+  const y = (document.querySelector('.topnav')?.getBoundingClientRect().bottom ?? 0) + 14;
   const c = document.createElement('canvas');
   c.width = cols;
   c.height = rows;
@@ -216,12 +220,20 @@ export function bossTitle(lines: string[], color: string) {
   });
   g.fillStyle = '#0a060e'; // a one-pixel drop shadow, down and right
   for (const [x, y] of on) g.fillRect(x + 1, y + 1, 1, 1);
-  g.fillStyle = color;
-  for (const [x, y] of on) g.fillRect(x, y, 1, 1);
+  // a gradient down each letter, one colour per font-pixel row (so it stays pixel-crisp)
+  const mix = (y: number) => {
+    const f = (((y - 1) % GH) / 6), a = parseInt(top.slice(1), 16), b = parseInt(bottom.slice(1), 16);
+    const ch = (sh: number) => Math.round(((a >> sh) & 255) * (1 - f) + ((b >> sh) & 255) * f);
+    return `rgb(${ch(16)},${ch(8)},${ch(0)})`;
+  };
+  for (const [x, y] of on) {
+    g.fillStyle = mix(y);
+    g.fillRect(x, y, 1, 1);
+  }
   c.className = 'boss-title';
   c.setAttribute('role', 'status');
   c.setAttribute('aria-label', lines.join(' '));
-  c.style.cssText = `position:fixed;left:50%;top:50%;z-index:95;pointer-events:none;image-rendering:pixelated;width:${cols * k}px;height:${rows * k}px;transform:translate(-50%,-50%);filter:drop-shadow(0 0 ${k * 4}px rgba(0,0,0,.55));transition:opacity .5s;opacity:0`;
+  c.style.cssText = `position:fixed;left:50%;top:${y}px;z-index:95;pointer-events:none;image-rendering:pixelated;width:${cols * k}px;height:${rows * k}px;transform:translateX(-50%);filter:drop-shadow(0 0 ${k * 4}px rgba(0,0,0,.55));transition:opacity .5s;opacity:0`;
   document.body.append(c);
   requestAnimationFrame(() => (c.style.opacity = '1'));
   setTimeout(() => (c.style.opacity = '0'), 2800);

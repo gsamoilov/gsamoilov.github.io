@@ -10,6 +10,8 @@ Steam, "I'm feeling lucky" D20), game landing pages, a profile with stats card, 
 Name stays **samoilov** (owner's surname; domain is samoilov.org).
 
 ## Owner preferences (important)
+- **Updates while working:** send short progress updates in the middle of work (keep them short). When done, put the
+  final summary after a clear visual divider (e.g. a `---` rule and a heading) so it stands apart from the updates.
 - Owner is new to web dev: explain setup steps they must do themselves as **numbered instructions**.
 - **Pushing to `main` is allowed** (owner said so explicitly). Develop on the session branch, then
   `git push origin HEAD:main` (fast-forward). If a permission check blocks it, ask the owner to say "push it".
@@ -1112,3 +1114,27 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
 - Alien Sea: the wreck is a crashed starship (two-part sleek hull broken amidships with bared girders, tall fin, engine pods, orange livery stripe, lit ports); scan grid is built at device-pixel scale (`scanGrid`, drawn with an identity transform) so lines are all exactly 1 px, and fades in ~0.75 s; glowing fans keep off the wreck. Leviathan is drawn solid on its own canvas and laid down at 26 % in one go (no holes/dark overlaps), glow spots on top. Big fish: bob, scales, rim light, finned rays, thick lips, cursor-following eye, bubbles as it shuts its mouth. DEV hook `window.__sea.fish() / .giant()`.
 - Undercity bench: woven diagonal lattice back (strips alternate over/under at each crossing) inside the arched frame.
 - Frostfell: a small Solitude-style citadel on a rock arch atop a far peak (`paintFortress`), only placed where the nearer range doesn't hide it.
+
+## Round 67
+- **Blank backgrounds after a deploy:** a tab left open across a deploy asked for the old scene chunk (gone from Pages), the
+  import failed silently and the canvas stayed empty until a refresh. `src/lib/stale.ts` `reloadOnce` (shared with the lazy
+  pages in main.tsx) now reloads once when a scene file fails to load. No polling, nothing rebuilt. Fresh-load soak of
+  Cyberpunk/Overworld showed no scene errors.
+- **Crimson:** the hold is now a 5 s charge of glowing motes in three orbits round the cursor, a swelling core and, at full
+  charge, a turning crown of dots; release flings them out with a dotted ring. Releasing a full charge sets off 12
+  fireworks over the sky and gives **firestorm** (server `how`: "Charge up the embers in Crimson all the way, then let go").
+  The 10-clicks rule is gone.
+- **Boss titles** (`kit.bossTitle(lines, [top, bottom])`): just under the top nav, k ≤ 4, a stepped per-pixel-row gradient.
+  Overworld `WORLD_TITLE` gold→red, Astral `ASTRAL_TITLE` cyan→violet. New "THE SUSPICIOUS LOOKING EYE HAS AWOKEN!" on the
+  first hit.
+- **Eye** redrawn 1.5× (44×27 sprite, `EYE_*` consts, hit radius 15 art px): pixel-shaded ball, veins, thicker tendril roots;
+  phase 2's mouth is a wedge cut *into* the ball with zigzag teeth inside it (nothing sticks out).
+- **Alien sea:** scanner pulses were clip + ~40 stroked lines each per frame (the lag); now one arc fill with a cached 14 px
+  stripe pattern. Big fish: sees only a 30° cone ahead (≤420 px); in sight it lunges (speed, mouth open, steers to the
+  cursor) and its pupil tracks; otherwise it looks ahead. Dorsal/lower fins now rooted inside the body.
+- **Hollow:** street foreground painted once with the city: kerb, flagstones, puddles, a broken iron railing (parts round
+  the bench), snapped pillars, rubble, grass. Bench drawn at 0.8 alpha with a softer glow.
+- **Debug panel** redesigned (sections, chips). Scenes expose `Effect.dev` actions (eye, devourer, slime, boss title, big
+  fish, leviathan, rocket, visitor, shooting star, trains, boats, crows, gust, draugr, dragon, flock, tumbleweed), read
+  via `backdrop.sceneDev()` + `DEV_EVENT`. The DEV-only `window.__sea` / `__worm` hooks are gone. Staff page has a
+  "Debug mode" button (mods and owner); also Reset tour / Close debug chips.

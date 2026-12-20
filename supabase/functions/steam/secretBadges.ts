@@ -31,7 +31,7 @@ const SECRET: Record<string, Omit<SecretBadge, 'id'>> = {
   'shadow-boxing': { name: 'Shadow boxing', how: 'Caught your shadow twin on the Summit', icon: '◑' },
   'eye-beaten': { name: 'Not so suspicious', how: 'Beat the suspicious looking eye in the Overworld', icon: '◉' },
   'devourer': { name: 'Devoured', how: 'Beat the Astral Devourer in the Astral Infection', icon: '✦' },
-  'firestorm': { name: 'Firestorm', how: 'Set off ten fireworks in five seconds in Crimson', icon: '♨' },
+  'firestorm': { name: 'Firestorm', how: 'Charge up the embers in Crimson all the way, then let go', icon: '♨' },
   'salvager': { name: 'Salvager', how: 'Scanned the wreck in the Alien Sea five times', icon: '⚓' },
   'root': { name: 'Root access', how: 'Typed “sudo” on the Terminal theme', icon: '#' },
 };

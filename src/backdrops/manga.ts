@@ -361,6 +361,7 @@ export default function manga(_colors: string[]): Effect {
   };
 
   return {
+    dev: { Crows: () => (nextBirds = 0), Gust: () => (nextGust = 0) },
     resize(nw, nh) {
       w = nw;
       h = nh;

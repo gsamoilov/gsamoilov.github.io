@@ -66,6 +66,100 @@ export default function hollow(colors: string[]): Effect {
     // ground and the bench (left): stone floor, a small bench with a light above it
     g.fillStyle = '#060b15';
     g.fillRect(0, ground(), w, h - ground());
+    street(g);
+  };
+
+  /** The street's foreground (painted once with the city): a worn kerb and flagstones, rain puddles, a
+   *  wrought-iron railing with gaps (it parts round the bench), broken pillars, rubble and grass tufts. */
+  const street = (g: CanvasRenderingContext2D) => {
+    const gy = ground(), s = Math.max(0.7, Math.min(1.15, w / 800));
+    const benchX = w * (w > h ? 0.12 : 0.18);
+    const dark = '#04070e';
+    g.fillStyle = 'rgba(154,190,230,0.08)'; // the kerb's lit edge
+    g.fillRect(0, gy, w, 1.5);
+    g.fillStyle = 'rgba(0,0,0,0.35)'; // flagstone seams
+    for (let x = rand(0, 40); x < w; x += rand(38, 70)) g.fillRect(x, gy + 2, 1.5, h - gy);
+    g.fillRect(0, gy + (h - gy) * 0.45, w, 1);
+    for (let i = 0; i < Math.round(w / 260); i++) { // puddles catching the light
+      const px = rand(0, w), pw = rand(30, 80);
+      const pg = g.createRadialGradient(px, gy + 8, 0, px, gy + 8, pw);
+      pg.addColorStop(0, 'rgba(170,210,250,0.10)');
+      pg.addColorStop(1, 'rgba(170,210,250,0)');
+      g.fillStyle = pg;
+      g.beginPath();
+      g.ellipse(px, gy + 8, pw, 4, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+    // the railing: a top rail, bars with spear tips, a scroll now and then; broken in places
+    const rh = 34 * s;
+    g.strokeStyle = dark;
+    g.fillStyle = dark;
+    let x = 0;
+    while (x < w) {
+      const len = rand(120, 300);
+      const end = Math.min(w, x + len);
+      const gap = (a: number) => Math.abs(a - benchX) < 110 * s;
+      g.lineWidth = 2.5;
+      g.beginPath();
+      let on = false;
+      for (let bx = x; bx <= end; bx += 4) {
+        const at = !gap(bx);
+        if (at && !on) g.moveTo(bx, gy - rh), (on = true);
+        else if (at) g.lineTo(bx, gy - rh + Math.sin(bx * 0.01) * 0.5);
+        else on = false;
+      }
+      g.stroke();
+      g.lineWidth = 1.6;
+      for (let bx = x; bx <= end; bx += 11 * s) {
+        if (gap(bx)) continue;
+        g.beginPath();
+        g.moveTo(bx, gy);
+        g.lineTo(bx, gy - rh - 6 * s);
+        g.stroke();
+        g.beginPath(); // spear tip
+        g.moveTo(bx - 2.5 * s, gy - rh - 5 * s);
+        g.lineTo(bx, gy - rh - 11 * s);
+        g.lineTo(bx + 2.5 * s, gy - rh - 5 * s);
+        g.fill();
+      }
+      x = end + (Math.random() < 0.5 ? rand(40, 140) : 0); // a missing stretch
+    }
+    // broken pillars and rubble
+    for (let i = 0; i < Math.max(2, Math.round(w / 500)); i++) {
+      let px = rand(w * 0.3, w * 0.95);
+      if (Math.abs(px - benchX) < 160 * s) px += 220 * s;
+      const pw = rand(16, 24) * s, ph = rand(50, 110) * s;
+      g.fillStyle = dark;
+      g.beginPath();
+      g.moveTo(px - pw / 2 - 4 * s, gy);
+      g.lineTo(px - pw / 2, gy - ph);
+      g.lineTo(px - pw * 0.1, gy - ph - rand(6, 16) * s); // a jagged, snapped top
+      g.lineTo(px + pw * 0.15, gy - ph + 5 * s);
+      g.lineTo(px + pw / 2, gy - ph - rand(0, 8) * s);
+      g.lineTo(px + pw / 2 + 4 * s, gy);
+      g.fill();
+      g.fillStyle = 'rgba(154,190,230,0.10)'; // rain-lit edge
+      g.fillRect(px - pw / 2, gy - ph, 1.5, ph);
+    }
+    for (let i = 0; i < Math.round(w / 45); i++) {
+      const rx = rand(0, w);
+      if (Math.abs(rx - benchX) < 80 * s) continue;
+      g.fillStyle = dark;
+      if (Math.random() < 0.55) { // rubble
+        g.beginPath();
+        g.ellipse(rx, gy + 1, rand(4, 12) * s, rand(2, 6) * s, 0, Math.PI, 0);
+        g.fill();
+      } else { // a grass tuft
+        g.lineWidth = 1.4;
+        g.beginPath();
+        for (let k = -2; k <= 2; k++) {
+          g.moveTo(rx + k * 2, gy + 1);
+          g.quadraticCurveTo(rx + k * 3, gy - 6 * s, rx + k * 5 + rand(-2, 2), gy - rand(8, 14) * s);
+        }
+        g.strokeStyle = dark;
+        g.stroke();
+      }
+    }
   };
 
   /** A thorny vine curling up from a corner. */
@@ -103,7 +197,7 @@ export default function hollow(colors: string[]): Effect {
     const s = Math.max(0.7, Math.min(1.15, w / 800));
     const X = (x: number) => bx + x * s, Y = (y: number) => by + y * s;
     const lg = ctx.createRadialGradient(bx, by - 30 * s, 0, bx, by - 30 * s, 130 * s);
-    lg.addColorStop(0, `rgba(230,240,255,${0.2 + Math.sin(t * 1.2) * 0.04})`);
+    lg.addColorStop(0, `rgba(230,240,255,${0.13 + Math.sin(t * 1.2) * 0.03})`);
     lg.addColorStop(1, 'rgba(230,240,255,0)');
     ctx.fillStyle = lg;
     ctx.fillRect(bx - 140 * s, by - 170 * s, 280 * s, 180 * s);
@@ -307,7 +401,9 @@ export default function hollow(colors: string[]): Effect {
         ctx.shadowBlur = 0;
       }
       ctx.globalAlpha = 1;
+      ctx.globalAlpha = 0.8; // a touch dimmer than the lanterns, so it sits in the scene
       bench(ctx, t);
+      ctx.globalAlpha = 1;
       vine(ctx, -10, 1, t);
       vine(ctx, w + 10, -1, t + 2);
 

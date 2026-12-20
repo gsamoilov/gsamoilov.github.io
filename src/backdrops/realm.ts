@@ -460,6 +460,7 @@ export default function realm(colors: string[]): Effect {
   };
 
   return {
+    dev: { Flock: () => (nextFlock = 0) },
     touch: true,
     resize(nw, nh) {
       w = nw;

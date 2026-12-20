@@ -12,17 +12,9 @@ import { Backdrop } from './components/Backdrop';
 import { applyTheme, getTheme } from './lib/theme';
 import { Home } from './pages/Home';
 import { NotFound } from './pages/NotFound';
+import { reloadOnce } from './lib/stale';
 // after a deploy, an open tab's old page files are gone: load the new site once instead of breaking
-const page = <T,>(load: () => Promise<T>) =>
-  lazy(() =>
-    load().catch((e) => {
-      if (sessionStorage.getItem('samoilov:reloaded')) throw e;
-      sessionStorage.setItem('samoilov:reloaded', '1');
-      location.reload();
-      return new Promise<T>(() => {});
-    }),
-  );
-addEventListener('load', () => setTimeout(() => sessionStorage.removeItem('samoilov:reloaded'), 10_000));
+const page = <T,>(load: () => Promise<T>) => lazy(() => load().catch((e) => reloadOnce<T>(e)));
 // every other page is its own file, fetched when it's first opened (and in the background once the first page is idle)
 const Game = page(() => import('./pages/Game').then((m) => m.Game));
 const Playing = page(() => import('./pages/Simple').then((m) => m.Playing));

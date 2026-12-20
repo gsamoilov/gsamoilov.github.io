@@ -498,6 +498,7 @@ export default function western(colors: string[]): Effect {
   }
 
   return {
+    dev: { Train: () => (nextTrain = 0), Tumbleweed: () => (nextWeed = 0) },
     resize(nw, nh) {
       w = nw;
       h = nh;

@@ -379,6 +379,7 @@ export default function norse(colors: string[]): Effect {
   };
 
   return {
+    dev: { Draugr: () => (nextDraugr = 0) },
     resize(nw, nh) {
       w = nw;
       h = nh;
