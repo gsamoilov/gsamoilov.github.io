@@ -49,10 +49,17 @@ export function parseMeta(html: string, url: string): CiteMeta {
 
   const scholarly = m.get('citation_author') ?? m.get('dc.creator');
   const authors = (scholarly ?? (names(main.author).length ? names(main.author) : [one('author', 'article:author', 'parsely-author', 'sailthru.author')])).map(cleanAuthor).filter((a) => a && !/^https?:/.test(a));
-  const site = one('og:site_name', 'application-name') || (typeof main.publisher === 'object' ? main.publisher?.name ?? '' : '') || host;
+  let site = one('og:site_name', 'application-name') || (typeof main.publisher === 'object' ? main.publisher?.name ?? '' : '') || host;
   let title = one('citation_title', 'dc.title', 'og:title', 'twitter:title') || String(main.headline ?? main.name ?? '') || decode(html.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1] ?? '');
-  // "Title | Site" / "Title - Site": drop the site part
-  if (site) title = title.replace(new RegExp(`\\s+[|\\-–—·]\\s+${site.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'), '');
+  // "Title | Site" / "Title - Site": drop the site part, when it's the site's name or in its web address
+  const tail = title.match(/\s+[|\-–—·]\s+([^|\-–—·]{2,40})$/);
+  const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (tail && (squash(tail[1]) === squash(site) || host.replace(/\./g, '').includes(squash(tail[1])))) {
+    title = title.slice(0, tail.index);
+    if (!one('og:site_name')) site = tail[1].trim();
+  }
+  // a block or captcha page has the address itself as its title
+  if (/^https?:\/\//i.test(title)) title = '';
   const video = /video/i.test(one('og:type')) || /VideoObject/.test(String(main['@type']));
   const journal = one('citation_journal_title');
 

@@ -64,3 +64,9 @@ it('cloud merge keeps the newer value per key', () => {
   const b = { kv: { y: 'new', z: true, x: 0 }, at: { y: 9, z: 2, x: 3 } };
   expect(merge(a, b)).toEqual({ kv: { x: 1, y: 'new', z: true }, at: { x: 5, y: 9, z: 2 } });
 });
+
+it('page titles lose the site name; address-only titles are dropped', () => {
+  expect(parseMeta('<title>Photosynthesis - Wikipedia</title><script type="application/ld+json">{"@type":"Article","publisher":{"name":"Wikimedia Foundation, Inc."}}</script>', 'https://en.wikipedia.org/wiki/Photosynthesis')).toMatchObject({ title: 'Photosynthesis', container: 'Wikipedia' });
+  expect(parseMeta('<title>Jekyll - Hyde</title>', 'https://example.com/a').title).toBe('Jekyll - Hyde');
+  expect(parseMeta('<title>https://www.youtube.com/watch?v=1</title>', 'https://www.youtube.com/watch?v=1').title).toBe('');
+});

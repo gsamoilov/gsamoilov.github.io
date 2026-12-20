@@ -34,6 +34,7 @@ export function Cite() {
       const s = await lookup(q, readPage);
       setSrc(s);
       if (s.type === 'website' && !s.title) setErr('Couldn’t read that page. Fill in the details below.');
+      else if (s.type === 'video' && !s.year) setErr('Add the date the video was posted: it’s under the video, and video sites don’t share it.');
     } catch (x) {
       setErr(x instanceof TypeError ? 'Couldn’t reach the lookup service.' : (x as Error).message);
     }
