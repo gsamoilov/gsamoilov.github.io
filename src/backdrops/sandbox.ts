@@ -159,18 +159,24 @@ function eyeSprite(m: number, wig: number): HTMLCanvasElement {
   }
   // the ball, pixel by pixel: shaded rim, pale face, and (second phase) a mouth cut into its front, so the
   // teeth sit inside the opening instead of jutting out
-  const half = m * 1.05; // the mouth's half-angle
-  const toothLen = (d: number) => (d < 3 ? 0 : [2.6, 1.4, 0][Math.floor(d) % 3]);
+  // the mouth: the front of the ball opens into a gaping maw, a fleshy lip round a dark gullet, with rows of
+  // big pointed teeth along the upper and lower jaw pointing in (top and bottom rows interlock)
+  const mh = 6.5 * m, mx0 = 1.5 - 2 * m; // the opening's half-height, and where it starts (deeper as it opens)
+  const TOOTH = [1, 2, 4, 2, 1, 0]; // one tooth: a 5-px-wide triangle, then a gap
   for (let y = 0; y < EYE_H; y++) {
     for (let x = 0; x < EYE_W; x++) {
       const dx = x + 0.5 - cx, dy = y + 0.5 - cy, d = Math.hypot(dx, dy);
       if (d > R) continue;
-      const ang = Math.abs(Math.atan2(dy, dx));
       let col = d > R - 1.3 ? '#8f7f70' : Math.hypot(dx + 1.5, dy + 1.8) < R - 2.6 ? '#ece5d8' : '#c9bcab';
-      if (half > 0.05 && d > 1.2) {
-        const perp = d * Math.sin(half - ang); // px inside the opening, from its edge
-        if (ang < half) col = perp < toothLen(d) && d < R - 1 ? '#f3ecd8' : d > R - 1.3 ? '#5a0d14' : '#2a0508';
-        else if (ang < half + 0.22) col = '#8a2a2e'; // the lip
+      if (mh > 0.8 && dx > mx0 - 1.3) {
+        const top = dy + mh, bot = mh - dy; // px below the upper jaw, above the lower one
+        if (dx > mx0 && top > 0 && bot > 0) {
+          const i = x - Math.round(cx + mx0);
+          const up = TOOTH[(i + 6) % 6] * m, low = TOOTH[(i + 3) % 6] * m;
+          if (top <= up) col = top <= 1 ? '#d8cdb8' : '#f6f0e2';
+          else if (bot <= low) col = bot <= 1 ? '#d8cdb8' : '#f6f0e2';
+          else col = Math.hypot((dx - mx0 - 7) / 1.6, dy) < mh * 0.5 ? '#1c0306' : '#4a0a12'; // the gullet, darkest deep in
+        } else if (top > -1.3 && bot > -1.3) col = '#8a2a2e'; // the lip
       }
       g.fillStyle = col;
       g.fillRect(x, y, 1, 1);
@@ -182,7 +188,7 @@ function eyeSprite(m: number, wig: number): HTMLCanvasElement {
   // red veins creeping in from the back
   g.fillStyle = '#b8323a';
   for (const [x, y] of [[-8, -3], [-7, -3], [-6, -4], [-5, -5], [-8, -1], [-7, 0], [-8, 2], [-7, 3], [-6, 3], [-5, 4], [-4, 5], [-6, -6], [-3, 7], [-4, 6]]) g.fillRect(cx + x, cy + y, 1, 1);
-  const ir = 4.8 * (1 - m);
+  const ir = 4.8 * Math.max(0, 1 - m / 0.35); // the iris is gone before the mouth is open
   if (ir > 0.8) {
     g.fillStyle = '#5f8f2e';
     pixelDisc(g, cx + 4.5, cy, ir);

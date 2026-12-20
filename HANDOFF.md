@@ -1138,3 +1138,6 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
   fish, leviathan, rocket, visitor, shooting star, trains, boats, crows, gust, draugr, dragon, flock, tumbleweed), read
   via `backdrop.sceneDev()` + `DEV_EVENT`. The DEV-only `window.__sea` / `__worm` hooks are gone. Staff page has a
   "Debug mode" button (mods and owner); also Reset tour / Close debug chips.
+- **Eye maw, take 2:** the wedge read as a hollow with specks. Phase 2 now opens the ball's front into a maw: a fleshy lip,
+  a dark-red gullet, and interlocking rows of 4-px fangs (`TOOTH` profile) on the upper and lower jaw. The iris is gone by
+  m = 0.35.
