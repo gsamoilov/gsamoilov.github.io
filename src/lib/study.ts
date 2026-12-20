@@ -55,9 +55,10 @@ function mlaAuthors(ns: Name[]) {
   if (ns.length === 2) return `${inverted(ns[0])}, and ${full(ns[1])}`;
   return `${inverted(ns[0])}, et al.`;
 }
+// Chicago 18th edition: more than six authors gives the first three and "et al."
 function chicagoAuthors(ns: Name[]) {
-  const a = ns.slice(0, 10).map((n, i) => (i === 0 ? inverted(n) : full(n)));
-  if (ns.length > 10) return `${a.slice(0, 7).join(', ')}, et al.`;
+  const a = ns.map((n, i) => (i === 0 ? inverted(n) : full(n)));
+  if (ns.length > 6) return `${a.slice(0, 3).join(', ')}, et al.`;
   if (a.length <= 1) return a[0] ?? '';
   if (a.length === 2) return `${a[0]}, and ${a[1]}`;
   return `${a.slice(0, -1).join(', ')}, and ${a[a.length - 1]}`;
@@ -126,7 +127,7 @@ export function cite(src: Source, style: Style): Seg[] {
     return out;
   }
 
-  // Chicago, notes-bibliography style, bibliography entry
+  // Chicago 18, notes-bibliography style, bibliography entry
   const who = chicagoAuthors(ns);
   if (who) push(`${end(who)} `);
   if (italicTitle) push(end(title), true);
@@ -187,6 +188,8 @@ export async function lookup(q: string): Promise<Source> {
 }
 
 // ---------- text stats ----------
+// exactly 100 words, for timing how fast someone reads
+export const SAMPLE = 'Every autumn, the monarch butterflies of North America begin an incredible journey. Millions of them leave Canada and the northern United States and fly south, sometimes covering more than four thousand kilometers. They travel to the same small forests in the mountains of central Mexico, even though none of them has ever been there before. Scientists believe the butterflies use the position of the sun and a kind of internal compass to find their way. When they arrive, they cluster on the branches of fir trees, turning the whole forest orange. In spring, they slowly head north again to breed.';
 export function syllables(word: string) {
   const w = word.toLowerCase().replace(/[^a-z]/g, '');
   if (!w) return 0;
@@ -196,7 +199,7 @@ export function syllables(word: string) {
   return Math.max(1, n);
 }
 
-export function textStats(text: string) {
+export function textStats(text: string, wpm = 238) {
   const words = text.match(/[\p{L}\p{N}'’-]+/gu) ?? [];
   const sentences = Math.max(words.length ? 1 : 0, (text.match(/[^.!?]+[.!?]+(?=\s|$)/g) ?? []).length);
   const paragraphs = text.split(/\n\s*\n/).filter((p) => p.trim()).length;
@@ -209,7 +212,7 @@ export function textStats(text: string) {
     charsNoSpaces: text.replace(/\s/g, '').length,
     sentences,
     paragraphs,
-    readMin: words.length / 238,
+    readMin: words.length / Math.max(1, wpm),
     speakMin: words.length / 130,
     ease: words.length ? Math.round(206.835 - 1.015 * wps - 84.6 * spw) : 0,
     grade: words.length ? Math.max(0, Math.round((0.39 * wps + 11.8 * spw - 15.59) * 10) / 10) : 0,

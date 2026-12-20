@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cite, emptySource, gpa, neededOnFinal, parseCards, segHtml, segText, textStats } from '../src/lib/study';
+import { SAMPLE, cite, emptySource, gpa, neededOnFinal, parseCards, segHtml, segText, textStats } from '../src/lib/study';
 
 const article = { ...emptySource('article'), authors: 'Jane Q. Smith\nDoe, John', title: 'Sleep and memory', container: 'Journal of Sleep', year: '2020', volume: '12', issue: '3', pages: '45–67', doi: '10.1000/xyz' };
 const book = { ...emptySource('book'), authors: 'Toni Morrison', title: 'Beloved', publisher: 'Knopf', year: '1987' };
@@ -20,6 +20,8 @@ describe('citations', () => {
   it('Chicago', () => {
     expect(segText(cite(article, 'chicago'))).toBe('Smith, Jane Q., and John Doe. “Sleep and memory.” Journal of Sleep 12, no. 3 (2020): 45–67. https://doi.org/10.1000/xyz.');
     expect(segText(cite(book, 'chicago'))).toBe('Morrison, Toni. Beloved. Knopf, 1987.');
+    const seven = { ...book, authors: 'A One\nB Two\nC Three\nD Four\nE Five\nF Six\nG Seven' };
+    expect(segText(cite(seven, 'chicago'))).toBe('One, A, B Two, C Three, et al. Beloved. Knopf, 1987.');
   });
 });
 
@@ -28,6 +30,8 @@ describe('text stats', () => {
     const s = textStats('The cat sat. The dog ran!\n\nA new paragraph here.');
     expect([s.words, s.sentences, s.paragraphs]).toEqual([10, 3, 2]);
     expect(textStats('').words).toBe(0);
+    expect(textStats(SAMPLE).words).toBe(100);
+    expect(textStats(SAMPLE, 200).readMin).toBe(0.5);
   });
 });
 

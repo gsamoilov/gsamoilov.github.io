@@ -1992,3 +1992,7 @@ select.text-input option { color: #000; }
 .study-clock { font-size: clamp(3.5rem, 14vw, 6rem); font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.03em; line-height: 1; }
 .study-flash { width: 100%; min-height: 200px; display: grid; place-content: center; gap: 8px; padding: 20px; font-size: 1.3rem; text-align: center; }
 .study-note { font-size: .82rem; }
+.study-read span { display: block; }
+.study-wpm { width: 4.2em; padding: 0 4px; border-radius: var(--pill); border: 1px solid var(--bd); background: rgba(var(--acc-rgb), .15); color: var(--ink); text-align: center; font-size: .8rem; }
+.study-speed { display: grid; gap: 10px; padding: 14px; border-radius: var(--rad-sm); border: 1px dashed var(--bd); }
+.study-sample { font-size: 1.1rem; line-height: 1.7; max-width: 65ch; }

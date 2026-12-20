@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { useTitle } from '../lib/useAsync';
 import { askConfirm } from '../components/Dialog';
-import { cite, emptySource, gpa, GRADE_POINTS, lookup, neededOnFinal, parseCards, segHtml, segText, textStats, type Source, type SourceType, type Style } from '../lib/study';
+import { SAMPLE, cite, emptySource, gpa, GRADE_POINTS, lookup, neededOnFinal, parseCards, segHtml, segText, textStats, type Source, type SourceType, type Style } from '../lib/study';
 
 function useStored<T>(key: string, initial: T) {
   const [v, setV] = useState<T>(() => {
@@ -124,7 +124,7 @@ function Cite() {
       </div>
       <div class="study-col">
         <div class="seg" role="radiogroup" aria-label="Citation style">
-          {(['apa', 'mla', 'chicago'] as const).map((s) => <button type="button" role="radio" aria-checked={style === s} onClick={() => setStyle(s)}>{s === 'chicago' ? 'Chicago' : s.toUpperCase()}</button>)}
+          {(['apa', 'mla', 'chicago'] as const).map((s) => <button type="button" role="radio" aria-checked={style === s} onClick={() => setStyle(s)}>{{ apa: 'APA 7', mla: 'MLA 9', chicago: 'Chicago 18' }[s]}</button>)}
         </div>
         <p class="study-cite">{segs.map((s) => (s.i ? <i>{s.t}</i> : s.t))}</p>
         <div class="study-row">
@@ -160,16 +160,61 @@ function Cite() {
 const mins = (m: number) => (m < 1 ? `${Math.round(m * 60)} sec` : `${Math.round(m)} min`);
 function Words() {
   const [text, setText] = useStored('text', '');
-  const s = textStats(text);
+  const [wpm, setWpm] = useStored('wpm', 238);
+  const s = textStats(text, wpm);
   const ease = s.ease >= 70 ? 'easy' : s.ease >= 50 ? 'fairly hard' : s.ease >= 30 ? 'hard' : 'very hard';
   return (
     <div class="study-col">
       <textarea class="notes study-text" value={text} onInput={(e) => setText(e.currentTarget.value)} placeholder="Paste or type your essay…" aria-label="Your text" />
       <div class="study-stats">
-        {[[s.words, 'words'], [s.chars, 'characters'], [s.charsNoSpaces, 'without spaces'], [s.sentences, 'sentences'], [s.paragraphs, 'paragraphs'], [mins(s.readMin), 'to read'], [mins(s.speakMin), 'to say aloud'], [s.words ? `grade ${s.grade}` : '–', `reading level${s.words ? ` (${ease})` : ''}`]].map(([v, l]) => (
+        <div class="study-stat"><b>{s.words}</b><span>words</span></div>
+        <div class="study-stat study-read">
+          <b>{mins(s.readMin)}</b>
+          <span>to read at{' '}
+            <input class="study-wpm" type="number" min="50" max="1500" value={wpm} aria-label="Your reading speed, words per minute" onChange={(e) => setWpm(Math.min(1500, Math.max(50, Math.round(+e.currentTarget.value) || 238)))} />{' '}
+            words/min
+          </span>
+        </div>
+        {[[s.chars, 'characters'], [s.charsNoSpaces, 'without spaces'], [s.sentences, 'sentences'], [s.paragraphs, 'paragraphs'], [mins(s.speakMin), 'to say aloud'], [s.words ? (s.grade > 16 ? 'college+' : `grade ${s.grade}`) : '–', `reading level${s.words ? ` (${ease})` : ''}`]].map(([v, l]) => (
           <div class="study-stat"><b>{v}</b><span>{l}</span></div>
         ))}
       </div>
+      <SpeedTest onResult={setWpm} />
+    </div>
+  );
+}
+
+// read a 100-word paragraph against the clock; the result becomes the speed used for "time to read"
+function SpeedTest({ onResult }: { onResult: (wpm: number) => void }) {
+  const [start, setStart] = useState<number | null>(null);
+  const [result, setResult] = useState<number | null>(null);
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (start === null) return;
+    const t = setInterval(() => tick((n) => n + 1), 100);
+    return () => clearInterval(t);
+  }, [start]);
+  const stop = () => {
+    const w = Math.round(100 / ((Date.now() - start!) / 60000));
+    setStart(null);
+    setResult(w);
+    // under ~6 seconds for 100 words is a mis-tap or a skim: show it, but keep the old speed
+    if (w <= 1000) onResult(w);
+  };
+  const secs = start ? ((Date.now() - start) / 1000).toFixed(1) : null;
+  return (
+    <div class="study-speed">
+      <div class="study-row">
+        <b>How fast do you read?</b>
+        {start === null
+          ? <button class="btn btn-primary btn-sm" onClick={() => (setResult(null), setStart(Date.now()))}>{result ? 'Try again' : 'Start reading test'}</button>
+          : <button class="btn btn-primary btn-sm" onClick={stop}>Done reading ({secs}s)</button>}
+      </div>
+      {start !== null
+        ? <p class="study-sample">{SAMPLE}</p>
+        : result
+          ? <p>You read at <b>{result} words per minute</b>. {result < 150 ? 'A careful pace.' : result < 300 ? 'About average for students.' : result < 450 ? 'Faster than most.' : result <= 1000 ? "That's very fast. Did you skim?" : "That's too fast to be real, so your speed wasn't changed. Try again?"}{result <= 1000 && ' Reading times above now use this speed.'}</p>
+          : <p class="muted">Press start, read the 100-word paragraph at your normal pace, then press done. The paragraph stays hidden until you start.</p>}
     </div>
   );
 }
