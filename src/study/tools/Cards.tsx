@@ -1,0 +1,220 @@
+import { useEffect, useMemo, useState } from 'preact/hooks';
+import { answerMatches, parseCards } from '../../lib/study';
+import { uid, useSaved } from '../store';
+import { ManageSubjects, SubjectFilter, SubjectSelect, useSubjectName } from '../subjects';
+import { Field, Icon, Tabs } from '../ui';
+
+type Deck = { id: string; name: string; subject: string; cards: string };
+type Card = { front: string; back: string };
+type View = { mode: 'list' } | { mode: 'edit' | 'study' | 'quiz'; id: string };
+const shuffle = <T,>(a: T[]) => a.map((x) => [Math.random(), x] as const).sort((p, q) => p[0] - q[0]).map((p) => p[1]);
+
+export function Cards() {
+  const [decks, setDecks] = useSaved<Deck[]>('decks', []);
+  const [view, setView] = useState<View>({ mode: 'list' });
+  const deck = view.mode !== 'list' ? decks.find((d) => d.id === view.id) : undefined;
+  const back = () => setView({ mode: 'list' });
+  if (!deck || view.mode === 'list') return <DeckList decks={decks} open={(mode, id) => setView({ mode, id })} add={() => {
+    const d = { id: uid(), name: 'New deck', subject: '', cards: '' };
+    setDecks([...decks, d]);
+    setView({ mode: 'edit', id: d.id });
+  }} />;
+  if (view.mode === 'edit') return <Editor deck={deck} back={back} save={(d) => setDecks(decks.map((x) => (x.id === d.id ? d : x)))} remove={() => (setDecks(decks.filter((x) => x.id !== deck.id)), back())} />;
+  const cards = parseCards(deck.cards);
+  return view.mode === 'study' ? <Study deck={deck} cards={cards} back={back} /> : <Quiz deck={deck} cards={cards} back={back} />;
+}
+
+function DeckList({ decks, open, add }: { decks: Deck[]; open: (m: 'edit' | 'study' | 'quiz', id: string) => void; add: () => void }) {
+  const [filter, setFilter] = useState('');
+  const name = useSubjectName();
+  const shown = decks.filter((d) => !filter || d.subject === filter);
+  // grouped by subject, decks without one last
+  const groups = [...new Set(shown.map((d) => d.subject))].sort((a, b) => (!a ? 1 : !b ? -1 : name(a).localeCompare(name(b))));
+  return (
+    <>
+      <div class="head">
+        <div class="spread"><h1>Flashcards</h1><button class="btn primary" onClick={add}><Icon name="plus" size={15} /> New deck</button></div>
+        <p>Make decks, group them by subject, then study them or quiz yourself.</p>
+      </div>
+      <SubjectFilter value={filter} onChange={setFilter} used={decks.map((d) => d.subject)} />
+      {decks.length === 0 && <p class="empty">No decks yet. Make one to start.</p>}
+      {groups.map((g) => (
+        <section style="margin-top:22px">
+          <h3 class="muted small" style="margin-bottom:6px">{name(g) || 'No subject'}</h3>
+          <ul class="list">
+            {shown.filter((d) => d.subject === g).map((d) => {
+              const n = parseCards(d.cards).length;
+              return (
+                <li>
+                  <span class="grow">{d.name}<small>{n} card{n === 1 ? '' : 's'}</small></span>
+                  <button class="btn sm" disabled={!n} onClick={() => open('study', d.id)}>Study</button>
+                  <button class="btn sm" disabled={!n} onClick={() => open('quiz', d.id)}>Quiz</button>
+                  <button class="btn sm" onClick={() => open('edit', d.id)}>Edit</button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+      <div class="gap-top"><ManageSubjects /></div>
+    </>
+  );
+}
+
+function Editor({ deck, back, save, remove }: { deck: Deck; back: () => void; save: (d: Deck) => void; remove: () => void }) {
+  const n = parseCards(deck.cards).length;
+  const lines = deck.cards.split('\n').filter((l) => l.trim()).length;
+  return (
+    <>
+      <div class="head">
+        <div class="spread"><h1>Edit deck</h1><button class="btn" onClick={back}>Done</button></div>
+      </div>
+      <div class="stack" style="max-width:760px">
+        <div class="fields">
+          <Field label="Name"><input value={deck.name} onInput={(e) => save({ ...deck, name: e.currentTarget.value })} /></Field>
+          <Field label="Subject"><SubjectSelect value={deck.subject} onChange={(subject) => save({ ...deck, subject })} /></Field>
+        </div>
+        <Field label="Cards, one per line: term - definition (a tab, “ = ” or “: ” work too)">
+          <textarea class="essay" value={deck.cards} onInput={(e) => save({ ...deck, cards: e.currentTarget.value })} placeholder={'mitosis - cell division into two identical cells\nphotosynthesis - turning light into chemical energy'} />
+        </Field>
+        <div class="spread">
+          <span class={`small ${lines > n ? 'bad' : 'muted'}`}>{n} card{n === 1 ? '' : 's'}{lines > n ? ` · ${lines - n} line${lines - n === 1 ? '' : 's'} without a “ - ” aren't cards` : ''}</span>
+          <button class="btn sm" onClick={() => confirm(`Delete “${deck.name}”?`) && remove()}>Delete deck</button>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function Study({ deck, cards, back }: { deck: Deck; cards: Card[]; back: () => void }) {
+  const [order, setOrder] = useState(() => cards.map((_, i) => i));
+  const [at, setAt] = useState(0);
+  const [flipped, setFlipped] = useState(false);
+  const [reverse, setReverse] = useSaved('cards-reverse', false);
+  const card = cards[order[at]];
+  const go = (d: number) => (setAt((at + d + order.length) % order.length), setFlipped(false));
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement).closest('input, textarea, select, button')) return;
+      if (e.code === 'Space') e.preventDefault(), setFlipped((f) => !f);
+      if (e.key === 'ArrowRight') go(1);
+      if (e.key === 'ArrowLeft') go(-1);
+    };
+    addEventListener('keydown', key);
+    return () => removeEventListener('keydown', key);
+  });
+  const [front, backSide] = reverse ? [card.back, card.front] : [card.front, card.back];
+  return (
+    <>
+      <div class="head">
+        <div class="spread"><h1>{deck.name}</h1><button class="btn" onClick={back}>All decks</button></div>
+        <p>Tap the card or press <kbd>Space</kbd> to flip. <kbd>←</kbd> <kbd>→</kbd> to move.</p>
+      </div>
+      <div class="stack" style="max-width:640px;margin:0 auto">
+        <div class="progress"><i style={{ width: `${((at + 1) / order.length) * 100}%` }} /></div>
+        <button class="flash" onClick={() => setFlipped(!flipped)} aria-live="polite">
+          <span class="muted">{flipped ? (reverse ? 'Term' : 'Definition') : reverse ? 'Definition' : 'Term'}</span>
+          <span>{flipped ? backSide : front}</span>
+        </button>
+        <div class="spread">
+          <span class="muted small num">{at + 1} / {order.length}</span>
+          <div class="row">
+            <button class="btn" onClick={() => go(-1)}>Back</button>
+            <button class="btn primary" onClick={() => go(1)}>Next</button>
+          </div>
+        </div>
+        <div class="row">
+          <button class="btn sm" onClick={() => (setOrder(shuffle(order)), setAt(0), setFlipped(false))}>Shuffle</button>
+          <label class="row small muted"><input type="checkbox" checked={reverse} onChange={(e) => (setReverse(e.currentTarget.checked), setFlipped(false))} /> Show definitions first</label>
+        </div>
+      </div>
+    </>
+  );
+}
+
+// each card is asked until answered right; a miss puts it back a few cards later
+function Quiz({ deck, cards, back }: { deck: Deck; cards: Card[]; back: () => void }) {
+  const [kind, setKind] = useSaved<'type' | 'choice'>('quiz-kind', cards.length >= 4 ? 'choice' : 'type');
+  const [queue, setQueue] = useState(() => shuffle(cards.map((_, i) => i)));
+  const [missed, setMissed] = useState<Set<number>>(new Set());
+  const [answer, setAnswer] = useState('');
+  const [verdict, setVerdict] = useState<null | { right: boolean; picked?: string }>(null);
+  const i = queue[0];
+  const card = cards[i];
+  const choices = useMemo(() => (card ? shuffle([card.back, ...shuffle([...new Set(cards.map((c) => c.back).filter((b) => b !== card.back))]).slice(0, 3)]) : []), [i, queue.length]);
+  const restart = () => (setQueue(shuffle(cards.map((_, k) => k))), setMissed(new Set()), setVerdict(null), setAnswer(''));
+
+  const check = (given: string) => {
+    const right = kind === 'choice' ? given === card.back : answerMatches(given, card.back);
+    setVerdict({ right, picked: given });
+    if (!right) setMissed(new Set(missed).add(i));
+  };
+  const next = () => {
+    const rest = queue.slice(1);
+    if (verdict && !verdict.right) rest.splice(Math.min(3, rest.length), 0, i);
+    setQueue(rest);
+    setVerdict(null);
+    setAnswer('');
+  };
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => verdict && e.key === 'Enter' && (e.preventDefault(), next());
+    addEventListener('keydown', key);
+    return () => removeEventListener('keydown', key);
+  });
+
+  if (!card) {
+    const score = cards.length - missed.size;
+    return (
+      <>
+        <div class="head"><div class="spread"><h1>{deck.name}</h1><button class="btn" onClick={back}>All decks</button></div></div>
+        <div class="stack" style="max-width:640px;margin:0 auto;text-align:center;justify-items:center">
+          <p class="big">{score} / {cards.length}</p>
+          <p class="muted">right the first time</p>
+          {missed.size > 0 && (
+            <ul class="list" style="width:100%;text-align:left;margin-top:12px">
+              {[...missed].map((k) => <li><span class="grow">{cards[k].front}<small>{cards[k].back}</small></span></li>)}
+            </ul>
+          )}
+          <button class="btn primary" onClick={restart}>Quiz again</button>
+        </div>
+      </>
+    );
+  }
+  const done = cards.length - new Set(queue).size;
+  return (
+    <>
+      <div class="head">
+        <div class="spread"><h1>{deck.name}</h1><button class="btn" onClick={back}>All decks</button></div>
+      </div>
+      <div class="stack" style="max-width:640px;margin:0 auto">
+        <div class="spread">
+          <Tabs label="Quiz type" value={kind} onChange={(k) => (setKind(k), setVerdict(null))} options={[['choice', 'Multiple choice'], ['type', 'Type the answer']]} />
+          <span class="muted small num">{done} / {cards.length} learned</span>
+        </div>
+        <div class="progress"><i style={{ width: `${(done / cards.length) * 100}%` }} /></div>
+        <div class="flash" style="min-height:160px"><span class="muted">What is…</span><span>{card.front}</span></div>
+        {kind === 'choice' ? (
+          <div class="choices">
+            {choices.map((c) => (
+              <button class={`choice${verdict && c === card.back ? ' right' : verdict?.picked === c ? ' wrong' : ''}`} disabled={!!verdict} onClick={() => check(c)}>{c}</button>
+            ))}
+          </div>
+        ) : (
+          <form class="row nowrap" onSubmit={(e) => (e.preventDefault(), verdict ? next() : answer.trim() && check(answer))}>
+            <input value={answer} disabled={!!verdict} onInput={(e) => setAnswer(e.currentTarget.value)} placeholder="Your answer" aria-label="Your answer" autoFocus />
+            {!verdict && <button class="btn primary">Check</button>}
+          </form>
+        )}
+        {verdict && (
+          <div class="panel spread">
+            <span>{verdict.right ? <b class="good">Right!</b> : <><b class="bad">Not quite.</b> <span class="muted">Answer:</span> {card.back}</>}</span>
+            <div class="row">
+              {!verdict.right && kind === 'type' && <button class="btn sm" onClick={() => (setVerdict({ right: true }), setMissed((m) => (m.delete(i), new Set(m))))}>I was right</button>}
+              <button class="btn primary sm" onClick={next}>Next <kbd>Enter</kbd></button>
+            </div>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}

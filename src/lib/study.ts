@@ -1,14 +1,14 @@
-// The /study tools' logic: citations, text stats and grade maths. Pure functions, so they're tested on their own.
+// The /study tools' logic: citations, writing checks, grades, planning. Pure functions, so they're tested on their own.
 
-export type SourceType = 'article' | 'book' | 'website';
+export type SourceType = 'article' | 'book' | 'website' | 'video';
 export type Style = 'apa' | 'mla' | 'chicago';
 export type Source = {
   type: SourceType;
-  authors: string; // one per line, "First Last" or "Last, First"
+  authors: string; // one per line, "First Last" or "Last, First" (videos: the channel, kept as written)
   title: string;
-  container: string; // journal or website name
+  container: string; // journal, website or video site
   publisher: string;
-  year: string;
+  year: string; // "2017" or "2017-10-05"
   volume: string;
   issue: string;
   pages: string;
@@ -22,8 +22,9 @@ export type Seg = { t: string; i?: boolean };
 export const emptySource = (type: SourceType = 'article'): Source => ({ type, authors: '', title: '', container: '', publisher: '', year: '', volume: '', issue: '', pages: '', url: '', doi: '', accessed: '' });
 
 type Name = { given: string; family: string };
-export function parseNames(s: string): Name[] {
+export function parseNames(s: string, literal = false): Name[] {
   return s.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
+    if (literal) return { family: l, given: '' };
     if (l.includes(',')) {
       const [family, ...rest] = l.split(',');
       return { family: family.trim(), given: rest.join(',').trim() };
@@ -42,6 +43,14 @@ const doiUrl = (doi: string) => `https://doi.org/${doi.replace(/^https?:\/\/(dx\
 const link = (src: Source) => (src.doi ? doiUrl(src.doi) : src.url);
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const mlaMonth = (m: string) => (m.length > 4 ? `${m.slice(0, 3)}.` : m);
+type When = { y: string; mon: string; d: number } | null;
+const when = (s: string): When => {
+  const m = s.trim().match(/^(\d{4})(?:-(\d{1,2})-(\d{1,2}))?/);
+  return m ? { y: m[1], mon: m[2] ? MONTHS[+m[2] - 1] ?? '' : '', d: m[3] ? +m[3] : 0 } : null;
+};
+const apaDate = (w: When) => (!w ? 'n.d.' : w.mon && w.d ? `${w.y}, ${w.mon} ${w.d}` : w.y);
+const mlaDate = (w: When) => (!w ? '' : w.mon && w.d ? `${w.d} ${mlaMonth(w.mon)} ${w.y}` : w.y);
+const chiDate = (w: When) => (!w ? '' : w.mon && w.d ? `${w.mon} ${w.d}, ${w.y}` : w.y);
 
 function apaAuthors(ns: Name[]) {
   const a = ns.map((n) => (n.given ? `${n.family}, ${initials(n.given)}` : n.family));
@@ -65,22 +74,26 @@ function chicagoAuthors(ns: Name[]) {
 }
 
 export function cite(src: Source, style: Style): Seg[] {
-  const ns = parseNames(src.authors);
+  const ns = parseNames(src.authors, src.type === 'video');
   const title = src.title.trim() || 'Untitled';
   const out: Seg[] = [];
   const push = (t: string, i = false) => t && out.push({ t, i });
   const url = link(src);
-  const [y, m, d] = src.accessed.split('-').map(Number);
-  const acc = src.accessed ? { d, mon: MONTHS[m - 1], y } : null;
-  const italicTitle = src.type !== 'article' && !(src.type === 'website' && style !== 'apa');
+  const date = when(src.year);
+  const yr = date?.y ?? '';
+  const [ay, am, ad] = src.accessed.split('-').map(Number);
+  const acc = src.accessed ? { d: ad, mon: MONTHS[am - 1], y: ay } : null;
+  const web = src.type === 'website' || src.type === 'video';
+  const italicTitle = src.type === 'book' || (web && style === 'apa');
 
   if (style === 'apa') {
     const who = apaAuthors(ns);
-    const when = `(${src.year || 'n.d.'}).`;
+    const w = `(${web ? apaDate(date) : yr || 'n.d.'}).`;
     // no author: the title moves into the author's place
-    if (who) push(`${end(who)} ${when} `);
-    push(end(title), italicTitle);
-    if (!who) push(` ${when}`);
+    if (who) push(`${end(who)} ${w} `);
+    if (src.type === 'video') push(title, true), push(' [Video].');
+    else push(end(title), italicTitle);
+    if (!who) push(` ${w}`);
     if (src.type === 'article') {
       if (src.container) {
         push(' ');
@@ -107,15 +120,15 @@ export function cite(src: Source, style: Style): Seg[] {
       if (src.container) rest.push([{ t: src.container, i: true }]);
       if (src.volume) rest.push([{ t: `vol. ${src.volume}` }]);
       if (src.issue) rest.push([{ t: `no. ${src.issue}` }]);
-      if (src.year) rest.push([{ t: src.year }]);
-      if (src.pages) rest.push([{ t: `${src.pages.includes('-') || src.pages.includes('–') ? 'pp.' : 'p.'} ${src.pages}` }]);
+      if (yr) rest.push([{ t: yr }]);
+      if (src.pages) rest.push([{ t: `${/[-–]/.test(src.pages) ? 'pp.' : 'p.'} ${src.pages}` }]);
     } else if (src.type === 'book') {
       if (src.publisher) rest.push([{ t: src.publisher }]);
-      if (src.year) rest.push([{ t: src.year }]);
+      if (yr) rest.push([{ t: yr }]);
     } else {
       if (src.container) rest.push([{ t: src.container, i: true }]);
       if (src.publisher && src.publisher !== src.container) rest.push([{ t: src.publisher }]);
-      if (src.year) rest.push([{ t: src.year }]);
+      if (date) rest.push([{ t: mlaDate(date) }]);
     }
     if (url) rest.push([{ t: url.replace(/^https?:\/\//, '') }]);
     rest.forEach((r, k) => {
@@ -123,7 +136,7 @@ export function cite(src: Source, style: Style): Seg[] {
       r.forEach((s) => push(s.t, s.i));
       push(k === rest.length - 1 ? '.' : ',');
     });
-    if (acc && src.type === 'website') push(` Accessed ${acc.d} ${mlaMonth(acc.mon)} ${acc.y}.`);
+    if (acc && src.type === 'website' && !date) push(` Accessed ${acc.d} ${mlaMonth(acc.mon)} ${acc.y}.`);
     return out;
   }
 
@@ -138,15 +151,18 @@ export function cite(src: Source, style: Style): Seg[] {
       push(src.container, true);
       if (src.volume) push(` ${src.volume}`);
       if (src.issue) push(`, no. ${src.issue}`);
-      if (src.year) push(` (${src.year})`);
+      if (yr) push(` (${yr})`);
       push(src.pages ? `: ${src.pages}.` : '.');
     }
   } else if (src.type === 'book') {
-    const pub = [src.publisher, src.year].filter(Boolean).join(', ');
+    const pub = [src.publisher, yr].filter(Boolean).join(', ');
     if (pub) push(` ${pub}.`);
+  } else if (src.type === 'video') {
+    push(` ${[`${src.container || 'Online'} video`, chiDate(date)].filter(Boolean).join(', ')}.`);
   } else {
     if (src.container) push(` ${end(src.container)}`);
-    if (acc) push(` Accessed ${acc.mon} ${acc.d}, ${acc.y}.`);
+    if (date) push(` ${chiDate(date)}.`);
+    else if (acc) push(` Accessed ${acc.mon} ${acc.d}, ${acc.y}.`);
   }
   if (url) push(` ${end(url)}`);
   return out;
@@ -156,21 +172,22 @@ export const segText = (segs: Seg[]) => segs.map((s) => s.t).join('');
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 export const segHtml = (segs: Seg[]) => segs.map((s) => (s.i ? `<i>${esc(s.t)}</i>` : esc(s.t))).join('');
 
-// ---------- lookups (both APIs answer cross-origin requests) ----------
+// ---------- lookups (Crossref and OpenLibrary answer cross-origin requests; web pages go through our server) ----------
 export const isDoi = (s: string) => /^(https?:\/\/(dx\.)?doi\.org\/)?10\.\d{4,9}\/\S+$/i.test(s.trim());
 export const isIsbn = (s: string) => /^(97[89])?\d{9}[\dX]$/i.test(s.replace(/[\s-]/g, ''));
 
-export async function lookup(q: string): Promise<Source> {
+export async function lookup(q: string, readPage?: (url: string) => Promise<Partial<Source>>): Promise<Source> {
   q = q.trim();
-  if (isDoi(q)) {
-    const doi = q.replace(/^https?:\/\/(dx\.)?doi\.org\//i, '');
+  const doiInUrl = q.match(/^https?:\/\/(?:dx\.)?doi\.org\/(10\.\S+)$/i);
+  if (isDoi(q) || doiInUrl) {
+    const doi = doiInUrl?.[1] ?? q;
     const r = await fetch(`https://api.crossref.org/works/${encodeURIComponent(doi)}`);
     if (!r.ok) throw new Error('No record for that DOI.');
     const w = (await r.json()).message;
-    const year = String(w.issued?.['date-parts']?.[0]?.[0] ?? '');
+    const dp = w.issued?.['date-parts']?.[0] ?? [];
     const authors = (w.author ?? []).map((a: { given?: string; family?: string; name?: string }) => (a.family ? `${a.family}, ${a.given ?? ''}`.replace(/, $/, '') : a.name)).filter(Boolean).join('\n');
     const book = /book|monograph/.test(w.type);
-    return { ...emptySource(book ? 'book' : 'article'), authors, title: w.title?.[0] ?? '', container: book ? '' : w['container-title']?.[0] ?? '', publisher: w.publisher ?? '', year, volume: w.volume ?? '', issue: w.issue ?? '', pages: (w.page ?? '').replace('-', '–'), doi };
+    return { ...emptySource(book ? 'book' : 'article'), authors, title: w.title?.[0] ?? '', container: book ? '' : w['container-title']?.[0] ?? '', publisher: w.publisher ?? '', year: String(dp[0] ?? ''), volume: w.volume ?? '', issue: w.issue ?? '', pages: (w.page ?? '').replace('-', '–'), doi };
   }
   if (isIsbn(q)) {
     const isbn = q.replace(/[\s-]/g, '');
@@ -179,12 +196,16 @@ export async function lookup(q: string): Promise<Source> {
     if (!b) throw new Error('No book found for that ISBN.');
     return { ...emptySource('book'), authors: (b.authors ?? []).map((a: { name: string }) => a.name).join('\n'), title: b.subtitle ? `${b.title}: ${b.subtitle}` : b.title, publisher: b.publishers?.[0]?.name ?? '', year: (String(b.publish_date ?? '').match(/\d{4}/) ?? [''])[0] };
   }
-  if (/^https?:\/\//i.test(q)) {
-    // a web page can't be read from here (other sites block it), so the form starts with what the link gives
-    const u = new URL(q);
-    return { ...emptySource('website'), url: q, container: u.hostname.replace(/^www\./, ''), accessed: new Date().toISOString().slice(0, 10) };
+  if (/^https?:\/\/\S+$/i.test(q) || /^[\w-]+(\.[\w-]+)+\/\S*$/.test(q)) {
+    const url = /^https?:/i.test(q) ? q : `https://${q}`;
+    const base = { ...emptySource('website'), url, container: new URL(url).hostname.replace(/^www\./, ''), accessed: new Date().toISOString().slice(0, 10) };
+    const page = readPage ? await readPage(url).catch(() => null) : null;
+    if (!page) return base;
+    const s = { ...base, ...Object.fromEntries(Object.entries(page).filter(([, v]) => v)) } as Source;
+    // a scholarly page with a DOI: use the full record
+    return s.doi && s.type === 'article' ? { ...s, ...(await lookup(s.doi).catch(() => ({}))), url } : s;
   }
-  throw new Error('Paste a DOI (10.xxxx/…), an ISBN or a link.');
+  throw new Error('Paste a link, a DOI (10.xxxx/…) or an ISBN.');
 }
 
 // ---------- text stats ----------
@@ -236,3 +257,155 @@ export const neededOnFinal = (current: number, weight: number, target: number) =
 // ---------- flashcards: one per line, "term - definition" (also tab, colon or " = ") ----------
 export const parseCards = (s: string) =>
   s.split('\n').map((l) => l.match(/^\s*(.+?)\s*(?:\t| [-–—=] |: )\s*(.+?)\s*$/)).filter((m): m is RegExpMatchArray => !!m).map((m) => ({ front: m[1], back: m[2] }));
+
+// ---------- words to avoid in essays ----------
+export type IssueKind = 'filler' | 'vague' | 'informal' | 'cliche' | 'contraction' | 'person' | 'passive' | 'long' | 'repeat';
+export type Issue = { start: number; end: number; kind: IssueKind; text: string };
+export const ISSUE_INFO: Record<IssueKind, { label: string; tip: string }> = {
+  filler: { label: 'Filler', tip: 'Adds nothing. Cut it, or use a stronger word.' },
+  vague: { label: 'Vague', tip: 'Say exactly what you mean.' },
+  informal: { label: 'Informal', tip: 'Too casual for an essay.' },
+  cliche: { label: 'Cliché', tip: 'Overused phrase. Get straight to the point.' },
+  contraction: { label: 'Contraction', tip: 'Write it out in formal essays (do not, it is).' },
+  person: { label: 'I / you', tip: 'Many essays avoid first and second person. Check your assignment.' },
+  passive: { label: 'Passive voice', tip: 'Maybe passive. Say who did it, if that reads better.' },
+  long: { label: 'Long sentence', tip: 'Over 35 words. Consider splitting it.' },
+  repeat: { label: 'Repeated word', tip: 'Used 3+ times close together. Try a synonym.' },
+};
+const WORDLISTS: [IssueKind, string[]][] = [
+  ['filler', ['very', 'really', 'just', 'basically', 'actually', 'literally', 'quite', 'totally', 'extremely', 'definitely', 'simply', 'pretty much', 'kind of', 'sort of', 'in order to', 'due to the fact that', 'the fact that', 'it is important to note that', 'needless to say']],
+  ['vague', ['thing', 'things', 'stuff', 'a lot', 'lots of', 'good', 'bad', 'nice', 'big', 'many people', 'society', 'etc']],
+  ['informal', ['gonna', 'wanna', 'kinda', 'gotta', 'kids', 'cool', 'awesome', 'okay', 'ok', 'huge', 'super', 'tons of', 'anyways']],
+  ['cliche', ['in today’s society', "in today's society", 'since the dawn of time', 'throughout history', 'at the end of the day', 'all in all', 'last but not least', 'in a nutshell', 'it goes without saying', 'each and every', 'first and foremost', 'in this day and age', 'the bottom line']],
+  ['person', ['i', 'me', 'my', 'mine', 'we', 'our', 'us', 'you', 'your', 'yours']],
+];
+const IRREGULAR = 'been|born|broken|built|bought|caught|chosen|done|drawn|driven|eaten|fallen|felt|found|forgotten|given|gone|grown|heard|held|hidden|kept|known|laid|led|left|lost|made|meant|met|paid|put|read|run|said|seen|sent|set|shown|sold|spent|spoken|stolen|taken|taught|thought|told|understood|won|worn|written';
+const STOP = new Set('the a an and or but of to in on at for with by from as is are was were be been it its this that these those they them their he she his her not no so if then than there which who whom what when where while also into over under about after before more most such can could would should may might will shall do does did has have had i you we our your my me us'.split(' '));
+
+export function findIssues(text: string): Issue[] {
+  const out: Issue[] = [];
+  const add = (start: number, end: number, kind: IssueKind) => out.push({ start, end, kind, text: text.slice(start, end) });
+  for (const [kind, words] of WORDLISTS) {
+    const re = new RegExp(`(?<![\\p{L}'’])(${words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![\\p{L}'’])`, 'giu');
+    for (const m of text.matchAll(re)) add(m.index!, m.index! + m[0].length, kind);
+  }
+  for (const m of text.matchAll(/\b\p{L}+(?:n['’]t|['’](?:re|ve|ll|d|m|s))\b/giu)) {
+    // "John's" is a possessive, not a contraction: only flag the usual short words
+    if (/['’]s$/i.test(m[0]) && !/^(it|that|there|what|here|who|he|she|let)['’]s$/i.test(m[0])) continue;
+    add(m.index!, m.index! + m[0].length, 'contraction');
+  }
+  for (const m of text.matchAll(new RegExp(`\\b(am|is|are|was|were|be|been|being)\\s+(\\w+ly\\s+)?(\\w+ed|${IRREGULAR})\\b`, 'gi'))) add(m.index!, m.index! + m[0].length, 'passive');
+  for (const m of text.matchAll(/[^.!?\n]+[.!?]*/g)) {
+    if ((m[0].match(/[\p{L}\p{N}'’-]+/gu) ?? []).length > 35) {
+      const lead = m[0].length - m[0].trimStart().length;
+      add(m.index! + lead, m.index! + m[0].trimEnd().length, 'long');
+    }
+  }
+  // the same word 3+ times within 40 words
+  const words = [...text.matchAll(/[\p{L}'’]+/gu)];
+  const seen = new Map<string, number[]>();
+  words.forEach((w, i) => {
+    const k = w[0].toLowerCase();
+    if (k.length < 4 || STOP.has(k)) return;
+    const at = (seen.get(k) ?? []).filter((j) => i - j < 40);
+    at.push(i);
+    seen.set(k, at);
+    if (at.length >= 3) for (const j of at.slice(-3)) if (!out.some((o) => o.kind === 'repeat' && o.start === words[j].index)) add(words[j].index!, words[j].index! + words[j][0].length, 'repeat');
+  });
+  return out.sort((a, b) => a.start - b.start || b.end - a.end);
+}
+
+// ---------- plagiarism: shared runs of words between a text and its sources ----------
+const tokens = (s: string) => [...s.matchAll(/[\p{L}\p{N}]+/gu)].map((m) => ({ w: m[0].toLowerCase(), start: m.index!, end: m.index! + m[0].length }));
+/** Spans of `text` that appear word-for-word (at least `n` words in a row) in `source`, and the share of words they cover. */
+export function overlap(text: string, source: string, n = 6) {
+  const a = tokens(text), b = tokens(source).map((t) => t.w);
+  const grams = new Set<string>();
+  for (let i = 0; i + n <= b.length; i++) grams.add(b.slice(i, i + n).join(' '));
+  const hit = new Array(a.length).fill(false);
+  for (let i = 0; i + n <= a.length; i++) if (grams.has(a.slice(i, i + n).map((t) => t.w).join(' '))) for (let k = i; k < i + n; k++) hit[k] = true;
+  const spans: { start: number; end: number }[] = [];
+  hit.forEach((h, i) => {
+    if (!h) return;
+    const last = spans[spans.length - 1];
+    if (last && hit[i - 1]) last.end = a[i].end;
+    else spans.push({ start: a[i].start, end: a[i].end });
+  });
+  return { spans, share: a.length ? hit.filter(Boolean).length / a.length : 0 };
+}
+/** The longest sentences: the ones worth searching for word-for-word online. */
+export const searchableSentences = (text: string, max = 8) =>
+  (text.match(/[^.!?\n]+[.!?]?/g) ?? []).map((s) => s.trim()).filter((s) => s.split(/\s+/).length >= 8).sort((x, y) => y.length - x.length).slice(0, max);
+
+// ---------- IB Diploma ----------
+// Theory of Knowledge × Extended Essay → core points (null: a failing E)
+const CORE: Record<string, Record<string, number>> = { A: { A: 3, B: 3, C: 2, D: 2 }, B: { A: 3, B: 2, C: 2, D: 1 }, C: { A: 2, B: 2, C: 1, D: 0 }, D: { A: 2, B: 1, C: 0, D: 0 } };
+export const corePoints = (tok: string, ee: string) => (tok && ee ? CORE[tok]?.[ee] ?? null : 0);
+export type IbSubject = { name: string; level: 'HL' | 'SL'; grade: number };
+export function ibResult(subjects: IbSubject[], tok: string, ee: string) {
+  const graded = subjects.filter((s) => s.grade >= 1 && s.grade <= 7);
+  const core = corePoints(tok, ee);
+  const total = graded.reduce((n, s) => n + s.grade, 0) + (core ?? 0);
+  const hl = graded.filter((s) => s.level === 'HL').map((s) => s.grade).sort((a, b) => b - a);
+  const sl = graded.filter((s) => s.level === 'SL').map((s) => s.grade);
+  const problems: string[] = [];
+  if (graded.length < 6) problems.push(`Add all six subjects (${graded.length} so far).`);
+  if (core === null) problems.push('An E in TOK or the Extended Essay fails the diploma.');
+  if (total < 24) problems.push('At least 24 points are needed.');
+  if (graded.some((s) => s.grade === 1)) problems.push('A grade 1 in any subject fails the diploma.');
+  if (graded.filter((s) => s.grade === 2).length >= 3) problems.push('Three or more grade 2s fail the diploma.');
+  if (graded.filter((s) => s.grade <= 3).length >= 4) problems.push('Four or more grades of 3 or below fail the diploma.');
+  // with four HL subjects, the best three count
+  if (hl.length >= 3 && hl.slice(0, 3).reduce((a, b) => a + b, 0) < 12) problems.push('Your HL subjects need at least 12 points.');
+  if (sl.length >= 2 && sl.reduce((a, b) => a + b, 0) < (sl.length === 2 ? 5 : 9)) problems.push(`Your SL subjects need at least ${sl.length === 2 ? 5 : 9} points.`);
+  return { total, core, passes: problems.length === 0, problems };
+}
+
+// ---------- A level ----------
+export const UCAS: Record<string, Record<string, number>> = {
+  'A level': { 'A*': 56, A: 48, B: 40, C: 32, D: 24, E: 16 },
+  'AS level': { A: 20, B: 16, C: 12, D: 10, E: 6 },
+  EPQ: { 'A*': 28, A: 24, B: 20, C: 16, D: 12, E: 8 },
+};
+export const ucasPoints = (rows: { kind: string; grade: string }[]) => rows.reduce((n, r) => n + (UCAS[r.kind]?.[r.grade] ?? 0), 0);
+
+// ---------- study planner: spread topics over the days before an exam ----------
+const DAY = 86_400_000;
+export const daysUntil = (iso: string, now = new Date()) => Math.round((Date.parse(`${iso}T00:00:00`) - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / DAY);
+export function studyPlan(topics: string[], examIso: string, now = new Date()) {
+  const days = daysUntil(examIso, now);
+  if (days < 1 || topics.length === 0) return [];
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const iso = (i: number) => {
+    const d = new Date(start.getTime() + i * DAY + DAY / 2); // midday: daylight-saving changes can't shift the date
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  // the last day before the exam is for going over everything, when there's room for it
+  const study = days >= 2 ? days - 1 : days;
+  const plan = Array.from({ length: study }, (_, i) => ({ date: iso(i), topics: [] as string[] }));
+  topics.forEach((t, i) => plan[Math.floor((i * study) / topics.length)].topics.push(t));
+  if (days >= 2) plan.push({ date: iso(days - 1), topics: ['Review everything'] });
+  return plan.filter((p) => p.topics.length);
+}
+
+// ---------- quiz ----------
+const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').replace(/\b(the|a|an)\b/g, ' ').replace(/\s+/g, ' ').trim();
+function editDistance(a: string, b: string) {
+  const d = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = d[0];
+    d[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const t = d[j];
+      d[j] = Math.min(d[j] + 1, d[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = t;
+    }
+  }
+  return d[b.length];
+}
+/** A typed answer counts if it matches apart from case, accents, articles, punctuation and a small typo. */
+export function answerMatches(typed: string, answer: string) {
+  const a = norm(typed), b = norm(answer);
+  if (!a) return false;
+  return a === b || editDistance(a, b) <= Math.floor(b.length / 8);
+}

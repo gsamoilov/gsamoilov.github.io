@@ -49,3 +49,65 @@ describe('grades', () => {
 it('flashcards', () => {
   expect(parseCards('mitosis - cell division\nbad line\nH2O: water')).toEqual([{ front: 'mitosis', back: 'cell division' }, { front: 'H2O', back: 'water' }]);
 });
+
+import { answerMatches, corePoints, findIssues, ibResult, overlap, studyPlan, ucasPoints } from '../src/lib/study';
+
+describe('citations: videos and full dates', () => {
+  const vid = { ...emptySource('video'), authors: 'Crash Course', title: 'The Cell', container: 'YouTube', year: '2017-10-05', url: 'https://www.youtube.com/watch?v=x' };
+  it('all styles', () => {
+    expect(segText(cite(vid, 'apa'))).toBe('Crash Course. (2017, October 5). The Cell [Video]. YouTube. https://www.youtube.com/watch?v=x');
+    expect(segText(cite(vid, 'mla'))).toBe('Crash Course. “The Cell.” YouTube, 5 Oct. 2017, www.youtube.com/watch?v=x.');
+    expect(segText(cite(vid, 'chicago'))).toBe('Crash Course. “The Cell.” YouTube video, October 5, 2017. https://www.youtube.com/watch?v=x.');
+  });
+});
+
+describe('writing checks', () => {
+  const kinds = (t: string) => findIssues(t).map((i) => `${i.kind}:${i.text}`);
+  it('flags words, contractions and passive voice', () => {
+    expect(kinds("It's very good stuff.")).toEqual(['contraction:It\'s', 'filler:very', 'vague:good', 'vague:stuff']);
+    expect(kinds('The cake was eaten by John’s dog.')).toEqual(['passive:was eaten']);
+    expect(kinds('Several thinkers believed it.')).toEqual([]);
+  });
+  it('repeats and long sentences', () => {
+    expect(kinds('Energy matters. Energy costs. Energy wins.').filter((k) => k.startsWith('repeat'))).toHaveLength(3);
+    expect(kinds(`${'word '.repeat(36)}end.`)).toContain(`long:${'word '.repeat(36)}end.`);
+  });
+});
+
+it('overlap finds copied runs', () => {
+  const src = 'The mitochondria is the powerhouse of the cell and makes energy for it.';
+  const r = overlap('As we know, the mitochondria is the powerhouse of the cell, says everyone.', src);
+  expect(r.spans).toHaveLength(1);
+  expect(r.share).toBeCloseTo(8 / 13);
+  expect(overlap('Nothing in common here at all today', src).spans).toEqual([]);
+});
+
+describe('IB and A level', () => {
+  it('core matrix', () => {
+    expect(corePoints('A', 'A')).toBe(3);
+    expect(corePoints('D', 'C')).toBe(0);
+    expect(corePoints('E', 'A')).toBeNull();
+  });
+  it('diploma rules', () => {
+    const six = (g: number[]) => g.map((grade, i) => ({ name: `S${i}`, level: (i < 3 ? 'HL' : 'SL') as 'HL' | 'SL', grade }));
+    expect(ibResult(six([7, 7, 7, 7, 7, 7]), 'A', 'A')).toMatchObject({ total: 45, passes: true });
+    expect(ibResult(six([4, 4, 4, 4, 4, 4]), 'C', 'C')).toMatchObject({ total: 25, passes: true });
+    expect(ibResult(six([7, 7, 1, 7, 7, 7]), 'A', 'A').passes).toBe(false);
+    expect(ibResult(six([3, 3, 4, 7, 7, 7]), 'A', 'A').problems).toContain('Your HL subjects need at least 12 points.');
+  });
+  it('UCAS', () => expect(ucasPoints([{ kind: 'A level', grade: 'A*' }, { kind: 'A level', grade: 'B' }, { kind: 'EPQ', grade: 'A' }])).toBe(120));
+});
+
+it('study plan spreads topics and keeps a review day', () => {
+  const plan = studyPlan(['a', 'b', 'c', 'd'], '2026-12-25', new Date(2026, 11, 20, 15));
+  expect(plan.map((p) => p.date)).toEqual(['2026-12-20', '2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24']);
+  expect(plan[4].topics).toEqual(['Review everything']);
+  expect(studyPlan(['a', 'b', 'c'], '2026-12-21', new Date(2026, 11, 20))).toEqual([{ date: '2026-12-20', topics: ['a', 'b', 'c'] }]);
+});
+
+it('answers match loosely', () => {
+  expect(answerMatches('The Mitochondria', 'mitochondria')).toBe(true);
+  expect(answerMatches('photosynthesys', 'photosynthesis')).toBe(true);
+  expect(answerMatches('osmosis', 'diffusion')).toBe(false);
+  expect(answerMatches('', 'x')).toBe(false);
+});
