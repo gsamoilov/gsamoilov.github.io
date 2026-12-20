@@ -1,11 +1,17 @@
 import { useState } from 'preact/hooks';
 import { daysUntil } from '../../lib/study';
 import { useAuth } from '../../lib/auth';
-import { SubjectTable, SYSTEMS, useProfile } from '../profile';
-import { useSaved } from '../store';
-import { Field, fmtDate, Tabs } from '../ui';
+import { SYSTEMS, useProfile } from '../profile';
+import { set, useSaved } from '../store';
+import { useSubjectName, useSubjects } from '../subjects';
+import { Field, fmtDate, Icon, IconBtn, relDays, Tabs } from '../ui';
 import { Result } from './Grades';
-import { Deadlines, type Exam } from './Planner';
+import type { Deadline, Exam } from './Planner';
+
+/** A section title that opens the page where its info is edited. */
+const Title = ({ href, tab, children }: { href: string; tab?: string; children: string }) => (
+  <a class="title-link" href={href} onClick={() => tab && set('plan-tab', tab)}><h2>{children}</h2><Icon name="next" size={16} /></a>
+);
 
 /** Week N of M, from the term's first and last day. */
 export function termProgress(start: string, end: string, now = new Date()) {
@@ -20,6 +26,10 @@ export function Home() {
   const [p, setP] = useProfile();
   const { profile: steam } = useAuth();
   const [exams] = useSaved<Exam[]>('exams', []);
+  const [deadlines] = useSaved<Deadline[]>('deadlines', []);
+  const [subjects] = useSubjects();
+  const subj = useSubjectName();
+  const due = deadlines.filter((d) => !d.done).sort((a, b) => a.due.localeCompare(b.due)).slice(0, 6);
   const name = p.name || steam?.persona_name || '';
   const term = termProgress(p.termStart, p.termEnd);
   const next = exams.filter((e) => daysUntil(e.date) >= 0).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 4);
@@ -32,9 +42,9 @@ export function Home() {
       <div class="head">
         <div class="spread">
           <h1>{name ? `Hi, ${name}` : 'Your board'}</h1>
-          <button class="btn sm" aria-expanded={editing} onClick={() => setEditing(!editing)}>{editing ? 'Done' : 'Edit profile'}</button>
+          <IconBtn icon={editing ? 'ok' : 'pencil'} label={editing ? 'Done' : 'Edit profile'} primary={editing} onClick={() => setEditing(!editing)} />
         </div>
-        <p>{[p.year, p.term].filter(Boolean).join(' · ') || (setup ? 'Add your year and term, then your subjects below.' : '')}</p>
+        <p>{[p.year, p.term].filter(Boolean).join(' · ') || (setup ? 'Add your year and term. Subjects go in Grades, deadlines and exams in Planner.' : '')}</p>
       </div>
 
       {editing && (
@@ -62,24 +72,36 @@ export function Home() {
 
       <div class="cols">
         <div class="stack">
-          <div class="spread"><h2>Deadlines</h2><a class="link" href="#plan">Planner</a></div>
-          <Deadlines filter="" />
-          {next.length > 0 && (
-            <>
-              <h2 style="margin-top:20px">Exams</h2>
-              <ul class="list">
-                {next.map((e) => {
-                  const n = daysUntil(e.date);
-                  return <li><span class="grow">{e.name}<small>{fmtDate(e.date)}</small></span><span class={`num ${n <= 2 ? 'due-soon' : ''}`}>{n === 0 ? 'today' : `${n} day${n === 1 ? '' : 's'}`}</span></li>;
-                })}
-              </ul>
-            </>
+          <Title href="#plan" tab="deadlines">Deadlines</Title>
+          {due.length === 0 ? <p class="empty">Nothing due.</p> : (
+            <ul class="list">
+              {due.map((d) => {
+                const n = daysUntil(d.due);
+                return <li><span class="grow">{d.title} {subj(d.subject) && <span class="tag">{subj(d.subject)}</span>}<small>{fmtDate(d.due)}</small></span><span class={`small ${n <= 1 ? 'due-soon' : 'muted'}`}>{n < 0 ? `overdue by ${-n} day${n === -1 ? '' : 's'}` : relDays(n)}</span></li>;
+              })}
+            </ul>
+          )}
+          <div class="gap-top" />
+          <Title href="#plan" tab="exams">Exams</Title>
+          {next.length === 0 ? <p class="empty">No exams coming up.</p> : (
+            <ul class="list">
+              {next.map((e) => {
+                const n = daysUntil(e.date);
+                return <li><span class="grow">{e.name}<small>{fmtDate(e.date)}</small></span><span class={`small ${n <= 2 ? 'due-soon' : 'muted'}`}>{n === 0 ? 'today' : `${n} day${n === 1 ? '' : 's'}`}</span></li>;
+              })}
+            </ul>
           )}
         </div>
         <div class="stack">
-          <h2>Subjects</h2>
+          <Title href="#grades">Subjects</Title>
           <Result system={p.system} />
-          <SubjectTable system={p.system} />
+          {subjects.length === 0 ? <p class="empty">No subjects yet.</p> : (
+            <ul class="list">
+              {subjects.map((x) => (
+                <li><span class="grow">{x.name || 'Untitled'}{x.level && <small>{x.level}</small>}</span><span class="num">{x.grade || '–'}</span><span class="num muted" title="Target">→ {x.target || '–'}</span></li>
+              ))}
+            </ul>
+          )}
         </div>
       </div>
     </>

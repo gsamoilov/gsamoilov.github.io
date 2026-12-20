@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import { answerMatches, parseCards } from '../../lib/study';
 import { uid, useSaved } from '../store';
 import { ManageSubjects, SubjectFilter, SubjectSelect, useSubjectName } from '../subjects';
-import { Field, Icon, Tabs } from '../ui';
+import { Field, Icon, IconBtn, Tabs } from '../ui';
 
 type Deck = { id: string; name: string; subject: string; cards: string };
 type Card = { front: string; back: string };
@@ -47,9 +47,9 @@ function DeckList({ decks, open, add }: { decks: Deck[]; open: (m: 'edit' | 'stu
               return (
                 <li>
                   <span class="grow">{d.name}<small>{n} card{n === 1 ? '' : 's'}</small></span>
-                  <button class="btn sm" disabled={!n} onClick={() => open('study', d.id)}>Study</button>
-                  <button class="btn sm" disabled={!n} onClick={() => open('quiz', d.id)}>Quiz</button>
-                  <button class="btn sm" onClick={() => open('edit', d.id)}>Edit</button>
+                  <button class="btn sm" disabled={!n} onClick={() => open('study', d.id)}><Icon name="cards" size={15} /> Study</button>
+                  <button class="btn sm" disabled={!n} onClick={() => open('quiz', d.id)}><Icon name="ok" size={15} /> Quiz</button>
+                  <IconBtn icon="pencil" label={`Edit ${d.name}`} onClick={() => open('edit', d.id)} />
                 </li>
               );
             })}
@@ -67,7 +67,7 @@ function Editor({ deck, back, save, remove }: { deck: Deck; back: () => void; sa
   return (
     <>
       <div class="head">
-        <div class="spread"><h1>Edit deck</h1><button class="btn" onClick={back}>Done</button></div>
+        <div class="spread"><h1>Edit deck</h1><IconBtn icon="ok" label="Done" primary onClick={back} /></div>
       </div>
       <div class="stack" style="max-width:760px">
         <div class="fields">
@@ -79,7 +79,7 @@ function Editor({ deck, back, save, remove }: { deck: Deck; back: () => void; sa
         </Field>
         <div class="spread">
           <span class={`small ${lines > n ? 'bad' : 'muted'}`}>{n} card{n === 1 ? '' : 's'}{lines > n ? ` · ${lines - n} line${lines - n === 1 ? '' : 's'} without a “ - ” aren't cards` : ''}</span>
-          <button class="btn sm" onClick={() => confirm(`Delete “${deck.name}”?`) && remove()}>Delete deck</button>
+          <button class="btn sm" onClick={() => confirm(`Delete “${deck.name}”?`) && remove()}><Icon name="trash" size={15} /> Delete deck</button>
         </div>
       </div>
     </>
@@ -107,7 +107,7 @@ function Study({ deck, cards, back }: { deck: Deck; cards: Card[]; back: () => v
   return (
     <>
       <div class="head">
-        <div class="spread"><h1>{deck.name}</h1><button class="btn" onClick={back}>All decks</button></div>
+        <div class="spread"><h1>{deck.name}</h1><button class="btn" onClick={back}><Icon name="back" size={15} /> Decks</button></div>
         <p>Tap the card or press <kbd>Space</kbd> to flip. <kbd>←</kbd> <kbd>→</kbd> to move.</p>
       </div>
       <div class="stack" style="max-width:640px;margin:0 auto">
@@ -119,12 +119,12 @@ function Study({ deck, cards, back }: { deck: Deck; cards: Card[]; back: () => v
         <div class="spread">
           <span class="muted small num">{at + 1} / {order.length}</span>
           <div class="row">
-            <button class="btn" onClick={() => go(-1)}>Back</button>
-            <button class="btn primary" onClick={() => go(1)}>Next</button>
+            <IconBtn icon="back" label="Previous card" onClick={() => go(-1)} />
+            <IconBtn icon="next" label="Next card" primary onClick={() => go(1)} />
           </div>
         </div>
         <div class="row">
-          <button class="btn sm" onClick={() => (setOrder(shuffle(order)), setAt(0), setFlipped(false))}>Shuffle</button>
+          <IconBtn icon="shuffle" label="Shuffle" onClick={() => (setOrder(shuffle(order)), setAt(0), setFlipped(false))} />
           <label class="row small muted"><input type="checkbox" checked={reverse} onChange={(e) => (setReverse(e.currentTarget.checked), setFlipped(false))} /> Show definitions first</label>
         </div>
       </div>
@@ -166,7 +166,7 @@ function Quiz({ deck, cards, back }: { deck: Deck; cards: Card[]; back: () => vo
     const score = cards.length - missed.size;
     return (
       <>
-        <div class="head"><div class="spread"><h1>{deck.name}</h1><button class="btn" onClick={back}>All decks</button></div></div>
+        <div class="head"><div class="spread"><h1>{deck.name}</h1><button class="btn" onClick={back}><Icon name="back" size={15} /> Decks</button></div></div>
         <div class="stack" style="max-width:640px;margin:0 auto;text-align:center;justify-items:center">
           <p class="big">{score} / {cards.length}</p>
           <p class="muted">right the first time</p>
@@ -175,7 +175,7 @@ function Quiz({ deck, cards, back }: { deck: Deck; cards: Card[]; back: () => vo
               {[...missed].map((k) => <li><span class="grow">{cards[k].front}<small>{cards[k].back}</small></span></li>)}
             </ul>
           )}
-          <button class="btn primary" onClick={restart}>Quiz again</button>
+          <button class="btn primary" onClick={restart}><Icon name="reset" size={15} /> Quiz again</button>
         </div>
       </>
     );
@@ -184,7 +184,7 @@ function Quiz({ deck, cards, back }: { deck: Deck; cards: Card[]; back: () => vo
   return (
     <>
       <div class="head">
-        <div class="spread"><h1>{deck.name}</h1><button class="btn" onClick={back}>All decks</button></div>
+        <div class="spread"><h1>{deck.name}</h1><button class="btn" onClick={back}><Icon name="back" size={15} /> Decks</button></div>
       </div>
       <div class="stack" style="max-width:640px;margin:0 auto">
         <div class="spread">

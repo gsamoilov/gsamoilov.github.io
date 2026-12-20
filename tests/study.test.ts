@@ -67,6 +67,7 @@ describe('writing checks', () => {
     expect(kinds("It's very good stuff.")).toEqual(['contraction:It\'s', 'filler:very', 'vague:good', 'vague:stuff']);
     expect(kinds('The cake was eaten by John’s dog.')).toEqual(['passive:was eaten']);
     expect(kinds('Several thinkers believed it.')).toEqual([]);
+    expect(kinds('It was late. There are reasons it is true.')).toEqual(['opener:It was', 'opener:There are']);
   });
   it('repeats and long sentences', () => {
     expect(kinds('Energy matters. Energy costs. Energy wins.').filter((k) => k.startsWith('repeat'))).toHaveLength(3);

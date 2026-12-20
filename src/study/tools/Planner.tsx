@@ -2,9 +2,9 @@ import { useState } from 'preact/hooks';
 import { daysUntil, parseCards, studyPlan } from '../../lib/study';
 import { uid, useSaved } from '../store';
 import { ManageSubjects, SubjectFilter, SubjectSelect, useSubjectName } from '../subjects';
-import { Field, fmtDate, Icon, relDays, Tabs } from '../ui';
+import { Field, fmtDate, Icon, IconBtn, relDays, Tabs } from '../ui';
 
-type Deadline = { id: string; title: string; subject: string; due: string; done: boolean };
+export type Deadline = { id: string; title: string; subject: string; due: string; done: boolean };
 export type Exam = { id: string; name: string; subject: string; date: string; topics: string };
 type Link = { id: string; title: string; url: string; subject: string };
 // local date, not UTC: in the evening, UTC is often already tomorrow
@@ -53,7 +53,7 @@ export function Deadlines({ filter }: { filter: string }) {
         <input class="grow" style="flex:2 1 200px" value={draft.title} onInput={(e) => setDraft({ ...draft, title: e.currentTarget.value })} placeholder="Assignment, e.g. History essay" aria-label="Assignment" />
         <div style="flex:1 1 140px"><SubjectSelect value={draft.subject} onChange={(subject) => setDraft({ ...draft, subject })} /></div>
         <input type="date" style="flex:1 1 140px" value={draft.due} min={today()} onInput={(e) => setDraft({ ...draft, due: e.currentTarget.value })} aria-label="Due date" />
-        <button class="btn primary" disabled={!draft.title.trim() || !draft.due}>Add</button>
+        <IconBtn icon="plus" label="Add deadline" primary disabled={!draft.title.trim() || !draft.due} />
       </form>
       {shown.length === 0 ? <p class="empty">Nothing due. Add an assignment above.</p> : (
         <ul class="list" style="margin-top:16px">
@@ -70,7 +70,7 @@ export function Deadlines({ filter }: { filter: string }) {
           })}
         </ul>
       )}
-      {list.some((d) => d.done) && <button class="btn sm" style="margin-top:12px" onClick={() => setList(list.filter((d) => !d.done))}>Clear finished</button>}
+      {list.some((d) => d.done) && <button class="btn sm" style="margin-top:12px" onClick={() => setList(list.filter((d) => !d.done))}><Icon name="erase" size={15} /> Clear finished</button>}
     </>
   );
 }
@@ -101,7 +101,7 @@ function Exams({ filter }: { filter: string }) {
         <Field label="Topics to revise, one per line (for your study plan)">
           <textarea rows={3} value={draft.topics} onInput={(e) => setDraft({ ...draft, topics: e.currentTarget.value })} placeholder={'Cells\nEnzymes\nGenetics'} />
         </Field>
-        <div><button class="btn primary" disabled={!draft.name.trim() || !draft.date}>Add exam</button></div>
+        <div><button class="btn primary" disabled={!draft.name.trim() || !draft.date}><Icon name="plus" size={15} /> Add exam</button></div>
       </form>
       {upcoming.length === 0 && <p class="empty">No upcoming exams.</p>}
       <ul class="list" style="margin-top:16px">
@@ -172,7 +172,7 @@ function Materials({ filter }: { filter: string }) {
         <input style="flex:2 1 220px" value={draft.url} onInput={(e) => setDraft({ ...draft, url: e.currentTarget.value })} placeholder="Link" aria-label="Link" />
         <input style="flex:2 1 180px" value={draft.title} onInput={(e) => setDraft({ ...draft, title: e.currentTarget.value })} placeholder="Name (optional)" aria-label="Name" />
         <div style="flex:1 1 140px"><SubjectSelect value={draft.subject} onChange={(subject) => setDraft({ ...draft, subject })} /></div>
-        <button class="btn primary" disabled={!draft.url.trim()}>Save link</button>
+        <button class="btn primary" disabled={!draft.url.trim()}><Icon name="plus" size={15} /> Save link</button>
       </form>
       {subjects.length === 0 && <p class="empty">Save links here. Flashcard decks show up here too, by subject.</p>}
       {subjects.map((s) => (

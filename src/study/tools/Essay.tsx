@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import { findIssues, ISSUE_INFO, SAMPLE, textStats, type IssueKind } from '../../lib/study';
+import { findIssues, ISSUE_INFO, overlap, SAMPLE, searchableSentences, textStats, type IssueKind } from '../../lib/study';
 import { useSaved } from '../store';
+import { Field, Icon, IconBtn } from '../ui';
 
 const mins = (m: number) => (m < 1 ? `${Math.round(m * 60)} s` : m < 60 ? `${Math.round(m)} min` : `${Math.floor(m / 60)} h ${Math.round(m % 60)} min`);
 
-export function Words() {
+export function Essay() {
   const [text, setText] = useSaved('essay', '');
   const [wpm, setWpm] = useSaved('wpm', 238);
   const [testing, setTesting] = useState(false);
@@ -13,11 +14,11 @@ export function Words() {
   return (
     <>
       <div class="head">
-        <h1>Word count</h1>
-        <p>Counts, reading time at your own speed, and the words to avoid in an essay.</p>
+        <h1>Essay</h1>
+        <p>Counts and reading time, the words to avoid, and a check for anything copied from your sources.</p>
       </div>
       <textarea class="essay" value={text} onInput={(e) => setText(e.currentTarget.value)} placeholder="Paste or type your essay…" aria-label="Your essay" />
-      <div class="stats" style="margin-top:12px">
+      <div class="stats even" style="margin-top:12px">
         <div class="stat"><b>{s.words}</b><span>words</span></div>
         <div class="stat">
           <b>{mins(s.readMin)}</b>
@@ -32,10 +33,11 @@ export function Words() {
       </div>
       <div class="panel spread" style="margin-top:12px">
         <span>Don't know your reading speed? <span class="muted">Time yourself on a 100-word paragraph.</span></span>
-        <button class="btn primary" onClick={() => setTesting(true)}>Take the reading test</button>
+        <button class="btn primary" onClick={() => setTesting(true)}><Icon name="play" /> Reading test</button>
       </div>
       {testing && <ReadingTest onClose={() => setTesting(false)} onResult={setWpm} />}
       <Review text={text} />
+      <Plagiarism text={text} />
     </>
   );
 }
@@ -73,7 +75,7 @@ function ReadingTest({ onClose, onResult }: { onClose: () => void; onResult: (wp
     <div class="focus-mode" role="dialog" aria-modal="true" aria-label="Reading test">
       <div class="spread">
         <span class="clock num">{Math.floor(secs / 60)}:{(secs % 60).toFixed(1).padStart(4, '0')}</span>
-        <button class="btn sm" onClick={onClose}>Close <kbd>Esc</kbd></button>
+        <button class="btn sm" onClick={onClose} aria-label="Close"><Icon name="close" /> <kbd>Esc</kbd></button>
       </div>
       {result !== null ? (
         <div class="stack" style="margin:auto;text-align:center;justify-items:center">
@@ -82,14 +84,14 @@ function ReadingTest({ onClose, onResult }: { onClose: () => void; onResult: (wp
             {result < 150 ? 'A careful pace.' : result < 300 ? 'About average for students.' : result < 450 ? 'Faster than most.' : result <= 1000 ? 'Very fast. Did you skim?' : 'Too fast to be real, so your speed wasn’t changed.'}
             {result <= 1000 && ' Reading times now use this speed.'}
           </p>
-          <div class="row"><button class="btn" onClick={go}>Try again</button><button class="btn primary" onClick={onClose}>Done</button></div>
+          <div class="row"><IconBtn icon="reset" label="Try again" onClick={go} /><IconBtn icon="ok" label="Done" primary onClick={onClose} /></div>
         </div>
       ) : (
         <p class={`sample${running ? '' : ' hidden'}`} aria-hidden={!running}>{SAMPLE}</p>
       )}
       {result === null && (
         <div class="row" style="justify-content:center">
-          <button class="btn primary" onClick={go}>{running ? 'I’m done' : 'Start'}</button>
+          <button class="btn primary" onClick={go}><Icon name={running ? 'ok' : 'play'} /> {running ? 'Done' : 'Start'}</button>
           <span class="muted small">or press <kbd>Space</kbd>{running ? ' when you finish reading' : ' to start. The paragraph appears when the clock starts.'}</span>
         </div>
       )}
@@ -97,9 +99,11 @@ function ReadingTest({ onClose, onResult }: { onClose: () => void; onResult: (wp
   );
 }
 
+
 const KINDS = Object.keys(ISSUE_INFO) as IssueKind[];
 function Review({ text }: { text: string }) {
   const [off, setOff] = useSaved<IssueKind[]>('review-off', ['person']);
+  const [hover, setHover] = useState<IssueKind | null>(null);
   const issues = useMemo(() => findIssues(text), [text]);
   const shown = issues.filter((i) => !off.includes(i.kind));
   const counts = Object.fromEntries(KINDS.map((k) => [k, issues.filter((i) => i.kind === k).length]));
@@ -109,7 +113,9 @@ function Review({ text }: { text: string }) {
   for (const i of shown) {
     if (i.start < at) continue;
     parts.push(text.slice(at, i.start));
-    parts.push(<mark class={i.kind === 'long' || i.kind === 'passive' ? '' : 'bad'} title={`${ISSUE_INFO[i.kind].label}: ${ISSUE_INFO[i.kind].tip}`}>{text.slice(i.start, i.end)}</mark>);
+    parts.push(
+      <mark class={`k k-${i.kind}${hover && hover !== i.kind ? ' dim' : ''}`} title={ISSUE_INFO[i.kind].label} onMouseEnter={() => setHover(i.kind)} onMouseLeave={() => setHover(null)}>{text.slice(i.start, i.end)}</mark>,
+    );
     at = i.end;
   }
   parts.push(text.slice(at));
@@ -117,16 +123,74 @@ function Review({ text }: { text: string }) {
     <section>
       <div class="head" style="margin-bottom:12px">
         <h2>Words to avoid</h2>
-        <p class="small">Hover a highlight for a tip. Turn kinds on and off below. These are suggestions, not rules.</p>
+        <p class="small">Hover a highlighted word to see which kind it is. Click a kind to turn it off. These are suggestions, not rules.</p>
       </div>
-      <div class="legend">
+      <div class="kinds">
         {KINDS.map((k) => (
-          <button class={off.includes(k) ? '' : 'on'} aria-pressed={!off.includes(k)} title={ISSUE_INFO[k].tip} onClick={() => setOff(off.includes(k) ? off.filter((x) => x !== k) : [...off, k])}>
-            {ISSUE_INFO[k].label} <span class="num">{counts[k]}</span>
+          <button class={`kind k-${k}${off.includes(k) ? ' off' : ''}${hover === k ? ' lit' : ''}`} aria-pressed={!off.includes(k)} onClick={() => setOff(off.includes(k) ? off.filter((x) => x !== k) : [...off, k])} onMouseEnter={() => setHover(k)} onMouseLeave={() => setHover(null)}>
+            <span class="kind-top"><i class="sw" /><b>{ISSUE_INFO[k].label}</b><span class="num">{counts[k]}</span></span>
+            <span class="kind-tip">{ISSUE_INFO[k].tip}</span>
           </button>
         ))}
       </div>
-      {text.trim() ? <div class="box review" style="margin-top:12px">{parts}</div> : <p class="empty">Write or paste something above.</p>}
+      {text.trim() ? <div class="box review" style="margin-top:12px">{parts}</div> : <p class="empty">Write or paste your essay above.</p>}
+    </section>
+  );
+}
+
+function Plagiarism({ text }: { text: string }) {
+  const [sources, setSources] = useSaved<string[]>('check-sources', ['']);
+  const results = useMemo(() => sources.map((s) => (s.trim() ? overlap(text, s) : null)), [text, sources]);
+  // every copied stretch, from any source, merged for highlighting
+  const spans = results.flatMap((r) => r?.spans ?? []).sort((a, b) => a.start - b.start);
+  const parts: preact.ComponentChildren[] = [];
+  let at = 0;
+  for (const s of spans) {
+    if (s.end <= at) continue;
+    const from = Math.max(at, s.start);
+    parts.push(text.slice(at, from), <mark class="copied">{text.slice(from, s.end)}</mark>);
+    at = s.end;
+  }
+  parts.push(text.slice(at));
+  const sentences = useMemo(() => searchableSentences(text), [text]);
+  return (
+    <section>
+      <div class="head" style="margin-bottom:12px">
+        <h2>Plagiarism check</h2>
+        <p class="small">Paste the sources you used. Any run of six or more words copied word for word is highlighted, so you can quote or reword it.</p>
+      </div>
+      <div class="stack">
+        {sources.map((s, i) => (
+          <Field label={`Source ${i + 1}${results[i] ? ` · ${Math.round(results[i]!.share * 100)}% of your words match` : ''}`}>
+            <div class="row nowrap" style="align-items:flex-start">
+              <textarea rows={3} value={s} onInput={(e) => {
+                const v = e.currentTarget.value;
+                setSources((l) => l.map((x, j) => (j === i ? v : x)));
+              }} placeholder="Paste the text of an article or page you used…" />
+              {sources.length > 1 && <IconBtn icon="trash" label={`Remove source ${i + 1}`} onClick={() => setSources(sources.filter((_, j) => j !== i))} />}
+            </div>
+          </Field>
+        ))}
+        <div><button class="btn sm" onClick={() => setSources([...sources, ''])}><Icon name="plus" size={15} /> Source</button></div>
+      </div>
+      {text.trim() && sources.some((s) => s.trim()) && (
+        <div class="stack tight" style="margin-top:16px">
+          <span class={spans.length ? 'bad' : 'good'}>{spans.length ? `${spans.length} copied stretch${spans.length === 1 ? '' : 'es'}` : 'Nothing copied word for word'}</span>
+          <div class="box review">{parts}</div>
+        </div>
+      )}
+      <h3 style="margin-top:24px">Check online</h3>
+      <p class="small muted" style="margin:4px 0 10px;max-width:62ch">This page can't search the whole internet itself. Search your longest sentences word for word instead: if one turns up somewhere else, make sure you've cited it.</p>
+      {sentences.length === 0 ? <p class="empty">Sentences of eight words or more show up here.</p> : (
+        <ul class="list">
+          {sentences.map((s) => (
+            <li>
+              <span class="grow small">{s}</span>
+              <a class="icon-btn" aria-label="Search this sentence" title="Search this sentence" href={`https://www.google.com/search?q=${encodeURIComponent(`"${s.replace(/[.!?]$/, '')}"`)}`} target="_blank" rel="noopener noreferrer"><Icon name="search" /></a>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

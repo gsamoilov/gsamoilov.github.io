@@ -4,11 +4,11 @@ import { useEffect, useState } from 'preact/hooks';
 import { signInWithSteam, signOut, useAuth } from '../lib/auth';
 import { forgetLocal, startSync, useSaved, useSync } from './store';
 import { migrateOldGrades } from './profile';
-import { Icon, Logo, paintFavicon, Toasts, Wordmark } from './ui';
+import { Icon, paintFavicon, Toasts, Wordmark } from './ui';
+import { useProfile } from './profile';
 import { Home } from './tools/Home';
 import { Cite } from './tools/Cite';
-import { Words } from './tools/Words';
-import { Checker } from './tools/Checker';
+import { Essay } from './tools/Essay';
 import { Cards } from './tools/Cards';
 import { Planner } from './tools/Planner';
 import { Grades } from './tools/Grades';
@@ -17,7 +17,7 @@ import { Focus } from './tools/Focus';
 
 const TOOLS: { group: string; items: { id: string; label: string; C: ComponentType<any> }[] }[] = [
   { group: '', items: [{ id: 'home', label: 'Home', C: Home }] },
-  { group: 'Write', items: [{ id: 'cite', label: 'Citations', C: Cite }, { id: 'words', label: 'Word count', C: Words }, { id: 'check', label: 'Checker', C: Checker }] },
+  { group: 'Write', items: [{ id: 'cite', label: 'Citations', C: Cite }, { id: 'essay', label: 'Essay', C: Essay }] },
   { group: 'Learn', items: [{ id: 'cards', label: 'Flashcards', C: Cards }, { id: 'plan', label: 'Planner', C: Planner }] },
   { group: 'Tools', items: [{ id: 'grades', label: 'Grades', C: Grades }, { id: 'calc', label: 'Calculator', C: Calc }, { id: 'focus', label: 'Focus', C: Focus }] },
 ];
@@ -25,10 +25,17 @@ const ALL = TOOLS.flatMap((g) => g.items);
 
 export const THEMES = [
   ['paper', 'Paper'], ['sky', 'Sky'], ['blush', 'Blush'], ['sand', 'Sand'],
-  ['ink', 'Ink'], ['night', 'Night'], ['plum', 'Plum'], ['moss', 'Moss'],
+  ['maroon', 'Maroon'], ['dusk', 'Dusk'], ['lagoon', 'Lagoon'], ['moss', 'Moss'],
 ] as const;
+// themes that were renamed; study.css keeps the old ids as aliases so the first paint is right too
+const RENAMED: Record<string, string> = { plum: 'maroon', night: 'dusk', ink: 'lagoon' };
+// Word count and Checker became Essay
+const MOVED: Record<string, string> = { words: 'essay', check: 'essay' };
 
-const toolFromHash = () => (ALL.some((t) => t.id === location.hash.slice(1)) ? location.hash.slice(1) : 'home');
+const toolFromHash = () => {
+  const h = MOVED[location.hash.slice(1)] ?? location.hash.slice(1);
+  return ALL.some((t) => t.id === h) ? h : 'home';
+};
 
 export function App() {
   const [tool, setTool] = useState(toolFromHash);
@@ -42,7 +49,9 @@ export function App() {
     addEventListener('hashchange', on);
     return () => removeEventListener('hashchange', on);
   }, []);
+  const [me] = useProfile();
   useEffect(() => {
+    if (RENAMED[theme]) return setTheme(RENAMED[theme]);
     document.documentElement.dataset.theme = theme;
     paintFavicon();
   }, [theme]);
@@ -62,7 +71,7 @@ export function App() {
     <div class="app">
       <aside class={menu ? 'open' : ''}>
         <div class="brand">
-          <a href="#home" class="brand-link" aria-label="/study. home"><Logo /><Wordmark /></a>
+          <a href="#home" class="brand-link" aria-label="/study. home"><Wordmark /></a>
           <button class="icon-btn menu-btn" aria-label={menu ? 'Close menu' : 'Menu'} aria-expanded={menu} onClick={() => setMenu(!menu)}><Icon name={menu ? 'close' : 'menu'} size={20} /></button>
         </div>
         <div class="side-body">
@@ -81,9 +90,9 @@ export function App() {
             <div class="me">
               {!ready ? <span class="muted">…</span> : session ? (
                 <>
-                  <span class="me-name">{profile?.persona_name ?? 'Signed in'}</span>
+                  <span class="me-name">{me.name || profile?.persona_name || 'Signed in'}</span>
                   <span class="muted small">{sync === 'saving' ? 'Saving…' : sync === 'error' ? 'Couldn’t save to the cloud' : 'Saved to the cloud'}</span>
-                  <button class="link" onClick={out}>Sign out</button>
+                  <button class="link out" onClick={out}><Icon name="out" size={14} /> Sign out</button>
                 </>
               ) : (
                 <>

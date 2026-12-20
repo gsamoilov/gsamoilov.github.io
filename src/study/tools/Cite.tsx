@@ -2,7 +2,7 @@ import { useMemo, useState } from 'preact/hooks';
 import { cite, emptySource, lookup, segHtml, segText, type Seg, type Source, type SourceType, type Style } from '../../lib/study';
 import { callSteam } from '../../platform/steamClient';
 import { uid, useSaved } from '../store';
-import { copy, Field, Icon, Tabs, toast } from '../ui';
+import { copy, Field, Icon, IconBtn, Tabs, toast } from '../ui';
 
 type Saved = { id: string; src: Source; note: string };
 const TYPES = [['website', 'Website'], ['video', 'Video'], ['article', 'Article'], ['book', 'Book']] as const;
@@ -67,7 +67,7 @@ export function Cite() {
         <div class="stack">
           <form class="row nowrap" onSubmit={find}>
             <input value={q} onInput={(e) => setQ(e.currentTarget.value)} placeholder="Link, DOI or ISBN" aria-label="Link, DOI or ISBN" />
-            <button class="btn primary" disabled={busy || !q.trim()}>{busy ? 'Looking…' : 'Look up'}</button>
+            <button class="btn primary" disabled={busy || !q.trim()}><Icon name="search" size={15} /> {busy ? 'Looking…' : 'Look up'}</button>
           </form>
           {err && <p class="small bad">{err}</p>}
           <Tabs label="Source type" value={src.type} options={TYPES} onChange={(t) => set('type', t)} />
@@ -88,9 +88,9 @@ export function Cite() {
           <Tabs label="Citation style" value={style} options={STYLES} onChange={setStyle} />
           <p class="cite-out">{src.title || src.url || src.authors ? <Cited segs={segs} /> : <span class="muted">Your citation shows up here.</span>}</p>
           <div class="row">
-            <button class="btn" onClick={() => copy(segText(segs), segHtml(segs))}>Copy</button>
-            <button class="btn primary" disabled={!src.title.trim()} onClick={save}>{editing ? 'Save changes' : 'Add to bibliography'}</button>
-            {(editing || src.title || src.url) && <button class="btn" onClick={() => (setSrc(emptySource(src.type)), setEditing(null))}>{editing ? 'Cancel' : 'Clear'}</button>}
+            <IconBtn icon="copy" label="Copy citation" onClick={() => copy(segText(segs), segHtml(segs))} />
+            <button class="btn primary" disabled={!src.title.trim()} onClick={save}><Icon name={editing ? 'ok' : 'plus'} size={15} /> {editing ? 'Save changes' : 'Add to bibliography'}</button>
+            {(editing || src.title || src.url) && <IconBtn icon={editing ? 'close' : 'erase'} label={editing ? 'Cancel editing' : 'Clear form'} onClick={() => (setSrc(emptySource(src.type)), setEditing(null))} />}
           </div>
         </div>
       </div>
@@ -100,8 +100,8 @@ export function Cite() {
           <h2>Bibliography <span class="muted">· {list.length}</span></h2>
           {list.length > 0 && (
             <div class="row">
-              <button class="btn sm" onClick={copyAll}>{withNotes ? 'Copy with notes' : 'Copy all'}</button>
-              <button class="btn sm" onClick={() => confirm('Remove every source?') && setList([])}>Clear</button>
+              <button class="btn sm" onClick={copyAll}><Icon name="copy" size={15} /> {withNotes ? 'Copy with notes' : 'Copy all'}</button>
+              <IconBtn icon="erase" label="Remove every source" onClick={() => confirm('Remove every source?') && setList([])} />
             </div>
           )}
         </div>
@@ -116,7 +116,7 @@ export function Cite() {
                     setList((l) => l.map((x) => (x.id === s.id ? { ...x, note } : x)));
                   }} />
                 </div>
-                <button class="btn sm" onClick={() => (setSrc(s.src), setEditing(s.id), scrollTo({ top: 0, behavior: 'smooth' }))}>Edit</button>
+                <IconBtn icon="pencil" label="Edit source" onClick={() => (setSrc(s.src), setEditing(s.id), scrollTo({ top: 0, behavior: 'smooth' }))} />
                 <button class="icon-btn" aria-label="Remove" onClick={() => setList(list.filter((x) => x.id !== s.id))}><Icon name="trash" /></button>
               </li>
             ))}

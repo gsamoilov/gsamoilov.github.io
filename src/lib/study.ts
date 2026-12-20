@@ -259,18 +259,19 @@ export const parseCards = (s: string) =>
   s.split('\n').map((l) => l.match(/^\s*(.+?)\s*(?:\t| [-–—=] |: )\s*(.+?)\s*$/)).filter((m): m is RegExpMatchArray => !!m).map((m) => ({ front: m[1], back: m[2] }));
 
 // ---------- words to avoid in essays ----------
-export type IssueKind = 'filler' | 'vague' | 'informal' | 'cliche' | 'contraction' | 'person' | 'passive' | 'long' | 'repeat';
+export type IssueKind = 'filler' | 'vague' | 'informal' | 'cliche' | 'contraction' | 'person' | 'passive' | 'opener' | 'long' | 'repeat';
 export type Issue = { start: number; end: number; kind: IssueKind; text: string };
 export const ISSUE_INFO: Record<IssueKind, { label: string; tip: string }> = {
-  filler: { label: 'Filler', tip: 'Adds nothing. Cut it, or use a stronger word.' },
-  vague: { label: 'Vague', tip: 'Say exactly what you mean.' },
-  informal: { label: 'Informal', tip: 'Too casual for an essay.' },
-  cliche: { label: 'Cliché', tip: 'Overused phrase. Get straight to the point.' },
-  contraction: { label: 'Contraction', tip: 'Write it out in formal essays (do not, it is).' },
-  person: { label: 'I / you', tip: 'Many essays avoid first and second person. Check your assignment.' },
-  passive: { label: 'Passive voice', tip: 'Maybe passive. Say who did it, if that reads better.' },
-  long: { label: 'Long sentence', tip: 'Over 35 words. Consider splitting it.' },
-  repeat: { label: 'Repeated word', tip: 'Used 3+ times close together. Try a synonym.' },
+  filler: { label: 'Filler', tip: 'Words like “very”, “really” and “basically” add length, not meaning. Cut them, or use one stronger word.' },
+  vague: { label: 'Vague', tip: '“Things”, “stuff”, “a lot”, “good”: say exactly what, or how much.' },
+  informal: { label: 'Informal', tip: 'Casual words like “kids”, “cool” and “gonna” sound like speech. Use the formal word.' },
+  cliche: { label: 'Cliché', tip: 'Stock phrases like “in today’s society” say nothing new. Start with your actual point.' },
+  contraction: { label: 'Contraction', tip: 'Formal essays spell words out: “do not”, “it is”.' },
+  person: { label: 'I / you', tip: '“I”, “we”, “you”: many essays stay impersonal. Check what your assignment wants.' },
+  passive: { label: 'Passive', tip: '“Was eaten by” hides who did it. Active voice (“the dog ate”) is usually clearer.' },
+  opener: { label: 'Weak opener', tip: '“There is…” and “It is… that” delay the real subject. Start with what matters.' },
+  long: { label: 'Long sentence', tip: 'Over 35 words. Long sentences lose readers: split it where the idea turns.' },
+  repeat: { label: 'Repetition', tip: 'The same word three times close together. Use a synonym or rephrase.' },
 };
 const WORDLISTS: [IssueKind, string[]][] = [
   ['filler', ['very', 'really', 'just', 'basically', 'actually', 'literally', 'quite', 'totally', 'extremely', 'definitely', 'simply', 'pretty much', 'kind of', 'sort of', 'in order to', 'due to the fact that', 'the fact that', 'it is important to note that', 'needless to say']],
@@ -295,6 +296,11 @@ export function findIssues(text: string): Issue[] {
     add(m.index!, m.index! + m[0].length, 'contraction');
   }
   for (const m of text.matchAll(new RegExp(`\\b(am|is|are|was|were|be|been|being)\\s+(\\w+ly\\s+)?(\\w+ed|${IRREGULAR})\\b`, 'gi'))) add(m.index!, m.index! + m[0].length, 'passive');
+  // "There is/are…", "It is/was…" at the start of a sentence
+  for (const m of text.matchAll(/(?:^|[.!?]\s+|\n)((?:there)\s+(?:is|are|was|were)|it\s+(?:is|was))\b/gi)) {
+    const start = m.index! + m[0].length - m[1].length;
+    add(start, start + m[1].length, 'opener');
+  }
   for (const m of text.matchAll(/[^.!?\n]+[.!?]*/g)) {
     if ((m[0].match(/[\p{L}\p{N}'’-]+/gu) ?? []).length > 35) {
       const lead = m[0].length - m[0].trimStart().length;

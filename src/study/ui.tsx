@@ -2,32 +2,29 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 
-export function Logo({ size = 26 }: { size?: number }) {
-  return (
-    <svg viewBox="0 0 32 32" width={size} height={size} aria-hidden="true" class="logo">
-      <path d="M18 5 9 27" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" fill="none" />
-      <circle cx="23" cy="25" r="3" fill="currentColor" />
-    </svg>
-  );
-}
 export const Wordmark = () => <span class="word"><span class="acc">/</span>study<span class="acc">.</span></span>;
 
-/** The browser tab icon: the logo in the current theme's colours. */
+/** The "/s." mark, drawn as paths so it needs no font. */
+export const markSvg = (bg: string, acc: string, ink: string) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="4" fill="${bg}"/>` +
+  `<g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M11 6 5 26" stroke="${acc}" stroke-width="3"/>` +
+  `<path d="M21 14.6c-.8-1.3-2.1-1.9-3.6-1.9-2 0-3.4 1-3.4 2.6 0 3.6 7.2 2 7.2 5.8 0 1.7-1.6 2.9-3.8 2.9-1.8 0-3.2-.8-3.9-2.1" stroke="${ink}" stroke-width="2.6"/></g>` +
+  `<circle cx="26.2" cy="24.4" r="2.1" fill="${acc}"/></svg>`;
+
+/** The browser tab icon in the current theme's colours. */
 export function paintFavicon() {
   const cs = getComputedStyle(document.documentElement);
-  const bg = cs.getPropertyValue('--bg').trim(), acc = cs.getPropertyValue('--acc').trim();
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="${bg}"/><path d="M18 5 9 27" stroke="${acc}" stroke-width="3.4" stroke-linecap="round" fill="none"/><circle cx="23" cy="25" r="3" fill="${acc}"/></svg>`;
+  const v = (n: string) => cs.getPropertyValue(n).trim();
   let link = document.querySelector<HTMLLinkElement>('link[rel=icon]');
   if (!link) document.head.appendChild((link = Object.assign(document.createElement('link'), { rel: 'icon' })));
-  link.href = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+  link.href = `data:image/svg+xml,${encodeURIComponent(markSvg(v('--bg'), v('--acc'), v('--ink')))}`;
 }
 
 const P = { fill: 'none', stroke: 'currentColor', 'stroke-width': 1.75, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' } as const;
 export const ICONS: Record<string, ComponentChildren> = {
   home: <path d="M4 11 12 4l8 7v9h-5v-6H9v6H4Z" />,
   cite: <path d="M7 7h4v4c0 3-1.5 5-4 6M15 7h4v4c0 3-1.5 5-4 6" />,
-  words: <path d="M4 6h16M4 11h16M4 16h10" />,
-  check: <><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4M8.5 11l2 2 3.5-3.5" /></>,
+  essay: <path d="M4 6h16M4 11h16M4 16h10" />,
   cards: <><rect x="3" y="7" width="14" height="12" rx="2" /><path d="M7 4h12a2 2 0 0 1 2 2v9" /></>,
   plan: <><rect x="3.5" y="5" width="17" height="15" rx="2" /><path d="M3.5 10h17M8 3v4M16 3v4" /></>,
   grades: <><path d="M3 9.5 12 5l9 4.5-9 4.5Z" /><path d="M7 11.5V16c3 2 7 2 10 0v-4.5" /></>,
@@ -39,8 +36,23 @@ export const ICONS: Record<string, ComponentChildren> = {
   plus: <path d="M12 5v14M5 12h14" />,
   link: <path d="M10 14a4 4 0 0 0 5.6 0l3-3a4 4 0 0 0-5.6-5.6l-1 1M14 10a4 4 0 0 0-5.6 0l-3 3a4 4 0 0 0 5.6 5.6l1-1" />,
   play: <path d="M8 5v14l11-7Z" />,
+  pencil: <><path d="M15.5 4.5l4 4L8 20H4v-4Z" /><path d="M13 7l4 4" /></>,
+  ok: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  copy: <><rect x="8" y="8" width="12" height="12" rx="1.5" /><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8" /></>,
+  search: <><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" /></>,
+  back: <path d="M19 12H5M11 6l-6 6 6 6" />,
+  next: <path d="M5 12h14M13 6l6 6-6 6" />,
+  shuffle: <path d="M4 7h3.5c4 0 5 10 9 10H20M4 17h3.5c1.6 0 2.7-1.6 3.6-3.5M13 10.5C13.9 8.6 15 7 16.5 7H20M17 4l3 3-3 3M17 14l3 3-3 3" />,
+  reset: <><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3" /><path d="M4 4v4h4" /></>,
+  minus: <path d="M5 12h14" />,
+  out: <path d="M14 5h5v5M19 5l-8 8M17 14v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h4" />,
+  erase: <path d="M20 6H9l-5 6 5 6h11ZM16 10l-4 4M12 10l4 4" />,
   pause: <path d="M8 5v14M16 5v14" />,
 };
+/** A square button that's just an icon; the label shows as a tooltip and is read out by screen readers. */
+export const IconBtn = ({ icon, label, onClick, disabled, primary }: { icon: string; label: string; onClick?: () => void; disabled?: boolean; primary?: boolean }) => (
+  <button type={onClick ? 'button' : 'submit'} class={`icon-btn${primary ? ' primary' : ''}`} aria-label={label} title={label} onClick={onClick} disabled={disabled}><Icon name={icon} /></button>
+);
 export const Icon = ({ name, size = 17 }: { name: string; size?: number }) => <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" {...P}>{ICONS[name]}</svg>;
 
 export function Tabs<T extends string>({ value, options, onChange, label }: { value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void; label: string }) {

@@ -1,5 +1,6 @@
 // Subjects group decks, links, deadlines and exams. Shared by the flashcards and the planner.
 import { uid, useSaved } from './store';
+import { Icon } from './ui';
 
 // level: HL/SL (IB) or A level/AS level/EPQ; grade and target: a letter (GPA), 1–7 (IB) or A*–E (A level)
 export type Subject = { id: string; name: string; level?: string; credits?: number; grade?: string; target?: string };
@@ -55,7 +56,7 @@ export function ManageSubjects() {
               const name = e.currentTarget.value.trim();
               if (name) setSubjects(subjects.map((x) => (x.id === s.id ? { ...x, name } : x)));
             }} />
-            <button class="btn sm" onClick={() => confirm(`Remove “${s.name}”? Things in it stay, without a subject.`) && setSubjects(subjects.filter((x) => x.id !== s.id))}>Remove</button>
+            <button class="btn sm" onClick={() => confirm(`Remove “${s.name}”? Things in it stay, without a subject.`) && setSubjects(subjects.filter((x) => x.id !== s.id))} aria-label={`Remove ${s.name}`} title="Remove"><Icon name="trash" size={15} /></button>
           </div>
         ))}
       </div>

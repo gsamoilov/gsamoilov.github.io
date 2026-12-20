@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { calc, compile, fmt, type Fn } from '../math';
 import { useSaved } from '../store';
-import { Icon, Tabs } from '../ui';
+import { Icon, IconBtn, Tabs } from '../ui';
 
 export function Calc() {
   const [tab, setTab] = useSaved<'sci' | 'graph'>('calc-tab', 'sci');
@@ -63,7 +63,7 @@ function Scientific() {
         </div>
       </div>
       <div class="stack tight">
-        <div class="spread"><h2>History</h2>{hist.length > 0 && <button class="link" onClick={() => setHist([])}>Clear</button>}</div>
+        <div class="spread"><h2>History</h2>{hist.length > 0 && <IconBtn icon="erase" label="Clear history" onClick={() => setHist([])} />}</div>
         {hist.length === 0 ? <p class="empty">Results show up here. Tap one to use it again.</p> : (
           <ul class="list">
             {hist.map((h) => (
@@ -222,9 +222,9 @@ function Graph() {
         onPointerLeave={() => setHover(null)}
       />
       <div class="row">
-        <button class="btn sm" onClick={() => zoom(1.5)} aria-label="Zoom in">+</button>
-        <button class="btn sm" onClick={() => zoom(1 / 1.5)} aria-label="Zoom out">−</button>
-        <button class="btn sm" onClick={() => setView({ cx: 0, cy: 0, scale: 40 })}>Reset view</button>
+        <IconBtn icon="plus" label="Zoom in" onClick={() => zoom(1.5)} />
+        <IconBtn icon="minus" label="Zoom out" onClick={() => zoom(1 / 1.5)} />
+        <IconBtn icon="reset" label="Reset view" onClick={() => setView({ cx: 0, cy: 0, scale: 40 })} />
         <span class="muted small">Drag to move. Scroll or use the buttons to zoom.</span>
       </div>
       <div class="stack tight" style="max-width:560px">

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useSaved } from '../store';
-import { Field, Tabs, toast } from '../ui';
+import { Field, Icon, IconBtn, Tabs, toast } from '../ui';
 
 const SOUNDS = [['off', 'Off'], ['rain', 'Rain'], ['waves', 'Waves'], ['brown', 'Brown noise'], ['pink', 'Pink noise'], ['white', 'White noise']] as const;
 type Sound = (typeof SOUNDS)[number][0];
@@ -137,8 +137,8 @@ export function Focus({ visible = true }: { visible?: boolean }) {
           <Tabs label="Phase" value={mode} onChange={(m) => reset(m)} options={[['work', 'Focus'], ['rest', 'Break']]} />
           <p class="timer" role="timer" aria-live="off">{clock(left)}</p>
           <div class="row">
-            <button class="btn primary" style="min-width:110px" onClick={() => setEndAt(endAt ? null : Date.now() + left * 1000)}>{endAt ? 'Pause' : 'Start'}</button>
-            <button class="btn" onClick={() => reset()}>Reset</button>
+            <button class="btn primary" style="min-width:110px" onClick={() => setEndAt(endAt ? null : Date.now() + left * 1000)}><Icon name={endAt ? 'pause' : 'play'} size={15} /> {endAt ? 'Pause' : 'Start'}</button>
+            <IconBtn icon="reset" label="Reset timer" onClick={() => reset()} />
           </div>
           <p class="muted small">{done} focus block{done === 1 ? '' : 's'} done{done > 0 && <> · <button class="link" onClick={() => setDone(0)}>reset count</button></>}</p>
         </div>
