@@ -32,6 +32,7 @@ const AuthSteam = page(() => import('./pages/AuthSteam').then((m) => m.AuthSteam
 const PublicProfilePage = page(() => import('./pages/PublicProfile').then((m) => m.PublicProfilePage));
 const LinkHubPage = page(() => import('./pages/LinkHub').then((m) => m.LinkHubPage));
 const StaffPage = page(() => import('./pages/Staff').then((m) => m.StaffPage));
+const Study = page(() => import('./pages/Study').then((m) => m.Study));
 // the page files, warmed up in the background (a failure here is ignored; opening the page tries again)
 const PAGE_FILES = [() => import('./pages/Game'), () => import('./pages/Simple'), () => import('./pages/Settings'), () => import('./pages/Start'), () => import('./pages/Profile'), () => import('./pages/Browse'), () => import('./pages/Landing'), () => import('./pages/PublicProfile'), () => import('./pages/LinkHub')];
 import { FeedbackHost } from './components/Feedback';
@@ -128,6 +129,7 @@ function App() {
           <Route path="/settings" component={Settings} />
           <Route path="/start" component={Start} />
           <Route path="/staff" component={StaffPage} />
+          <Route path="/study" component={Study} />
           <Route path="/auth/steam" component={AuthSteam} />
           <Route default component={NotFound} />
         </Router>
