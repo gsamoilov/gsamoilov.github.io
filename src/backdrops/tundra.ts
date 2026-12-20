@@ -164,6 +164,60 @@ export default function tundra(colors: string[]): Effect {
     return c;
   }
 
+  /** A citadel on a natural rock arch at the top of a far peak: walls, towers and a great hall with a spire,
+   *  only a shade lighter than the mountain, with a few warm windows. `prof` is that range's skyline, `front`
+   *  the nearer range's (it mustn't hide it). */
+  function paintFortress(c: HTMLCanvasElement, prof: number[], front: number[]) {
+    const g = c.getContext('2d')!;
+    const s = clamp(h / 900, 0.6, 1.3);
+    // the highest far summit in the middle of the view whose foot the nearer range doesn't hide
+    const clear = (x: number) => prof[x] + 30 * s < Math.min(front[x], front[Math.min(w - 1, x + Math.round(60 * s))] ?? front[x]);
+    let px = -1;
+    for (let x = Math.round(w * 0.42); x < w * 0.66; x++) if (clear(x) && (px < 0 || prof[x] < prof[px])) px = x;
+    if (px < 0) return;
+    const py = prof[px], X = (u: number) => px + u * s, Y = (v: number) => py + v * s;
+    const deck = Y(-1), end = Math.min(w - 1, Math.round(X(66)));
+    // the arch: a stone bridge reaching out from the summit to the slope below, open underneath
+    g.fillStyle = '#22333a';
+    g.beginPath();
+    g.moveTo(X(-14), prof[Math.round(X(-14))] ?? deck);
+    g.lineTo(X(-14), deck);
+    g.lineTo(X(60), deck);
+    g.lineTo(end, prof[end] + 2);
+    g.lineTo(X(58), prof[end] + 2);
+    g.quadraticCurveTo(X(40), Y(6), X(20), Y(12));
+    g.lineTo(X(6), Y(30));
+    g.closePath();
+    g.fill();
+    // the buildings on top: [x, width, height, roof height, spire?]
+    const blocks: [number, number, number, number, boolean][] = [[-10, 5, 15, 7, false], [-2, 9, 9, 5, false], [8, 17, 17, 11, true], [27, 10, 11, 6, false], [39, 8, 8, 4, false], [50, 5, 19, 9, true]];
+    g.fillStyle = '#28393f';
+    g.fillRect(X(-12), Y(-7), 72 * s, 7 * s); // the curtain wall
+    for (let x = -12; x < 60; x += 3) g.fillRect(X(x), Y(-9), 1.6 * s, 2 * s); // crenels
+    for (const [x, bw, bh, rh, spire] of blocks) {
+      g.fillStyle = '#2b3d43';
+      g.fillRect(X(x), Y(-bh), bw * s, bh * s);
+      g.fillStyle = '#1d2b30';
+      g.beginPath();
+      g.moveTo(X(x - 0.8), Y(-bh));
+      g.lineTo(X(x + bw / 2), Y(-bh - rh));
+      g.lineTo(X(x + bw + 0.8), Y(-bh));
+      g.closePath();
+      g.fill();
+      if (spire) g.fillRect(X(x + bw / 2) - 0.5, Y(-bh - rh - 6), 1, 6 * s);
+      // snow on the lit side of the roof
+      g.strokeStyle = 'rgba(125,147,149,.7)';
+      g.lineWidth = 1;
+      g.beginPath();
+      g.moveTo(X(x - 0.8), Y(-bh));
+      g.lineTo(X(x + bw / 2), Y(-bh - rh));
+      g.stroke();
+      // a window or two, warm and dim
+      g.fillStyle = 'rgba(240,170,90,.7)';
+      for (let k = 0; k < (bw > 9 ? 2 : 1); k++) if (hash(x * 3.1 + k) > 0.25) g.fillRect(X(x + bw * (0.3 + k * 0.4)), Y(-bh * 0.6), Math.max(1, s), Math.max(1.5, 1.6 * s));
+    }
+  }
+
   function paintBack() {
     back = document.createElement('canvas');
     back.width = w;
@@ -568,8 +622,10 @@ export default function tundra(colors: string[]): Effect {
       paintBack();
       ranges = [
         paintRange(h * 0.6, h * 0.3, 11, '#1c2c30', '#152327', '#7d9395', '#5b7073'),
-        paintRange(h * 0.76, h * 0.32, 37, '#131e21', '#0d1618', '#d3e0dd', '#90a5a5'),
       ];
+      const farProf = lastProf;
+      ranges.push(paintRange(h * 0.76, h * 0.32, 37, '#131e21', '#0d1618', '#d3e0dd', '#90a5a5'));
+      paintFortress(ranges[0], farProf, lastProf);
       paintNear();
       placeFarms(h * 0.76);
       w = nw;

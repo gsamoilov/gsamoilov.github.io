@@ -155,21 +155,57 @@ export default function hollow(colors: string[]): Effect {
       ctx.arc(X(side * 53.5), Y(-26), 3 * s, side > 0 ? 0.6 : Math.PI - 0.6, side > 0 ? Math.PI * 1.6 : -Math.PI * 0.6, side < 0);
     }
     ctx.stroke();
-    // scrolled hearts filling the back, a small curl between each pair
-    ctx.lineWidth = 1.6 * s;
+    // the back: a woven lattice of flat iron strips on the diagonals, each crossing alternately over and under,
+    // inside the arched frame
+    ctx.save();
     ctx.beginPath();
-    for (const cx of [-28, 0, 28]) {
-      const top = -41 - (1 - Math.abs(cx) / 46) * 6; // they follow the arch
-      ctx.moveTo(X(cx), Y(-26));
-      ctx.bezierCurveTo(X(cx - 11), Y(-31), X(cx - 10), Y(top - 2), X(cx - 4), Y(top));
-      ctx.bezierCurveTo(X(cx - 1), Y(top + 1), X(cx), Y(top + 3), X(cx), Y(top + 5));
-      ctx.bezierCurveTo(X(cx), Y(top + 3), X(cx + 1), Y(top + 1), X(cx + 4), Y(top));
-      ctx.bezierCurveTo(X(cx + 10), Y(top - 2), X(cx + 11), Y(-31), X(cx), Y(-26));
+    ctx.moveTo(X(-45), Y(-26));
+    ctx.lineTo(X(-45), Y(-46));
+    ctx.quadraticCurveTo(X(0), Y(-63), X(45), Y(-46));
+    ctx.lineTo(X(45), Y(-26));
+    ctx.closePath();
+    ctx.clip();
+    const STEP = 7, strip = (x0: number, d: number, from: number, to: number, under: boolean) => {
+      // a strip along the diagonal x = x0 + d·(y + 26), between two heights (local units)
+      ctx.beginPath();
+      ctx.moveTo(X(x0 + d * (from + 26)), Y(from));
+      ctx.lineTo(X(x0 + d * (to + 26)), Y(to));
+      if (under) return;
+      ctx.strokeStyle = '#1a2230'; // a dark edge so the strip on top reads as lying over the other
+      ctx.lineWidth = 3.4 * s;
+      ctx.stroke();
+      ctx.strokeStyle = '#c7d3e3';
+      ctx.lineWidth = 1.8 * s;
+      ctx.stroke();
+    };
+    ctx.lineCap = 'butt';
+    ctx.strokeStyle = '#a9b7ca';
+    ctx.lineWidth = 1.8 * s;
+    // all strips first (the "under" layer)...
+    for (let x0 = -80; x0 <= 80; x0 += STEP) for (const d of [1, -1]) {
+      strip(x0, d, -64, -26, true);
+      ctx.stroke();
     }
-    for (const cx of [-14, 14]) {
-      ctx.moveTo(X(cx), Y(-27));
-      ctx.bezierCurveTo(X(cx - 3), Y(-32), X(cx + 3), Y(-37), X(cx), Y(-43 - (1 - Math.abs(cx) / 46) * 4));
+    // ...then, at every crossing, a short piece of one strip redrawn on top: / over \ and \ over / in turn
+    for (let i = -14; i <= 14; i++) for (let j = -14; j <= 14; j++) {
+      // the "/" strip x = a + (y+26) and the "\" strip x = b - (y+26) cross at y+26 = (b-a)/2
+      const a = i * STEP, bq = j * STEP, yy = (bq - a) / 2 - 26;
+      if (yy > -26 || yy < -64) continue;
+      const over = (i + j) % 2 === 0;
+      strip(over ? a : bq, over ? 1 : -1, yy - 2.2, yy + 2.2, false);
     }
+    ctx.restore();
+    ctx.lineCap = 'round';
+    // the frame again on top of the weave's ends
+    ctx.strokeStyle = '#c7d3e3';
+    ctx.lineWidth = 2.2 * s;
+    ctx.beginPath();
+    ctx.moveTo(X(-46), Y(-20));
+    ctx.lineTo(X(-46), Y(-46));
+    ctx.quadraticCurveTo(X(0), Y(-64), X(46), Y(-46));
+    ctx.lineTo(X(46), Y(-20));
+    ctx.moveTo(X(-46), Y(-25));
+    ctx.lineTo(X(46), Y(-25));
     ctx.stroke();
     // the seat: slats with a lighter front edge
     ctx.fillStyle = '#8fa0b8';

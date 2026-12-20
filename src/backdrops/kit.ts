@@ -176,40 +176,52 @@ export function pageCovers(x: number, y: number, w: number, h: number, pad = 30)
   return false;
 }
 
+/** A 5×7 pixel font with one-pixel strokes (each letter: 7 rows of 5 bits, top row first), for bossTitle. */
+const PIXEL_FONT: Record<string, string> = {
+  A: '01110 10001 10001 11111 10001 10001 10001', B: '11110 10001 10001 11110 10001 10001 11110',
+  C: '01110 10001 10000 10000 10000 10001 01110', D: '11110 10001 10001 10001 10001 10001 11110',
+  E: '11111 10000 10000 11110 10000 10000 11111', F: '11111 10000 10000 11110 10000 10000 10000',
+  G: '01110 10001 10000 10111 10001 10001 01111', H: '10001 10001 10001 11111 10001 10001 10001',
+  I: '01110 00100 00100 00100 00100 00100 01110', J: '00111 00010 00010 00010 00010 10010 01100',
+  K: '10001 10010 10100 11000 10100 10010 10001', L: '10000 10000 10000 10000 10000 10000 11111',
+  M: '10001 11011 10101 10101 10001 10001 10001', N: '10001 10001 11001 10101 10011 10001 10001',
+  O: '01110 10001 10001 10001 10001 10001 01110', P: '11110 10001 10001 11110 10000 10000 10000',
+  Q: '01110 10001 10001 10001 10101 10010 01101', R: '11110 10001 10001 11110 10100 10010 10001',
+  S: '01111 10000 10000 01110 00001 00001 11110', T: '11111 00100 00100 00100 00100 00100 00100',
+  U: '10001 10001 10001 10001 10001 10001 01110', V: '10001 10001 10001 10001 10001 01010 00100',
+  W: '10001 10001 10001 10101 10101 10101 01010', X: '10001 10001 01010 00100 01010 10001 10001',
+  Y: '10001 10001 01010 00100 00100 00100 00100', Z: '11111 00001 00010 00100 01000 10000 11111',
+  '!': '00100 00100 00100 00100 00100 00000 00100', ' ': '00000 00000 00000 00000 00000 00000 00000',
+};
+
 /**
  * A big pixel title over the middle of the screen, above the page (so the hero's text can't hide it), for a
- * boss beaten in a background scene. The text is drawn small, snapped to hard pixels, then scaled up.
+ * boss waking or beaten in a background scene: PIXEL_FONT letters with a drop shadow, scaled up with hard edges.
  */
 export function bossTitle(lines: string[], color: string) {
   document.querySelector('.boss-title')?.remove();
-  const px = 11, k = Math.max(3, Math.min(6, Math.floor(innerWidth / 170))); // art font size; how big each art pixel is
+  const GW = 6, GH = 10; // a letter's cell (with spacing), a line's height, in font pixels
+  const cols = Math.max(...lines.map((l) => l.length)) * GW + 3, rows = lines.length * GH + 1;
+  const k = Math.max(2, Math.min(5, Math.floor((innerWidth * 0.9) / cols))); // screen px per font pixel
   const c = document.createElement('canvas');
+  c.width = cols;
+  c.height = rows;
   const g = c.getContext('2d')!;
-  const font = `700 ${px}px "Chakra Petch", monospace`;
-  g.font = font;
-  const width = Math.ceil(Math.max(...lines.map((l) => g.measureText(l).width))) + 4;
-  c.width = width;
-  c.height = lines.length * (px + 3) + 4;
-  g.font = font;
-  g.textAlign = 'center';
-  g.textBaseline = 'top';
-  lines.forEach((l, i) => g.fillText(l, width / 2, 2 + i * (px + 3)));
-  // hard edges: every pixel fully on or off, then a dark outline round the letters
-  const img = g.getImageData(0, 0, c.width, c.height), d = img.data;
-  const on = (x: number, y: number) => x >= 0 && y >= 0 && x < c.width && y < c.height && d[(y * c.width + x) * 4 + 3] > 110;
-  const mask = Array.from({ length: c.width * c.height }, (_, i) => on(i % c.width, Math.floor(i / c.width)));
-  const [r, gg, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
-  for (let y = 0; y < c.height; y++)
-    for (let x = 0; x < c.width; x++) {
-      const i = (y * c.width + x) * 4, m = mask[y * c.width + x];
-      const edge = !m && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => mask[(y + dy) * c.width + x + dx] && x + dx >= 0 && x + dx < c.width);
-      [d[i], d[i + 1], d[i + 2], d[i + 3]] = m ? [r, gg, b, 255] : edge ? [10, 6, 14, 255] : [0, 0, 0, 0];
-    }
-  g.putImageData(img, 0, 0);
+  const on: [number, number][] = [];
+  lines.forEach((line, li) => {
+    const x0 = Math.floor((cols - line.length * GW) / 2) + 1;
+    [...line.toUpperCase()].forEach((ch, i) => {
+      PIXEL_FONT[ch]?.split(' ').forEach((row, y) => [...row].forEach((b, x) => b === '1' && on.push([x0 + i * GW + x, 1 + li * GH + y])));
+    });
+  });
+  g.fillStyle = '#0a060e'; // a one-pixel drop shadow, down and right
+  for (const [x, y] of on) g.fillRect(x + 1, y + 1, 1, 1);
+  g.fillStyle = color;
+  for (const [x, y] of on) g.fillRect(x, y, 1, 1);
   c.className = 'boss-title';
   c.setAttribute('role', 'status');
   c.setAttribute('aria-label', lines.join(' '));
-  c.style.cssText = `position:fixed;left:50%;top:50%;z-index:95;pointer-events:none;image-rendering:pixelated;width:${c.width * k}px;max-width:94vw;transform:translate(-50%,-50%);filter:drop-shadow(0 0 ${k * 3}px rgba(0,0,0,.6));transition:opacity .5s;opacity:0`;
+  c.style.cssText = `position:fixed;left:50%;top:50%;z-index:95;pointer-events:none;image-rendering:pixelated;width:${cols * k}px;height:${rows * k}px;transform:translate(-50%,-50%);filter:drop-shadow(0 0 ${k * 4}px rgba(0,0,0,.55));transition:opacity .5s;opacity:0`;
   document.body.append(c);
   requestAnimationFrame(() => (c.style.opacity = '1'));
   setTimeout(() => (c.style.opacity = '0'), 2800);

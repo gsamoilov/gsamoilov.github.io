@@ -28,6 +28,7 @@ const hash = (n: number) => {
 
 const B = 8; // art pixels per block
 const WORM_GAP = 9; // art px between the sky-worm's segments
+const EYE_HITS = 8; // hits to make the eye transform, and as many again to beat it
 
 // block kinds
 const AIR = 0, GRASS = 1, DIRT = 2, STONE = 3, COPPER = 4, GOLD = 5, GEM = 6, ASH = 7, HELL = 8, ASTRAL = 9;
@@ -255,9 +256,9 @@ export default function sandbox(colors: string[]): Effect {
   if (import.meta.env.DEV) (window as any).__worm = { summon: () => (nextWorm = 0), get: () => worm && { phase: worm.phase, hits: worm.hits, segs: worm.segs.map((q) => [q.x, q.y - camY]), P } };
   let slime: { x: number; y: number; vx: number; vy: number; dir: number; air: boolean; wait: number; squash: number } | null = null;
   let nextSlime = rand(12, 25);
-  // the suspicious looking eye: flies across the sky now and then. A few clicks and it flees; keep at it and it spins,
+  // the suspicious looking eye: flies across the sky now and then. Hit it and it turns on you; keep at it and it spins,
   // grows a mouth (its second phase) and dashes about until it's beaten
-  let eye: { x: number; y: number; vx: number; vy: number; kx: number; ky: number; ang: number; hits: number; flee: boolean; spin: number; phase: number; m: number; hurt: number; mode: number; tx: number; ty: number; y0: number } | null = null;
+  let eye: { x: number; y: number; vx: number; vy: number; kx: number; ky: number; ang: number; hits: number; spin: number; phase: number; m: number; hurt: number; mode: number; tx: number; ty: number; y0: number } | null = null;
   let nextEye = rand(20, 40);
   let eyeSeen = false;
   let gemAt: { x: number; y: number; r: number } | null = null, gemCheck = 0; // the save point (screen px), to keep the eye off it
@@ -1258,7 +1259,7 @@ export default function sandbox(colors: string[]): Effect {
               Object.assign(wv, { phase: 2, hits: 0, leaving: false, retarget: 0 });
               quake = Math.max(quake, 0.5);
               burst(wv.segs[0].x, wv.segs[0].y, true);
-              dispatchEvent(new CustomEvent('samoilov:toast', { detail: { title: 'The Astral Devourer has awoken!', body: 'Keep hitting it.', icon: '✦' } }));
+              bossTitle(['THE ASTRAL DEVOURER', 'HAS AWOKEN!'], '#7af0ff');
             } else if (wv.phase === 2 && wv.hits >= 18) {
               wv.dying = 0;
               quake = Math.max(quake, 0.6);
@@ -1267,7 +1268,7 @@ export default function sandbox(colors: string[]): Effect {
           }
         }
       }
-      // the eye: flinch; three hits and it flees, seven and it turns, ten more and it's beaten
+      // the eye: the first hit makes it turn on you; EYE_HITS and it transforms, EYE_HITS more and it's beaten
       if (eye && eye.spin === 0 && Math.hypot(ax - eye.x, ay - eye.y) < 11) {
         const e = eye;
         e.hits++;
@@ -1277,12 +1278,10 @@ export default function sandbox(colors: string[]): Effect {
         e.ky = ((e.y - ay) / d) * 25;
         pops.push({ x: e.x * P, y: (e.y - 8) * P, text: String(Math.round(rand(11, 24))), life: 1 });
         for (let i = 0; i < 6; i++) bits.push(bit({ x: e.x, y: e.y, vx: rand(-1.2, 1.2), vy: rand(-1.6, 0), decay: rand(0.03, 0.05), r: 1, c: Math.random() < 0.5 ? '#b8323a' : '#e9e1d3' }));
-        if (e.phase === 1 && e.hits >= 3 && !e.flee) {
-          e.flee = true;
-          e.vx = Math.sign(e.x - ax || 1) * 18;
-        }
-        if (e.phase === 1 && e.hits >= 7) e.spin = 0.001;
-        if (e.phase === 2 && e.hits >= 10) {
+        // aggro: it stops passing by and starts hovering and dashing at you (phase 1.5: still the eye)
+        if (e.phase === 1) Object.assign(e, { phase: 1.5, mode: 0.5, vx: 0, vy: 0 });
+        if (e.phase === 1.5 && e.hits >= EYE_HITS) e.spin = 0.001;
+        if (e.phase === 2 && e.hits >= EYE_HITS) {
           for (let i = 0; i < 40; i++) bits.push(bit({ x: e.x + rand(-5, 5), y: e.y + rand(-5, 5), vx: rand(-2.2, 2.2), vy: rand(-3, 0.5), decay: rand(0.015, 0.03), r: 1, c: ['#b8323a', '#e9e1d3', '#7a1c22', '#f3ecd8'][i % 4] }));
           for (let i = 0; i < 6; i++) items.push({ x: e.x, y: e.y, vx: rand(-1.2, 1.2), vy: rand(-2.4, -1), kind: -2, star: false, age: 0, landed: false });
           bossTitle(['THE SUSPICIOUS LOOKING EYE', 'HAS BEEN DEFEATED!'], '#b98cff');
@@ -1629,7 +1628,7 @@ export default function sandbox(colors: string[]): Effect {
         const dir = Math.random() < 0.5 ? 1 : -1;
         const y0 = lh * rand(0.12, 0.3);
         eyeSeen = true;
-        eye = { x: dir > 0 ? -16 : lw + 16, y: y0, vx: dir * rand(12, 16), vy: 0, kx: 0, ky: 0, ang: dir > 0 ? 0 : Math.PI, hits: 0, flee: false, spin: 0, phase: 1, m: 0, hurt: 0, mode: 0, tx: 0, ty: 0, y0 };
+        eye = { x: dir > 0 ? -16 : lw + 16, y: y0, vx: dir * rand(12, 16), vy: 0, kx: 0, ky: 0, ang: dir > 0 ? 0 : Math.PI, hits: 0, spin: 0, phase: 1, m: 0, hurt: 0, mode: 0, tx: 0, ty: 0, y0 };
       }
       if (eye) {
         const e = eye;
@@ -1644,8 +1643,7 @@ export default function sandbox(colors: string[]): Effect {
           if (Math.random() < 0.3) bits.push(bit({ x: e.x, y: e.y, vx: rand(-1.5, 1.5), vy: rand(-1.5, 0.5), decay: 0.04, r: 1, c: '#b8323a' }));
           if (k >= 1) Object.assign(e, { spin: 0, phase: 2, hits: 0, mode: 0.6, tx: e.x, ty: e.y, vx: 0, vy: 0 });
         } else if (e.phase === 1) {
-          if (e.flee) (e.vx += Math.sign(e.vx) * 30 * dt), (e.vy -= 10 * dt);
-          else e.vy = Math.cos(t * 1.4) * 8.4; // a slow bob
+          e.vy = Math.cos(t * 1.4) * 8.4; // a slow bob
           e.x += e.vx * dt;
           e.y += e.vy * dt;
           face = Math.atan2(e.vy, e.vx);
@@ -1656,8 +1654,10 @@ export default function sandbox(colors: string[]): Effect {
           if (e.mode <= 0) {
             const dash = e.vx === 0 && e.vy === 0;
             if (dash) {
-              e.tx = clamp(e.x + (e.x < lw / 2 ? 1 : -1) * rand(lw * 0.3, lw * 0.6), 20, lw - 20);
-              e.ty = lh * rand(0.1, 0.38);
+              // aggro: it dashes at the cursor (overshooting a little), else across the sky
+              const at = mx > -999;
+              e.tx = clamp(at ? mx + (mx - e.x) * 0.3 + rand(-12, 12) : e.x + (e.x < lw / 2 ? 1 : -1) * rand(lw * 0.3, lw * 0.6), 20, lw - 20);
+              e.ty = clamp(at ? my + rand(-10, 10) : lh * rand(0.1, 0.38), 10, lh * 0.45);
               const d = Math.hypot(e.tx - e.x, e.ty - e.y) || 1;
               e.vx = ((e.tx - e.x) / d) * 65;
               e.vy = ((e.ty - e.y) / d) * 65;
@@ -1678,7 +1678,7 @@ export default function sandbox(colors: string[]): Effect {
           e.y += e.ky * dt;
           e.kx *= Math.exp(-dt * 6);
           e.ky *= Math.exp(-dt * 6);
-          if (e.phase === 2) (e.x = clamp(e.x, 10, lw - 10)), (e.y = clamp(e.y, 8, lh * 0.45));
+          if (e.phase > 1) (e.x = clamp(e.x, 10, lw - 10)), (e.y = clamp(e.y, 8, lh * 0.45));
           // keep a few px clear of the save point's round middle (it would hide the eye, and eat the clicks)
           if (t > gemCheck) {
             gemCheck = t + 0.5;

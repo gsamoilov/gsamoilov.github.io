@@ -45,7 +45,7 @@ export default function cyberpunk(colors: string[]): Effect {
   // the rocket: launched at t0 from x0; its contrail is a list of puffs
   let rocket: { t0: number; x0: number } | null = null;
   let nextLaunch = -1;
-  let trail: { x: number; y: number; t: number; k: number }[] = [];
+  let trail: { x: number; y: number; vx: number; vy: number; t: number; k: number }[] = [];
   let lastT = 0;
 
   /** the moon on its own canvas: soft neon haze, a pale disc, darker seas and a few craters */
@@ -103,15 +103,15 @@ export default function cyberpunk(colors: string[]): Effect {
     moon = c;
   };
 
-  /** The rocket's flight: FLIGHT seconds from the rooftops to the moon, along a curve that climbs straight up
-   *  first and then leans over towards the moon. It speeds up, shrinks with distance and fades out as it arrives,
-   *  so it ends at the moon instead of flying past it. */
-  const FLIGHT = 26;
+  /** The rocket's flight: FLIGHT seconds from the rooftops to the moon, climbing straight up first and then
+   *  pitching over towards the moon (a gravity turn). It speeds up, shrinks with distance and fades out as it
+   *  arrives, so it ends at the moon instead of flying past it. */
+  const FLIGHT = 11;
   const rocketAt = (x0: number, tau: number) => {
     const u = Math.min(1, tau / FLIGHT);
-    const s = u * (0.55 + 0.45 * u); // eases in a little: lift-off, then quicker
-    const y0 = h * 0.7, y1 = moonAt.y + (h - moonAt.y) * 0.45; // from the rooftops, so it's seen from the start
+    const s = u * (0.35 + 0.65 * u); // lift-off, then faster and faster
     const ex = moonAt.x, ey = moonAt.y + 4;
+    const y0 = h * 0.7, y1 = ey + (y0 - ey) * 0.4; // from the rooftops; the bend sits near the moon's height
     const a = 1 - s;
     const x = a * a * x0 + 2 * a * s * x0 + s * s * ex;
     const y = a * a * y0 + 2 * a * s * y1 + s * s * ey;
@@ -124,16 +124,22 @@ export default function cyberpunk(colors: string[]): Effect {
     const dt = Math.min(0.1, t - lastT);
     lastT = t;
     if (nextLaunch < 0) nextLaunch = t + 10; // the first one always goes up ten seconds in
-    if (!rocket && t >= nextLaunch) rocket = { t0: t, x0: w * (w > h ? rand(0.88, 0.94) : rand(0.3, 0.45)) };
-    // the contrail: a thin, faint line of puffs that widen a little, drift on the wind and fade
-    for (const p of trail) p.x += dt * 5;
-    trail = trail.filter((p) => t - p.t < 10);
+    if (!rocket && t >= nextLaunch) rocket = { t0: t, x0: w * (w > h ? rand(0.95, 0.98) : rand(0.25, 0.4)) };
+    // the exhaust: puffs blown out behind the rocket that slow, spread, drift on the wind and fade
+    for (const p of trail) {
+      const drag = Math.exp(-dt * 1.6);
+      p.vx = p.vx * drag + dt * 6;
+      p.vy *= drag;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+    }
+    trail = trail.filter((p) => t - p.t < 7);
     ctx.fillStyle = '#d6cfe6';
     for (const p of trail) {
       const age = t - p.t;
-      ctx.globalAlpha = Math.max(0, 0.06 * p.k * (1 - age / 10) * Math.min(1, age * 2));
+      ctx.globalAlpha = Math.max(0, 0.05 * p.k * (1 - age / 7) * Math.min(1, age * 4));
       ctx.beginPath();
-      ctx.arc(p.x, p.y, (1 + age * 1.3) * p.k + 0.6, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, (1.2 + age * 2) * p.k + 0.6, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.globalAlpha = 1;
@@ -145,7 +151,11 @@ export default function cyberpunk(colors: string[]): Effect {
       return;
     }
     const last = trail[trail.length - 1];
-    if (!last || Math.hypot(last.x - p.x, last.y - p.y) > 6 * p.size + 2) trail.push({ x: p.x - Math.sin(p.ang) * 10 * p.size, y: p.y + Math.cos(p.ang) * 10 * p.size, t, k: p.size * 2 * p.fade });
+    if (!last || t - last.t > 0.04) {
+      // out the back, opposite the nose, a little to either side
+      const bx = -Math.sin(p.ang), by = Math.cos(p.ang), sp = rand(40, 70) * p.size, side = rand(-12, 12) * p.size;
+      trail.push({ x: p.x + bx * 18 * p.size, y: p.y + by * 18 * p.size, vx: bx * sp - by * side, vy: by * sp + bx * side, t, k: p.size * 1.6 * p.fade });
+    }
     ctx.save();
     ctx.globalAlpha = p.fade;
     ctx.translate(p.x, p.y);
