@@ -24,6 +24,7 @@ export function paintFavicon() {
 
 const P = { fill: 'none', stroke: 'currentColor', 'stroke-width': 1.75, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' } as const;
 export const ICONS: Record<string, ComponentChildren> = {
+  home: <path d="M4 11 12 4l8 7v9h-5v-6H9v6H4Z" />,
   cite: <path d="M7 7h4v4c0 3-1.5 5-4 6M15 7h4v4c0 3-1.5 5-4 6" />,
   words: <path d="M4 6h16M4 11h16M4 16h10" />,
   check: <><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4M8.5 11l2 2 3.5-3.5" /></>,

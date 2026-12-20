@@ -5,7 +5,7 @@ import { ManageSubjects, SubjectFilter, SubjectSelect, useSubjectName } from '..
 import { Field, fmtDate, Icon, relDays, Tabs } from '../ui';
 
 type Deadline = { id: string; title: string; subject: string; due: string; done: boolean };
-type Exam = { id: string; name: string; subject: string; date: string; topics: string };
+export type Exam = { id: string; name: string; subject: string; date: string; topics: string };
 type Link = { id: string; title: string; url: string; subject: string };
 // local date, not UTC: in the evening, UTC is often already tomorrow
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -37,7 +37,7 @@ export function Planner() {
   );
 }
 
-function Deadlines({ filter }: { filter: string }) {
+export function Deadlines({ filter }: { filter: string }) {
   const [list, setList] = useSaved<Deadline[]>('deadlines', []);
   const [draft, setDraft] = useState({ title: '', subject: filter, due: '' });
   const name = useSubjectName();

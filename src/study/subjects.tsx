@@ -1,7 +1,8 @@
 // Subjects group decks, links, deadlines and exams. Shared by the flashcards and the planner.
 import { uid, useSaved } from './store';
 
-export type Subject = { id: string; name: string };
+// level: HL/SL (IB) or A level/AS level/EPQ; grade and target: a letter (GPA), 1–7 (IB) or A*–E (A level)
+export type Subject = { id: string; name: string; level?: string; credits?: number; grade?: string; target?: string };
 export const useSubjects = () => useSaved<Subject[]>('subjects', []);
 
 export function SubjectSelect({ value, onChange }: { value: string; onChange: (id: string) => void }) {

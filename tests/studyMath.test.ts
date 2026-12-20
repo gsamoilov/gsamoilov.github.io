@@ -70,3 +70,26 @@ it('page titles lose the site name; address-only titles are dropped', () => {
   expect(parseMeta('<title>Jekyll - Hyde</title>', 'https://example.com/a').title).toBe('Jekyll - Hyde');
   expect(parseMeta('<title>https://www.youtube.com/watch?v=1</title>', 'https://www.youtube.com/watch?v=1').title).toBe('');
 });
+
+import { foldOldGrades, overall } from '../src/study/profile';
+it('old grade rows fold into shared subjects', () => {
+  const out = foldOldGrades([{ id: 'a', name: 'Biology' }], { ib: [{ name: 'biology', level: 'HL', grade: 6 }, { name: 'History', level: 'SL', grade: 5 }, { name: '', level: 'SL', grade: 0 }] }, 'ib');
+  expect(out.map((s) => [s.name, s.level, s.grade])).toEqual([['Biology', 'HL', '6'], ['History', 'SL', '5']]);
+  expect(out[0].id).toBe('a');
+});
+it('overall result from subjects', () => {
+  const subs = [{ id: '1', name: 'A', grade: 'A', target: 'A', credits: 3 }, { id: '2', name: 'B', grade: 'B', target: 'A', credits: 1 }];
+  expect(overall(subs, 'gpa', 'grade').value).toBe('3.75');
+  expect(overall(subs, 'gpa', 'target').value).toBe('4.00');
+  expect(overall([{ id: '1', name: 'A', grade: 'B' }], 'gpa', 'target').value).toBe('3.00');
+  expect(overall([{ id: '1', name: 'M', level: 'A level', grade: 'A*' }], 'alevel', 'grade').value).toBe('56');
+  expect(overall([], 'ib', 'grade').value).toBeNull();
+});
+
+import { termProgress } from '../src/study/tools/Home';
+it('term progress', () => {
+  const now = new Date(2026, 11, 20, 15);
+  expect(termProgress('2026-12-01', '2027-02-28', now)).toEqual({ before: 0, week: 3, total: 13, left: 70 });
+  expect(termProgress('2027-01-05', '2027-03-30', now)).toMatchObject({ before: 16, week: 0 });
+  expect(termProgress('', '2027-01-01', now)).toBeNull();
+});

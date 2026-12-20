@@ -193,3 +193,10 @@ mark.bad { background: color-mix(in srgb, var(--bad) 22%, transparent); }
 .fields .wide { grid-column: 1 / -1; }
 .list a { text-decoration: none; }
 .fn-row .mono.small { white-space: nowrap; }
+/* phones: a subject's name gets its own line, its grades go underneath */
+@media (max-width: 560px) {
+  .subj-head { display: none; }
+  .row.subj-row { flex-wrap: wrap; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  .subj-row > input.grow { flex-basis: 100%; }
+  .subj-row > select { flex: 1; width: auto !important; }
+}
