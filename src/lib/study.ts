@@ -262,16 +262,16 @@ export const parseCards = (s: string) =>
 export type IssueKind = 'filler' | 'vague' | 'informal' | 'cliche' | 'contraction' | 'person' | 'passive' | 'opener' | 'long' | 'repeat';
 export type Issue = { start: number; end: number; kind: IssueKind; text: string };
 export const ISSUE_INFO: Record<IssueKind, { label: string; tip: string }> = {
-  filler: { label: 'Filler', tip: 'Words like “very”, “really” and “basically” add length, not meaning. Cut them, or use one stronger word.' },
-  vague: { label: 'Vague', tip: '“Things”, “stuff”, “a lot”, “good”: say exactly what, or how much.' },
-  informal: { label: 'Informal', tip: 'Casual words like “kids”, “cool” and “gonna” sound like speech. Use the formal word.' },
-  cliche: { label: 'Cliché', tip: 'Stock phrases like “in today’s society” say nothing new. Start with your actual point.' },
-  contraction: { label: 'Contraction', tip: 'Formal essays spell words out: “do not”, “it is”.' },
-  person: { label: 'I / you', tip: '“I”, “we”, “you”: many essays stay impersonal. Check what your assignment wants.' },
-  passive: { label: 'Passive', tip: '“Was eaten by” hides who did it. Active voice (“the dog ate”) is usually clearer.' },
-  opener: { label: 'Weak opener', tip: '“There is…” and “It is… that” delay the real subject. Start with what matters.' },
-  long: { label: 'Long sentence', tip: 'Over 35 words. Long sentences lose readers: split it where the idea turns.' },
-  repeat: { label: 'Repetition', tip: 'The same word three times close together. Use a synonym or rephrase.' },
+  filler: { label: 'Filler', tip: 'Intensifiers such as “very”, “really” and “basically” rarely add meaning. Remove them, or choose a more precise word.' },
+  vague: { label: 'Vague', tip: 'Words such as “things”, “a lot” or “good” leave the reader to guess. Name the specific idea, amount or quality.' },
+  informal: { label: 'Informal', tip: 'Conversational words such as “kids”, “cool” or “gonna” lower the register. Use the standard academic term.' },
+  cliche: { label: 'Cliché', tip: 'Set phrases such as “in today’s society” are overused and add little. State your point directly.' },
+  contraction: { label: 'Contraction', tip: 'Academic writing usually avoids contractions. Write “do not” rather than “don’t”.' },
+  person: { label: 'I / you', tip: 'Many subjects discourage first- and second-person pronouns. Check the guidance for your course.' },
+  passive: { label: 'Passive', tip: 'The passive voice can hide who performed an action. Prefer the active voice unless the agent is unknown or unimportant.' },
+  opener: { label: 'Weak opener', tip: 'Openings such as “There is” or “It is … that” delay the subject of the sentence. Begin with the subject instead.' },
+  long: { label: 'Long sentence', tip: 'Sentences over 35 words are harder to follow. Consider dividing this one at a natural break.' },
+  repeat: { label: 'Repetition', tip: 'The same word appears three times in close succession. Vary the wording or restructure the sentence.' },
 };
 const WORDLISTS: [IssueKind, string[]][] = [
   ['filler', ['very', 'really', 'just', 'basically', 'actually', 'literally', 'quite', 'totally', 'extremely', 'definitely', 'simply', 'pretty much', 'kind of', 'sort of', 'in order to', 'due to the fact that', 'the fact that', 'it is important to note that', 'needless to say']],

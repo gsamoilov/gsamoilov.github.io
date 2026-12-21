@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { findIssues, ISSUE_INFO, overlap, SAMPLE, searchableSentences, textStats, type IssueKind } from '../../lib/study';
 import { useSaved } from '../store';
 import { Field, Icon, IconBtn } from '../ui';
@@ -101,17 +101,40 @@ function ReadingTest({ onClose, onResult }: { onClose: () => void; onResult: (wp
 
 
 const KINDS = Object.keys(ISSUE_INFO) as IssueKind[];
+
+/** "2/5" with up and down arrows, like find in the browser: steps through the marks that match `sel` inside `box`. */
+function Jump({ box, sel, n }: { box: { current: HTMLElement | null }; sel: string; n: number }) {
+  const [i, setI] = useState(0);
+  const at = Math.min(i, Math.max(0, n - 1));
+  const go = (d: number) => {
+    const marks = box.current?.querySelectorAll<HTMLElement>(sel);
+    if (!marks?.length) return;
+    const next = (at + d + marks.length) % marks.length;
+    box.current!.querySelectorAll('.cur').forEach((m) => m.classList.remove('cur'));
+    marks[next].classList.add('cur');
+    marks[next].scrollIntoView({ block: 'center', behavior: 'smooth' });
+    setI(next);
+  };
+  return (
+    <span class="jump">
+      <span class="num">{n ? at + 1 : 0}/{n}</span>
+      <IconBtn icon="up" label="Previous" disabled={!n} onClick={() => go(-1)} />
+      <IconBtn icon="down" label="Next" disabled={!n} onClick={() => go(1)} />
+    </span>
+  );
+}
+
 function Review({ text }: { text: string }) {
-  const [off, setOff] = useSaved<IssueKind[]>('review-off', ['person']);
   const [hover, setHover] = useState<IssueKind | null>(null);
+  const box = useRef<HTMLDivElement>(null);
   const issues = useMemo(() => findIssues(text), [text]);
-  const shown = issues.filter((i) => !off.includes(i.kind));
-  const counts = Object.fromEntries(KINDS.map((k) => [k, issues.filter((i) => i.kind === k).length]));
-  // highlight without overlaps: an issue inside an earlier one is skipped
+  // highlight without overlaps: an issue inside an earlier one is skipped, and isn't counted
   const parts: preact.ComponentChildren[] = [];
+  const counts = Object.fromEntries(KINDS.map((k) => [k, 0])) as Record<IssueKind, number>;
   let at = 0;
-  for (const i of shown) {
+  for (const i of issues) {
     if (i.start < at) continue;
+    counts[i.kind]++;
     parts.push(text.slice(at, i.start));
     parts.push(
       <mark class={`k k-${i.kind}${hover && hover !== i.kind ? ' dim' : ''}`} title={ISSUE_INFO[i.kind].label} onMouseEnter={() => setHover(i.kind)} onMouseLeave={() => setHover(null)}>{text.slice(i.start, i.end)}</mark>,
@@ -123,17 +146,20 @@ function Review({ text }: { text: string }) {
     <section>
       <div class="head" style="margin-bottom:12px">
         <h2>Words to avoid</h2>
-        <p class="small">Hover a highlighted word to see which kind it is. Click a kind to turn it off. These are suggestions, not rules.</p>
+        <p class="small">Hover over a category for an explanation and to step through each instance. These are guidelines; your teacher's instructions come first.</p>
       </div>
       <div class="kinds">
         {KINDS.map((k) => (
-          <button class={`kind k-${k}${off.includes(k) ? ' off' : ''}${hover === k ? ' lit' : ''}`} aria-pressed={!off.includes(k)} onClick={() => setOff(off.includes(k) ? off.filter((x) => x !== k) : [...off, k])} onMouseEnter={() => setHover(k)} onMouseLeave={() => setHover(null)}>
+          <div class={`kind k-${k}${hover === k ? ' lit' : ''}${counts[k] ? '' : ' none'}`} tabIndex={0} onMouseEnter={() => setHover(k)} onMouseLeave={() => setHover(null)} onFocusIn={() => setHover(k)} onFocusOut={() => setHover(null)}>
             <span class="kind-top"><i class="sw" /><b>{ISSUE_INFO[k].label}</b><span class="num">{counts[k]}</span></span>
-            <span class="kind-tip">{ISSUE_INFO[k].tip}</span>
-          </button>
+            <div class="pop">
+              <p>{ISSUE_INFO[k].tip}</p>
+              <Jump box={box} sel={`mark.k-${k}`} n={counts[k]} />
+            </div>
+          </div>
         ))}
       </div>
-      {text.trim() ? <div class="box review" style="margin-top:12px">{parts}</div> : <p class="empty">Write or paste your essay above.</p>}
+      {text.trim() ? <div ref={box} class="box review" style="margin-top:12px">{parts}</div> : <p class="empty">Write or paste your essay above.</p>}
     </section>
   );
 }
@@ -153,6 +179,7 @@ function Plagiarism({ text }: { text: string }) {
   }
   parts.push(text.slice(at));
   const sentences = useMemo(() => searchableSentences(text), [text]);
+  const box = useRef<HTMLDivElement>(null);
   return (
     <section>
       <div class="head" style="margin-bottom:12px">
@@ -175,8 +202,11 @@ function Plagiarism({ text }: { text: string }) {
       </div>
       {text.trim() && sources.some((s) => s.trim()) && (
         <div class="stack tight" style="margin-top:16px">
-          <span class={spans.length ? 'bad' : 'good'}>{spans.length ? `${spans.length} copied stretch${spans.length === 1 ? '' : 'es'}` : 'Nothing copied word for word'}</span>
-          <div class="box review">{parts}</div>
+          <div class="spread">
+            <span class={spans.length ? 'bad' : 'good'}>{spans.length ? `${spans.length} passage${spans.length === 1 ? '' : 's'} copied word for word` : 'Nothing copied word for word'}</span>
+            {spans.length > 0 && <Jump box={box} sel="mark.copied" n={parts.filter((x) => typeof x !== 'string').length} />}
+          </div>
+          <div ref={box} class="box review">{parts}</div>
         </div>
       )}
       <h3 style="margin-top:24px">Check online</h3>

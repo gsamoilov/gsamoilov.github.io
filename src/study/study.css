@@ -154,14 +154,22 @@ mark.k.dim { opacity: .35; }
 /* 10 kinds: 5 x 2 when there's room, 2 x 5 otherwise, always a full rectangle */
 .kinds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 @media (min-width: 1120px) { .kinds { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
-.kind { display: grid; align-content: start; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-top: 3px solid var(--k); border-radius: 3px; text-align: left; transition: background-color .12s, opacity .12s; }
+/* compact: the title and count; hovering (or focusing, on touch) unfolds the explanation below without moving the grid */
+.kind { position: relative; padding: 8px 12px; border: 1px solid var(--line); border-top: 3px solid var(--k); border-radius: 3px; cursor: default; transition: background-color .12s; }
 .kind-top { display: flex; align-items: center; gap: 8px; font-size: .86rem; }
 .kind-top .num { margin-left: auto; color: var(--muted); font-size: .8rem; }
 .kind .sw { width: 9px; height: 9px; border-radius: 2px; background: var(--k); flex: none; }
-.kind-tip { font-size: .78rem; line-height: 1.45; color: var(--muted); }
-.kind.lit { background: color-mix(in oklch, var(--k) 14%, transparent); }
-.kind.off { opacity: .45; border-top-color: var(--line); }
-.kind.off .sw { background: var(--line); }
+.kind.lit, .kind:focus-within { background: color-mix(in oklch, var(--k) 14%, var(--bg)); }
+.kind.none { border-top-color: var(--line); }
+.kind.none .sw { background: var(--line); }
+.pop { display: none; position: absolute; z-index: 5; top: 100%; left: -1px; width: max(100% + 2px, 260px); padding: 10px 12px 6px; background: var(--bg); border: 1px solid var(--line); border-top: 2px solid var(--k); border-radius: 0 0 3px 3px; }
+.kind:hover .pop, .kind:focus-within .pop { display: grid; gap: 6px; }
+.pop p { font-size: .82rem; line-height: 1.5; color: var(--muted); }
+@media (min-width: 1120px) { .kind:nth-child(5n) .pop, .kind:nth-child(5n - 1) .pop { left: auto; right: -1px; } }
+@media (max-width: 1119px) { .kind:nth-child(2n) .pop { left: auto; right: -1px; } }
+.jump { display: inline-flex; align-items: center; gap: 2px; justify-self: end; }
+.jump .num { font-size: .8rem; color: var(--muted); margin-right: 4px; }
+mark.cur { outline: 2px solid var(--ink); outline-offset: 1px; }
 .wpm { width: 5.2em !important; padding: 2px 6px !important; display: inline-block; text-align: center; }
 
 .focus-mode { position: fixed; inset: 0; z-index: 50; background: var(--bg); display: grid; grid-template-rows: auto 1fr auto; padding: 22px clamp(18px, 6vw, 80px); }
@@ -223,3 +231,4 @@ mark.k.dim { opacity: .35; }
 .title-link svg { color: var(--muted); transition: transform .12s; }
 .title-link:hover svg { color: var(--acc); transform: translateX(2px); }
 .stack > .gap-top { margin-top: 20px; }
+mark.copied { background: color-mix(in srgb, var(--bad) 24%, transparent); }

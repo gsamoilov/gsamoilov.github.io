@@ -44,6 +44,8 @@ export const ICONS: Record<string, ComponentChildren> = {
   next: <path d="M5 12h14M13 6l6 6-6 6" />,
   shuffle: <path d="M4 7h3.5c4 0 5 10 9 10H20M4 17h3.5c1.6 0 2.7-1.6 3.6-3.5M13 10.5C13.9 8.6 15 7 16.5 7H20M17 4l3 3-3 3M17 14l3 3-3 3" />,
   reset: <><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3" /><path d="M4 4v4h4" /></>,
+  up: <path d="M6 15l6-6 6 6" />,
+  down: <path d="M6 9l6 6 6-6" />,
   minus: <path d="M5 12h14" />,
   out: <path d="M14 5h5v5M19 5l-8 8M17 14v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h4" />,
   erase: <path d="M20 6H9l-5 6 5 6h11ZM16 10l-4 4M12 10l4 4" />,
