@@ -76,3 +76,13 @@ export function parseMeta(html: string, url: string): CiteMeta {
     pages: [one('citation_firstpage'), one('citation_lastpage')].filter(Boolean).join('–'),
   };
 }
+
+/** The readable text of a page, for the plagiarism check: no scripts, menus, headers or footers. */
+export function pageText(html: string) {
+  const body = html
+    .replace(/<(script|style|noscript|svg|nav|header|footer|aside|form|template)\b[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<\/(p|div|li|h[1-6]|br|tr|blockquote|section|article)>|<br\s*\/?>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ');
+  return decode(body).replace(/[ \t\u00a0]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim();
+}

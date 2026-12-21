@@ -80,7 +80,7 @@ export function Toasts() {
     addEventListener('study:toast', on);
     return () => removeEventListener('study:toast', on);
   }, []);
-  return <div class="toasts" aria-live="polite">{list.map((t) => <div class="toast">{t.text}</div>)}</div>;
+  return <div class="toasts" aria-live="polite">{list.map((t) => <div class="toast" key={t.id}>{t.text}</div>)}</div>;
 }
 
 export async function copy(text: string, html?: string) {

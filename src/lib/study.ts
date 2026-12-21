@@ -321,6 +321,71 @@ export function findIssues(text: string): Issue[] {
   return out.sort((a, b) => a.start - b.start || b.end - a.end);
 }
 
+// ---------- fixes for a flagged word: replacements where there are clear ones, advice where there aren't ----------
+const SWAPS: Record<string, string[]> = {
+  // '' means "remove it"
+  very: ['', 'highly', 'extremely'], really: ['', 'genuinely'], just: ['', 'only', 'merely'], basically: [''], actually: ['', 'in fact'],
+  literally: [''], quite: ['', 'fairly', 'somewhat'], totally: ['', 'entirely', 'completely'], extremely: ['', 'highly'], definitely: ['', 'clearly', 'certainly'],
+  simply: [''], 'pretty much': ['almost', 'largely'], 'kind of': ['somewhat', 'partly'], 'sort of': ['somewhat', 'partly'], 'in order to': ['to'],
+  'due to the fact that': ['because', 'since'], 'the fact that': ['that'], 'it is important to note that': [''], 'needless to say': [''],
+  'a lot': ['much', 'many', 'a great deal'], 'lots of': ['many', 'much', 'numerous'], good: ['effective', 'beneficial', 'strong', 'valuable'],
+  bad: ['harmful', 'poor', 'ineffective', 'damaging'], nice: ['pleasant', 'favourable'], big: ['large', 'substantial', 'significant', 'major'], etc: ['and so on'],
+  gonna: ['going to'], wanna: ['want to'], kinda: ['somewhat'], gotta: ['have to', 'must'], kids: ['children', 'young people'], cool: ['impressive', 'notable'],
+  awesome: ['remarkable', 'impressive'], okay: ['acceptable', 'adequate'], ok: ['acceptable', 'adequate'], huge: ['substantial', 'vast', 'considerable'],
+  super: ['highly', 'especially'], 'tons of': ['a great many', 'large amounts of'], anyways: ['anyway', 'nevertheless'],
+  'all in all': ['overall', 'in summary'], 'last but not least': ['finally'], 'in a nutshell': ['in short', 'in summary'], 'each and every': ['every', 'each'],
+  'first and foremost': ['first', 'above all'], 'at the end of the day': ['ultimately'], 'in this day and age': ['today', 'currently'],
+  'it goes without saying': [''], 'the bottom line': ['the key point'],
+};
+const CONTRACTIONS: Record<string, string> = {
+  "can't": 'cannot', "won't": 'will not', "shan't": 'shall not', "it's": 'it is', "that's": 'that is', "there's": 'there is', "what's": 'what is',
+  "here's": 'here is', "who's": 'who is', "he's": 'he is', "she's": 'she is', "let's": 'let us', "i'm": 'I am',
+};
+const ADVICE: Partial<Record<IssueKind, string>> & Record<string, string> = {
+  thing: 'Name the specific object, idea or factor you mean.',
+  things: 'Name the specific objects, ideas or factors you mean.',
+  stuff: 'Name the specific material, evidence or ideas you mean.',
+  'many people': 'Say who, and how many if you know: “most voters”, “62% of respondents”.',
+  society: 'Say which group: a country, a generation, a profession.',
+  'a lot': 'Give the exact quantity if you have it, or use “much” or “many”.',
+  'lots of': 'Give the exact quantity if you have it, or use “many” or “much”.',
+  cliche: 'Delete the phrase and open with your actual claim.',
+  person: 'Rephrase without the pronoun: “I believe X” becomes “X”; “you can see” becomes “this shows”.',
+  passive: 'Put whoever did the action first: “the dog ate the cake”, not “the cake was eaten by the dog”.',
+  opener: 'Start with the real subject: “There are many causes of X” becomes “X has many causes”.',
+  long: 'Split it in two where a new idea begins, or cut a clause that repeats something earlier.',
+  repeat: 'Use a pronoun or a synonym for one of the uses, or merge the sentences.',
+  contraction: 'Write both words out in full.',
+  filler: 'Remove it, or pick a more precise word.',
+  vague: 'Be specific: say exactly what, or how much.',
+  informal: 'Use the standard, formal term.',
+};
+const matchCase = (src: string, rep: string) => (rep && /^[A-Z]/.test(src) && src !== 'I' ? rep[0].toUpperCase() + rep.slice(1) : rep);
+
+/** Replacements for a flagged passage ('' = remove it) and one line of advice. */
+export function suggest(i: Issue): { options: string[]; advice: string } {
+  const key = i.text.toLowerCase().replace(/’/g, "'");
+  let options: string[] = [];
+  if (i.kind === 'contraction') {
+    const full = CONTRACTIONS[key] ?? (key.endsWith("n't") ? key.slice(0, -3) + ' not' : key.replace(/'re$/, ' are').replace(/'ve$/, ' have').replace(/'ll$/, ' will').replace(/'d$/, ' would').replace(/'m$/, ' am'));
+    if (full !== key) options = [full];
+  } else if (i.kind !== 'person' && i.kind !== 'repeat') options = SWAPS[key] ?? [];
+  return { options: options.map((o) => matchCase(i.text, o)), advice: ADVICE[key] ?? ADVICE[i.kind] };
+}
+
+/** `text` with the issue replaced by `rep`; removing a word also removes the space it leaves behind. */
+export function applyFix(text: string, i: Pick<Issue, 'start' | 'end'>, rep: string) {
+  let { start, end } = i;
+  if (!rep) {
+    if (text[end] === ' ') end++;
+    else if (text[start - 1] === ' ') start--;
+    // removing the first word of a sentence: capitalise the next one
+    const out = text.slice(0, start) + text.slice(end);
+    return /(^|[.!?]\s+)$/.test(text.slice(0, start)) ? out.slice(0, start) + out.charAt(start).toUpperCase() + out.slice(start + 1) : out;
+  }
+  return text.slice(0, start) + rep + text.slice(end);
+}
+
 // ---------- plagiarism: shared runs of words between a text and its sources ----------
 const tokens = (s: string) => [...s.matchAll(/[\p{L}\p{N}]+/gu)].map((m) => ({ w: m[0].toLowerCase(), start: m.index!, end: m.index! + m[0].length }));
 /** Spans of `text` that appear word-for-word (at least `n` words in a row) in `source`, and the share of words they cover. */

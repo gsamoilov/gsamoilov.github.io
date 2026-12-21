@@ -25,10 +25,10 @@ const ALL = TOOLS.flatMap((g) => g.items);
 
 export const THEMES = [
   ['paper', 'Paper'], ['sky', 'Sky'], ['blush', 'Blush'], ['sand', 'Sand'],
-  ['maroon', 'Maroon'], ['dusk', 'Dusk'], ['lagoon', 'Lagoon'], ['moss', 'Moss'],
+  ['maroon', 'Maroon'], ['dusk', 'Dusk'], ['iris', 'Iris'], ['moss', 'Moss'],
 ] as const;
 // themes that were renamed; study.css keeps the old ids as aliases so the first paint is right too
-const RENAMED: Record<string, string> = { plum: 'maroon', night: 'dusk', ink: 'lagoon' };
+const RENAMED: Record<string, string> = { plum: 'maroon', night: 'dusk', ink: 'iris', lagoon: 'iris' };
 // Word count and Checker became Essay
 const MOVED: Record<string, string> = { words: 'essay', check: 'essay' };
 
@@ -62,6 +62,12 @@ export function App() {
   const current = ALL.find((t) => t.id === tool)!;
   useEffect(() => void (tool !== 'focus' && (document.title = `${current.label} · /study.`)), [tool]);
 
+  // cross-fade the whole page into the new colours where the browser can
+  const pickTheme = (id: string) => {
+    const go = () => ((document.documentElement.dataset.theme = id), setTheme(id));
+    if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(go);
+    else go();
+  };
   const out = async () => {
     await signOut();
     forgetLocal();
@@ -85,7 +91,7 @@ export function App() {
           </nav>
           <div class="side-foot">
             <div class="swatches" role="radiogroup" aria-label="Theme">
-              {THEMES.map(([id, name]) => <button role="radio" aria-checked={theme === id} title={name} aria-label={name} data-theme={id} class="swatch" onClick={() => setTheme(id)} />)}
+              {THEMES.map(([id, name]) => <button role="radio" aria-checked={theme === id} title={name} aria-label={name} data-theme={id} class="swatch" onClick={() => pickTheme(id)} />)}
             </div>
             <div class="me">
               {!ready ? <span class="muted">…</span> : session ? (
@@ -105,8 +111,8 @@ export function App() {
         </div>
       </aside>
       <main id="main">
-        {tool !== 'focus' && <current.C />}
-        <div hidden={tool !== 'focus'}><Focus visible={tool === 'focus'} /></div>
+        {tool !== 'focus' && <div class="page" key={tool}><current.C /></div>}
+        <div class="page" hidden={tool !== 'focus'}><Focus visible={tool === 'focus'} /></div>
       </main>
       <Toasts />
     </div>

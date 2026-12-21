@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { findIssues, ISSUE_INFO, overlap, SAMPLE, searchableSentences, textStats, type IssueKind } from '../../lib/study';
-import { useSaved } from '../store';
-import { Field, Icon, IconBtn } from '../ui';
+import { applyFix, findIssues, ISSUE_INFO, suggest, type Issue, overlap, SAMPLE, searchableSentences, textStats, type IssueKind } from '../../lib/study';
+import { callSteam } from '../../platform/steamClient';
+import { get, uid, useSaved } from '../store';
+import { Icon, IconBtn } from '../ui';
 
 const mins = (m: number) => (m < 1 ? `${Math.round(m * 60)} s` : m < 60 ? `${Math.round(m)} min` : `${Math.floor(m / 60)} h ${Math.round(m % 60)} min`);
 
@@ -36,7 +37,7 @@ export function Essay() {
         <button class="btn primary" onClick={() => setTesting(true)}><Icon name="play" /> Reading test</button>
       </div>
       {testing && <ReadingTest onClose={() => setTesting(false)} onResult={setWpm} />}
-      <Review text={text} />
+      <Review text={text} setText={setText} />
       <Plagiarism text={text} />
     </>
   );
@@ -124,8 +125,37 @@ function Jump({ box, sel, n }: { box: { current: HTMLElement | null }; sel: stri
   );
 }
 
-function Review({ text }: { text: string }) {
+/** Suggestions for one flagged passage: replacements to click, and advice when there's no simple swap. */
+function Fix({ issue, style, apply }: { issue: Issue; style: Record<string, number>; apply: (rep: string) => void }) {
+  const { options, advice } = suggest(issue);
+  return (
+    <div class={`fix k k-${issue.kind}`} style={style} role="dialog" aria-label={`Suggestions for “${issue.text}”`}>
+      <span class="kind-top"><i class="sw" /><b>{ISSUE_INFO[issue.kind].label}</b></span>
+      {options.length > 0 && (
+        <div class="fix-opts">
+          {options.map((o) => <button class={"btn sm"} onClick={() => apply(o)}>{o || <><Icon name="erase" size={14} /> Remove</>}</button>)}
+        </div>
+      )}
+      <p>{advice}</p>
+    </div>
+  );
+}
+
+function Review({ text, setText }: { text: string; setText: (t: string) => void }) {
   const [hover, setHover] = useState<IssueKind | null>(null);
+  const [fix, setFix] = useState<{ issue: Issue; top: number; left: number } | null>(null);
+  useEffect(() => {
+    if (!fix) return;
+    const close = (e: Event) => (e instanceof KeyboardEvent ? e.key === 'Escape' : !(e.target as Element).closest?.('.fix, mark.k')) && setFix(null);
+    addEventListener('pointerdown', close);
+    addEventListener('keydown', close);
+    return () => (removeEventListener('pointerdown', close), removeEventListener('keydown', close));
+  }, [fix]);
+  const open = (issue: Issue, el: HTMLElement) => {
+    // placed in the wrapper around the scrolling box, so it isn't clipped by it
+    const r = el.getBoundingClientRect(), b = box.current!.parentElement!.getBoundingClientRect();
+    setFix({ issue, top: r.bottom - b.top + 6, left: Math.min(r.left - b.left, b.width - 290) });
+  };
   const box = useRef<HTMLDivElement>(null);
   const issues = useMemo(() => findIssues(text), [text]);
   // highlight without overlaps: an issue inside an earlier one is skipped, and isn't counted
@@ -137,7 +167,9 @@ function Review({ text }: { text: string }) {
     counts[i.kind]++;
     parts.push(text.slice(at, i.start));
     parts.push(
-      <mark class={`k k-${i.kind}${hover && hover !== i.kind ? ' dim' : ''}`} title={ISSUE_INFO[i.kind].label} onMouseEnter={() => setHover(i.kind)} onMouseLeave={() => setHover(null)}>{text.slice(i.start, i.end)}</mark>,
+      <mark class={`k k-${i.kind}${hover && hover !== i.kind ? ' dim' : ''}${fix?.issue === i ? ' cur' : ''}`} title={`${ISSUE_INFO[i.kind].label}: click for suggestions`} role="button" tabIndex={0}
+        onMouseEnter={() => setHover(i.kind)} onMouseLeave={() => setHover(null)}
+        onClick={(e) => open(i, e.currentTarget)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), open(i, e.currentTarget))}>{text.slice(i.start, i.end)}</mark>,
     );
     at = i.end;
   }
@@ -159,22 +191,46 @@ function Review({ text }: { text: string }) {
           </div>
         ))}
       </div>
-      {text.trim() ? <div ref={box} class="box review" style="margin-top:12px">{parts}</div> : <p class="empty">Write or paste your essay above.</p>}
+      {text.trim() ? (
+        <div class="review-wrap">
+          <div ref={box} class="box review" onScroll={() => setFix(null)}>{parts}</div>
+          {fix && <Fix issue={fix.issue} style={{ top: fix.top, left: Math.max(8, fix.left) }} apply={(rep) => (setText(applyFix(text, fix.issue, rep)), setFix(null))} />}
+        </div>
+      ) : <p class="empty">Write or paste your essay above.</p>}
     </section>
   );
 }
 
+type Src = { id: string; kind: 'web' | 'text'; value: string; text?: string; title?: string; err?: string; busy?: boolean };
+const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
+
 function Plagiarism({ text }: { text: string }) {
-  const [sources, setSources] = useSaved<string[]>('check-sources', ['']);
-  const results = useMemo(() => sources.map((s) => (s.trim() ? overlap(text, s) : null)), [text, sources]);
+  // older versions kept plain passages under 'check-sources'
+  const [sources, setSources] = useSaved<Src[]>('plag-sources', get<string[]>('check-sources', []).filter((s) => s.trim()).map((value) => ({ id: uid(), kind: 'text', value })));
+  const [adding, setAdding] = useState(false);
+  // a page closed mid-read would stay "Reading…" forever
+  useEffect(() => setSources((l) => (l.some((x) => x.busy) ? l.map((x) => ({ ...x, busy: false })) : l)), []);
+  const edit = (id: string, patch: Partial<Src>) => setSources((l) => l.map((x) => (x.id === id ? { ...x, ...patch } : x)));
+  const read = (s: Src) => {
+    let url = s.value.trim();
+    if (!url) return;
+    if (!/^https?:\/\//i.test(url)) url = `https://${url}`;
+    edit(s.id, { value: url, busy: true, err: '' });
+    callSteam<{ title: string; text: string }>('cite-text', { url })
+      .then((r) => edit(s.id, { busy: false, text: r.text.slice(0, 100_000), title: r.title }))
+      .catch((e) => edit(s.id, { busy: false, text: '', err: e?.message || 'Couldn’t read that page.' }));
+  };
+  const body = (s: Src) => (s.kind === 'web' ? s.text ?? '' : s.value);
+  const results = useMemo(() => sources.map((s) => (body(s).trim() ? overlap(text, body(s)) : null)), [text, sources]);
   // every copied stretch, from any source, merged for highlighting
   const spans = results.flatMap((r) => r?.spans ?? []).sort((a, b) => a.start - b.start);
   const parts: preact.ComponentChildren[] = [];
-  let at = 0;
+  let at = 0, marks = 0;
   for (const s of spans) {
     if (s.end <= at) continue;
     const from = Math.max(at, s.start);
     parts.push(text.slice(at, from), <mark class="copied">{text.slice(from, s.end)}</mark>);
+    marks++;
     at = s.end;
   }
   parts.push(text.slice(at));
@@ -184,27 +240,44 @@ function Plagiarism({ text }: { text: string }) {
     <section>
       <div class="head" style="margin-bottom:12px">
         <h2>Plagiarism check</h2>
-        <p class="small">Paste the sources you used. Any run of six or more words copied word for word is highlighted, so you can quote or reword it.</p>
+        <p class="small">Add the websites and passages you used. Any run of six or more words copied word for word is highlighted, so you can quote or reword it.</p>
       </div>
       <div class="stack">
+        {sources.length === 0 && <p class="empty">No sources yet.</p>}
         {sources.map((s, i) => (
-          <Field label={`Source ${i + 1}${results[i] ? ` · ${Math.round(results[i]!.share * 100)}% of your words match` : ''}`}>
-            <div class="row nowrap" style="align-items:flex-start">
-              <textarea rows={3} value={s} onInput={(e) => {
-                const v = e.currentTarget.value;
-                setSources((l) => l.map((x, j) => (j === i ? v : x)));
-              }} placeholder="Paste the text of an article or page you used…" />
-              {sources.length > 1 && <IconBtn icon="trash" label={`Remove source ${i + 1}`} onClick={() => setSources(sources.filter((_, j) => j !== i))} />}
+          <div class="src">
+            <div class="spread">
+              <span class="small"><b>{s.kind === 'web' ? 'Website' : 'Passage'} {i + 1}</b>{results[i] && <span class="muted"> · {Math.round(results[i]!.share * 100)}% of your words match</span>}</span>
+              <IconBtn icon="trash" label={`Remove source ${i + 1}`} onClick={() => setSources(sources.filter((x) => x.id !== s.id))} />
             </div>
-          </Field>
+            {s.kind === 'web' ? (
+              <>
+                <form class="row nowrap" onSubmit={(e) => (e.preventDefault(), read(s))}>
+                  <input class="grow" value={s.value} placeholder="https://…" aria-label={`Website ${i + 1} address`} onInput={(e) => edit(s.id, { value: e.currentTarget.value, text: '', err: '' })} />
+                  <button class="btn" disabled={s.busy || !s.value.trim()}><Icon name="search" size={15} /> {s.busy ? 'Reading…' : 'Read'}</button>
+                </form>
+                {s.err ? <p class="small bad">{s.err}</p> : s.text ? <p class="small muted">Read {s.text.split(/\s+/).length.toLocaleString()} words{s.title ? ` from “${s.title}”` : ''} ({host(s.value)})</p> : null}
+              </>
+            ) : (
+              <textarea rows={3} value={s.value} aria-label={`Passage ${i + 1}`} placeholder="Paste the text of an article or book you used…" onInput={(e) => edit(s.id, { value: e.currentTarget.value })} />
+            )}
+          </div>
         ))}
-        <div><button class="btn sm" onClick={() => setSources([...sources, ''])}><Icon name="plus" size={15} /> Source</button></div>
+        {adding ? (
+          <div class="row pick">
+            <button class="btn" onClick={() => (setSources([...sources, { id: uid(), kind: 'web', value: '' }]), setAdding(false))}><Icon name="link" size={15} /> Website</button>
+            <button class="btn" onClick={() => (setSources([...sources, { id: uid(), kind: 'text', value: '' }]), setAdding(false))}><Icon name="essay" size={15} /> Passage</button>
+            <IconBtn icon="close" label="Cancel" onClick={() => setAdding(false)} />
+          </div>
+        ) : (
+          <div><button class="btn sm" onClick={() => setAdding(true)}><Icon name="plus" size={15} /> Source</button></div>
+        )}
       </div>
-      {text.trim() && sources.some((s) => s.trim()) && (
+      {text.trim() && results.some(Boolean) && (
         <div class="stack tight" style="margin-top:16px">
           <div class="spread">
-            <span class={spans.length ? 'bad' : 'good'}>{spans.length ? `${spans.length} passage${spans.length === 1 ? '' : 's'} copied word for word` : 'Nothing copied word for word'}</span>
-            {spans.length > 0 && <Jump box={box} sel="mark.copied" n={parts.filter((x) => typeof x !== 'string').length} />}
+            <span class={marks ? 'bad' : 'good'}>{marks ? `${marks} passage${marks === 1 ? '' : 's'} copied word for word` : 'Nothing copied word for word'}</span>
+            {marks > 0 && <Jump box={box} sel="mark.copied" n={marks} />}
           </div>
           <div ref={box} class="box review">{parts}</div>
         </div>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { calc, compile, fmt } from '../src/study/math';
-import { parseMeta } from '../supabase/functions/steam/citeParse';
+import { pageText, parseMeta } from '../supabase/functions/steam/citeParse';
 
 const v = (s: string, vars = {}, deg = false) => {
   const r = calc(s, vars, deg);
@@ -92,4 +92,11 @@ it('term progress', () => {
   expect(termProgress('2026-12-01', '2027-02-28', now)).toEqual({ before: 0, week: 3, total: 13, left: 70 });
   expect(termProgress('2027-01-05', '2027-03-30', now)).toMatchObject({ before: 16, week: 0 });
   expect(termProgress('', '2027-01-01', now)).toBeNull();
+});
+
+describe('pageText', () => {
+  it('keeps the article, drops scripts and menus', () => {
+    const html = '<html><head><style>p{}</style><script>var x = "<p>no</p>";</script></head><body><nav><a>Home</a></nav><p>First &amp; best.</p><div>Second<br>line</div><footer>© me</footer></body></html>';
+    expect(pageText(html)).toBe('First & best.\nSecond\nline');
+  });
 });

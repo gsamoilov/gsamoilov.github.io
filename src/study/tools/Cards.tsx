@@ -113,8 +113,10 @@ function Study({ deck, cards, back }: { deck: Deck; cards: Card[]; back: () => v
       <div class="stack" style="max-width:640px;margin:0 auto">
         <div class="progress"><i style={{ width: `${((at + 1) / order.length) * 100}%` }} /></div>
         <button class="flash" onClick={() => setFlipped(!flipped)} aria-live="polite">
-          <span class="muted">{flipped ? (reverse ? 'Term' : 'Definition') : reverse ? 'Definition' : 'Term'}</span>
-          <span>{flipped ? backSide : front}</span>
+          <span class={`face${flipped ? ' back' : ''}`} key={`${at}-${flipped}`}>
+            <span class="muted">{flipped ? (reverse ? 'Term' : 'Definition') : reverse ? 'Definition' : 'Term'}</span>
+            <span>{flipped ? backSide : front}</span>
+          </span>
         </button>
         <div class="spread">
           <span class="muted small num">{at + 1} / {order.length}</span>

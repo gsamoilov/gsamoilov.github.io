@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SAMPLE, cite, emptySource, gpa, neededOnFinal, parseCards, segHtml, segText, textStats } from '../src/lib/study';
+import { SAMPLE, applyFix, suggest, cite, emptySource, gpa, neededOnFinal, parseCards, segHtml, segText, textStats } from '../src/lib/study';
 
 const article = { ...emptySource('article'), authors: 'Jane Q. Smith\nDoe, John', title: 'Sleep and memory', container: 'Journal of Sleep', year: '2020', volume: '12', issue: '3', pages: '45–67', doi: '10.1000/xyz' };
 const book = { ...emptySource('book'), authors: 'Toni Morrison', title: 'Beloved', publisher: 'Knopf', year: '1987' };
@@ -111,4 +111,23 @@ it('answers match loosely', () => {
   expect(answerMatches('photosynthesys', 'photosynthesis')).toBe(true);
   expect(answerMatches('osmosis', 'diffusion')).toBe(false);
   expect(answerMatches('', 'x')).toBe(false);
+});
+
+describe('fixes for flagged words', () => {
+  const issue = (text: string, word: string) => findIssues(text).find((i) => i.text.toLowerCase() === word)!;
+  it('offers swaps, removal and advice', () => {
+    const t = 'Very good results. It was a lot of things.';
+    expect(suggest(issue(t, 'very')).options).toEqual(['', 'Highly', 'Extremely']);
+    expect(suggest(issue(t, 'a lot')).advice).toMatch(/exact quantity/);
+    expect(suggest(issue(t, 'things'))).toEqual({ options: [], advice: expect.stringMatching(/specific/) });
+    expect(suggest(issue("They don't know", "don't")).options).toEqual(['do not']);
+    expect(suggest(issue("It's late", "it's")).options).toEqual(['It is']);
+  });
+  it('removes a word cleanly', () => {
+    const t = 'Very good results. It is very good.';
+    expect(applyFix(t, issue(t, 'very'), '')).toBe('Good results. It is very good.');
+    const t2 = 'It is very good.';
+    expect(applyFix(t2, issue(t2, 'very'), '')).toBe('It is good.');
+    expect(applyFix(t2, issue(t2, 'very'), 'highly')).toBe('It is highly good.');
+  });
 });
