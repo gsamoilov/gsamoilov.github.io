@@ -1,0 +1,47 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>/study. dark options</title><style>
+@font-face { font-family: 'Geist'; src: url('../public/fonts/geist-latin.woff2') format('woff2'); font-weight: 100 900; }
+:root, [data-theme='paper'] { --bg: #f6f4ef; --panel: #efece5; --line: #e0dcd2; --ink: #24221f; --muted: #6f6a62; --acc: #3f6f5c; --on-acc: #ffffff; --bad: #a8473a; --good: #3f6f5c; --kl: .55; --kc: .14; color-scheme: light; }
+[data-theme='sky'] { --bg: #eef2f6; --panel: #e5eaf0; --line: #d5dde6; --ink: #1e2833; --muted: #636f7d; --acc: #46709f; --on-acc: #ffffff; --bad: #a8473a; --good: #3d7a5e; --kl: .55; --kc: .14; color-scheme: light; }
+[data-theme='blush'] { --bg: #f7f0ee; --panel: #f0e6e3; --line: #e5d6d1; --ink: #2e2422; --muted: #7a6965; --acc: #a85c4b; --on-acc: #ffffff; --bad: #9c3d30; --good: #4c7a5a; --kl: .55; --kc: .14; color-scheme: light; }
+[data-theme='sand'] { --bg: #f4efe3; --panel: #ece5d6; --line: #ddd4c0; --ink: #2b261c; --muted: #746b58; --acc: #86662a; --on-acc: #ffffff; --bad: #a3462f; --good: #4f7a4a; --kl: .55; --kc: .14; color-scheme: light; }
+[data-theme='maroon'], [data-theme='plum'] { --bg: #221619; --panel: #2c1d21; --line: #422b31; --ink: #f2e4e6; --muted: #b0969b; --acc: #e8a7ae; --on-acc: #2c1418; --bad: #f2a58b; --good: #aacf9f; --kl: .8; --kc: .11; color-scheme: dark; }
+[data-theme='dusk'], [data-theme='night'] { --bg: #1b1a2b; --panel: #232238; --line: #36344f; --ink: #e8e6f4; --muted: #a09db9; --acc: #efc27c; --on-acc: #2b1f09; --bad: #f19c8d; --good: #a3d1ab; --kl: .8; --kc: .11; color-scheme: dark; }
+[data-theme='lagoon'], [data-theme='ink'] { --bg: #0f1f20; --panel: #152a2a; --line: #233d3c; --ink: #def0ec; --muted: #8eaca7; --acc: #80d2c1; --on-acc: #0c2321; --bad: #f0a08f; --good: #a5d6a0; --kl: .8; --kc: .11; color-scheme: dark; }
+[data-theme='moss'] { --bg: #161a16; --panel: #1d221d; --line: #2d342d; --ink: #e2e7dd; --muted: #959e90; --acc: #adc792; --on-acc: #172012; --bad: #e39b86; --good: #adc792; --kl: .8; --kc: .11; color-scheme: dark; }
+.k-filler { --h: 25; } .k-vague { --h: 60; } .k-informal { --h: 95; } .k-cliche { --h: 130; } .k-contraction { --h: 165; }
+.k-person { --h: 200; } .k-passive { --h: 235; } .k-opener { --h: 270; } .k-long { --h: 305; } .k-repeat { --h: 340; }
+.k, .kind { --k: oklch(var(--kl) var(--kc) var(--h)); }
+
+.k, .kind { --k: oklch(var(--kl) var(--kc) var(--h)); }
+*{box-sizing:border-box;margin:0} body{font:15px/1.55 'Geist',system-ui,sans-serif;background:#f6f4ef;color:#24221f;padding:40px clamp(16px,4vw,48px)}
+h1{font-size:1.8rem;letter-spacing:-.025em} h2{font-size:1.05rem;margin:40px 0 12px} .lede{color:#6f6a62;max-width:68ch;margin-top:6px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.theme{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:18px;display:grid;gap:14px}
+.top{display:flex;gap:12px;align-items:center} .word{font-weight:600;font-size:1.15rem;letter-spacing:-.02em} .acc{color:var(--acc)} .muted{color:var(--muted)} .small{font-size:.82rem}
+.txt{background:var(--panel);border-radius:3px;padding:10px 12px;font-size:.9rem;line-height:1.8}
+mark.k{background:color-mix(in oklch,var(--k) 20%,transparent);box-shadow:inset 0 -2px var(--k);border-radius:2px;color:inherit}
+.dots{display:grid;grid-template-columns:repeat(10,1fr);gap:4px} .dots i{height:8px;border-radius:2px;background:var(--k)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:3px;border:1px solid var(--line);background:none;color:inherit;font:inherit;font-size:.88rem}
+.btn.primary{background:var(--acc);color:var(--on-acc);border-color:var(--acc)}
+.ib{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:3px;color:var(--muted);background:var(--panel)} .ib.on{background:var(--acc);color:var(--on-acc)}
+.icons{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px} .icons div{display:grid;justify-items:center;gap:6px;padding:12px 4px;border:1px solid #e0dcd2;border-radius:3px;font-size:.75rem;color:#6f6a62} .icons svg{color:#24221f;width:22px;height:22px}
+.fav{display:flex;gap:24px;align-items:end} .fav div{display:grid;justify-items:center;gap:6px;font-size:.75rem;color:#6f6a62}
+.radii{display:flex;gap:16px;flex-wrap:wrap} .radii div{width:150px;height:70px;border:1px solid #e0dcd2;background:#efece5;display:grid;place-items:center;font-size:.8rem;color:#6f6a62}
+.legend{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px} @media(max-width:700px){.legend{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.legend div{border:1px solid #e0dcd2;border-top:3px solid var(--k);border-radius:3px;padding:8px 10px;font-size:.85rem;font-weight:600}
+@media(max-width:900px){.icons{grid-template-columns:repeat(6,minmax(0,1fr))}}</style></head><body><h1>Dark theme candidates</h1><p class="lede">Lagoon is too close to Moss. Four options for its slot, next to the dark themes that stay.</p><h2>Keeping</h2><div class="grid"><div class="theme" data-theme="moss"><div class="top"><div><div class="word"><span class="acc">/</span>study<span class="acc">.</span></div><div class="muted small">Moss (keeping)</div></div></div>
+<p class="txt">The <mark class="k k-filler">very</mark> results <mark class="k k-passive">were seen by</mark> the class. <mark class="k k-opener">There is</mark> a point.</p>
+<div class="row"><button class="btn primary">Start</button><button class="btn">Add</button></div></div><div class="theme" data-theme="maroon"><div class="top"><div><div class="word"><span class="acc">/</span>study<span class="acc">.</span></div><div class="muted small">Maroon (keeping)</div></div></div>
+<p class="txt">The <mark class="k k-filler">very</mark> results <mark class="k k-passive">were seen by</mark> the class. <mark class="k k-opener">There is</mark> a point.</p>
+<div class="row"><button class="btn primary">Start</button><button class="btn">Add</button></div></div><div class="theme" data-theme="dusk"><div class="top"><div><div class="word"><span class="acc">/</span>study<span class="acc">.</span></div><div class="muted small">Dusk (keeping)</div></div></div>
+<p class="txt">The <mark class="k k-filler">very</mark> results <mark class="k k-passive">were seen by</mark> the class. <mark class="k k-opener">There is</mark> a point.</p>
+<div class="row"><button class="btn primary">Start</button><button class="btn">Add</button></div></div></div><h2>Options for the fourth</h2><div class="grid"><div class="theme" data-theme="ember" style="--bg:#221a15;--panel:#2c221b;--line:#433428;--ink:#f2e8de;--muted:#b19f8d;--acc:#f2ab7c;--on-acc:#2e1a0c;--kl:.8;--kc:.11"><div class="top"><div><div class="word"><span class="acc">/</span>study<span class="acc">.</span></div><div class="muted small">Ember: espresso and peach</div></div></div>
+<p class="txt">The <mark class="k k-filler">very</mark> results <mark class="k k-passive">were seen by</mark> the class. <mark class="k k-opener">There is</mark> a point.</p>
+<div class="row"><button class="btn primary">Start</button><button class="btn">Add</button></div></div><div class="theme" data-theme="harbor" style="--bg:#121a27;--panel:#182234;--line:#27354b;--ink:#e2e9f3;--muted:#94a4b9;--acc:#91c3f2;--on-acc:#0e1c2c;--kl:.8;--kc:.11"><div class="top"><div><div class="word"><span class="acc">/</span>study<span class="acc">.</span></div><div class="muted small">Harbor: navy and sky</div></div></div>
+<p class="txt">The <mark class="k k-filler">very</mark> results <mark class="k k-passive">were seen by</mark> the class. <mark class="k k-opener">There is</mark> a point.</p>
+<div class="row"><button class="btn primary">Start</button><button class="btn">Add</button></div></div><div class="theme" data-theme="graphite" style="--bg:#1b1b1b;--panel:#242424;--line:#383838;--ink:#ecebe8;--muted:#a19f9a;--acc:#f2917f;--on-acc:#2c130e;--kl:.8;--kc:.11"><div class="top"><div><div class="word"><span class="acc">/</span>study<span class="acc">.</span></div><div class="muted small">Graphite: charcoal and coral</div></div></div>
+<p class="txt">The <mark class="k k-filler">very</mark> results <mark class="k k-passive">were seen by</mark> the class. <mark class="k k-opener">There is</mark> a point.</p>
+<div class="row"><button class="btn primary">Start</button><button class="btn">Add</button></div></div><div class="theme" data-theme="iris" style="--bg:#1e1827;--panel:#272033;--line:#3b314b;--ink:#ede6f6;--muted:#aa9ebb;--acc:#c9a8f3;--on-acc:#21142f;--kl:.8;--kc:.11"><div class="top"><div><div class="word"><span class="acc">/</span>study<span class="acc">.</span></div><div class="muted small">Iris: aubergine and lilac</div></div></div>
+<p class="txt">The <mark class="k k-filler">very</mark> results <mark class="k k-passive">were seen by</mark> the class. <mark class="k k-opener">There is</mark> a point.</p>
+<div class="row"><button class="btn primary">Start</button><button class="btn">Add</button></div></div></div></body></html>

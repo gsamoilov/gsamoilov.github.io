@@ -17,7 +17,12 @@ export function AuthSteam() {
     // remove the long OpenID query from the address bar right away
     history.replaceState(null, '', location.pathname);
     completeSteamSignIn(query)
-      .then(() => route(takeReturnPath(), true))
+      .then(() => {
+        // /study is its own page (study.html), outside this app's router
+        const to = takeReturnPath();
+        if (to.startsWith('/study')) location.replace(to);
+        else route(to, true);
+      })
       .catch((e: Error) => setError(e.message));
   }, []);
 

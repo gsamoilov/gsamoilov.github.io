@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>/study. · trial</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=DM+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400;6..72,600&display=swap" rel="stylesheet">
+<link id="fav" rel="icon" href="">
+<style>
+/* every theme is six solid colours: no gradients, no shadows */
+:root, [data-theme="paper"] { --bg:#f6f4ef; --panel:#efece5; --line:#e0dcd2; --ink:#24221f; --muted:#77726a; --acc:#3f6f5c; --on-acc:#ffffff; }
+[data-theme="sky"]   { --bg:#eef2f6; --panel:#e5eaf0; --line:#d5dde6; --ink:#1e2833; --muted:#6a7684; --acc:#46709f; --on-acc:#ffffff; }
+[data-theme="blush"] { --bg:#f7f0ee; --panel:#f0e6e3; --line:#e5d6d1; --ink:#2e2422; --muted:#82716d; --acc:#b0614f; --on-acc:#ffffff; }
+[data-theme="sand"]  { --bg:#f4efe3; --panel:#ece5d6; --line:#ddd4c0; --ink:#2b261c; --muted:#7c7360; --acc:#8f6d2a; --on-acc:#ffffff; }
+[data-theme="ink"]   { --bg:#17191c; --panel:#1e2125; --line:#2c3035; --ink:#e7e5e0; --muted:#8d9198; --acc:#8fb7a4; --on-acc:#12211b; }
+[data-theme="night"] { --bg:#131922; --panel:#1a212c; --line:#283140; --ink:#dfe6ef; --muted:#8693a5; --acc:#8eabd8; --on-acc:#111a28; }
+[data-theme="plum"]  { --bg:#1c1820; --panel:#241f29; --line:#352e3b; --ink:#ebe3ee; --muted:#9a8fa1; --acc:#c4a0d4; --on-acc:#231a29; }
+[data-theme="moss"]  { --bg:#161a16; --panel:#1d221d; --line:#2c332c; --ink:#e2e7dd; --muted:#8e978a; --acc:#adc792; --on-acc:#172012; }
+[data-font="geist"]      { --sans:'Geist', system-ui, sans-serif; --head:var(--sans); --mono:'Geist Mono', ui-monospace, monospace; }
+[data-font="dm"]         { --sans:'DM Sans', system-ui, sans-serif; --head:var(--sans); --mono:'DM Mono', ui-monospace, monospace; }
+[data-font="instrument"] { --sans:'Instrument Sans', system-ui, sans-serif; --head:var(--sans); --mono:'IBM Plex Mono', ui-monospace, monospace; }
+[data-font="book"]       { --sans:'Geist', system-ui, sans-serif; --head:'Newsreader', Georgia, serif; --mono:'Geist Mono', ui-monospace, monospace; }
+
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+button, input, textarea, select { font: inherit; color: inherit; }
+button { cursor: pointer; background: none; border: 0; }
+.app { display: grid; grid-template-columns: 232px 1fr; min-height: 100vh; }
+aside { border-right: 1px solid var(--line); padding: 22px 14px; display: flex; flex-direction: column; gap: 22px; position: sticky; top: 0; height: 100vh; }
+.brand { display: flex; align-items: center; gap: 9px; padding: 0 8px; font: 600 1.15rem var(--head); letter-spacing: -.02em; }
+.brand svg { width: 26px; height: 26px; color: var(--acc); }
+.word .s { color: var(--acc); }
+nav { display: grid; gap: 2px; }
+nav small { padding: 14px 10px 4px; color: var(--muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; }
+nav a { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 7px; color: var(--muted); text-decoration: none; font-size: .92rem; }
+nav a svg { width: 17px; height: 17px; flex: none; }
+nav a:hover { color: var(--ink); background: var(--panel); }
+nav a.on { color: var(--ink); background: var(--panel); font-weight: 500; }
+.me { margin-top: auto; border-top: 1px solid var(--line); padding: 14px 10px 0; display: grid; gap: 4px; font-size: .9rem; }
+.me button { justify-self: start; color: var(--muted); font-size: .82rem; padding: 0; }
+.me button:hover { color: var(--ink); }
+main { padding: 40px clamp(20px, 5vw, 64px) 80px; max-width: 980px; width: 100%; }
+h1 { font: 600 1.9rem/1.2 var(--head); letter-spacing: -.025em; }
+h2 { font: 600 1.05rem var(--head); letter-spacing: -.01em; }
+.lead { color: var(--muted); margin-top: 4px; }
+section { margin-top: 36px; }
+.box { border: 1px solid var(--line); border-radius: 10px; padding: 18px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.grid2 { display: grid; gap: 24px; grid-template-columns: 1fr 1fr; }
+input[type=text], textarea { width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 8px 11px; outline: 0; }
+input[type=text]:focus, textarea:focus { border-color: var(--acc); }
+label { display: grid; gap: 4px; font-size: .82rem; color: var(--muted); }
+label input { font-size: 15px; color: var(--ink); }
+.btn { white-space: nowrap; padding: 8px 14px; border-radius: 7px; border: 1px solid var(--line); font-size: .9rem; font-weight: 500; }
+.btn:hover { background: var(--panel); }
+.btn.primary { background: var(--acc); color: var(--on-acc); border-color: var(--acc); }
+.tabs { display: inline-flex; border-bottom: 1px solid var(--line); gap: 18px; }
+.tabs button { padding: 6px 0; margin-bottom: -1px; color: var(--muted); border-bottom: 2px solid transparent; font-size: .92rem; }
+.tabs button.on { color: var(--ink); border-color: var(--ink); }
+.out { background: var(--panel); border-radius: 8px; padding: 14px 16px 14px 2.4em; text-indent: -1.6em; line-height: 1.6; }
+.mono { font-family: var(--mono); font-size: .85em; }
+.logos { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+.logo { display: grid; justify-items: center; gap: 10px; padding: 20px 10px 14px; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); }
+.logo svg { width: 44px; height: 44px; color: var(--acc); }
+.logo span { font-size: .8rem; color: var(--muted); }
+.logo.on { border-color: var(--acc); background: var(--panel); }
+.themes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.theme { padding: 0; border-radius: 10px; border: 1px solid var(--line); overflow: hidden; text-align: left; }
+.theme .sw { height: 54px; display: flex; align-items: end; gap: 5px; padding: 8px; }
+.theme .sw i { width: 14px; height: 14px; border-radius: 50%; }
+.theme b { display: block; padding: 7px 10px; font-weight: 500; font-size: .85rem; }
+.theme.on { outline: 2px solid var(--acc); outline-offset: 2px; }
+.fonts .btn.on { border-color: var(--acc); }
+.note { color: var(--muted); font-size: .85rem; margin-top: 10px; }
+@media (max-width: 760px) {
+  .app { grid-template-columns: 1fr; }
+  aside { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+  nav { grid-template-columns: repeat(2, 1fr); }
+  nav small { grid-column: 1 / -1; }
+  .grid2, .themes, .logos { grid-template-columns: 1fr 1fr; }
+}
+</style>
+</head>
+<body data-theme="paper" data-font="geist">
+<svg width="0" height="0" style="position:absolute">
+  <!-- logo concepts: all one colour, drawn on a 32×32 grid -->
+  <symbol id="l-slash" viewBox="0 0 32 32"><rect x="2" y="2" width="28" height="28" rx="8" fill="currentColor"/><path d="M19.5 8 12.5 24" stroke="var(--on-acc)" stroke-width="3.2" stroke-linecap="round"/></symbol>
+  <symbol id="l-dot" viewBox="0 0 32 32"><path d="M18 5 9 27" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" fill="none"/><circle cx="23" cy="25" r="3" fill="currentColor"/></symbol>
+  <symbol id="l-book" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M16 9c-3-2.2-7-3-12-2.6v17c5-.4 9 .4 12 2.6 3-2.2 7-3 12-2.6v-17C23 6 19 6.8 16 9Z"/><path d="M16 9v17"/></symbol>
+  <symbol id="l-cursor" viewBox="0 0 32 32" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" fill="none"><path d="M14 5 6 25"/><path d="M17 26h10"/></symbol>
+  <symbol id="l-mark" viewBox="0 0 32 32"><path d="M8 3h16a2 2 0 0 1 2 2v24l-10-6-10 6V5a2 2 0 0 1 2-2Z" fill="currentColor"/><path d="M18.5 8 13.5 18" stroke="var(--on-acc)" stroke-width="2.6" stroke-linecap="round"/></symbol>
+  <symbol id="l-s" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="currentColor"/><path d="M20.5 11.5c-.8-1.6-2.6-2.5-4.6-2.5-2.6 0-4.4 1.4-4.4 3.4 0 4.6 9.2 2.6 9.2 7.4 0 2.1-2 3.7-4.8 3.7-2.2 0-4.1-1-4.9-2.8" stroke="var(--on-acc)" stroke-width="2.6" stroke-linecap="round" fill="none"/></symbol>
+  <!-- nav icons: 24×24, 1.75 stroke -->
+  <symbol id="i-cite" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h4v4c0 3-1.5 5-4 6M15 7h4v4c0 3-1.5 5-4 6"/></symbol>
+  <symbol id="i-text" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M4 6h16M4 11h16M4 16h10"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4M8.5 11l2 2 3.5-3.5"/></symbol>
+  <symbol id="i-cards" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"><rect x="3" y="7" width="14" height="12" rx="2"/><path d="M7 4h12a2 2 0 0 1 2 2v9"/></symbol>
+  <symbol id="i-plan" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-grade" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5 12 5l9 4.5-9 4.5Z"/><path d="M7 11.5V16c3 2 7 2 10 0v-4.5"/></symbol>
+  <symbol id="i-calc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8.5 7h7M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01"/></symbol>
+  <symbol id="i-focus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2M10 3h4"/></symbol>
+</svg>
+
+<div class="app">
+  <aside>
+    <div class="brand"><svg><use href="#l-dot" id="brand-use"/></svg><span class="word"><span class="s">/</span>study<span class="s">.</span></span></div>
+    <nav>
+      <small>Write</small>
+      <a href="#" class="on"><svg><use href="#i-cite"/></svg>Citations</a>
+      <a href="#"><svg><use href="#i-text"/></svg>Word count</a>
+      <a href="#"><svg><use href="#i-check"/></svg>Checker</a>
+      <small>Learn</small>
+      <a href="#"><svg><use href="#i-cards"/></svg>Flashcards</a>
+      <a href="#"><svg><use href="#i-plan"/></svg>Planner</a>
+      <small>Tools</small>
+      <a href="#"><svg><use href="#i-grade"/></svg>Grades</a>
+      <a href="#"><svg><use href="#i-calc"/></svg>Calculator</a>
+      <a href="#"><svg><use href="#i-focus"/></svg>Focus</a>
+    </nav>
+    <div class="me">
+      <span>gsamoilov</span>
+      <button>Sign out</button>
+    </div>
+  </aside>
+
+  <main>
+    <h1>Citations</h1>
+    <p class="lead">Paste a link, DOI or ISBN. Fix anything that's off, then add it to your bibliography.</p>
+
+    <section class="grid2">
+      <div style="display:grid;gap:12px">
+        <div class="row" style="flex-wrap:nowrap"><input type="text" value="https://www.youtube.com/watch?v=aircAruvnKk"><button class="btn primary">Look up</button></div>
+        <div class="tabs"><button class="on">Video</button><button>Article</button><button>Book</button><button>Website</button></div>
+        <label>Author<input type="text" value="3Blue1Brown"></label>
+        <label>Title<input type="text" value="But what is a neural network? | Deep learning chapter 1"></label>
+        <div class="grid2" style="gap:12px"><label>Site<input type="text" value="YouTube"></label><label>Published<input type="text" value="2017-10-05"></label></div>
+      </div>
+      <div style="display:grid;gap:12px;align-content:start">
+        <div class="tabs"><button>APA 7</button><button class="on">MLA 9</button><button>Chicago 18</button></div>
+        <p class="out">3Blue1Brown. “But What Is a Neural Network? | Deep Learning Chapter 1.” <i>YouTube</i>, 5 Oct. 2017, www.youtube.com/watch?v=aircAruvnKk.</p>
+        <div class="row"><button class="btn">Copy</button><button class="btn primary">Add to bibliography</button></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Logo ideas</h2>
+      <p class="lead">Tap one: it becomes the sidebar mark and this tab's icon.</p>
+      <div class="logos" style="margin-top:14px">
+        <button class="logo" data-logo="l-slash"><svg><use href="#l-slash"/></svg><span>Slash tile</span></button>
+        <button class="logo on" data-logo="l-dot"><svg><use href="#l-dot"/></svg><span>Slash + full stop</span></button>
+        <button class="logo" data-logo="l-book"><svg><use href="#l-book"/></svg><span>Open book</span></button>
+        <button class="logo" data-logo="l-cursor"><svg><use href="#l-cursor"/></svg><span>Cursor</span></button>
+        <button class="logo" data-logo="l-mark"><svg><use href="#l-mark"/></svg><span>Bookmark</span></button>
+        <button class="logo" data-logo="l-s"><svg><use href="#l-s"/></svg><span>Round S</span></button>
+      </div>
+    </section>
+
+    <section>
+      <h2>Themes</h2>
+      <p class="lead">Four light, four dark. Solid colours only.</p>
+      <div class="themes" style="margin-top:14px" id="themes"></div>
+    </section>
+
+    <section>
+      <h2>Fonts</h2>
+      <div class="row fonts" style="margin-top:12px">
+        <button class="btn on" data-font="geist">Geist</button>
+        <button class="btn" data-font="dm">DM Sans</button>
+        <button class="btn" data-font="instrument">Instrument Sans</button>
+        <button class="btn" data-font="book">Newsreader headings</button>
+      </div>
+      <p class="note">Numbers and code use the matching mono font: <span class="mono">12:45 · 238 wpm · f(x) = sin(x)</span></p>
+    </section>
+  </main>
+</div>
+
+<script>
+const THEMES = [['paper','Paper'],['sky','Sky'],['blush','Blush'],['sand','Sand'],['ink','Ink'],['night','Night'],['plum','Plum'],['moss','Moss']];
+const box = document.getElementById('themes');
+for (const [id, name] of THEMES) {
+  const b = document.createElement('button');
+  b.className = 'theme' + (id === 'paper' ? ' on' : '');
+  b.dataset.theme = id;
+  b.innerHTML = `<div class="sw" style="background:var(--bg)"><i style="background:var(--acc)"></i><i style="background:var(--ink)"></i><i style="background:var(--line)"></i></div><b style="background:var(--panel);color:var(--ink)">${name}</b>`;
+  b.onclick = () => { document.body.dataset.theme = id; box.querySelectorAll('.theme').forEach(x => x.classList.toggle('on', x === b)); favicon(); };
+  box.appendChild(b);
+}
+let logo = 'l-dot';
+document.querySelectorAll('.logo').forEach(b => b.onclick = () => {
+  logo = b.dataset.logo;
+  document.querySelectorAll('.logo').forEach(x => x.classList.toggle('on', x === b));
+  document.getElementById('brand-use').setAttribute('href', '#' + logo);
+  favicon();
+});
+document.querySelectorAll('.fonts .btn').forEach(b => b.onclick = () => {
+  document.body.dataset.font = b.dataset.font;
+  document.querySelectorAll('.fonts .btn').forEach(x => x.classList.toggle('on', x === b));
+});
+// the tab icon is the chosen logo in the theme's colours
+function favicon() {
+  const cs = getComputedStyle(document.body);
+  const sym = document.getElementById(logo).cloneNode(true);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" style="color:${cs.getPropertyValue('--acc')}">${sym.innerHTML.replaceAll('var(--on-acc)', cs.getPropertyValue('--on-acc').trim()).replaceAll('currentColor', cs.getPropertyValue('--acc').trim())}</svg>`;
+  document.getElementById('fav').href = 'data:image/svg+xml,' + encodeURIComponent(svg);
+}
+favicon();
+</script>
+</body>
+</html>
