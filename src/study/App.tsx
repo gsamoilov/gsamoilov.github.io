@@ -1,6 +1,6 @@
 // /study: the shell. A sidebar (a top bar on phones) with the tools, the theme picker and your account.
 import type { ComponentType } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { signInWithSteam, signOut, useAuth } from '../lib/auth';
 import { forgetLocal, startSync, useSaved, useSync } from './store';
 import { migrateOldGrades } from './profile';
@@ -61,6 +61,14 @@ export function App() {
     if (ready) startSync(session?.user.id ?? null).then(migrateOldGrades);
   }, [ready, session?.user.id]);
   const current = ALL.find((t) => t.id === tool)!;
+  // replay the slash wipe on every switch; the stage spans the whole area right of the sidebar, so the "/" crosses the full screen
+  const stage = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = stage.current!;
+    el.classList.remove('wipe');
+    void el.offsetWidth;
+    el.classList.add('wipe');
+  }, [tool]);
   useEffect(() => void (tool !== 'focus' && (document.title = `${current.label} · /study.`)), [tool]);
 
   // cross-fade the whole page into the new colours where the browser can
@@ -123,10 +131,12 @@ export function App() {
           </div>
         </div>
       </aside>
-      <main id="main">
-        {tool !== 'focus' && <div class="page" key={tool}><current.C /></div>}
-        <div class="page" hidden={tool !== 'focus'}><Focus visible={tool === 'focus'} /></div>
-      </main>
+      <div class="stage" ref={stage}>
+        <main id="main">
+          {tool !== 'focus' && <div key={tool}><current.C /></div>}
+          <div hidden={tool !== 'focus'}><Focus visible={tool === 'focus'} /></div>
+        </main>
+      </div>
       <Toasts />
     </div>
   );

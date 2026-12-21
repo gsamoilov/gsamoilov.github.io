@@ -148,16 +148,35 @@ describe('calendar import', () => {
     const ics = [
       'BEGIN:VCALENDAR',
       'BEGIN:VEVENT', 'DTSTART;TZID=Europe/London:20260105T090000', 'DTEND;TZID=Europe/London:20260105T100000', 'RRULE:FREQ=WEEKLY;BYDAY=MO,WE', 'SUMMARY:Biology', 'LOCATION:Lab 2\\, B block', 'END:VEVENT',
-      'BEGIN:VEVENT', 'DTSTART:20260106T110000', 'DTEND:20260106T120000', 'RRULE:FREQ=WEEKLY', 'SUMMARY:Hist', ' ory', 'END:VEVENT',
+      'BEGIN:VEVENT', 'DTSTART:20260106T110000', 'DTEND:20260106T120000', 'RRULE:FREQ=WEEKLY', 'SUMMARY:Hist', ' ory [Room 4]', 'END:VEVENT',
       'BEGIN:VEVENT', 'DTSTART:20260107T110000', 'DTEND:20260107T120000', 'SUMMARY:Trip', 'END:VEVENT',
       'BEGIN:VEVENT', 'DTSTART:20200107T110000', 'DTEND:20200107T120000', 'RRULE:FREQ=WEEKLY;UNTIL=20200601T000000Z', 'SUMMARY:Old', 'END:VEVENT',
       'END:VCALENDAR',
     ].join('\r\n');
     expect(parseIcs(ics, new Date(2026, 11, 21))).toEqual([
       { day: 0, start: '09:00', end: '10:00', title: 'Biology', room: 'Lab 2, B block' },
-      { day: 1, start: '11:00', end: '12:00', title: 'History', room: '' },
+      { day: 1, start: '11:00', end: '12:00', title: 'History', room: 'Room 4' },
       { day: 2, start: '09:00', end: '10:00', title: 'Biology', room: 'Lab 2, B block' },
     ]);
+  });
+});
+
+describe('timetable helpers', () => {
+  it('reads the room from brackets at the end of a name', async () => {
+    const { splitRoom } = await import('../src/lib/study');
+    expect(splitRoom('Lesson (Classroom #3)')).toEqual({ title: 'Lesson', room: 'Classroom #3' });
+    expect(splitRoom('Maths [B12]', 'ignored')).toEqual({ title: 'Maths', room: 'B12' });
+    expect(splitRoom('Art {Studio}')).toEqual({ title: 'Art', room: 'Studio' });
+    expect(splitRoom('Chemistry', 'Lab 1')).toEqual({ title: 'Chemistry', room: 'Lab 1' });
+    expect(splitRoom('(Free)')).toEqual({ title: '(Free)', room: '' });
+    expect(splitRoom('Bio ()')).toEqual({ title: 'Bio ()', room: '' });
+  });
+  it('adds up minutes a week per group', async () => {
+    const { weekHours, fmtMinutes } = await import('../src/lib/study');
+    const l = (title: string, start: string, end: string) => ({ id: title + start, day: 0, title, room: '', start, end });
+    const w = weekHours([l('Bio', '09:00', '10:00'), l('Maths', '10:00', '10:45'), l('Bio', '11:00', '12:30')], (x) => x.title);
+    expect(w).toEqual({ groups: [['Bio', 150], ['Maths', 45]], total: 195 });
+    expect([fmtMinutes(150), fmtMinutes(45), fmtMinutes(120)]).toEqual(['2 h 30 min', '45 min', '2 h']);
   });
 });
 

@@ -112,3 +112,30 @@ describe('focusSummary', () => {
     expect(focusSummary(log, new Date(2026, 11, 23)).streak).toBe(0);
   });
 });
+
+describe('graph rows', () => {
+  it('reads the left side, limits, named functions and subscript bases', async () => {
+    const { parseRow, plotRows } = await import('../src/study/graph');
+    const p = parseRow({ l: 'h(t)', r: 't^2 {0 < t < 3}' }) as any;
+    expect([p.across, p.v, p.name, p.lo, p.hi, p.fn({ t: 2 })]).toEqual(['x', 't', 'h', 0, 3, 4]);
+    expect((parseRow({ l: 'x', r: '2y {y > 1}' }) as any)).toMatchObject({ across: 'y', v: 'y', lo: 1, hi: Infinity });
+    expect(parseRow({ l: 'y', r: '' })).toBeNull();
+    expect(parseRow({ l: 'z+1', r: 'x' })).toHaveProperty('error');
+    expect(parseRow({ l: 'y', r: 'x {x < a}' })).toHaveProperty('error');
+    expect((parseRow({ l: '', r: 'log_(2)(8)' }) as any).fn({ x: 0 })).toBeCloseTo(3);
+    const [, g, loop] = plotRows([{ l: 'f(x)', r: 'x+1' }, { l: 'y', r: '2f(x)' }, { l: 'g(x)', r: 'g(x)' }]) as any[];
+    expect(g.fn({ x: 3 })).toBe(8);
+    expect(() => loop.fn({ x: 1 })).toThrow('uses itself');
+  });
+  it('shows powers and subscripts as sup and sub', async () => {
+    const { toHtml } = await import('../src/study/graph');
+    expect(toHtml('x^2+x^(a+1)<3')).toBe('x<sup>2</sup>+x<sup>a+1</sup>&lt;3');
+    expect(toHtml('log_(2)(x)^')).toBe('log<sub>2</sub>(x)^');
+  });
+  it('draws the logo with rows that all compile', async () => {
+    const { LOGO, plotRows } = await import('../src/study/graph');
+    const plots = plotRows(LOGO);
+    expect(plots.every((p) => p && 'fn' in p)).toBe(true);
+    expect(LOGO.length).toBe(21);
+  });
+});

@@ -81,12 +81,14 @@ function Exams({ filter }: { filter: string }) {
   const [list, setList] = useSaved<Exam[]>('exams', []);
   const [open, setOpen] = useState<string | null>(null);
   const [draft, setDraft] = useState({ name: '', subject: filter, date: '', topics: '' });
+  const [adding, setAdding] = useState(list.length === 0);
   const name = useSubjectName();
   const shown = list.filter((e) => !filter || e.subject === filter).sort((a, b) => a.date.localeCompare(b.date));
   const upcoming = shown.filter((e) => daysUntil(e.date) >= 0), past = shown.filter((e) => daysUntil(e.date) < 0);
   const edit = (id: string, p: Partial<Exam>) => setList(list.map((x) => (x.id === id ? { ...x, ...p } : x)));
   return (
     <>
+      {!adding ? <button class="btn" onClick={() => setAdding(true)}><Icon name="plus" size={15} /> Add exam</button> : (
       <form class="box stack" onSubmit={(e) => {
         e.preventDefault();
         if (!draft.name.trim() || !draft.date) return;
@@ -94,6 +96,7 @@ function Exams({ filter }: { filter: string }) {
         setList([...list, ex]);
         setDraft({ name: '', subject: filter, date: '', topics: '' });
         setOpen(ex.id);
+        setAdding(false);
       }}>
         <div class="fields">
           <Field label="Exam"><input value={draft.name} onInput={(e) => setDraft({ ...draft, name: e.currentTarget.value })} placeholder="Biology paper 1" /></Field>
@@ -103,8 +106,12 @@ function Exams({ filter }: { filter: string }) {
         <Field label="Topics to revise, one per line (for your study plan)">
           <textarea rows={3} value={draft.topics} onInput={(e) => setDraft({ ...draft, topics: e.currentTarget.value })} placeholder={'Cells\nEnzymes\nGenetics'} />
         </Field>
-        <div><button class="btn primary" disabled={!draft.name.trim() || !draft.date}><Icon name="plus" size={15} /> Add exam</button></div>
+        <div class="row">
+          <button class="btn primary" disabled={!draft.name.trim() || !draft.date}><Icon name="plus" size={15} /> Add exam</button>
+          {list.length > 0 && <button type="button" class="btn" onClick={() => setAdding(false)}>Cancel</button>}
+        </div>
       </form>
+      )}
       {upcoming.length === 0 && <p class="empty">No upcoming exams.</p>}
       <ul class="list" style="margin-top:16px">
         {upcoming.map((ex) => {

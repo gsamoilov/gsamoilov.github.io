@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { calc, compile, fmt, type Fn } from '../math';
-import { useSaved } from '../store';
+import { calc, fmt } from '../math';
+import { LOGO, plotRows, toHtml, type Plot, type Row } from '../graph';
+import { get, useSaved } from '../store';
 import { Icon, IconBtn, Tabs } from '../ui';
 
 export function Calc() {
@@ -78,6 +79,7 @@ function Scientific() {
 
 // ---------- graphing ----------
 const COLORS = ['--acc', '--bad', '--good', '--ink', '--muted'];
+const MAX_ROWS = 8;
 type View = { cx: number; cy: number; scale: number }; // centre, and pixels per unit
 
 function niceStep(pxPerUnit: number) {
@@ -86,22 +88,80 @@ function niceStep(pxPerUnit: number) {
   return [1, 2, 5, 10].map((m) => m * p).find((s) => s >= raw)!;
 }
 
+/** The input's text: a superscript is "^(…)", a subscript "_(…)"; the blanks that hold the caret are dropped. */
+const serialize = (n: Node): string => [...n.childNodes].map((c) => {
+  if (c.nodeType === 3) return c.textContent!.replace(/\u200b/g, '');
+  const inner = serialize(c);
+  if (c.nodeName === 'SUP') return inner && `^(${inner})`;
+  if (c.nodeName === 'SUB') return inner && `_(${inner})`;
+  return c.nodeName === 'BR' ? '' : inner;
+}).join('');
+
+/** One line of maths: "^" and "_" move the caret up into a power or down into a subscript; → at its end comes back out. */
+function MathInput({ value, onChange, label, placeholder }: { value: string; onChange: (v: string) => void; label: string; placeholder: string }) {
+  const el = useRef<HTMLDivElement>(null);
+  // only a change from outside redraws the box, never while you type in it: that would throw the caret to the start
+  const sent = useRef<string | null>(null);
+  useEffect(() => {
+    if (value !== sent.current && document.activeElement !== el.current) el.current!.innerHTML = toHtml((sent.current = value));
+  }, [value]);
+  const emit = () => onChange((sent.current = serialize(el.current!)));
+  const caret = (node: Node, offset: number) => {
+    const r = document.createRange();
+    r.setStart(node, offset);
+    getSelection()!.removeAllRanges();
+    getSelection()!.addRange(r);
+  };
+  return (
+    <div ref={el} class="math-in mono" contentEditable role="textbox" aria-label={label} data-placeholder={placeholder} spellcheck={false}
+      onInput={emit}
+      onPaste={(e) => (e.preventDefault(), document.execCommand('insertText', false, e.clipboardData?.getData('text/plain').replace(/\s+/g, ' ') ?? ''))}
+      onKeyDown={(e) => {
+        const sel = getSelection();
+        if (!sel?.rangeCount) return;
+        if (e.key === 'Enter') return e.preventDefault();
+        if (e.key === '^' || e.key === '_') {
+          e.preventDefault();
+          const r = sel.getRangeAt(0);
+          r.deleteContents();
+          const box = document.createElement(e.key === '^' ? 'sup' : 'sub');
+          box.textContent = '\u200b';
+          r.insertNode(box);
+          caret(box.firstChild!, 1);
+          return emit();
+        }
+        if (e.key === 'ArrowRight' && sel.isCollapsed) {
+          const at = sel.anchorNode!;
+          const box = (at.nodeType === 3 ? at.parentElement : (at as Element))?.closest('sup, sub');
+          if (!box || !el.current!.contains(box)) return;
+          const rest = document.createRange();
+          rest.setStart(at, sel.anchorOffset);
+          rest.setEndAfter(box.lastChild ?? box);
+          if (rest.toString().replace(/\u200b/g, '')) return;
+          e.preventDefault();
+          // step out to just after the power, making a spot to type there if there's none
+          let next = box.nextSibling;
+          if (!next || next.nodeType !== 3) box.after((next = document.createTextNode('')));
+          if (!next.textContent) next.textContent = '\u200b'; // an empty text node can't hold the caret
+          caret(next, next.textContent!.startsWith('\u200b') ? 1 : 0);
+        }
+      }} />
+  );
+}
+
+const LOGO_PLOTS = plotRows(LOGO);
+
 function Graph() {
-  const [fns, setFns] = useSaved<string[]>('graph-fns', ['sin(x)', 'x^2/4']);
+  const [rows, setRows] = useSaved<Row[]>('graph-rows', (() => {
+    const old = get<string[]>('graph-fns', []).filter(Boolean).map((r) => ({ l: 'y', r }));
+    return old.length ? old : [{ l: 'y', r: '' }];
+  })());
   const [theme] = useSaved('theme', 'paper');
   const [view, setView] = useState<View>({ cx: 0, cy: 0, scale: 40 });
-  const [hover, setHover] = useState<number | null>(null);
+  const [hover, setHover] = useState<{ px: number; py: number } | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const compiled = useMemo(() => fns.map((f) => {
-    if (!f.trim()) return null;
-    try {
-      const fn = compile(f);
-      fn({ x: 1 }); // catches unknown names now, not on every point
-      return { fn } as { fn: Fn };
-    } catch (e) {
-      return { error: (e as Error).message };
-    }
-  }), [fns]);
+  const plots = useMemo(() => plotRows(rows), [rows]);
+  const empty = rows.every((r) => !r.r.trim());
 
   useEffect(() => {
     const c = canvas.current!;
@@ -135,51 +195,66 @@ function Graph() {
     g.strokeStyle = col('--muted');
     g.lineWidth = 1.25;
     g.beginPath(), g.moveTo(X(0), 0), g.lineTo(X(0), h), g.moveTo(0, Y(0)), g.lineTo(w, Y(0)), g.stroke();
-    // curves: one point per pixel; a jump off the screen (like tan at 90°) breaks the line
+    // curves: one point per pixel across their limits (ends included); a jump off the screen (like tan at 90°) breaks the line
     g.lineWidth = 2.25;
-    compiled.forEach((c2, i) => {
-      if (!c2 || !('fn' in c2)) return;
-      g.strokeStyle = col(COLORS[i % COLORS.length]);
+    g.lineCap = 'round';
+    const draw = (p: Plot, color: string) => {
+      const side = p.across === 'x';
+      const from = Math.max(side ? x0 : y0, p.lo), to = Math.min(side ? x1 : y1, p.hi);
+      if (from > to) return;
+      g.strokeStyle = color;
       g.beginPath();
-      let pen = false, lastY = 0;
-      for (let px = 0; px <= w; px++) {
-        const x = x0 + px / view.scale;
-        let y: number;
+      let pen = false, last = 0;
+      for (let t = from; ; t = Math.min(to, t + 1 / view.scale)) {
+        let u: number;
         try {
-          y = c2.fn({ x });
+          u = p.fn({ [p.v]: t });
         } catch {
-          y = NaN;
+          u = NaN;
         }
-        const py = Y(y);
-        if (!Number.isFinite(py) || (pen && Math.abs(py - lastY) > h * 2)) {
-          pen = false;
-          continue;
+        const [px, py] = side ? [X(t), Y(u)] : [X(u), Y(t)];
+        const move = side ? py : px;
+        if (!Number.isFinite(move) || (pen && Math.abs(move - last) > h * 2)) pen = false;
+        else {
+          pen ? g.lineTo(px, py) : g.moveTo(px, py);
+          pen = true;
+          last = move;
         }
-        pen ? g.lineTo(px, py) : g.moveTo(px, py);
-        pen = true;
-        lastY = py;
+        if (t >= to) break;
       }
       g.stroke();
-    });
-    // the point under the pointer on each curve
-    if (hover !== null) {
-      const x = x0 + hover / view.scale;
+    };
+    g.lineWidth = empty ? 3.2 : 2.25; // the logo's strokes are as bold as its letters
+    if (empty) LOGO_PLOTS.forEach((p, i) => p && 'fn' in p && draw(p, col(LOGO[i].accent ? '--acc' : '--ink')));
+    plots.forEach((p, i) => p && 'fn' in p && draw(p, col(COLORS[i % COLORS.length])));
+    // under the pointer: where it is, and the point on each y-curve
+    if (hover) {
+      const x = x0 + hover.px / view.scale, y = y1 - hover.py / view.scale;
+      const dp = Math.max(0, Math.ceil(Math.log10(view.scale)));
       g.strokeStyle = col('--line');
       g.lineWidth = 1;
-      g.beginPath(), g.moveTo(hover, 0), g.lineTo(hover, h), g.stroke();
-      compiled.forEach((c2, i) => {
-        if (!c2 || !('fn' in c2)) return;
-        const y = c2.fn({ x });
-        if (!Number.isFinite(y)) return;
+      g.beginPath(), g.moveTo(hover.px, 0), g.lineTo(hover.px, h), g.moveTo(0, hover.py), g.lineTo(w, hover.py), g.stroke();
+      const label = `(${fmt(+x.toFixed(dp))}, ${fmt(+y.toFixed(dp))})`;
+      g.fillStyle = col('--muted');
+      g.fillText(label, w - g.measureText(label).width - 10, 18);
+      plots.forEach((p, i) => {
+        if (!p || !('fn' in p) || p.across !== 'x' || x < p.lo || x > p.hi) return;
+        let v: number;
+        try {
+          v = p.fn({ [p.v]: x });
+        } catch {
+          return;
+        }
+        if (!Number.isFinite(v) || Y(v) < -10 || Y(v) > h + 10) return;
         g.fillStyle = col(COLORS[i % COLORS.length]);
-        g.beginPath(), g.arc(hover, Y(y), 4, 0, 7), g.fill();
-        g.fillText(`(${fmt(+x.toFixed(3))}, ${fmt(+y.toFixed(3))})`, hover + 8, Y(y) - 8);
+        g.beginPath(), g.arc(hover.px, Y(v), 4, 0, 7), g.fill();
+        g.fillText(`(${fmt(+x.toFixed(3))}, ${fmt(+v.toFixed(3))})`, hover.px + 8, Y(v) - 8);
       });
     }
-  }, [compiled, view, hover, theme]);
+  }, [plots, view, hover, theme, empty]);
 
-  // drag to move, wheel or buttons to zoom
-  const drag = useRef<{ x: number; y: number; v: View } | null>(null);
+  // drag to move, wheel or buttons to zoom; a tap (no drag) shows the coordinates there, for touch screens
+  const drag = useRef<{ x: number; y: number; v: View; moved: boolean } | null>(null);
   const zoom = (f: number) => setView((v) => ({ ...v, scale: Math.min(5000, Math.max(0.5, v.scale * f)) }));
   useEffect(() => {
     const c = canvas.current!;
@@ -199,6 +274,10 @@ function Graph() {
     resize.observe(c);
     return () => (c.removeEventListener('wheel', wheel), resize.disconnect());
   }, []);
+  const at = (e: PointerEvent) => {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    return { px: e.clientX - r.left, py: e.clientY - r.top };
+  };
 
   return (
     <div class="stack">
@@ -206,44 +285,47 @@ function Graph() {
         ref={canvas}
         class="graph"
         role="img"
-        aria-label={`Graph of ${fns.filter(Boolean).map((f) => `y = ${f}`).join(', ')}`}
+        aria-label={empty ? 'Empty graph showing the /study. logo' : `Graph of ${rows.filter((r) => r.r.trim()).map((r) => `${r.l || 'y'} = ${r.r}`).join(', ')}`}
         onPointerDown={(e) => {
-          drag.current = { x: e.clientX, y: e.clientY, v: view };
+          drag.current = { x: e.clientX, y: e.clientY, v: view, moved: false };
           e.currentTarget.setPointerCapture(e.pointerId);
         }}
         onPointerMove={(e) => {
-          const r = e.currentTarget.getBoundingClientRect();
-          if (drag.current) {
-            const d = drag.current;
+          const d = drag.current;
+          if (d && (d.moved || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4)) {
+            d.moved = true;
+            setHover(null);
             setView({ ...d.v, cx: d.v.cx - (e.clientX - d.x) / d.v.scale, cy: d.v.cy + (e.clientY - d.y) / d.v.scale });
-          } else if (e.pointerType === 'mouse') setHover(e.clientX - r.left);
+          } else if (!d && e.pointerType === 'mouse') setHover(at(e));
         }}
-        onPointerUp={() => (drag.current = null)}
-        onPointerLeave={() => setHover(null)}
+        onPointerUp={(e) => {
+          if (drag.current && !drag.current.moved) setHover(at(e));
+          drag.current = null;
+        }}
+        onPointerLeave={(e) => e.pointerType === 'mouse' && setHover(null)}
       />
       <div class="row">
         <IconBtn icon="plus" label="Zoom in" onClick={() => zoom(1.5)} />
         <IconBtn icon="minus" label="Zoom out" onClick={() => zoom(1 / 1.5)} />
         <IconBtn icon="reset" label="Reset view" onClick={() => setView({ cx: 0, cy: 0, scale: 40 })} />
-        <span class="muted small">Drag to move. Scroll or use the buttons to zoom.</span>
+        <span class="muted small">Drag to move, scroll to zoom. <span class="mono">^</span> types a power, <span class="mono">_</span> a log base, → steps back out. Limits go at the end: <span class="mono">{'{0 < x < 2}'}</span></span>
       </div>
-      <div class="stack tight" style="max-width:560px">
-        {fns.map((f, i) => {
-          const c = compiled[i];
+      <div class="stack tight" style="max-width:640px">
+        {rows.map((row, i) => {
+          const p = plots[i];
+          const put = (patch: Partial<Row>) => setRows((rs) => rs.map((x, j) => (j === i ? { ...x, ...patch } : x)));
           return (
             <div class="fn-row">
               <span class="fn-dot" style={{ background: `var(${COLORS[i % COLORS.length]})` }} />
-              <span class="mono small">y =</span>
-              <input class="mono" value={f} aria-label={`Function ${i + 1}`} onInput={(e) => {
-                const v = e.currentTarget.value;
-                setFns(fns.map((x, j) => (j === i ? v : x)));
-              }} placeholder="e.g. 2x + 1" />
-              <button class="icon-btn" aria-label={`Remove function ${i + 1}`} onClick={() => setFns(fns.filter((_, j) => j !== i))}><Icon name="trash" /></button>
-              {c && 'error' in c && <span class="small bad" style="white-space:nowrap">{c.error}</span>}
+              <input class="mono fn-left" value={row.l} placeholder="y" aria-label={`Left side of function ${i + 1}`} onInput={(e) => put({ l: e.currentTarget.value })} />
+              <span class="mono">=</span>
+              <MathInput value={row.r} label={`Right side of function ${i + 1}`} placeholder="2x + 1" onChange={(r) => put({ r })} />
+              <button class="icon-btn" aria-label={`Remove function ${i + 1}`} onClick={() => setRows(rows.length > 1 ? rows.filter((_, j) => j !== i) : [{ l: 'y', r: '' }])}><Icon name="trash" /></button>
+              {p && 'error' in p && <span class="small bad fn-err">{p.error}</span>}
             </div>
           );
         })}
-        {fns.length < COLORS.length && <div><button class="btn sm" onClick={() => setFns([...fns, ''])}><Icon name="plus" size={15} /> Add function</button></div>}
+        {rows.length < MAX_ROWS && <div><button class="btn sm" onClick={() => setRows([...rows, { l: 'y', r: '' }])}><Icon name="plus" size={15} /> Add function</button></div>}
       </div>
     </div>
   );

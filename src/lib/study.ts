@@ -492,6 +492,21 @@ export function relearn(queue: number[], confidence: number) {
 
 // ---------- timetable: weekly lessons, and importing them from a calendar (.ics) ----------
 export type Lesson = { id: string; day: number; start: string; end: string; title: string; room: string };
+/** "Lesson (Classroom #3)", "[Lab 2]" or "{B12}" at the end of a name: the bracket is the room. */
+export function splitRoom(name: string, room = '') {
+  const m = name.trim().match(/^(.*?)\s*(?:\(([^()]*)\)|\[([^[\]]*)\]|\{([^{}]*)\})$/);
+  const inside = m && (m[2] ?? m[3] ?? m[4]).trim();
+  return m && m[1] && inside ? { title: m[1], room: inside } : { title: name.trim(), room: room.trim() };
+}
+const mins = (hm: string) => +hm.slice(0, 2) * 60 + +hm.slice(3, 5);
+/** Minutes a week per group (a lesson's subject, or its name when it has none), most first; and the week's total. */
+export function weekHours(list: Lesson[], group: (l: Lesson) => string) {
+  const by = new Map<string, number>();
+  for (const l of list) by.set(group(l), (by.get(group(l)) ?? 0) + Math.max(0, mins(l.end) - mins(l.start)));
+  return { groups: [...by].sort((a, b) => b[1] - a[1]), total: [...by.values()].reduce((a, b) => a + b, 0) };
+}
+/** "1 h 30 min", "45 min", "2 h". */
+export const fmtMinutes = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`);
 const DAYS_ICS = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
 /** Weekly repeating events of an iCalendar file (Google Calendar, Outlook, Apple) as lessons; day 0 is Monday. */
 export function parseIcs(ics: string, now = new Date()): Omit<Lesson, 'id'>[] {
@@ -515,7 +530,7 @@ export function parseIcs(ics: string, now = new Date()): Omit<Lesson, 'id'>[] {
       if (/FREQ=WEEKLY/.test(rule) && start && end && !over) {
         const days = rule.match(/BYDAY=([A-Z,]+)/)?.[1].split(',').map((d) => DAYS_ICS.indexOf(d)).filter((d) => d >= 0) ?? [start.day];
         for (const day of days) {
-          const l = { day, start: start.time, end: end.time, title: unescape(ev.SUMMARY ?? 'Lesson'), room: unescape(ev.LOCATION ?? '') };
+          const l = { day, start: start.time, end: end.time, ...splitRoom(unescape(ev.SUMMARY ?? 'Lesson'), unescape(ev.LOCATION ?? '')) };
           if (!out.some((o) => o.day === l.day && o.start === l.start && o.title === l.title)) out.push(l);
         }
       }

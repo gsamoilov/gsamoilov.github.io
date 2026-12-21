@@ -50,7 +50,7 @@ function tokenize(src: string): Tok[] {
         rest = rest.slice(name.length);
       }
       i += m.length;
-    } else if ('+-*/^()!,|%'.includes(c)) {
+    } else if ('+-*/^()!,|%_'.includes(c)) {
       out.push({ t: 'op', v: c });
       i++;
     } else throw new Error(`Unexpected “${c}”`);
@@ -58,7 +58,9 @@ function tokenize(src: string): Tok[] {
   return out;
 }
 
-export function compile(src: string, deg = false): Fn {
+/** User functions from the graph's other rows, like f in "f(x) = x^2". */
+export type UserFns = Record<string, (x: number) => number>;
+export function compile(src: string, deg = false, user: UserFns = {}): Fn {
   const toks = tokenize(src);
   let p = 0;
   const peek = () => toks[p];
@@ -135,18 +137,31 @@ export function compile(src: string, deg = false): Fn {
     if (t.t === 'id') {
       if (FNS[t.v]) {
         const f = FNS[t.v](deg);
+        // log₂(8): the graph's input writes a subscript base as "log_(2)(8)"
+        const base = t.v === 'log' && isOp('_') ? (p++, primary()) : null;
         if (isOp('(')) {
           p++;
           const args = [expr()];
           while (isOp(',')) p++, args.push(expr());
           expect(')');
+          if (base) args[1] = base;
           return (v) => f(...args.map((a) => a(v)));
+        }
+        if (base) {
+          const a = power();
+          return (v) => f(a(v), base(v));
         }
         const a = power(); // sin x, sqrt 2
         return (v) => f(a(v));
       }
       if (t.v in CONSTS) return () => CONSTS[t.v];
       const name = t.v;
+      if (user[name] && isOp('(')) {
+        p++;
+        const a = expr();
+        expect(')');
+        return (v) => user[name](a(v));
+      }
       return (v) => {
         if (!(name in v)) throw new Error(`Unknown “${name}”`);
         return v[name];
@@ -157,6 +172,26 @@ export function compile(src: string, deg = false): Fn {
   const f = expr();
   if (p < toks.length) throw new Error(`Unexpected “${(toks[p] as { v: string | number }).v}”`);
   return f;
+}
+
+/** A graph row's limits, the "{0 < x < 2}" at its end: the lowest and highest value of its variable. */
+export function parseDomain(cond: string, v: string): { lo: number; hi: number } {
+  const parts = cond.replace(/\s/g, '').split(/(<=|>=|<|>)/);
+  const num = (s: string) => {
+    const r = calc(s);
+    if ('error' in r || !Number.isFinite(r.value)) throw new Error(`Limits need numbers, like {0 < ${v} < 2}`);
+    return r.value;
+  };
+  let lo = -Infinity, hi = Infinity;
+  for (let i = 1; i < parts.length; i += 2) {
+    const [a, op, b] = [parts[i - 1], parts[i][0], parts[i + 1]];
+    // "a < v" or "v > a" raise the low end; the rest lower the high end
+    if (b === v) op === '<' ? (lo = num(a)) : (hi = num(a));
+    else if (a === v) op === '<' ? (hi = num(b)) : (lo = num(b));
+    else throw new Error(`Limits are written like {0 < ${v} < 2}`);
+  }
+  if (parts.length < 3 || lo >= hi) throw new Error(`Limits are written like {0 < ${v} < 2}`);
+  return { lo, hi };
 }
 
 /** Evaluate once; null with a reason when the input isn't valid maths. */
