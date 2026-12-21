@@ -1141,3 +1141,5 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
 - **Eye maw, take 2:** the wedge read as a hollow with specks. Phase 2 now opens the ball's front into a maw: a fleshy lip,
   a dark-red gullet, and interlocking rows of 4-px fangs (`TOOTH` profile) on the upper and lower jaw. The iris is gone by
   m = 0.35.
+- **Firestorm icon** redrawn as a straight-rayed firework burst: the old four curved arms read as a swastika. Avoid
+  rotationally-symmetric bent-arm shapes in icons.
