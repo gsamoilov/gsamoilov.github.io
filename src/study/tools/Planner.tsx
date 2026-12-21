@@ -3,6 +3,7 @@ import { daysUntil, parseCards, studyPlan } from '../../lib/study';
 import { uid, useSaved } from '../store';
 import { ManageSubjects, SubjectFilter, SubjectSelect, useSubjectName } from '../subjects';
 import { Field, fmtDate, Icon, IconBtn, relDays, Tabs } from '../ui';
+import { Timetable } from './Timetable';
 
 export type Deadline = { id: string; title: string; subject: string; due: string; done: boolean };
 export type Exam = { id: string; name: string; subject: string; date: string; topics: string };
@@ -11,7 +12,7 @@ type Link = { id: string; title: string; url: string; subject: string };
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
 export function Planner() {
-  const [tab, setTab] = useSaved<'deadlines' | 'exams' | 'materials'>('plan-tab', 'deadlines');
+  const [tab, setTab] = useSaved<'deadlines' | 'exams' | 'timetable' | 'materials'>('plan-tab', 'deadlines');
   const [filter, setFilter] = useState('');
   const [deadlines] = useSaved<Deadline[]>('deadlines', []);
   const [exams] = useSaved<Exam[]>('exams', []);
@@ -21,15 +22,16 @@ export function Planner() {
     <>
       <div class="head">
         <h1>Planner</h1>
-        <p>Deadlines, exam countdowns with a study plan, and your links and decks, grouped by subject.</p>
+        <p>Deadlines, exam countdowns with a study plan, your weekly timetable, and your links and decks, grouped by subject.</p>
       </div>
       <div class="stack" style="gap:16px">
-        <Tabs label="Planner" value={tab} onChange={setTab} options={[['deadlines', 'Deadlines'], ['exams', 'Exams'], ['materials', 'Materials']]} />
-        <SubjectFilter value={filter} onChange={setFilter} used={used} />
+        <Tabs label="Planner" value={tab} onChange={setTab} options={[['deadlines', 'Deadlines'], ['exams', 'Exams'], ['timetable', 'Timetable'], ['materials', 'Materials']]} />
+        {tab !== 'timetable' && <SubjectFilter value={filter} onChange={setFilter} used={used} />}
       </div>
       <div style="margin-top:20px">
         {tab === 'deadlines' && <Deadlines filter={filter} />}
         {tab === 'exams' && <Exams filter={filter} />}
+        {tab === 'timetable' && <Timetable />}
         {tab === 'materials' && <Materials filter={filter} />}
       </div>
       <div class="gap-top"><ManageSubjects /></div>

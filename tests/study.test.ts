@@ -131,3 +131,45 @@ describe('fixes for flagged words', () => {
     expect(applyFix(t2, issue(t2, 'very'), 'highly')).toBe('It is highly good.');
   });
 });
+
+describe('learning session', () => {
+  it('brings unsure cards back sooner and retires a 5', async () => {
+    const { relearn } = await import('../src/lib/study');
+    expect(relearn([0, 1, 2, 3, 4], 1)).toEqual([1, 0, 2, 3, 4]);
+    expect(relearn([0, 1, 2, 3, 4], 3)).toEqual([1, 2, 3, 4, 0]);
+    expect(relearn([0, 1], 5)).toEqual([1]);
+    expect(relearn([0], 2)).toEqual([0]);
+  });
+});
+
+describe('calendar import', () => {
+  it('reads weekly events, skips one-offs and ended ones', async () => {
+    const { parseIcs } = await import('../src/lib/study');
+    const ics = [
+      'BEGIN:VCALENDAR',
+      'BEGIN:VEVENT', 'DTSTART;TZID=Europe/London:20260105T090000', 'DTEND;TZID=Europe/London:20260105T100000', 'RRULE:FREQ=WEEKLY;BYDAY=MO,WE', 'SUMMARY:Biology', 'LOCATION:Lab 2\\, B block', 'END:VEVENT',
+      'BEGIN:VEVENT', 'DTSTART:20260106T110000', 'DTEND:20260106T120000', 'RRULE:FREQ=WEEKLY', 'SUMMARY:Hist', ' ory', 'END:VEVENT',
+      'BEGIN:VEVENT', 'DTSTART:20260107T110000', 'DTEND:20260107T120000', 'SUMMARY:Trip', 'END:VEVENT',
+      'BEGIN:VEVENT', 'DTSTART:20200107T110000', 'DTEND:20200107T120000', 'RRULE:FREQ=WEEKLY;UNTIL=20200601T000000Z', 'SUMMARY:Old', 'END:VEVENT',
+      'END:VCALENDAR',
+    ].join('\r\n');
+    expect(parseIcs(ics, new Date(2026, 11, 21))).toEqual([
+      { day: 0, start: '09:00', end: '10:00', title: 'Biology', room: 'Lab 2, B block' },
+      { day: 1, start: '11:00', end: '12:00', title: 'History', room: '' },
+      { day: 2, start: '09:00', end: '10:00', title: 'Biology', room: 'Lab 2, B block' },
+    ]);
+  });
+});
+
+describe('reading pace', () => {
+  it('pages a day since starting, and the finish date', async () => {
+    const { readingPace } = await import('../src/lib/study');
+    const now = new Date(2026, 11, 21);
+    const b = { pages: 300, page: 100, started: '2026-12-12', sessions: [{ date: '2026-12-12', from: 0, to: 60 }, { date: '2026-12-20', from: 60, to: 100 }] };
+    const p = readingPace(b, now)!;
+    expect(p.perDay).toBe(10); // 100 pages over 10 days
+    expect(p.finish).toEqual(new Date(2026, 11, 41)); // 200 pages left: 20 more days
+    expect(readingPace({ ...b, sessions: [] }, now)).toBeNull();
+    expect(readingPace({ ...b, page: 300 }, now)!.finish).toBeNull();
+  });
+});

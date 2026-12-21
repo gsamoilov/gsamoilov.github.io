@@ -9,6 +9,7 @@ import { useProfile } from './profile';
 import { Home } from './tools/Home';
 import { Cite } from './tools/Cite';
 import { Essay } from './tools/Essay';
+import { Books } from './tools/Books';
 import { Cards } from './tools/Cards';
 import { Planner } from './tools/Planner';
 import { Grades } from './tools/Grades';
@@ -18,7 +19,7 @@ import { Focus } from './tools/Focus';
 const TOOLS: { group: string; items: { id: string; label: string; C: ComponentType<any> }[] }[] = [
   { group: '', items: [{ id: 'home', label: 'Home', C: Home }] },
   { group: 'Write', items: [{ id: 'cite', label: 'Citations', C: Cite }, { id: 'essay', label: 'Essay', C: Essay }] },
-  { group: 'Learn', items: [{ id: 'cards', label: 'Flashcards', C: Cards }, { id: 'plan', label: 'Planner', C: Planner }] },
+  { group: 'Learn', items: [{ id: 'cards', label: 'Flashcards', C: Cards }, { id: 'plan', label: 'Planner', C: Planner }, { id: 'books', label: 'Books', C: Books }] },
   { group: 'Tools', items: [{ id: 'grades', label: 'Grades', C: Grades }, { id: 'calc', label: 'Calculator', C: Calc }, { id: 'focus', label: 'Focus', C: Focus }] },
 ];
 const ALL = TOOLS.flatMap((g) => g.items);
@@ -90,8 +91,20 @@ export function App() {
             ))}
           </nav>
           <div class="side-foot">
-            <div class="swatches" role="radiogroup" aria-label="Theme">
-              {THEMES.map(([id, name]) => <button role="radio" aria-checked={theme === id} title={name} aria-label={name} data-theme={id} class="swatch" onClick={() => pickTheme(id)} />)}
+            <div class="themes" role="radiogroup" aria-label="Theme">
+              {[['Light', THEMES.slice(0, 4)], ['Dark', THEMES.slice(4)]].map(([label, list]) => (
+                <div class="swatch-row">
+                  <small>{label as string}</small>
+                  <div class="swatches">
+                    {(list as typeof THEMES[number][]).map(([id, name]) => (
+                      // a tiny window in the theme's own colours: sidebar, two lines of text, a button
+                      <button role="radio" aria-checked={theme === id} title={name} aria-label={name} data-theme={id} class="swatch" onClick={() => pickTheme(id)}>
+                        <i class="sw-side" /><i class="sw-l1" /><i class="sw-l2" /><i class="sw-btn" />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
             </div>
             <div class="me">
               {!ready ? <span class="muted">…</span> : session ? (

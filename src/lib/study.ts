@@ -480,3 +480,64 @@ export function answerMatches(typed: string, answer: string) {
   if (!a) return false;
   return a === b || editDistance(a, b) <= Math.floor(b.length / 8);
 }
+
+// ---------- flashcard learning: a card comes back sooner the less sure you were; a 5 retires it ----------
+const GAP = [0, 1, 3, 6, 10]; // cards until it's back, for confidence 1–4
+/** The queue after rating its first card 1–5. The session is over when the queue is empty. */
+export function relearn(queue: number[], confidence: number) {
+  const [card, ...rest] = queue;
+  if (confidence < 5) rest.splice(Math.min(GAP[confidence], rest.length), 0, card);
+  return rest;
+}
+
+// ---------- timetable: weekly lessons, and importing them from a calendar (.ics) ----------
+export type Lesson = { id: string; day: number; start: string; end: string; title: string; room: string };
+const DAYS_ICS = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
+/** Weekly repeating events of an iCalendar file (Google Calendar, Outlook, Apple) as lessons; day 0 is Monday. */
+export function parseIcs(ics: string, now = new Date()): Omit<Lesson, 'id'>[] {
+  const lines = ics.replace(/\r?\n[ \t]/g, '').split(/\r?\n/);
+  const out: Omit<Lesson, 'id'>[] = [];
+  let ev: Record<string, string> | null = null;
+  const unescape = (s: string) => s.replace(/\\n/gi, ' ').replace(/\\([,;\\])/g, '$1').trim();
+  // "20260105T090000Z" (UTC) or "20260105T090000" (local time as written)
+  const when = (v: string) => {
+    const m = v.match(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)/);
+    if (!m) return null;
+    const d = v.endsWith('Z') ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5])) : new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+    return { day: (d.getDay() + 6) % 7, time: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` };
+  };
+  for (const line of lines) {
+    if (line === 'BEGIN:VEVENT') ev = {};
+    else if (line === 'END:VEVENT' && ev) {
+      const rule = ev.RRULE ?? '', start = when(ev.DTSTART ?? ''), end = when(ev.DTEND ?? '');
+      const until = rule.match(/UNTIL=(\d{8})/)?.[1];
+      const over = until && until < `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
+      if (/FREQ=WEEKLY/.test(rule) && start && end && !over) {
+        const days = rule.match(/BYDAY=([A-Z,]+)/)?.[1].split(',').map((d) => DAYS_ICS.indexOf(d)).filter((d) => d >= 0) ?? [start.day];
+        for (const day of days) {
+          const l = { day, start: start.time, end: end.time, title: unescape(ev.SUMMARY ?? 'Lesson'), room: unescape(ev.LOCATION ?? '') };
+          if (!out.some((o) => o.day === l.day && o.start === l.start && o.title === l.title)) out.push(l);
+        }
+      }
+      ev = null;
+    } else if (ev) {
+      const m = line.match(/^([A-Z-]+)(?:;[^:]*)?:(.*)$/);
+      if (m) ev[m[1]] = m[2];
+    }
+  }
+  return out.sort((a, b) => a.day - b.day || a.start.localeCompare(b.start));
+}
+
+// ---------- books: reading pace and when you'll finish ----------
+export type ReadingSession = { date: string; from: number; to: number; min?: number; note?: string };
+/** Pages a day since you started (at least one day), and the date you'd finish at that pace; null before any reading. */
+export function readingPace(b: { pages: number; page: number; started: string; sessions: ReadingSession[] }, now = new Date()) {
+  const read = b.sessions.reduce((t, s) => t + Math.max(0, s.to - s.from), 0);
+  if (!read || !b.started) return null;
+  const [y, m, d] = b.started.split('-').map(Number);
+  const days = Math.max(1, Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() - new Date(y, m - 1, d).getTime()) / 864e5) + 1);
+  const perDay = read / days;
+  const left = Math.max(0, b.pages - b.page);
+  const finish = new Date(now.getFullYear(), now.getMonth(), now.getDate() + Math.ceil(left / perDay));
+  return { perDay, finish: left && b.pages ? finish : null };
+}

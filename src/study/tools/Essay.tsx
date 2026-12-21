@@ -125,15 +125,45 @@ function Jump({ box, sel, n }: { box: { current: HTMLElement | null }; sel: stri
   );
 }
 
+// Synonyms from Datamuse (free, no key; only the single flagged word is sent)
+const SYNONYM_KINDS: IssueKind[] = ['vague', 'repeat']; // informal words have hand-picked swaps; the API's guesses for slang are poor
+const synCache = new Map<string, Promise<string[]>>();
+function useSynonyms(word: string) {
+  const [list, setList] = useState<string[]>([]);
+  useEffect(() => {
+    setList([]);
+    if (!word) return;
+    if (!synCache.has(word)) {
+      const ask = (q: string) => fetch(`https://api.datamuse.com/words?${q}=${encodeURIComponent(word)}&max=10`).then((r) => (r.ok ? r.json() : [])) as Promise<{ word: string }[]>;
+      // strict synonyms first; if there are none, words that mean much the same
+      synCache.set(word, ask('rel_syn').then((l) => (l.length ? l : ask('ml')))
+        .then((l) => l.map((x) => x.word).filter((w) => !w.includes(' ') && w !== word))
+        .catch(() => (synCache.delete(word), [])));
+    }
+    let live = true;
+    synCache.get(word)!.then((l) => live && setList(l));
+    return () => void (live = false);
+  }, [word]);
+  return list;
+}
+
 /** Suggestions for one flagged passage: replacements to click, and advice when there's no simple swap. */
-function Fix({ issue, style, apply }: { issue: Issue; style: Record<string, number>; apply: (rep: string) => void }) {
+function Fix({ issue, pos, apply }: { issue: Issue; pos: string; apply: (rep: string) => void }) {
   const { options, advice } = suggest(issue);
+  const syns = useSynonyms(SYNONYM_KINDS.includes(issue.kind) && /^[\p{L}-]+$/u.test(issue.text) ? issue.text.toLowerCase() : '');
+  const extra = syns.filter((w) => !options.some((o) => o.toLowerCase() === w)).slice(0, 6);
   return (
-    <div class={`fix k k-${issue.kind}`} style={style} role="dialog" aria-label={`Suggestions for “${issue.text}”`}>
+    <div class={`fix k k-${issue.kind}`} style={pos} role="dialog" aria-label={`Suggestions for “${issue.text}”`}>
       <span class="kind-top"><i class="sw" /><b>{ISSUE_INFO[issue.kind].label}</b></span>
       {options.length > 0 && (
         <div class="fix-opts">
           {options.map((o) => <button class={"btn sm"} onClick={() => apply(o)}>{o || <><Icon name="erase" size={14} /> Remove</>}</button>)}
+        </div>
+      )}
+      {extra.length > 0 && (
+        <div class="fix-opts">
+          <span class="small muted" style="width:100%">Synonyms</span>
+          {extra.map((w) => <button class="btn sm" onClick={() => apply(/^[A-Z]/.test(issue.text) ? w[0].toUpperCase() + w.slice(1) : w)}>{w}</button>)}
         </div>
       )}
       <p>{advice}</p>
@@ -143,7 +173,7 @@ function Fix({ issue, style, apply }: { issue: Issue; style: Record<string, numb
 
 function Review({ text, setText }: { text: string; setText: (t: string) => void }) {
   const [hover, setHover] = useState<IssueKind | null>(null);
-  const [fix, setFix] = useState<{ issue: Issue; top: number; left: number } | null>(null);
+  const [fix, setFix] = useState<{ issue: Issue; top: number; left: number } | null>(null); // top: distance from the wrapper's bottom, so it sits above the word
   useEffect(() => {
     if (!fix) return;
     const close = (e: Event) => (e instanceof KeyboardEvent ? e.key === 'Escape' : !(e.target as Element).closest?.('.fix, mark.k')) && setFix(null);
@@ -154,7 +184,7 @@ function Review({ text, setText }: { text: string; setText: (t: string) => void 
   const open = (issue: Issue, el: HTMLElement) => {
     // placed in the wrapper around the scrolling box, so it isn't clipped by it
     const r = el.getBoundingClientRect(), b = box.current!.parentElement!.getBoundingClientRect();
-    setFix({ issue, top: r.bottom - b.top + 6, left: Math.min(r.left - b.left, b.width - 290) });
+    setFix({ issue, top: b.height - (r.top - b.top) + 6, left: Math.min(r.left - b.left, b.width - 290) });
   };
   const box = useRef<HTMLDivElement>(null);
   const issues = useMemo(() => findIssues(text), [text]);
@@ -194,7 +224,7 @@ function Review({ text, setText }: { text: string; setText: (t: string) => void 
       {text.trim() ? (
         <div class="review-wrap">
           <div ref={box} class="box review" onScroll={() => setFix(null)}>{parts}</div>
-          {fix && <Fix issue={fix.issue} style={{ top: fix.top, left: Math.max(8, fix.left) }} apply={(rep) => (setText(applyFix(text, fix.issue, rep)), setFix(null))} />}
+          {fix && <Fix issue={fix.issue} pos={`bottom:${fix.top}px;left:${Math.max(8, fix.left)}px`} apply={(rep) => (setText(applyFix(text, fix.issue, rep)), setFix(null))} />}
         </div>
       ) : <p class="empty">Write or paste your essay above.</p>}
     </section>

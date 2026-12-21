@@ -75,7 +75,7 @@ import { modEdit, roleOf, setRole } from './mod.ts';
 import { markSeen, sendFeedback, setAnnouncement, staffFeedback, staffFeedbackSet, staffHealth, staffLog, staffOverview, staffSecretBadges, staffUsers } from './staff.ts';
 import { saveHub, uploadHubImage } from './hub.ts';
 import { rates } from './rates.ts';
-import { citeMeta, citeText } from './cite.ts';
+import { calendarFeed, citeMeta, citeText } from './cite.ts';
 import { awardBadge, badgesFor, deleteAccount, handleCheck, mySecretBadges, saveProfile } from './profileEdit.ts';
 
 // ---------- router ----------
@@ -202,6 +202,8 @@ async function handle(req: Request, db: ReturnType<typeof adminClient>, body: an
         return json(req, await logo(db, body.appid ? { appid: appidOf(body.appid) } : { name: String(body.name ?? '') }));
       case 'cite-meta': // /study: a link's author, title and date for a citation
         return json(req, await citeMeta(String(body.url ?? '').slice(0, 2000)));
+      case 'calendar': // /study: a calendar feed for the timetable
+        return json(req, await calendarFeed(String(body.url ?? '').slice(0, 2000)));
       case 'cite-text': // /study: a page's text for the plagiarism check
         return json(req, await citeText(String(body.url ?? '').slice(0, 2000)));
       case 'fandom':

@@ -100,3 +100,15 @@ describe('pageText', () => {
     expect(pageText(html)).toBe('First & best.\nSecond\nline');
   });
 });
+
+describe('focusSummary', () => {
+  it('totals per day and counts the streak', async () => {
+    const { focusSummary } = await import('../src/study/tools/Focus');
+    const log = [{ date: '2026-12-19', min: 25, subject: '' }, { date: '2026-12-20', min: 25, subject: '' }, { date: '2026-12-20', min: 50, subject: 'a' }, { date: '2026-12-10', min: 25, subject: '' }];
+    const s = focusSummary(log, new Date(2026, 11, 21, 15));
+    expect(s.days.map((d) => d.min)).toEqual([0, 0, 0, 0, 25, 75, 0]);
+    expect(s.streak).toBe(2); // nothing yet today: the run up to yesterday still counts
+    expect(s.total).toBe(125);
+    expect(focusSummary(log, new Date(2026, 11, 23)).streak).toBe(0);
+  });
+});

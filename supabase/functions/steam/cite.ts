@@ -46,6 +46,17 @@ export async function citeText(raw: string) {
   return { title: parseMeta(html, u.href).title, text };
 }
 
+/** /study timetable: an iCalendar feed (e.g. Google Calendar's secret iCal address), as text. */
+export async function calendarFeed(raw: string) {
+  const u = checkUrl(raw.trim().replace(/^webcal:\/\//i, 'https://'));
+  const r = await fetch(u, { headers: { 'user-agent': UA, accept: 'text/calendar' }, redirect: 'follow', signal: AbortSignal.timeout(10000) }).catch(() => null);
+  if (!r?.ok) throw new HttpError(404, 'Couldn’t load that calendar. Check the address is the secret iCal one.');
+  checkUrl(r.url);
+  const text = (await r.text()).slice(0, 5_000_000);
+  if (!text.includes('BEGIN:VCALENDAR')) throw new HttpError(400, 'That address isn’t a calendar feed.');
+  return { ics: text };
+}
+
 export async function citeMeta(raw: string): Promise<CiteMeta> {
   const u = checkUrl(raw);
   const ytLike = /(^|\.)(youtube\.com|youtu\.be|vimeo\.com)$/i.test(u.hostname);

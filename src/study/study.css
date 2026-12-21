@@ -44,9 +44,17 @@ nav a { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border
 nav a:hover { color: var(--ink); background: var(--panel); }
 nav a.on { color: var(--ink); background: var(--panel); font-weight: 500; }
 .side-foot { margin-top: auto; display: grid; gap: 14px; padding-top: 16px; }
-.swatches { display: grid; grid-template-columns: repeat(8, minmax(0, 24px)); justify-content: space-between; gap: 6px; padding: 0 8px; max-width: 280px; }
-/* each swatch takes its colours from its own data-theme; the ring uses the page's text colour (inherited) */
-.swatch { aspect-ratio: 1; border-radius: 2px; background: var(--bg); border: 5px solid var(--acc); }
+.themes { display: grid; gap: 8px; padding: 0 8px; }
+.swatch-row { display: grid; gap: 4px; }
+.swatch-row small { color: var(--muted); font-size: .68rem; text-transform: uppercase; letter-spacing: .08em; }
+.swatches { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; max-width: 260px; }
+/* each swatch is a tiny window drawn in its own theme's colours (from its data-theme); the ring uses the page's text colour */
+.swatch { position: relative; aspect-ratio: 4 / 3; border-radius: 3px; background: var(--bg); border: 1px solid var(--line); overflow: hidden; }
+.swatch i { position: absolute; border-radius: 1px; }
+.sw-side { left: 0; top: 0; bottom: 0; width: 28%; background: var(--panel); border-right: 1px solid var(--line); }
+.sw-l1 { left: 38%; top: 22%; width: 46%; height: 9%; background: var(--ink); }
+.sw-l2 { left: 38%; top: 42%; width: 34%; height: 7%; background: var(--muted); }
+.sw-btn { left: 38%; top: 64%; width: 30%; height: 16%; background: var(--acc); }
 .swatch[aria-checked='true'] { outline: 2px solid currentColor; outline-offset: 2px; }
 .me { border-top: 1px solid var(--line); padding: 14px 10px 0; display: grid; gap: 3px; font-size: .9rem; }
 .me-name { font-weight: 500; }
@@ -123,6 +131,7 @@ ul.list, ol.list { padding: 0; }
 
 .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; }
 .stats.even { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.stats.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (max-width: 560px) { .stats.even { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .stat { display: grid; gap: 2px; padding: 12px 14px; border-radius: 4px; background: var(--panel); }
 .stat b { font-size: 1.35rem; font-weight: 600; font-family: 'Geist Mono', ui-monospace, monospace; letter-spacing: -.02em; }
@@ -239,6 +248,63 @@ mark.k[role=button] { cursor: pointer; }
 .fix-opts { display: flex; flex-wrap: wrap; gap: 6px; }
 .fix p { font-size: .82rem; color: var(--muted); }
 
+/* ---------- learning session ---------- */
+.learn-body { width: 100%; max-width: 640px; margin: auto; }
+.flash .answer { font-size: 1.1rem; color: var(--acc); border-top: 1px solid var(--line); padding-top: 12px; margin-top: 4px; }
+/* confidence 1–5: red through to the theme's own "good" colour */
+.sure-1 { --c: var(--bad); } .sure-2 { --c: color-mix(in oklch, var(--bad) 70%, var(--good)); } .sure-3 { --c: color-mix(in oklch, var(--bad) 45%, var(--good)); }
+.sure-4 { --c: color-mix(in oklch, var(--bad) 20%, var(--good)); } .sure-5 { --c: var(--good); }
+.sure { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.sure button { display: grid; gap: 2px; padding: 10px 4px; border: 1px solid var(--line); border-bottom: 3px solid var(--c); border-radius: 3px; font-size: .78rem; color: var(--muted); }
+.sure button b { font-size: 1.1rem; color: var(--ink); }
+.sure button:hover { background: color-mix(in oklch, var(--c) 16%, var(--bg)); }
+.meter { display: flex; gap: 3px; max-width: 640px; width: 100%; margin: 0 auto; }
+.meter i { flex: 1; height: 6px; border-radius: 1px; background: var(--c, var(--line)); transition: background-color .3s; }
+
+/* ---------- timetable ---------- */
+.week { display: grid; grid-template-columns: repeat(var(--days), minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 700px) { .week { grid-template-columns: 1fr; } }
+.day { display: grid; align-content: start; gap: 6px; }
+.day h3 { font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+.day.today h3 { color: var(--acc); border-color: var(--acc); }
+.lesson { position: relative; display: grid; gap: 1px; padding: 8px 10px; background: var(--panel); border-radius: 3px; font-size: .88rem; }
+.lesson .icon-btn { position: absolute; top: 2px; right: 2px; width: 26px; height: 26px; opacity: 0; }
+.lesson:hover .icon-btn, .lesson .icon-btn:focus-visible { opacity: 1; }
+@media (hover: none) { .lesson .icon-btn { opacity: .6; } }
+.file-btn { position: relative; cursor: pointer; }
+.file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+
+/* lessons today, on Home: finished ones fade, the current one is marked */
+.today-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.lesson.past { opacity: .5; }
+.lesson.now { box-shadow: inset 3px 0 var(--acc); }
+
+/* ---------- books ---------- */
+.book { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 16px; padding: 16px; border: 1px solid var(--line); border-radius: 4px; }
+.cover { width: 64px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 2px; background: var(--panel); }
+.cover-none { display: grid; place-items: center; color: var(--muted); }
+.inset { padding: 14px; background: var(--panel); border-radius: 3px; margin-top: 8px; }
+.inset textarea, .inset input, .inset select { background: var(--bg); }
+.found { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px; }
+.found-item { display: flex; gap: 10px; align-items: center; padding: 6px; border: 1px solid var(--line); border-radius: 3px; text-align: left; font-size: .85rem; }
+.found-item:hover { background: var(--panel); }
+.found-item img, .found-item .cover-none { width: 32px; height: 46px; object-fit: cover; border-radius: 2px; background: var(--panel); flex: none; }
+.found-item small { display: block; color: var(--muted); }
+.stars { display: flex; gap: 2px; }
+.stars button { color: var(--line); padding: 2px; }
+.stars button.on { color: var(--acc); }
+.stars button.on svg { fill: currentColor; }
+.quote { display: flex; gap: 8px; align-items: flex-start; justify-content: space-between; padding-left: 12px; border-left: 2px solid var(--acc); font-style: italic; font-size: .9rem; }
+
+/* ---------- focus stats: one series, so one colour ---------- */
+.bars { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; height: 150px; border-bottom: 1px solid var(--line); padding-top: 18px; }
+.bar { position: relative; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }
+.bar i { display: block; width: 100%; max-width: 34px; min-height: 2px; background: var(--acc); border-radius: 3px 3px 0 0; transition: height .4s cubic-bezier(.2, .7, .3, 1); }
+.bar-v { font-size: .72rem; color: var(--muted); line-height: 1; }
+.bar-d { position: absolute; bottom: -22px; left: 0; right: 0; text-align: center; font-size: .75rem; color: var(--muted); }
+.bar-d.today { color: var(--ink); font-weight: 600; }
+.bars + * { margin-top: 26px; }
+
 /* ---------- motion: whatever appears eases in; nothing moves for people who ask for less motion ---------- */
 .face { display: grid; gap: 10px; }
 .progress i { transition: width .3s ease; }
@@ -249,7 +315,15 @@ mark.k[role=button] { cursor: pointer; }
   @keyframes fade { from { opacity: 0; } }
   @keyframes flip { from { opacity: 0; transform: rotateX(80deg); } }
   @keyframes toast { 0% { opacity: 0; transform: translateY(10px); } 8%, 88% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(4px); } }
-  .page { animation: rise .32s cubic-bezier(.2, .7, .3, 1); }
+  /* switching tools: the new page is revealed behind a "/" (the logo's slash) sweeping left to right in the accent colour */
+  /* the mask exists only while animating: left on, it would also clip the full-screen overlays inside the page */
+  @keyframes slash {
+    from { -webkit-mask: var(--wipe) 100% 0 / 260% 100% no-repeat; mask: var(--wipe) 100% 0 / 260% 100% no-repeat; background-position: 100% 0; }
+    to { -webkit-mask: var(--wipe) 0 0 / 260% 100% no-repeat; mask: var(--wipe) 0 0 / 260% 100% no-repeat; background-position: 0 0; }
+  }
+  @keyframes slash-out { 0%, 70% { opacity: 1; } to { opacity: 0; } }
+  .page { position: relative; --wipe: linear-gradient(110deg, #000 44%, transparent 52%); animation: slash .55s cubic-bezier(.65, 0, .35, 1) backwards; }
+  .page::before { content: ''; position: absolute; inset: 0; z-index: 9; pointer-events: none; opacity: 0; background: linear-gradient(110deg, transparent 47.8%, var(--acc) 47.9%, var(--acc) 48.2%, transparent 48.3%) 0 0 / 260% 100% no-repeat; animation: slash .55s cubic-bezier(.65, 0, .35, 1) backwards, slash-out .55s backwards; }
   .box, .panel, .src, .pick, .list > li, .list > div, .empty, .stats .stat, .kinds .kind { animation: rise .26s cubic-bezier(.2, .7, .3, 1) backwards; }
   /* a short stagger, so grids fill in rather than flash */
   .stats .stat:nth-child(2), .kinds .kind:nth-child(2) { animation-delay: 25ms; } .stats .stat:nth-child(3), .kinds .kind:nth-child(3) { animation-delay: 50ms; }
@@ -257,7 +331,7 @@ mark.k[role=button] { cursor: pointer; }
   .stats .stat:nth-child(6), .kinds .kind:nth-child(6) { animation-delay: 125ms; } .stats .stat:nth-child(7), .kinds .kind:nth-child(7) { animation-delay: 150ms; }
   .stats .stat:nth-child(8), .kinds .kind:nth-child(8) { animation-delay: 175ms; } .kinds .kind:nth-child(9) { animation-delay: 200ms; } .kinds .kind:nth-child(10) { animation-delay: 225ms; }
   .kind:hover .pop, .kind:focus-within .pop { animation: drop .18s ease-out; }
-  .fix { animation: pop .16s ease-out; transform-origin: top left; }
+  .fix { animation: rise .16s ease-out; transform-origin: bottom left; }
   .face { animation: flip .28s cubic-bezier(.2, .7, .3, 1); }
   .flash { perspective: 800px; }
   .toast { animation: toast 2.6s ease both; }
@@ -265,6 +339,6 @@ mark.k[role=button] { cursor: pointer; }
   aside.open .side-body { animation: drop .22s ease-out; }
   mark.cur { transition: outline-color .2s; }
   ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .35s; }
-  .swatch { transition: transform .15s; } .swatch:hover { transform: scale(1.12); }
+  .swatch { transition: transform .15s; } .swatch:hover { transform: translateY(-2px); }
   .btn, .icon-btn { transition: background-color .12s, color .12s, border-color .12s, transform .1s; } .btn:active, .icon-btn:active { transform: scale(.96); }
 }

@@ -46,6 +46,8 @@ export const ICONS: Record<string, ComponentChildren> = {
   reset: <><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3" /><path d="M4 4v4h4" /></>,
   up: <path d="M6 15l6-6 6 6" />,
   down: <path d="M6 9l6 6 6-6" />,
+  books: <><path d="M5 4h4v16H5zM10 4h4v16h-4z" /><path d="m15.5 5.2 3.8-1 3 15.5-3.8 1z" /></>,
+  star: <path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 17l-5.2 2.7 1-5.9-4.3-4.1 5.9-.8Z" />,
   minus: <path d="M5 12h14" />,
   out: <path d="M14 5h5v5M19 5l-8 8M17 14v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h4" />,
   erase: <path d="M20 6H9l-5 6 5 6h11ZM16 10l-4 4M12 10l4 4" />,

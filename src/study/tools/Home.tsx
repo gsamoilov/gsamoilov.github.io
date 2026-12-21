@@ -7,6 +7,7 @@ import { useSubjectName, useSubjects } from '../subjects';
 import { Field, fmtDate, Icon, IconBtn, relDays, Tabs } from '../ui';
 import { Result } from './Grades';
 import type { Deadline, Exam } from './Planner';
+import { lessonsOn, useLessons } from './Timetable';
 
 /** A section title that opens the page where its info is edited. */
 const Title = ({ href, tab, children }: { href: string; tab?: string; children: string }) => (
@@ -28,6 +29,9 @@ export function Home() {
   const [exams] = useSaved<Exam[]>('exams', []);
   const [deadlines] = useSaved<Deadline[]>('deadlines', []);
   const [subjects] = useSubjects();
+  const [lessons] = useLessons();
+  const todays = lessonsOn(lessons);
+  const nowHm = new Date().toTimeString().slice(0, 5);
   const subj = useSubjectName();
   const due = deadlines.filter((d) => !d.done).sort((a, b) => a.due.localeCompare(b.due)).slice(0, 6);
   const name = p.name || steam?.persona_name || '';
@@ -67,6 +71,21 @@ export function Home() {
             <span class="muted">{term.left ? `${term.left} day${term.left === 1 ? '' : 's'} left · ends ${fmtDate(p.termEnd)}` : 'Last day of term'}</span>
           </div>
           <div class="progress"><i style={{ width: `${term.before ? 0 : (term.week / term.total) * 100}%` }} /></div>
+        </div>
+      )}
+
+      {lessons.length > 0 && (
+        <div class="stack tight" style="margin-bottom:28px">
+          <Title href="#plan" tab="timetable">Today</Title>
+          {todays.length === 0 ? <p class="empty">No lessons today.</p> : (
+            <div class="today-row">
+              {todays.map((l) => (
+                <div class={`lesson${l.end <= nowHm ? ' past' : l.start <= nowHm ? ' now' : ''}`}>
+                  <span class="num small muted">{l.start}–{l.end}</span><b>{l.title}</b>{l.room && <span class="small muted">{l.room}</span>}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
