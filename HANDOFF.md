@@ -1199,3 +1199,8 @@ actions are unchanged. Rule used throughout: paint still scenery once into a `La
   They watch the cursor; a click near one startles it and knocks it away. Debug panel: Void, Strays. Void itself is staying.
 - **Neon Coast flare**: only the ghosts that follow the cursor. No starburst, streak, dust or rainbow on the sun: the owner
   found those overwhelming. The ghosts fade out as the cursor reaches the sun.
+
+## Round 72: the Void strays are round and white
+
+- Same four, redrawn: white porcelain balls with a dark face panel and coloured eyes. Keep them original: two or three eyes,
+  never a single big lens, no handles or panel seams (the owner asked for distinct from Valve's characters).

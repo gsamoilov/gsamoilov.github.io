@@ -6,8 +6,8 @@
  * - shooting stars; a ringed planet drifting in the corner
  * - click: a supernova shockwave that shoves stars outward (they drift back)
  * - rarely, far in the background: a small dark UFO wobbling past in a wave, or a spaceship (sometimes a convoy) cruising by
- * - now and then, lost little machines tumble by, each with its own odds: Pip (a nervous radio), Brisk (a lantern that
- *   can't sit still), Mumble (a buoy, asleep), Tally (a tape deck, counting stars). Click one to startle it
+ * - now and then, lost little round white machines tumble by, each with its own odds: Pip (nervous, bent aerial), Brisk
+ *   (rocket fins, can't sit still), Mumble (nightcap, asleep), Tally (tape-reel ears, counting stars). Click one to startle it
  */
 import { badgeEvent, bit, drawGlow, drawRing, drawStreak, haze, layer, put, rand, pick, stepBits, type Bit, type Effect, type Layer } from './kit';
 
@@ -223,66 +223,70 @@ export default function space(colors: string[]): Effect {
     ctx.restore();
   };
 
-  // the strays: painted once without their eyes, which move. All drawn about (0, 0), roughly 60 across
-  const metal = (g: CanvasRenderingContext2D, a: string, b: string, c: string) => {
-    const l = g.createLinearGradient(-18, -24, 16, 26);
-    l.addColorStop(0, a);
-    l.addColorStop(0.45, b);
-    l.addColorStop(1, c);
-    return l;
+  // the strays: round white porcelain machines with a dark face and coloured eyes (two or three, never one big lens),
+  // each with its own odds and ends. Painted once without the eyes, which move. Drawn about (0, 0), body radius 21
+  const orb = (g: CanvasRenderingContext2D, tint: string, face: () => void) => {
+    const b = g.createRadialGradient(-8, -10, 2, 0, 0, 23);
+    b.addColorStop(0, '#ffffff');
+    b.addColorStop(0.55, '#e6e8f2');
+    b.addColorStop(0.85, '#a3a6c4');
+    b.addColorStop(1, '#5c5c86');
+    g.fillStyle = b;
+    g.beginPath(), g.arc(0, 0, 21, 0, Math.PI * 2), g.fill();
+    g.save();
+    g.clip();
+    g.strokeStyle = tint, g.globalAlpha = 0.55, g.lineWidth = 2.5; // its own colour, reflected along the shaded side
+    g.beginPath(), g.arc(-3, -3, 23.5, 0.1, 1.5), g.stroke();
+    g.restore();
+    g.fillStyle = '#17142a';
+    g.beginPath(), face(), g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.35)', g.lineWidth = 0.8, g.stroke();
   };
   const STRAYS = [
     { name: 'pip', odds: 0.4, spin: 0.25, paint: (g: CanvasRenderingContext2D) => {
-      // a portable radio: a handle on top, a bent aerial, a speaker grille for a mouth, one stubby plug trailing
-      g.strokeStyle = '#8fa9a8', g.lineWidth = 2;
-      g.beginPath(), g.moveTo(14, -15), g.lineTo(20, -27), g.lineTo(17, -34), g.stroke();
-      g.fillStyle = '#ff8f6b', g.beginPath(), g.arc(17, -35, 2.4, 0, 7), g.fill();
-      g.strokeStyle = '#c9ded9', g.lineWidth = 3;
-      g.beginPath(), g.moveTo(-14, -15), g.quadraticCurveTo(-13, -24, -4, -24), g.quadraticCurveTo(5, -24, 6, -15), g.stroke();
-      g.strokeStyle = '#33454e', g.lineWidth = 1.8;
-      g.beginPath(), g.moveTo(-24, 8), g.bezierCurveTo(-36, 10, -30, 24, -40, 22), g.stroke();
-      g.fillStyle = '#c9ded9', g.fillRect(-45, 19, 6, 6);
-      g.fillStyle = metal(g, '#d8fff2', '#4aa39a', '#123a42');
-      g.beginPath(), g.roundRect(-25, -16, 50, 34, 7), g.fill();
-      g.fillStyle = '#f1e6cc', g.fillRect(-25, 5, 50, 2);
-      g.fillStyle = '#0d2a30';
-      for (let i = 0; i < 6; i++) g.beginPath(), g.roundRect(-11 + i * 4, 9.5, 2, 5, 1), g.fill();
-      g.beginPath(), g.arc(-11, -5, 8, 0, 7), g.arc(11, -5, 6, 0, 7), g.fill();
-    }, eyes: [[-11, -5, 5, '#ffe9a8'], [11, -5, 3.6, '#ffe9a8']] },
+      // a bent aerial, a trailing plug, freckles
+      g.strokeStyle = '#8fa9b8', g.lineWidth = 1.8;
+      g.beginPath(), g.moveTo(8, -18), g.lineTo(15, -29), g.lineTo(11, -37), g.stroke();
+      g.fillStyle = '#4fe0c4', g.beginPath(), g.arc(11, -38, 2.6, 0, 7), g.fill();
+      g.strokeStyle = '#4a5570', g.lineWidth = 1.8;
+      g.beginPath(), g.moveTo(-18, 10), g.bezierCurveTo(-32, 12, -26, 28, -38, 26), g.stroke();
+      g.fillStyle = '#dfe3ee', g.fillRect(-44, 23, 7, 6);
+      orb(g, '#4fe0c4', () => g.roundRect(-15.5, -9, 31, 16, 8));
+      g.fillStyle = 'rgba(40,150,135,.55)';
+      for (const [x, y] of [[-10, 11], [-6, 13.5], [6, 13.5], [10, 11]]) g.beginPath(), g.arc(x, y, 1.1, 0, 7), g.fill();
+    }, eyes: [[-7, -1, 4.8, '#4fe0c4'], [7.5, -1, 3.4, '#4fe0c4']] },
     { name: 'brisk', odds: 0.25, spin: 2.4, paint: (g: CanvasRenderingContext2D) => {
-      // a six-sided brass lantern with a ring to hang it by and little fins
-      g.strokeStyle = '#d9a95a', g.lineWidth = 2.6;
-      g.beginPath(), g.arc(0, -29, 6, 0, 7), g.stroke();
-      g.fillStyle = '#7a4a1c';
-      for (const d of [-1, 1]) g.beginPath(), g.moveTo(d * 15, 10), g.lineTo(d * 30, 25), g.lineTo(d * 13, 21), g.fill();
-      g.fillStyle = metal(g, '#ffe7ab', '#c5862e', '#4c260d');
-      g.beginPath();
-      for (const [x, y] of [[-10, -23], [10, -23], [21, 0], [12, 23], [-12, 23], [-21, 0]]) g.lineTo(x, y);
-      g.fill();
-      g.fillStyle = '#2b1207', g.beginPath(), g.roundRect(-16, -6, 32, 11, 5), g.fill();
-      g.strokeStyle = 'rgba(60,26,8,.6)', g.lineWidth = 1.2;
-      g.beginPath(), g.moveTo(-10, -23), g.lineTo(-7, -6), g.moveTo(10, -23), g.lineTo(7, -6), g.moveTo(-12, 23), g.lineTo(-7, 5), g.moveTo(12, 23), g.lineTo(7, 5), g.stroke();
-    }, eyes: [[-6, -0.5, 3, '#ff9d4d'], [6, -0.5, 3, '#ff9d4d']] },
+      // three stubby orange rocket fins and a scarf
+      g.fillStyle = '#e8792f';
+      for (const a of [0.5, 1.57, 2.64]) g.save(), g.rotate(a), g.beginPath(), g.moveTo(17, -7), g.lineTo(32, -4), g.lineTo(32, 4), g.lineTo(17, 7), g.fill(), g.restore();
+      g.fillStyle = '#c2552a', g.beginPath(), g.moveTo(14, 10), g.quadraticCurveTo(30, 6, 42, 15), g.lineTo(38, 21), g.quadraticCurveTo(28, 14, 13, 17), g.fill();
+      orb(g, '#ff9d4d', () => (g.moveTo(-16, -6), g.quadraticCurveTo(0, -13, 16, -6), g.quadraticCurveTo(15, 7, 0, 6), g.quadraticCurveTo(-15, 7, -16, -6)));
+      g.strokeStyle = '#e8792f', g.lineWidth = 4;
+      g.beginPath(), g.arc(0, -7, 24, 0.75, 2.39), g.stroke();
+    }, eyes: [[-7, -3, 4, '#ffab4f'], [7, -3, 4, '#ffab4f']] },
     { name: 'mumble', odds: 0.18, spin: 0.12, paint: (g: CanvasRenderingContext2D) => {
-      // a pear of a buoy, belted, with a lamp on its head and a snapped mooring rope
-      g.strokeStyle = '#8d86a8', g.lineWidth = 2;
-      g.beginPath(), g.moveTo(0, 26), g.bezierCurveTo(10, 34, -8, 38, 3, 47), g.stroke();
-      g.fillStyle = metal(g, '#efe2ff', '#8066b8', '#251a48');
-      g.beginPath(), g.moveTo(-6, -24), g.bezierCurveTo(-8, -6, -26, -4, -24, 12), g.bezierCurveTo(-22, 30, 22, 30, 24, 12), g.bezierCurveTo(26, -4, 8, -6, 6, -24), g.fill();
-      g.fillStyle = '#efe2ff', g.beginPath(), g.moveTo(-24, 13), g.quadraticCurveTo(0, 21, 24, 13), g.lineTo(23, 18), g.quadraticCurveTo(0, 26, -23, 18), g.fill();
-      g.fillStyle = '#ff7f9f', g.beginPath(), g.roundRect(-4.5, -31, 9, 8, 3), g.fill();
-    }, eyes: [[-10, 4, 3, '#bfe4ff'], [0, 1, 3.6, '#bfe4ff'], [10, 4, 3, '#bfe4ff']] },
+      // a drooping nightcap with a little lamp on the end, and three sleepy eyes
+      orb(g, '#a988ff', () => g.ellipse(0, 1, 16, 8.5, 0, 0, Math.PI * 2));
+      g.fillStyle = '#6c4fc0';
+      g.beginPath(), g.moveTo(-17, -12), g.quadraticCurveTo(-8, -38, 14, -34), g.quadraticCurveTo(30, -31, 31, -17), g.quadraticCurveTo(22, -25, 17, -12), g.quadraticCurveTo(0, -20, -17, -12), g.fill();
+      g.strokeStyle = '#efe9ff', g.lineWidth = 4, g.lineCap = 'round';
+      g.beginPath(), g.moveTo(-17, -11.5), g.quadraticCurveTo(0, -20, 17, -11.5), g.stroke();
+      g.fillStyle = '#ffd98a', g.beginPath(), g.arc(31, -14, 3.6, 0, 7), g.fill();
+    }, eyes: [[-9, 1, 2.8, '#b79bff'], [0, 1.5, 3.4, '#b79bff'], [9, 1, 2.8, '#b79bff']] },
     { name: 'tally', odds: 0.1, spin: 0.4, paint: (g: CanvasRenderingContext2D) => {
-      // a tape deck: two reels for eyes, a row of keys for teeth, a loop of loose tape
-      g.strokeStyle = '#5a2f3a', g.lineWidth = 2.4;
-      g.beginPath(), g.moveTo(-20, 12), g.bezierCurveTo(-44, 20, -24, 40, -4, 30), g.bezierCurveTo(10, 24, 20, 42, 34, 32), g.stroke();
-      g.fillStyle = metal(g, '#ffffff', '#b04a55', '#3a1020');
-      g.beginPath(), g.moveTo(-28, -14), g.lineTo(24, -18), g.lineTo(28, 14), g.lineTo(-24, 18), g.fill();
-      g.fillStyle = '#1d0910';
-      g.beginPath(), g.arc(-12, -3, 9.5, 0, 7), g.arc(13, -5, 9.5, 0, 7), g.fill();
-      g.fillStyle = '#f6e3d2';
-      for (let i = 0; i < 5; i++) g.fillRect(-12 + i * 5.4, 10.5 - i * 0.4, 4, 4);
-    }, eyes: [[-12, -3, 6, '#ff6f7d'], [13, -5, 6, '#ff6f7d']] },
+      // tape reels for ears, a loop of loose tape, a row of keys for teeth
+      g.strokeStyle = '#7a3446', g.lineWidth = 2.2;
+      g.beginPath(), g.moveTo(-24, 4), g.bezierCurveTo(-46, 16, -26, 36, -4, 28), g.bezierCurveTo(10, 23, 18, 38, 32, 30), g.stroke();
+      for (const d of [-1, 1]) {
+        g.fillStyle = '#d8475c', g.beginPath(), g.arc(d * 23, -4, 9, 0, 7), g.fill();
+        g.fillStyle = '#ffd9d6';
+        for (let i = 0; i < 3; i++) g.beginPath(), g.arc(d * 23 + Math.cos(i * 2.094) * 5, -4 + Math.sin(i * 2.094) * 5, 2, 0, 7), g.fill();
+      }
+      orb(g, '#ff6f7d', () => g.roundRect(-15, -10, 30, 13, 3));
+      g.fillStyle = '#17142a', g.beginPath(), g.roundRect(-10, 8, 20, 5, 1.5), g.fill();
+      g.fillStyle = '#ffffff';
+      for (let i = 0; i < 5; i++) g.fillRect(-8.6 + i * 3.6, 9, 2.6, 3);
+    }, eyes: [[-7, -3.5, 4.2, '#ff5f70'], [7, -3.5, 4.2, '#ff5f70']] },
   ] as const;
   const strayImg = new Map<string, Layer>();
   let strays: { k: number; x: number; y: number; vx: number; vy: number; rot: number; vr: number; s: number; wait: number; awe: number }[] = [];
