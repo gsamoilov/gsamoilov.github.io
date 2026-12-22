@@ -60,7 +60,7 @@ export function About() {
       </p>
       <h2>Credits</h2>
       <ul>
-        <li>Game data and artwork come from Steam. This site isn't affiliated with or endorsed by Valve. “Steam” is a trademark of Valve Corporation.</li>
+        <li>Game data and artwork come from Steam. This site isn't affiliated with or endorsed by Valve. “Steam” is a trademark of Valve Corporation. The cores that drift through the Void theme are Valve's characters, from Portal 2.</li>
         <li>
           Games on every platform, release dates, covers and critic scores come from{' '}
           <a href="https://www.igdb.com" target="_blank" rel="noopener">IGDB</a> (by Twitch). Metacritic scores come from Steam's store data;

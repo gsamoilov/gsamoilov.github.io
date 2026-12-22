@@ -1204,3 +1204,9 @@ actions are unchanged. Rule used throughout: paint still scenery once into a `La
 
 - Same four, redrawn: white porcelain balls with a dark face panel and coloured eyes. Keep them original: two or three eyes,
   never a single big lens, no handles or panel seams (the owner asked for distinct from Valve's characters).
+
+## Round 73: the Void strays are the owner's pictures
+
+- `public/images/strays.webp`: four 208 px squares, cut out of a picture the owner supplied, tinted violet and shaded. It
+  replaces the drawn strays (rounds 71 and 72). Loaded only when one first turns up. Glow, drift, odds and click are code.
+- The eyes are part of the picture, so they don't follow the cursor. Credited on the About page.

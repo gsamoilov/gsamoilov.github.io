@@ -6,8 +6,8 @@
  * - shooting stars; a ringed planet drifting in the corner
  * - click: a supernova shockwave that shoves stars outward (they drift back)
  * - rarely, far in the background: a small dark UFO wobbling past in a wave, or a spaceship (sometimes a convoy) cruising by
- * - now and then, lost little round white machines tumble by, each with its own odds: Pip (nervous, bent aerial), Brisk
- *   (rocket fins, can't sit still), Mumble (nightcap, asleep), Tally (tape-reel ears, counting stars). Click one to startle it
+ * - now and then, the strays tumble by: four cores from pictures the owner supplied, each with its own odds. Click one
+ *   to startle it
  */
 import { badgeEvent, bit, drawGlow, drawRing, drawStreak, haze, layer, put, rand, pick, stepBits, type Bit, type Effect, type Layer } from './kit';
 
@@ -223,72 +223,16 @@ export default function space(colors: string[]): Effect {
     ctx.restore();
   };
 
-  // the strays: round white porcelain machines with a dark face and coloured eyes (two or three, never one big lens),
-  // each with its own odds and ends. Painted once without the eyes, which move. Drawn about (0, 0), body radius 21
-  const orb = (g: CanvasRenderingContext2D, tint: string, face: () => void) => {
-    const b = g.createRadialGradient(-8, -10, 2, 0, 0, 23);
-    b.addColorStop(0, '#ffffff');
-    b.addColorStop(0.55, '#e6e8f2');
-    b.addColorStop(0.85, '#a3a6c4');
-    b.addColorStop(1, '#5c5c86');
-    g.fillStyle = b;
-    g.beginPath(), g.arc(0, 0, 21, 0, Math.PI * 2), g.fill();
-    g.save();
-    g.clip();
-    g.strokeStyle = tint, g.globalAlpha = 0.55, g.lineWidth = 2.5; // its own colour, reflected along the shaded side
-    g.beginPath(), g.arc(-3, -3, 23.5, 0.1, 1.5), g.stroke();
-    g.restore();
-    g.fillStyle = '#17142a';
-    g.beginPath(), face(), g.fill();
-    g.strokeStyle = 'rgba(255,255,255,.35)', g.lineWidth = 0.8, g.stroke();
-  };
+  // the strays: one sheet of four square pictures (the owner's files, cut out and tinted for this sky).
+  // eye: where its middle is, as a fraction of the square from the centre
   const STRAYS = [
-    { name: 'pip', odds: 0.4, spin: 0.25, paint: (g: CanvasRenderingContext2D) => {
-      // a bent aerial, a trailing plug, freckles
-      g.strokeStyle = '#8fa9b8', g.lineWidth = 1.8;
-      g.beginPath(), g.moveTo(8, -18), g.lineTo(15, -29), g.lineTo(11, -37), g.stroke();
-      g.fillStyle = '#4fe0c4', g.beginPath(), g.arc(11, -38, 2.6, 0, 7), g.fill();
-      g.strokeStyle = '#4a5570', g.lineWidth = 1.8;
-      g.beginPath(), g.moveTo(-18, 10), g.bezierCurveTo(-32, 12, -26, 28, -38, 26), g.stroke();
-      g.fillStyle = '#dfe3ee', g.fillRect(-44, 23, 7, 6);
-      orb(g, '#4fe0c4', () => g.roundRect(-15.5, -9, 31, 16, 8));
-      g.fillStyle = 'rgba(40,150,135,.55)';
-      for (const [x, y] of [[-10, 11], [-6, 13.5], [6, 13.5], [10, 11]]) g.beginPath(), g.arc(x, y, 1.1, 0, 7), g.fill();
-    }, eyes: [[-7, -1, 4.8, '#4fe0c4'], [7.5, -1, 3.4, '#4fe0c4']] },
-    { name: 'brisk', odds: 0.25, spin: 2.4, paint: (g: CanvasRenderingContext2D) => {
-      // three stubby orange rocket fins and a scarf
-      g.fillStyle = '#e8792f';
-      for (const a of [0.5, 1.57, 2.64]) g.save(), g.rotate(a), g.beginPath(), g.moveTo(17, -7), g.lineTo(32, -4), g.lineTo(32, 4), g.lineTo(17, 7), g.fill(), g.restore();
-      g.fillStyle = '#c2552a', g.beginPath(), g.moveTo(14, 10), g.quadraticCurveTo(30, 6, 42, 15), g.lineTo(38, 21), g.quadraticCurveTo(28, 14, 13, 17), g.fill();
-      orb(g, '#ff9d4d', () => (g.moveTo(-16, -6), g.quadraticCurveTo(0, -13, 16, -6), g.quadraticCurveTo(15, 7, 0, 6), g.quadraticCurveTo(-15, 7, -16, -6)));
-      g.strokeStyle = '#e8792f', g.lineWidth = 4;
-      g.beginPath(), g.arc(0, -7, 24, 0.75, 2.39), g.stroke();
-    }, eyes: [[-7, -3, 4, '#ffab4f'], [7, -3, 4, '#ffab4f']] },
-    { name: 'mumble', odds: 0.18, spin: 0.12, paint: (g: CanvasRenderingContext2D) => {
-      // a drooping nightcap with a little lamp on the end, and three sleepy eyes
-      orb(g, '#a988ff', () => g.ellipse(0, 1, 16, 8.5, 0, 0, Math.PI * 2));
-      g.fillStyle = '#6c4fc0';
-      g.beginPath(), g.moveTo(-17, -12), g.quadraticCurveTo(-8, -38, 14, -34), g.quadraticCurveTo(30, -31, 31, -17), g.quadraticCurveTo(22, -25, 17, -12), g.quadraticCurveTo(0, -20, -17, -12), g.fill();
-      g.strokeStyle = '#efe9ff', g.lineWidth = 4, g.lineCap = 'round';
-      g.beginPath(), g.moveTo(-17, -11.5), g.quadraticCurveTo(0, -20, 17, -11.5), g.stroke();
-      g.fillStyle = '#ffd98a', g.beginPath(), g.arc(31, -14, 3.6, 0, 7), g.fill();
-    }, eyes: [[-9, 1, 2.8, '#b79bff'], [0, 1.5, 3.4, '#b79bff'], [9, 1, 2.8, '#b79bff']] },
-    { name: 'tally', odds: 0.1, spin: 0.4, paint: (g: CanvasRenderingContext2D) => {
-      // tape reels for ears, a loop of loose tape, a row of keys for teeth
-      g.strokeStyle = '#7a3446', g.lineWidth = 2.2;
-      g.beginPath(), g.moveTo(-24, 4), g.bezierCurveTo(-46, 16, -26, 36, -4, 28), g.bezierCurveTo(10, 23, 18, 38, 32, 30), g.stroke();
-      for (const d of [-1, 1]) {
-        g.fillStyle = '#d8475c', g.beginPath(), g.arc(d * 23, -4, 9, 0, 7), g.fill();
-        g.fillStyle = '#ffd9d6';
-        for (let i = 0; i < 3; i++) g.beginPath(), g.arc(d * 23 + Math.cos(i * 2.094) * 5, -4 + Math.sin(i * 2.094) * 5, 2, 0, 7), g.fill();
-      }
-      orb(g, '#ff6f7d', () => g.roundRect(-15, -10, 30, 13, 3));
-      g.fillStyle = '#17142a', g.beginPath(), g.roundRect(-10, 8, 20, 5, 1.5), g.fill();
-      g.fillStyle = '#ffffff';
-      for (let i = 0; i < 5; i++) g.fillRect(-8.6 + i * 3.6, 9, 2.6, 3);
-    }, eyes: [[-7, -3.5, 4.2, '#ff5f70'], [7, -3.5, 4.2, '#ff5f70']] },
-  ] as const;
-  const strayImg = new Map<string, Layer>();
+    { eye: [-0.072, 0], glow: '#4f8dff', odds: 0.4, spin: 0.25 },
+    { eye: [-0.034, -0.012], glow: '#ffb42e', odds: 0.25, spin: 2.4 },
+    { eye: [0.079, 0.053], glow: '#ff8fce', odds: 0.18, spin: 0.12 },
+    { eye: [0.014, 0.041], glow: '#58f04a', odds: 0.1, spin: 0.4 },
+  ];
+  const CELL = 208, SIZE = 84;
+  let sheet: HTMLImageElement | null = null; // fetched the first time any turn up
   let strays: { k: number; x: number; y: number; vx: number; vy: number; rot: number; vr: number; s: number; wait: number; awe: number }[] = [];
   let nextStrays = rand(20, 40);
   /** Each one rolls its own dice; `all`: the debug button, no dice. */
@@ -297,35 +241,21 @@ export default function space(colors: string[]): Effect {
     const dir = Math.random() < 0.5 ? 1 : -1;
     strays.push({ k, x: dir > 0 ? -60 : w + 60, y: rand(h * 0.12, h * 0.8), vx: dir * rand(0.35, 0.8), vy: rand(-0.12, 0.12), rot: rand(0, 6), vr: q.spin * rand(0.6, 1.2) * (Math.random() < 0.5 ? 1 : -1), s: rand(0.55, 0.95), wait: all ? 0 : rand(0, 25), awe: 0 });
   });
-  const drawStray = (ctx: CanvasRenderingContext2D, v: (typeof strays)[number], t: number, mx: number, my: number, looking: boolean) => {
+  const drawStray = (ctx: CanvasRenderingContext2D, v: (typeof strays)[number], t: number) => {
     const q = STRAYS[v.k];
-    let img = strayImg.get(q.name);
-    if (!img) strayImg.set(q.name, (img = layer(100, 100, (g) => (g.translate(50, 50), q.paint(g)), 2)));
+    if (!sheet) (sheet = new Image()).src = '/images/strays.webp';
+    if (!sheet.complete || !sheet.naturalWidth) return;
     ctx.save();
     ctx.translate(v.x, v.y);
     ctx.rotate(v.rot);
     ctx.scale(v.s, v.s);
     ctx.globalAlpha = 1;
-    ctx.drawImage(img, -50, -50, 100, 100);
-    // they watch the cursor if it's about, else gaze around; Mumble dozes till startled
-    const a = (looking ? Math.atan2(my - v.y, mx - v.x) : t * 0.5 + v.k * 2) - v.rot, wide = 1 + v.awe * 0.35;
-    const lid = v.awe > 0 ? 1 : q.name === 'mumble' ? 0.14 : (t * 0.7 + v.k * 1.7) % 3 < 0.09 ? 0.1 : 1;
-    for (const [ex, ey, r, col] of q.eyes) {
-      if (lid === 1) drawGlow(ctx, ex, ey, r * 0.42, col, 0.55);
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = col;
-      ctx.beginPath(), ctx.ellipse(ex, ey, r * wide, r * wide * lid, 0, 0, Math.PI * 2), ctx.fill();
-      if (lid < 1) continue;
-      ctx.fillStyle = '#120a18';
-      if (q.name === 'tally') {
-        // spokes of a reel, turning as it counts
-        for (let i = 0; i < 3; i++) {
-          const b = t * (2 + v.awe * 12) + i * 2.094;
-          ctx.beginPath(), ctx.arc(ex + Math.cos(b) * r * 0.55, ey + Math.sin(b) * r * 0.55, r * 0.22, 0, Math.PI * 2), ctx.fill();
-        }
-      } else ctx.beginPath(), ctx.arc(ex + Math.cos(a) * r * 0.42, ey + Math.sin(a) * r * 0.42, r * (0.42 - v.awe * 0.18), 0, Math.PI * 2), ctx.fill();
-    }
+    ctx.drawImage(sheet, v.k * CELL, 0, CELL, CELL, -SIZE / 2, -SIZE / 2, SIZE, SIZE);
+    // the eye's light spills out, breathing slowly; it flares when startled
+    ctx.globalCompositeOperation = 'lighter';
+    drawGlow(ctx, q.eye[0] * SIZE, q.eye[1] * SIZE, 3.4 + v.awe * 3, q.glow, 0.2 + Math.sin(t * 1.7 + v.k * 2) * 0.07 + v.awe * 0.4);
     ctx.restore();
+    if (v.awe > 0.55 && Math.random() < 0.5) dust.push(bit({ x: v.x + rand(-12, 12), y: v.y + rand(-12, 12), vx: rand(-1, 1), vy: rand(-1, 1), decay: rand(0.02, 0.04), r: rand(0.5, 1), c: Math.random() < 0.5 ? '#ffffff' : q.glow }));
   };
 
   return {
@@ -484,7 +414,7 @@ export default function space(colors: string[]): Effect {
         v.y += v.vy;
         v.rot += v.vr / 60;
         v.awe = Math.max(0, v.awe - 1 / 150);
-        drawStray(ctx, v, t, m.x, m.y, m.active);
+        drawStray(ctx, v, t);
         return v.x > -90 && v.x < w + 90 && v.y > -90 && v.y < h + 90;
       });
 
