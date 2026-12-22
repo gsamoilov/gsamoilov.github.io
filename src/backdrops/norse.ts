@@ -7,7 +7,7 @@
  * - click: a frost axe spins in, bites into the spot with frost cracks and flies back to the thrower's hand;
  *   hit a lurking draugr and it bursts into ash
  */
-import { badgeCount, bit, pick, rand, stepBits, type Bit, type Effect } from './kit';
+import { badgeCount, bit, drawHaze, haze, layer, pick, put, rand, stepBits, type Bit, type Effect, type Layer, spruce } from './kit';
 
 const RUNES = 'ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ';
 
@@ -19,10 +19,10 @@ interface Draugr { trunk: Trunk; side: number; t: number; out: number; state: 'i
 export default function norse(colors: string[]): Effect {
   const [, frost] = colors; // colors[0] (blood red) is the page accent
   let w = 0, h = 0;
-  let back: HTMLCanvasElement | null = null;
+  let back: Layer | null = null, front: Layer | null = null, runeImg: Layer[] = [];
   let trunks: Trunk[] = [];
   let motes: { x: number; y: number; vx: number; vy: number; r: number; ember: boolean; seed: number }[] = [];
-  let mist: { x: number; y: number; w: number; s: number }[] = [];
+  let mist: HTMLCanvasElement | null = null;
   let stones: { x: number; w: number; h: number; runes: string[]; seed: number }[] = [];
   let draugr: Draugr | null = null;
   // his lean in/out: sine ease-in-out on the 0..1 progress, so he speeds up and settles instead of sliding
@@ -36,39 +36,15 @@ export default function norse(colors: string[]): Effect {
   let frostMarks: { x: number; y: number; life: number; age: number; lines: [number, number][][] }[] = [];
   const ground = () => h - Math.max(30, h * 0.06);
 
-  const pine = (g: CanvasRenderingContext2D, x: number, base: number, ph: number, color: string) => {
-    g.fillStyle = color;
-    // (no visible trunk: in the misty distance the branches reach the ground)
-    for (let i = 0; i < 5; i++) {
-      const ty = base - i * ph * 0.17, tw = ph * (0.34 - i * 0.055);
-      g.fillStyle = color;
-      g.beginPath();
-      g.moveTo(x - tw, ty);
-      g.lineTo(x, ty - ph * 0.3);
-      g.lineTo(x + tw, ty);
-      g.closePath();
-      g.fill();
-      // snow resting on the tier
-      g.fillStyle = 'rgba(235,245,255,0.75)';
-      g.beginPath();
-      g.moveTo(x - tw * 0.55, ty - ph * 0.12);
-      g.quadraticCurveTo(x, ty - ph * 0.2, x + tw * 0.55, ty - ph * 0.12);
-      g.lineTo(x, ty - ph * 0.28);
-      g.closePath();
-      g.fill();
-    }
-  };
-
   /** Sky, misty far forest and the mid forest (static). */
   const buildBack = () => {
-    back = document.createElement('canvas');
-    back.width = w;
-    back.height = h;
+    back = layer(w, h, () => {});
     const g = back.getContext('2d')!;
     const sky = g.createLinearGradient(0, 0, 0, h);
-    sky.addColorStop(0, '#0a1422');
-    sky.addColorStop(0.55, '#2a4258');
-    sky.addColorStop(1, '#1a2a3a');
+    sky.addColorStop(0, '#0c1828');
+    sky.addColorStop(0.5, '#38566f');
+    sky.addColorStop(0.85, '#8fabc0');
+    sky.addColorStop(1, '#a9bfd0');
     g.fillStyle = sky;
     g.fillRect(0, 0, w, h);
     // a pale, low winter sun through the trees
@@ -78,25 +54,157 @@ export default function norse(colors: string[]): Effect {
     g.fillStyle = sun;
     g.fillRect(0, 0, w, h);
     // far pines (pale in the mist), then mid pines (darker)
-    for (const [color, count, hMin, hMax, alpha] of [['#3a5268', w / 26, 0.3, 0.5, 0.55], ['#1d3042', w / 40, 0.45, 0.75, 0.85]] as [string, number, number, number, number][]) {
-      g.globalAlpha = alpha;
-      for (let i = 0; i < count; i++) pine(g, rand(-20, w + 20), ground() + 6, h * rand(hMin, hMax), color);
-      // mist between the layers
-      const m = g.createLinearGradient(0, h * 0.45, 0, ground());
-      m.addColorStop(0, 'rgba(200,225,245,0)');
-      m.addColorStop(1, 'rgba(200,225,245,0.12)');
-      g.globalAlpha = 1;
+    const rows: [string, number, number, number, number, string, number, number][] = [ // colour, how many, heights, snow and its colour, lift, mist after
+      ['#7d9ab0', w / 16, 0.22, 0.4, 0, '', 0.075, 0.55], ['#54748c', w / 26, 0.34, 0.54, 0.12, '#a9c1d2', 0.045, 0.48], ['#2f4a60', w / 46, 0.46, 0.7, 0.3, '#a3bccd', 0.02, 0.36], ['#1a2c3b', w / 100, 0.6, 0.86, 0.45, '#c3d7e5', -0.01, 0.14],
+    ];
+    for (const [color, count, lo, hi, snow, snowCol, lift, fogA] of rows) {
+      for (let i = 0; i < count; i++) spruce(g, (w * (i + rand(-0.4, 0.9))) / count, ground() - h * lift, h * rand(lo, hi), color, snow, snowCol);
+      const m = g.createLinearGradient(0, h * 0.35, 0, ground());
+      m.addColorStop(0, 'rgba(196,218,234,0)');
+      m.addColorStop(1, `rgba(196,218,234,${fogA})`);
       g.fillStyle = m;
-      g.fillRect(0, h * 0.45, w, ground() - h * 0.45);
+      g.fillRect(0, h * 0.35, w, h);
     }
-    // the forest floor fades up into shadow (so the bases of the far trees sink into darkness)
-    const fl = g.createLinearGradient(0, ground() - h * 0.16, 0, ground());
-    fl.addColorStop(0, 'rgba(200,220,240,0)');
-    fl.addColorStop(1, 'rgba(200,220,240,0.35)');
-    g.fillStyle = fl;
-    g.fillRect(0, ground() - h * 0.16, w, h * 0.16);
-    g.fillStyle = '#d6e4f0'; // snow on the ground
-    g.fillRect(0, ground(), w, h - ground());
+    // shafts of light coming down through the canopy
+    for (const fx of [0.3, 0.44, 0.62]) {
+      const lg = g.createLinearGradient(w * fx, 0, w * fx + 120, h * 0.85);
+      lg.addColorStop(0, 'rgba(230,242,255,.13)');
+      lg.addColorStop(1, 'rgba(230,242,255,0)');
+      g.fillStyle = lg;
+      g.beginPath();
+      g.moveTo(w * fx - 20, 0);
+      g.lineTo(w * fx + 26, 0);
+      g.lineTo(w * fx + 190, h * 0.9);
+      g.lineTo(w * fx + 80, h * 0.9);
+      g.fill();
+    }
+    // snow on the ground: drifts, blue in their hollows
+    const gy = ground();
+    for (const [dy, c1, c2, f] of [[-h * 0.035, '#b9cfe0', '#9db7cc', 0.006], [-4, '#e6f0f8', '#aec6da', 0.009]] as [number, string, string, number][]) {
+      const s = g.createLinearGradient(0, gy + dy - 10, 0, h);
+      s.addColorStop(0, c1);
+      s.addColorStop(1, c2);
+      g.fillStyle = s;
+      g.beginPath();
+      g.moveTo(0, h);
+      for (let x = 0; x <= w + 8; x += 8) g.lineTo(x, gy + dy + Math.sin(x * f + dy) * 7 + Math.sin(x * f * 2.6) * 3);
+      g.lineTo(w, h);
+      g.fill();
+    }
+    g.strokeStyle = 'rgba(38,54,68,.7)'; // dry stalks poking through
+    for (let i = 0; i < w / 26; i++) {
+      const x = rand(0, w), y = gy + rand(0, 14), n = 2 + Math.floor(rand(0, 3));
+      g.lineWidth = rand(0.7, 1.3);
+      for (let q = 0; q < n; q++) {
+        g.beginPath();
+        g.moveTo(x, y);
+        g.quadraticCurveTo(x + rand(-3, 3), y - 10, x + rand(-12, 12), y - rand(12, 26));
+        g.stroke();
+      }
+    }
+  };
+
+  /** The near trunks and the runestones (drawn over the draugr), and each stone's glowing runes. */
+  const buildFront = () => {
+    const gy = ground();
+    front = layer(w, h, (g) => {
+      for (const tr of trunks) {
+        const x0 = tr.x - tr.w / 2;
+        const tg = g.createLinearGradient(x0, 0, x0 + tr.w, 0);
+        for (const [k, c] of [[0, '#0b1219'], [0.16, '#1c2934'], [0.38, '#33444f'], [0.62, '#1d2932'], [1, '#070c11']] as [number, string][]) tg.addColorStop(k, c);
+        g.fillStyle = tg;
+        g.beginPath(); // flaring into its roots
+        g.moveTo(x0, 0);
+        g.lineTo(x0, gy - 60);
+        g.quadraticCurveTo(x0, gy - 8, x0 - tr.w * 0.3, gy + 8);
+        g.lineTo(x0 + tr.w * 1.3, gy + 8);
+        g.quadraticCurveTo(x0 + tr.w, gy - 8, x0 + tr.w, gy - 60);
+        g.lineTo(x0 + tr.w, 0);
+        g.fill();
+        g.save();
+        g.beginPath();
+        g.rect(x0, 0, tr.w, gy + 8);
+        g.clip();
+        // bark: long broken plates, dark cracks beside catching edges
+        for (let i = 0; i < tr.w * 3.2; i++) {
+          const x = x0 + rand(0, tr.w), y = rand(-40, gy), l = rand(18, 90), b = rand(-4, 4);
+          g.lineWidth = rand(0.7, 2.6);
+          g.strokeStyle = i % 3 ? `rgba(4,8,12,${rand(0.25, 0.7)})` : `rgba(150,182,204,${rand(0.05, 0.2)})`;
+          g.beginPath();
+          g.moveTo(x, y);
+          g.quadraticCurveTo(x + b, y + l * 0.5, x + b * 0.3, y + l);
+          g.stroke();
+        }
+        for (let i = 0; i < 2 + tr.layer * 2; i++) { // knots
+          const x = x0 + tr.w * rand(0.25, 0.75), y = rand(h * 0.1, gy * 0.85), r = tr.w * rand(0.06, 0.11);
+          for (let q = 3; q > 0; q--) {
+            g.strokeStyle = q === 1 ? '#05090d' : 'rgba(5,9,13,.55)';
+            g.lineWidth = 2;
+            g.beginPath();
+            g.ellipse(x, y, (r * q) / 2.2, (r * q) / 1.4, 0.1, 0, Math.PI * 2);
+            g.stroke();
+          }
+        }
+        // snow blown onto the windward side
+        for (let y = 0; y < gy; y += rand(10, 26)) {
+          g.fillStyle = `rgba(226,240,250,${rand(0.3, 0.8)})`;
+          g.beginPath();
+          g.ellipse(x0 + rand(0, tr.w * 0.05), y, rand(2, tr.w * 0.09), rand(6, 22), 0, 0, Math.PI * 2);
+          g.fill();
+        }
+        g.restore();
+        const sn = g.createLinearGradient(0, gy - 14, 0, gy + 16);
+        sn.addColorStop(0, '#f2f8fd');
+        sn.addColorStop(1, '#bfd3e3');
+        g.fillStyle = sn;
+        g.beginPath();
+        g.ellipse(tr.x, gy + 10, tr.w * 0.95, 22, 0, Math.PI, 0);
+        g.fill();
+      }
+      for (const st of stones) {
+        const top = gy - st.h, x0 = st.x - st.w / 2;
+        const sg = g.createLinearGradient(x0, 0, x0 + st.w, 0);
+        sg.addColorStop(0, '#51697c');
+        sg.addColorStop(0.3, '#364b5b');
+        sg.addColorStop(1, '#16222c');
+        g.fillStyle = sg;
+        g.beginPath();
+        g.moveTo(x0 - 2, gy + 8);
+        g.lineTo(x0 + 3, top + st.w * 0.34);
+        g.quadraticCurveTo(st.x - st.w * 0.1, top - st.w * 0.2, x0 + st.w * 0.8, top + st.w * 0.12);
+        g.lineTo(x0 + st.w - 1, top + st.w * 0.5);
+        g.lineTo(x0 + st.w + 2, gy + 8);
+        g.closePath();
+        g.fill();
+        g.save();
+        g.clip();
+        for (let i = 0; i < 70; i++) {
+          g.fillStyle = i % 2 ? 'rgba(0,0,0,.16)' : 'rgba(190,215,232,.09)';
+          g.beginPath();
+          g.ellipse(x0 + rand(0, st.w), rand(top, gy), rand(1, 7), rand(1, 4), rand(0, 3), 0, Math.PI * 2);
+          g.fill();
+        }
+        g.restore();
+        g.fillStyle = '#eaf4fb'; // a cap of snow, and a drift at its foot
+        g.beginPath();
+        g.moveTo(x0 + 2, top + st.w * 0.36);
+        g.quadraticCurveTo(st.x - st.w * 0.1, top - st.w * 0.32, x0 + st.w * 0.86, top + st.w * 0.14);
+        g.quadraticCurveTo(st.x + st.w * 0.1, top + st.w * 0.12, x0 + 2, top + st.w * 0.36);
+        g.fill();
+        g.beginPath();
+        g.ellipse(st.x, gy + 9, st.w * 0.85, 11, 0, Math.PI, 0);
+        g.fill();
+      }
+    });
+    runeImg = stones.map((st) => layer(st.w + 40, st.h + 40, (g) => {
+      g.translate(20, 20);
+      g.font = `${Math.round(st.w * 0.42)}px "Segoe UI Historic", "Noto Sans Runic", serif`;
+      g.textAlign = 'center';
+      g.fillStyle = frost;
+      g.shadowColor = frost;
+      g.shadowBlur = 14;
+      for (let k = 0; k < 2; k++) st.runes.forEach((r, i) => g.fillText(r, st.w / 2, st.w * 0.75 + i * st.w * 0.48));
+    }));
   };
 
   /** A draugr leaning out from one side of a trunk: a hunched, cloaked corpse-warrior with a fur mantle, a notched
@@ -391,12 +499,13 @@ export default function norse(colors: string[]): Effect {
       motes = Array.from({ length: Math.min(90, Math.round((w * h) / 14000)) }, () => ({
         x: rand(0, w), y: rand(0, h), vx: rand(-0.2, 0.2), vy: rand(0.15, 0.5), r: rand(0.8, 2), ember: Math.random() < 0.4, seed: rand(0, 10),
       }));
-      mist = Array.from({ length: 5 }, () => ({ x: rand(-w * 0.3, w), y: rand(h * 0.55, ground()), w: rand(w * 0.3, w * 0.6), s: rand(0.1, 0.3) }));
+      mist = haze(256, 72, 3, '#d3e4f1', 0.42, 0.85);
       const sw = Math.max(30, Math.min(54, w * 0.045));
       stones = [
         { x: w * (p ? 0.22 : 0.17), w: sw, h: sw * 2.2, runes: Array.from({ length: 4 }, () => pick([...RUNES])), seed: 1 },
         { x: w * (p ? 0.8 : 0.84), w: sw * 0.85, h: sw * 1.8, runes: Array.from({ length: 3 }, () => pick([...RUNES])), seed: 4 },
       ];
+      buildFront();
     },
     click(x, y) {
       const fromLeft = x > w / 2;
@@ -410,38 +519,8 @@ export default function norse(colors: string[]): Effect {
       axe = { phase: 'in', t: 0, sx, sy, tx, ty, x: sx, y: sy, rot: 0, end, spin, hx: x, hy: y, trail: [] };
     },
     frame({ ctx, t, mouse: m }) {
-      if (back) ctx.drawImage(back, 0, 0);
-      // shafts of pale light
-      for (const fx of [0.35, 0.6]) {
-        const lg = ctx.createLinearGradient(w * fx, 0, w * fx + 120, h * 0.8);
-        lg.addColorStop(0, `rgba(220,230,210,${0.045 + Math.sin(t * 0.3 + fx * 9) * 0.015})`);
-        lg.addColorStop(1, 'rgba(220,230,210,0)');
-        ctx.fillStyle = lg;
-        ctx.beginPath();
-        ctx.moveTo(w * fx - 20, 0);
-        ctx.lineTo(w * fx + 20, 0);
-        ctx.lineTo(w * fx + 160, h * 0.85);
-        ctx.lineTo(w * fx + 90, h * 0.85);
-        ctx.closePath();
-        ctx.fill();
-      }
-      // drifting mist bands
-      for (const mb of mist) {
-        mb.x += mb.s;
-        if (mb.x > w) mb.x = -mb.w;
-        // a soft elliptical bank of mist (no hard edges)
-        ctx.save();
-        ctx.translate(mb.x + mb.w / 2, mb.y);
-        ctx.scale(1, 0.18);
-        const mg = ctx.createRadialGradient(0, 0, 0, 0, 0, mb.w / 2);
-        mg.addColorStop(0, 'rgba(215,232,248,0.16)');
-        mg.addColorStop(1, 'rgba(215,232,248,0)');
-        ctx.fillStyle = mg;
-        ctx.beginPath();
-        ctx.arc(0, 0, mb.w / 2, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      }
+      put(ctx, back);
+      drawHaze(ctx, mist, t * 9, h * 0.5, w * 1.3, h * 0.45, 0.5);
 
       // draugr: pick a trunk, lean out, look around, slip back (or flee from the cursor)
       nextDraugr -= 1 / 60;
@@ -490,53 +569,14 @@ export default function norse(colors: string[]): Effect {
         }
       }
 
-      // near trunks with bark lines, drawn over the draugr so they're "behind" the trees
-      for (const tr of trunks) {
-        const tg = ctx.createLinearGradient(tr.x - tr.w / 2, 0, tr.x + tr.w / 2, 0);
-        tg.addColorStop(0, '#0e1620');
-        tg.addColorStop(0.35, '#22303c');
-        tg.addColorStop(1, '#080d13');
-        ctx.fillStyle = tg;
-        ctx.fillRect(tr.x - tr.w / 2, 0, tr.w, ground() + 4);
-        ctx.strokeStyle = 'rgba(0,0,0,0.45)';
-        ctx.lineWidth = 2;
-        for (let i = 0; i < 4; i++) {
-          const bx = tr.x - tr.w / 2 + tr.w * (0.2 + i * 0.2);
-          ctx.beginPath();
-          ctx.moveTo(bx, 0);
-          for (let y = 0; y < ground(); y += 40) ctx.lineTo(bx + Math.sin(y * 0.05 + i) * 3, y);
-          ctx.stroke();
-        }
-        // roots
-        ctx.fillStyle = '#e4eef7';
-        ctx.beginPath();
-        ctx.ellipse(tr.x, ground() + 4, tr.w * 0.95, 16, 0, Math.PI, 0); // snow drifted against the roots
-        ctx.fill();
-      }
-
-      // runestones
-      for (const st of stones) {
-        const top = ground() - st.h;
-        ctx.fillStyle = '#243240';
-        ctx.beginPath();
-        ctx.moveTo(st.x - st.w / 2, ground() + 4);
-        ctx.lineTo(st.x - st.w / 2 + 4, top + st.w * 0.3);
-        ctx.quadraticCurveTo(st.x, top - st.w * 0.15, st.x + st.w / 2 - 3, top + st.w * 0.3);
-        ctx.lineTo(st.x + st.w / 2, ground() + 4);
-        ctx.closePath();
-        ctx.fill();
-        const glow = 0.45 + Math.sin(t * 1.5 + st.seed) * 0.3 + (m.active && Math.abs(m.x - st.x) < 120 ? 0.4 : 0);
-        ctx.font = `${Math.round(st.w * 0.42)}px "Segoe UI Historic", "Noto Sans Runic", serif`;
-        ctx.textAlign = 'center';
-        ctx.fillStyle = frost;
-        ctx.shadowColor = frost;
-        ctx.shadowBlur = 12;
-        ctx.globalAlpha = Math.min(1, glow);
-        st.runes.forEach((r, i) => ctx.fillText(r, st.x, top + st.w * 0.75 + i * st.w * 0.48));
-        ctx.shadowBlur = 0;
-        ctx.globalAlpha = 1;
-        ctx.textAlign = 'left';
-      }
+      // the near trunks go over the draugr, so he's behind the trees
+      put(ctx, front);
+      stones.forEach((st, i) => {
+        ctx.globalAlpha = Math.min(1, 0.5 + Math.sin(t * 1.5 + st.seed) * 0.3 + (m.active && Math.abs(m.x - st.x) < 120 ? 0.4 : 0));
+        put(ctx, runeImg[i], st.x - st.w / 2 - 20, ground() - st.h - 20);
+      });
+      drawHaze(ctx, mist, -t * 16, h * 0.78, w * 1.6, h * 0.26, 0.4); // and mist creeping round their feet
+      ctx.globalAlpha = 1;
 
       // embers rise, ash falls; the cursor stirs them
       for (const f of motes) {

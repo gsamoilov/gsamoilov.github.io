@@ -11,7 +11,7 @@
  *   and the words build (FUS… RO… DAH!), the last one a real blast that shakes the view. Shout at the dragon and
  *   it's knocked off course and flees
  */
-import { badgeEvent, clamp, drawGlow, rand, type Effect } from './kit';
+import { badgeEvent, clamp, drawGlow, rand, type Effect, spruce } from './kit';
 
 const hash = (n: number) => {
   const s = Math.sin(n * 127.1) * 43758.5453;
@@ -123,7 +123,9 @@ export default function tundra(colors: string[]): Effect {
       x += (90 + hash(seed + i * 5.1) * 180) * clamp(w / 1100, 0.4, 1); // narrower screens: smaller, closer peaks
     }
     const rough = ridge(w + 1, 0, 14, seed + 5);
-    const snowLine = (x: number) => base - tall * 0.5 + Math.abs(((x * 0.05 + seed) % 2) - 1) * 14 + Math.sin(x * 0.013 + seed) * tall * 0.06 + Math.sin(x * 0.21 + seed) * 2;
+    // the snow's torn lower edge, and a wander for the ridge between each peak's lit and shaded face
+    const torn = ridge(w + 1, 0, tall * 0.55, seed + 9), wander = ridge(w + 1, 0, tall * 0.16, seed + 13);
+    const snowLine = (x: number) => base - tall * 0.34 + torn[x] * 0.6 + (Math.sin(x * 0.07 + torn[x] * 0.1) * 0.5 + Math.sin(x * 0.19 + seed) * 0.35 + Math.sin(x * 0.43 + torn[x] * 0.3) * 0.3) * tall * 0.05;
     const col = (x: number, y0: number, y1: number, fill: string) => {
       if (y1 > y0) {
         g.fillStyle = fill;
@@ -145,6 +147,8 @@ export default function tundra(colors: string[]): Effect {
       if (pk.off > 0 && x > pk.x) litA = pk.top + ((x - pk.x) * span) / pk.off;
       else if (pk.off <= 0 && x >= pk.x) litB = -1;
       else if (pk.off < 0) litB = Math.min(base, pk.top + ((x - pk.x) * span) / pk.off);
+      if (litA > y) litA += wander[x];
+      else if (litB > 0 && litB < base) litB += wander[x];
       litA = Math.max(litA, y);
       col(x, y, h, rockSh);
       col(x, litA, litB, rock);
@@ -153,8 +157,27 @@ export default function tundra(colors: string[]): Effect {
       col(x, y, capTo, snowSh);
       col(x, Math.max(y, litA), Math.min(capTo, litB), snow);
     }
-    // mist pools at the foot of the range and evens out the faces
     g.globalCompositeOperation = 'source-atop';
+    // ribs and gullies running down from the summits, and bare rock breaking through the snow
+    for (const p of peaks) {
+      const H = base - p.top;
+      for (let i = 0; i < 26; i++) {
+        const dir = i % 2 ? 1 : -1, u = hash(seed + p.x + i) ** 0.8 * 0.7, y0 = p.top + H * u, x0 = p.x + dir * (y0 - p.top) * hash(i * 3.3 + p.x) * 0.9 / p.k, len = H * (0.08 + hash(i * 1.9 + p.x) * 0.24);
+        g.fillStyle = i % 5 === 0 ? 'rgba(235,248,244,.13)' : i % 3 ? 'rgba(10,22,26,.2)' : 'rgba(10,20,24,.42)';
+        g.beginPath();
+        g.moveTo(x0, y0);
+        g.lineTo(x0 + (dir * len * 0.55) / p.k, y0 + len);
+        g.lineTo(x0 + (dir * len * 0.3) / p.k, y0 + len * 0.9);
+        g.fill();
+      }
+    }
+    // the aurora's light lying on the snow
+    const lit = g.createLinearGradient(0, base - tall, 0, base - tall * 0.2);
+    lit.addColorStop(0, 'rgba(94,224,180,.26)');
+    lit.addColorStop(1, 'rgba(94,224,180,.05)');
+    g.fillStyle = lit;
+    g.fillRect(0, 0, w, h);
+    // mist pools at the foot of the range and evens out the faces
     const mist = g.createLinearGradient(0, base - tall * 0.45, 0, base + 10);
     mist.addColorStop(0, 'rgba(0,0,0,0)');
     mist.addColorStop(1, rockSh);
@@ -277,36 +300,39 @@ export default function tundra(colors: string[]): Effect {
     const s = clamp(h / 900, 0.6, 1.4);
     // flatten a little ledge for it to stand on
     for (let x = best - 30 * s; x < best + 30 * s; x++) if (x >= 0 && x <= w) ridgeNear[Math.round(x)] = Math.min(ridgeNear[Math.round(x)], ridgeNear[best] + 2);
+    // a snowfield under the night: moonlit along its brow, sinking into blue-green shadow
+    const field = g.createLinearGradient(0, h * 0.76, 0, h);
+    field.addColorStop(0, '#5b7676');
+    field.addColorStop(0.3, '#35494b');
+    field.addColorStop(1, '#101a1d');
     for (let x = 0; x < w; x++) {
       const y = ridgeNear[x];
-      g.fillStyle = '#0a1012';
+      g.fillStyle = field;
       g.fillRect(x, y, 1, h - y);
       // a dusting of snow on the near ridge
       g.fillStyle = 'rgba(200,215,212,.55)';
       g.fillRect(x, y, 1, 1 + Math.round(hash(x * 0.71) * 2));
     }
+    // wind-carved drifts across it
+    for (let i = 0; i < 26; i++) {
+      const y0 = h * (0.83 + hash(i * 2.9) * 0.17), x0 = hash(i * 5.3) * w, len = w * (0.12 + hash(i * 1.7) * 0.25), dy = 6 + hash(i) * 14;
+      if (y0 < ridgeNear[clamp(Math.round(x0 + len / 2), 0, w)] + 16) continue;
+      const dg = g.createLinearGradient(0, y0 - dy, 0, y0 + dy);
+      dg.addColorStop(0, `rgba(190,226,216,${0.1 + hash(i * 3) * 0.12})`);
+      dg.addColorStop(1, 'rgba(190,226,216,0)');
+      g.fillStyle = dg;
+      g.beginPath();
+      g.moveTo(x0, y0);
+      g.quadraticCurveTo(x0 + len * 0.4, y0 - dy * 1.6, x0 + len, y0);
+      g.quadraticCurveTo(x0 + len * 0.5, y0 + dy * 1.2, x0, y0);
+      g.fill();
+    }
     // pines along the ridge (not on the tower's ledge)
     g.fillStyle = '#081012';
     for (let x = 4; x < w; x += 7 + hash(x) * 18) {
       if (Math.abs(x - best) < 40 * s) continue;
-      const ph = (16 + hash(x * 3.3) * 34) * s, pw = ph * 0.32;
-      const y = ridgeNear[Math.round(x)] + 3;
-      g.beginPath();
-      g.moveTo(x, y - ph);
-      for (let i = 1; i <= 4; i++) {
-        const yy = y - ph + (ph * i) / 4;
-        g.lineTo(x + (pw * i) / 4 + 2, yy);
-        g.lineTo(x + (pw * i) / 8, yy - 2);
-      }
-      g.lineTo(x + 1, y);
-      g.lineTo(x - 1, y);
-      for (let i = 4; i >= 1; i--) {
-        const yy = y - ph + (ph * i) / 4;
-        g.lineTo(x - (pw * i) / 8, yy - 2);
-        g.lineTo(x - (pw * i) / 4 - 2, yy);
-      }
-      g.closePath();
-      g.fill();
+      const ph = (20 + hash(x * 3.3) * 46) * s;
+      spruce(g, x, ridgeNear[Math.round(x)] + 3, ph, '#0b1517', 0.35, '#86a5a2');
     }
     // the watchtower: a round stone tower, wider at the base, crenellated top, one lit window
     const tx = best, ty = ridgeNear[best] + 2, th = 120 * s, tw = 30 * s;
@@ -339,6 +365,8 @@ export default function tundra(colors: string[]): Effect {
     g.fillStyle = '#2a1a0c';
     g.fillRect(tx - 3 * s, ty - th * 0.8, 6 * s, 10 * s);
     paintVillage(g, s);
+    // big snowy pines close by, framing the view
+    for (const [fx, ph] of [[-0.005, 0.44], [0.045, 0.3], [0.1, 0.17], [0.9, 0.2], [0.955, 0.34], [1.005, 0.5]]) spruce(g, w * fx, h * 1.03, h * ph, '#071012', 0.75, '#8fb3ae');
   }
 
   /** a village in a dip of the near ridge: a mead hall, longhouses and huts with crossed gable beams and
@@ -490,8 +518,8 @@ export default function tundra(colors: string[]): Effect {
     }
     acc.fill(0);
     const bands = [
-      { base: 0.3, amp: 0.07, len: 0.22, ph: 0, a: 0.55 },
-      { base: 0.4, amp: 0.05, len: 0.16, ph: 2.1, a: 0.4 },
+      { base: 0.31, amp: 0.075, len: 0.3, ph: 0, a: 0.6 },
+      { base: 0.4, amp: 0.05, len: 0.2, ph: 2.1, a: 0.36 },
       { base: 0.22, amp: 0.04, len: 0.12, ph: 4.4, a: 0.25 },
     ];
     for (let i = 0; i < aw; i++) {
@@ -510,10 +538,10 @@ export default function tundra(colors: string[]): Effect {
       for (const b of bands) {
         const foot = (b.base * h + Math.sin(X * 0.0042 + t * 0.12 + b.ph) * b.amp * h + Math.sin(X * 0.013 - t * 0.21 + b.ph * 2) * b.amp * h * 0.35 - push[i] + ripple) / AS;
         // folds: brightness varies along the curtain and drifts sideways
-        const fold = Math.max(0, Math.sin(X * 0.011 + t * 0.35 + b.ph) * 0.7 + Math.sin(X * 0.031 - t * 0.5 + b.ph * 3) * 0.4 - 0.1) ** 1.5;
+        const fold = Math.max(0, Math.sin(X * 0.011 + t * 0.35 + b.ph) * 0.7 + Math.sin(X * 0.031 - t * 0.5 + b.ph * 3) * 0.3 + 0.38) ** 1.4;
         if (fold < 0.01) continue; // gaps between the curtains
         // fine vertical rays
-        const ray = 0.55 + 0.45 * Math.sin(X * 0.09 + t * 0.9 + b.ph) * Math.sin(X * 0.037 - t * 0.4);
+        const ray = 0.62 + 0.2 * Math.sin(X * 0.09 + t * 0.9 + b.ph) + 0.18 * Math.sin(X * 0.23 - t * 0.7 + b.ph * 5);
         const k = clamp(b.a * fold * ray * 1.4 * (1 + flare * 1.2 + glowAt[i] * 1.1), 0, 1); // brighter under the cursor
         const len = (b.len * h * (0.6 + fold * 0.5 + ray * 0.3)) / AS;
         // a faint haze just under the foot, so the bright edge doesn't leave a dark shape below it

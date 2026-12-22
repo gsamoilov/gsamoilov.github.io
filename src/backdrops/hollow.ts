@@ -5,12 +5,13 @@
  * - thorny vines curling up from the corners; a small bench on the left with a soft light: a place to rest
  * - click: pale soul wisps rush in to the spot and burst outwards
  */
-import { badgeEvent, rand, type Effect } from './kit';
+import { badgeEvent, rand, type Effect, drawGlow, drawHaze, haze, layer, put, type Layer } from './kit';
 
 export default function hollow(colors: string[]): Effect {
   const [soul, pale] = colors;
   let w = 0, h = 0;
-  let city: HTMLCanvasElement | null = null;
+  let city: Layer | null = null, shine: Layer | null = null;
+  let fog: HTMLCanvasElement | null = null;
   let rain: { x: number; y: number; l: number; s: number }[] = [];
   let lamps: { x: number; y: number; seed: number }[] = [];
   let bugs: { x: number; y: number; vx: number; vy: number; home: number; seed: number }[] = [];
@@ -19,9 +20,7 @@ export default function hollow(colors: string[]): Effect {
   const ground = () => h - Math.max(40, h * 0.07);
 
   const buildCity = () => {
-    city = document.createElement('canvas');
-    city.width = w;
-    city.height = h;
+    city = layer(w, h, () => {});
     const g = city.getContext('2d')!;
     const bg = g.createLinearGradient(0, 0, 0, h);
     bg.addColorStop(0, '#060a16');
@@ -42,26 +41,82 @@ export default function hollow(colors: string[]): Effect {
       g.closePath();
       g.fill();
     }
-    // spires: far (lighter, hazier) to near (darker); pointed roofs, thin windows, arches
-    [['#16263f', 0.35, 0.9], ['#101c31', 0.5, 1.15], ['#0a1222', 0.62, 1.4]].forEach(([c, base, scale]) => {
-      let x = rand(-30, 0);
+    // the city: four depths of gothic towers, from hazy and pale to near black, with mist lying between them
+    const depths: [string, string, number, number, number][] = [ // body, lit edge, share of the height, width, mist after
+      ['#22385a', 'rgba(190,220,250,.16)', 0.72, 0.8, 0.3], ['#182a47', 'rgba(180,215,250,.18)', 0.58, 1.05, 0.26], ['#0f1c33', 'rgba(170,210,250,.2)', 0.44, 1.4, 0.2], ['#091220', 'rgba(170,210,250,.16)', 0.3, 1.8, 0.1],
+    ];
+    depths.forEach(([body, edge, tall, scale, fogA], d) => {
+      let x = rand(-40, 0);
       while (x < w + 30) {
-        const bw = rand(26, 60) * (scale as number);
-        const bh = h * (1 - (base as number)) * rand(0.5, 1.1);
-        const top = ground() - bh;
-        g.fillStyle = c as string;
+        const bw = rand(24, 58) * scale, bh = h * tall * rand(0.45, 1.05), top = ground() - bh, mid = x + bw / 2, roof = bw * rand(1.1, 2.1), kind = rand(0, 1);
+        g.fillStyle = body;
         g.fillRect(x, top, bw, bh + 5);
-        g.beginPath(); // pointed roof
-        g.moveTo(x - 3, top);
-        g.lineTo(x + bw / 2, top - bw * rand(0.9, 1.8));
-        g.lineTo(x + bw + 3, top);
-        g.fill();
-        g.fillStyle = 'rgba(154,215,255,0.12)'; // tall pale windows
-        for (let wy = top + 14; wy < ground() - 20; wy += 34) {
-          if (Math.random() < 0.6) g.fillRect(x + bw / 2 - 2, wy, 4, 16);
+        g.fillRect(x - 3, top, bw + 6, 3 * scale); // cornice
+        g.beginPath();
+        if (kind < 0.55) { // a concave spire, with little pinnacles at its corners
+          g.moveTo(x - 3, top);
+          g.quadraticCurveTo(mid - bw * 0.12, top - roof * 0.3, mid, top - roof);
+          g.quadraticCurveTo(mid + bw * 0.12, top - roof * 0.3, x + bw + 3, top);
+          for (const px of [x, x + bw]) {
+            g.moveTo(px - 3 * scale, top + 2);
+            g.lineTo(px, top - bw * 0.42);
+            g.lineTo(px + 3 * scale, top + 2);
+          }
+        } else if (kind < 0.8) { // an onion dome
+          g.moveTo(x, top);
+          g.bezierCurveTo(x - bw * 0.22, top - bw * 0.5, mid - 2, top - bw * 0.55, mid, top - bw * 1.05);
+          g.bezierCurveTo(mid + 2, top - bw * 0.55, x + bw * 1.22, top - bw * 0.5, x + bw, top);
+        } else { // a gable, broken off on one side
+          g.moveTo(x, top);
+          g.lineTo(x + bw * 0.38, top - bw * 0.95);
+          g.lineTo(x + bw * 0.5, top - bw * 0.6);
+          g.lineTo(x + bw * 0.62, top - bw * 0.7);
+          g.lineTo(x + bw, top);
         }
-        x += bw + rand(4, 30);
+        g.fill();
+        g.fillRect(mid - 0.8, top - (kind < 0.55 ? roof : bw) - 10 * scale, 1.6, 12 * scale); // finial
+        // light from above catches one edge; the far side falls into shadow
+        g.fillStyle = edge;
+        g.fillRect(x, top, 1.4, bh);
+        g.fillRect(x - 3, top, bw + 6, 1.2);
+        g.fillStyle = 'rgba(2,5,12,.3)';
+        g.fillRect(x + bw * 0.68, top + 3, bw * 0.32, bh);
+        // tall pointed windows, a few of them lit
+        const cols = bw > 60 ? 2 : 1;
+        for (let wy = top + 16 * scale; wy < ground() - 24; wy += 30 * scale) {
+          for (let q = 0; q < cols; q++) {
+            if (Math.random() < 0.3) continue;
+            const wx = x + (bw * (q + 1)) / (cols + 1), ww = 3 * scale, wh = 13 * scale, lit = Math.random() < 0.13;
+            if (lit) drawGlow(g, wx, wy + wh / 2, 2.6 * scale, '#cfe8ff', 0.4);
+            g.globalAlpha = 1;
+            g.fillStyle = lit ? 'rgba(226,242,255,.85)' : 'rgba(150,195,240,.13)';
+            g.beginPath();
+            g.moveTo(wx - ww, wy + wh);
+            g.lineTo(wx - ww, wy + ww);
+            g.quadraticCurveTo(wx - ww * 0.6, wy, wx, wy - ww);
+            g.quadraticCurveTo(wx + ww * 0.6, wy, wx + ww, wy + ww);
+            g.lineTo(wx + ww, wy + wh);
+            g.fill();
+          }
+        }
+        // now and then a covered bridge over to the next tower
+        if (d > 0 && Math.random() < 0.3) {
+          const by = top + bh * rand(0.25, 0.5), len = bw * rand(1, 1.6);
+          g.fillStyle = body;
+          g.fillRect(x + bw, by, len, 5 * scale);
+          g.beginPath();
+          for (let a = 0; a < 3; a++) g.arc(x + bw + (len * (a + 0.5)) / 3, by + 12 * scale, len / 6, Math.PI, 0);
+          g.lineTo(x + bw + len, by + 4 * scale);
+          g.lineTo(x + bw, by + 4 * scale);
+          g.fill();
+        }
+        x += bw + rand(6, 46) * (d === 3 ? 2.4 : 1);
       }
+      const m = g.createLinearGradient(0, h * 0.35, 0, ground());
+      m.addColorStop(0, 'rgba(96,142,196,0)');
+      m.addColorStop(1, `rgba(96,142,196,${fogA})`);
+      g.fillStyle = m;
+      g.fillRect(0, h * 0.35, w, ground() - h * 0.35);
     });
     // ground and the bench (left): stone floor, a small bench with a light above it
     g.fillStyle = '#060b15';
@@ -315,6 +370,17 @@ export default function hollow(colors: string[]): Effect {
       w = nw;
       h = nh;
       buildCity();
+      fog = haze(256, 72, 3, '#7fa9d6', 0.44, 0.85);
+      shine = layer(140, h - ground(), (g) => {
+        for (let y = 2; y < h - ground(); y += 4) {
+          const k = y / (h - ground()), W = 16 + k * 40 + rand(-6, 6), gr = g.createLinearGradient(70 - W, 0, 70 + W, 0);
+          gr.addColorStop(0, 'rgba(190,225,255,0)');
+          gr.addColorStop(0.5, `rgba(214,236,255,${0.55 * (1 - k)})`);
+          gr.addColorStop(1, 'rgba(190,225,255,0)');
+          g.fillStyle = gr;
+          g.fillRect(70 - W, y, W * 2, 2);
+        }
+      });
       rain = Array.from({ length: Math.min(160, Math.round((w * h) / 8000)) }, () => ({ x: rand(0, w), y: rand(0, h), l: rand(10, 22), s: rand(8, 14) }));
       const n = Math.max(2, Math.round(w / 420));
       lamps = Array.from({ length: n }, (_, i) => ({ x: (w * (i + 0.5)) / n + rand(-30, 30), y: ground() - rand(h * 0.18, h * 0.26), seed: rand(0, 10) }));
@@ -331,7 +397,14 @@ export default function hollow(colors: string[]): Effect {
       }
     },
     frame({ ctx, t, mouse: m }) {
-      if (city) ctx.drawImage(city, 0, 0);
+      put(ctx, city);
+      drawHaze(ctx, fog, t * 7, h * 0.52, w * 1.4, h * 0.42, 0.3);
+      // the lanterns' light on the wet stones
+      for (const l of lamps) {
+        ctx.globalAlpha = 0.5 + Math.sin(t * 2 + l.seed) * 0.08;
+        put(ctx, shine, l.x - 70, ground());
+      }
+      ctx.globalAlpha = 1;
       // rain
       ctx.strokeStyle = 'rgba(154,200,240,0.32)';
       ctx.lineWidth = 1;
@@ -391,14 +464,7 @@ export default function hollow(colors: string[]): Effect {
         b.x += b.vx;
         b.y += b.vy;
         const blink = 0.5 + Math.sin(t * 5 + b.seed * 3) * 0.5;
-        ctx.globalAlpha = 0.4 + blink * 0.6;
-        ctx.fillStyle = '#f6fbff';
-        ctx.shadowColor = soul;
-        ctx.shadowBlur = 8;
-        ctx.beginPath();
-        ctx.arc(b.x, b.y, 1.8, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.shadowBlur = 0;
+        drawGlow(ctx, b.x, b.y, 1.9, '#d8efff', 0.4 + blink * 0.6);
       }
       ctx.globalAlpha = 1;
       ctx.globalAlpha = 0.8; // a touch dimmer than the lanterns, so it sits in the scene

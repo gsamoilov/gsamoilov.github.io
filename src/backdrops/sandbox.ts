@@ -646,6 +646,11 @@ export default function sandbox(colors: string[]): Effect {
       g.fillRect(x, y, 1, 1);
       if (hash(i * 5.9) > 0.97) g.fillRect(x - 1, y, 3, 1), g.fillRect(x, y - 1, 1, 3);
     }
+    // moonlight spreading through the sky in dithered rings
+    for (let y = -60; y <= 60; y++) for (let x = -60; x <= 60; x++) {
+      const d = Math.hypot(x, y) / 60;
+      if (d < 1 && (1 - d) * 5 > ((x + y * 2) & 3) + 0.6) (g.fillStyle = 'rgba(190,210,255,.07)'), g.fillRect(Math.round(lw * 0.8) + x, Math.round(lh * 0.17) + y, 1, 1);
+    }
     // the moon: big and pale, a crescent's shadow on one side, a few craters
     const mx = Math.round(lw * 0.8), my = Math.round(lh * 0.17), R = 16;
     for (let y = -R; y <= R; y++)
@@ -669,11 +674,12 @@ export default function sandbox(colors: string[]): Effect {
     sky.height = lh + 1;
     const g = sky.getContext('2d')!;
     const bands = [[9, 6, 20], [13, 8, 28], [19, 11, 38], [26, 15, 48], [35, 20, 58], [46, 26, 66], [60, 33, 72], [76, 42, 76], [92, 52, 78]];
-    // smooth value noise from the hash, a few octaves
+    // smooth value noise, a few octaves (its random points worked out once: a sine for each of millions of lookups froze the page)
+    const lattice = Float32Array.from({ length: 65536 }, (_, i) => hash((i & 255) * 57.3 + (i >> 8) * 311.7 + 0.5));
     const vn = (x: number, y: number) => {
       const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
       const sx = xf * xf * (3 - 2 * xf), sy = yf * yf * (3 - 2 * yf);
-      const at = (a: number, b: number) => hash(a * 57.3 + b * 311.7 + 0.5);
+      const at = (a: number, b: number) => lattice[(b & 255) * 256 + (a & 255)];
       const top = at(xi, yi) + (at(xi + 1, yi) - at(xi, yi)) * sx, bot = at(xi, yi + 1) + (at(xi + 1, yi + 1) - at(xi, yi + 1)) * sx;
       return top + (bot - top) * sy;
     };
@@ -690,6 +696,11 @@ export default function sandbox(colors: string[]): Effect {
         // dark dust lanes through it; stepped into a few dithered levels so it stays pixel art
         const mid = lh * 0.26 + (x - lw / 2) * 0.22 + Math.sin(x / 37) * lh * 0.05;
         const band = Math.exp(-(((y - mid) / (lh * 0.13)) ** 2));
+        const o = (y * lw + x) * 4;
+        if (band < 0.03) { // clear of the nebula
+          img.data[o] = c[0], (img.data[o + 1] = c[1]), (img.data[o + 2] = c[2]), (img.data[o + 3] = 255);
+          continue;
+        }
         const n = fbm(x / 34, y / 22);
         const v = band * clamp((n - 0.3) * 2.2, 0, 1);
         const lv = Math.floor(clamp(v * 3.6 + (d - 0.4) * 0.5, 0, 3));
@@ -697,7 +708,6 @@ export default function sandbox(colors: string[]): Effect {
         const wisp = band * clamp((fbm(x / 18 + 9, y / 12) - 0.55) * 4, 0, 1);
         const cy = wisp > 0.35 + d * 0.3 ? 1 : 0;
         const dust = band > 0.3 && fbm(x / 14 + 3, y / 9 + 7) > 0.66 ? 0.6 : 1;
-        const o = (y * lw + x) * 4;
         img.data[o] = (c[0] + add[0] + cy * 6) * dust;
         img.data[o + 1] = (c[1] + add[1] + cy * 34) * dust;
         img.data[o + 2] = (c[2] + add[2] + cy * 40) * dust;
@@ -788,11 +798,29 @@ export default function sandbox(colors: string[]): Effect {
         g.fillRect(sd > 0 ? x + 1 : x - 4, by, 3, 1);
         for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (dx * dx + dy * dy <= 5) g.fillRect(x + sd * 5 + dx, by - 1 + dy, 1, 1);
       }
-      for (const [ox, oy, k] of [[0, 0, 1], [-r * 0.6, r * 0.35, 0.7], [r * 0.6, r * 0.35, 0.7], [0, -r * 0.45, 0.75]] as const) {
+      const crown = [[0, 0, 1], [-r * 0.6, r * 0.35, 0.7], [r * 0.6, r * 0.35, 0.7], [0, -r * 0.45, 0.75]] as const;
+      for (const [ox, oy, k] of crown) {
         const rr = Math.round(r * k);
         for (let dy = -rr; dy <= rr; dy++) for (let dx = -rr; dx <= rr; dx++) if (dx * dx + dy * dy <= rr * rr + 1) g.fillRect(Math.round(x + ox + dx), Math.round(y - th + oy + dy), 1, 1);
       }
+      g.fillStyle = 'rgba(150,190,235,.13)'; // the side the moon's on
+      for (const [ox, oy, k] of crown) pixelDisc(g, x + ox + r * 0.25, y - th + oy - r * 0.3, r * k * 0.55);
+      g.fillStyle = tree;
     }
+    // mist gathering low down (dithered)
+    g.globalCompositeOperation = 'source-atop';
+    for (let lv = 1; lv <= 4; lv++) {
+      const cell = document.createElement('canvas'); // one 4×2 dither cell per level
+      cell.width = 4;
+      cell.height = 2;
+      const q = cell.getContext('2d')!;
+      q.fillStyle = 'rgba(120,160,210,.09)';
+      for (let i = 0; i < 8; i++) if ([0, 2, 1, 3, 3, 1, 2, 0][i] < lv) q.fillRect(i % 4, i >> 2, 1, 1);
+      g.fillStyle = g.createPattern(cell, 'repeat')!;
+      const y0 = Math.round(base - 26 + (lh - base + 26) * (0.22 + (lv - 1) * 0.11));
+      g.fillRect(0, y0, c.width, lv < 4 ? Math.round((lh - base + 26) * 0.11) : lh);
+    }
+    g.globalCompositeOperation = 'source-over';
     return c;
   }
 

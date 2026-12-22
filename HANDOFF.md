@@ -1143,3 +1143,21 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
   m = 0.35.
 - **Firestorm icon** redrawn as a straight-rayed firework burst: the old four curved arms read as a swastika. Avoid
   rotationally-symmetric bent-arm shapes in icons.
+
+## Round 68
+**The remaster:** every theme's scenery repainted (the owner gave free rein on visuals). Clicks, secrets, badges and dev
+actions are unchanged. Rule used throughout: paint still scenery once into a `Layer`, draw only what moves per frame.
+- **`kit.ts` painting helpers:** `layer`/`put` (cached picture at device sharpness; `put`'s `from` skips empty top rows),
+  `haze`/`drawHaze` (small stretched, scrolling noise for smoke, fog and cloud; fades at top and bottom, or its edge shows as
+  a hard line), `cumulus`, `mountain`, `spruce`.
+- **Repainted:** Crimson (fire glow, drifting smoke), Void (nebula, ringed planet), Terminal (glyph sprites with depth),
+  Cyberpunk (three tower depths, wet street), Anime (cumulus, flooded paddies, blossom tree), Realm (mountains, meadow,
+  soft rays), Ragnarök (spruces, bark, snowdrifts), Undercity (gothic towers, fog, wet shine), Underground (hall of arches),
+  Frostfell (continuous aurora, snowfield, near pines), Western (whole wheat field, shadows, cliff detail), Afterglow
+  (skyline with reflection, swell, finer palms), Alien Sea (far reefs, light net, soft rays, shoal).
+- **Touched up:** Summit, Overworld, Astral, Phosphor, Manga.
+- **Astral's load freeze:** nebula noise took a sine per lookup; now a precomputed 256×256 lattice, and only computed where
+  the nebula is. Build about 494 → 155 ms (headless CPU).
+- Hero small print has a halo in the page colour (`pages.css`), it was lost on the brighter scenes.
+- Per-frame cost on the headless *CPU* renderer rose for some (Realm ~9 ms, Cyberpunk ~7, Crimson/Ragnarök ~5): large image
+  draws. Not measured on a real GPU or phone. If one lags, drop its haze passes first.

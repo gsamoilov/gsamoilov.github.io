@@ -89,30 +89,92 @@ export default function ruins(colors: string[]): Effect {
         g.fillRect(px - 1, y, pillarW + 2, 2); // stone rings
       }
     }
-    // a big arch over the middle
-    g.strokeStyle = '#4a2668';
-    g.lineWidth = 6;
-    g.beginPath();
-    g.arc(lw / 2, lh * 0.62, Math.min(lw * 0.42, lh * 0.55), Math.PI, 0);
-    g.stroke();
-    g.strokeStyle = '#5d3383';
-    g.lineWidth = 2;
-    g.beginPath();
-    g.arc(lw / 2, lh * 0.62, Math.min(lw * 0.42, lh * 0.55) - 3, Math.PI, 0);
-    g.stroke();
+    // capitals and bases on the pillars
+    for (const fx of cols) {
+      const px = Math.round(lw * fx - pillarW / 2), fy = Math.floor((h - 26) / PX);
+      for (const [y, grow, c] of [[fy - 3, 5, '#5d3383'], [fy - 7, 3, '#4a2668'], [18, 4, '#5d3383'], [22, 2, '#4a2668']] as [number, number, string][]) {
+        g.fillStyle = c;
+        g.fillRect(px - grow, y, pillarW + grow * 2, 4);
+        g.fillStyle = '#8455b0';
+        g.fillRect(px - grow, y, pillarW + grow * 2, 1);
+      }
+    }
+    // the big arch in the middle opens onto a long hall: arch after arch, each paler in the distance, light at its end
+    const cx = Math.round(lw / 2), fy = Math.floor((h - 26) / PX), sy = Math.round(lh * 0.6), R = Math.round(Math.min(lw * 0.36, lh * 0.48));
+    const arch = (r: number, top: number, foot: number, c: string) => {
+      g.fillStyle = c;
+      for (let dy = 0; dy <= r; dy++) g.fillRect(cx - Math.floor(Math.sqrt(r * r - dy * dy)), top - dy, Math.floor(Math.sqrt(r * r - dy * dy)) * 2 + 1, 1); // its round top
+      g.fillRect(cx - Math.floor(r), top, Math.floor(r) * 2 + 1, foot - top);
+    };
+    arch(R + 9, sy, fy, '#1a0b29');
+    arch(R + 7, sy, fy, '#4a2668');
+    // the ring's stones: a joint every few degrees, alternate ones lighter
+    for (let a = 0; a < 26; a++) {
+      const an = Math.PI + (a / 26) * Math.PI;
+      for (let r = R; r <= R + 7; r++) {
+        for (let q = 0; q < 1; q += 0.12) {
+          g.fillStyle = q < 0.12 ? '#2a1340' : a % 2 ? '#5d3383' : r > R + 5 ? '#7a4aa6' : '#51296f';
+          g.fillRect(Math.round(cx + Math.cos(an + (q * Math.PI) / 26) * r), Math.round(sy + Math.sin(an + (q * Math.PI) / 26) * r), 1, 1);
+        }
+      }
+    }
+    for (let y = sy; y < fy; y += 9) {
+      for (const x of [cx - R - 7, cx + R]) {
+        g.fillStyle = (y / 9) % 2 < 1 ? '#5d3383' : '#51296f';
+        g.fillRect(x, y, 8, 8);
+        g.fillStyle = '#7a4aa6';
+        g.fillRect(x, y, 8, 1);
+      }
+    }
+    arch(R, sy, fy, '#12071d');
+    const tones = ['#1c0d2c', '#2b1542', '#3d2060', '#55307f', '#7a4ba3'], horizonUp = Math.round(lh * 0.13);
+    // the hall's floor, running away to the light
+    for (let y = fy - horizonUp; y < fy; y++) {
+      const k = (fy - y) / horizonUp;
+      g.fillStyle = (Math.floor(8 / (1.15 - k)) % 2) ? '#2b1542' : '#25123a';
+      g.fillRect(cx - R, y, R * 2 + 1, 1);
+    }
+    tones.forEach((c, i) => {
+      const s = [0.86, 0.66, 0.49, 0.36, 0.26][i], foot = Math.round(fy - (1 - s) * horizonUp * 1.1), top = Math.round(foot - (fy - sy) * s);
+      arch(R * s + 2, top, foot, tones[Math.min(4, i + 1)]); // its lit rim
+      arch(R * s, top, foot, c);
+    });
+    arch(R * 0.19, Math.round(fy - 0.82 * horizonUp * 1.1 - (fy - sy) * 0.19), Math.round(fy - 0.82 * horizonUp * 1.1), '#ffe9b0');
+    // that light spills down the hall and over the floor
+    const lightY = fy - horizonUp;
+    const lg = g.createRadialGradient(cx, lightY, 0, cx, lightY, R * 0.95);
+    lg.addColorStop(0, 'rgba(255,214,130,.42)');
+    lg.addColorStop(0.5, 'rgba(230,140,170,.12)');
+    lg.addColorStop(1, 'rgba(200,110,190,0)');
+    g.fillStyle = lg;
+    g.fillRect(cx - R, sy - R, R * 2, fy - sy + R);
+    // moss and little ferns in the joints and along the arch
+    for (let i = 0; i < lw / 2.2; i++) {
+      const onArch = Math.random() < 0.4, a = Math.PI + rand(0, Math.PI);
+      const x = Math.round(onArch ? cx + Math.cos(a) * (R + 8) : rand(0, lw)), y = Math.round(onArch ? sy + Math.sin(a) * (R + 8) : Math.random() < 0.6 ? fy - 1 : Math.floor(rand(0, lh / 6)) * 6 - 1);
+      if (!onArch && Math.abs(x - cx) < R + 8 && y > sy - R && y < fy - 1) continue; // not hanging in the air inside the arch
+      g.fillStyle = pick(['#3f7d3a', '#2f5f33', '#5fa04e']);
+      g.fillRect(x, y, Math.ceil(rand(1, 5)), 1);
+      if (Math.random() < 0.4) g.fillRect(x + 1, y - 1, 2, 1);
+    }
     // floor stones
-    const fy = Math.floor((h - 26) / PX);
     g.fillStyle = '#211033';
     g.fillRect(0, fy, lw, lh - fy);
-    g.fillStyle = '#2e1745';
-    for (let x = 0; x < lw; x += 10) g.fillRect(x, fy, 9, 1);
-    // red leaf pile in the middle of the floor
-    const cx = lw / 2;
-    for (let i = 0; i < 260; i++) {
-      const a = Math.random() * Math.PI, r = Math.sqrt(Math.random());
-      const lx = cx + Math.cos(a) * r * 34, ly = fy - Math.sin(a) * r * 9;
-      g.fillStyle = pick(['#b52a25', '#d23b2f', '#e8573f', '#9c211f']);
-      g.fillRect(Math.round(lx), Math.round(ly), 2, 1);
+    for (let x = 0; x < lw; x += 10) {
+      g.fillStyle = Math.abs(x - cx) < R * 0.7 ? '#6b4283' : '#3a1f55';
+      g.fillRect(x, fy, 9, 1);
+      g.fillStyle = '#2a1541';
+      g.fillRect(x, fy + 1, 9, 5);
+    }
+    // the heap of red leaves, lit from behind along its top, more scattered about
+    for (let i = 0; i < 900; i++) {
+      const a = Math.random() * Math.PI, r = Math.sqrt(Math.random()), W = Math.min(62, lw * 0.3), yy = Math.sin(a) * r * 15;
+      g.fillStyle = yy > 11 ? '#ff8a5c' : pick(yy > 6 ? ['#d23b2f', '#e8573f'] : ['#b52a25', '#8a1a1c', '#9c211f', '#d23b2f']);
+      g.fillRect(Math.round(cx + Math.cos(a) * r * W), Math.round(fy - yy), 2, 1);
+    }
+    for (let i = 0; i < 46; i++) {
+      g.fillStyle = pick(['#9c211f', '#d23b2f', '#7a181a']);
+      g.fillRect(Math.round(rand(0, lw)), fy + Math.floor(rand(-1, 6)), 2, 1);
     }
     wall = document.createElement('canvas');
     wall.width = w;

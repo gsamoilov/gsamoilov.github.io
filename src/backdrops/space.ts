@@ -1,18 +1,117 @@
 /**
  * Void: deep space.
+ * - a nebula and a band of star dust across the sky, painted once
  * - three layers of stars with parallax that follow the cursor
  * - stars near the cursor link up into a constellation
  * - shooting stars; a ringed planet drifting in the corner
  * - click: a supernova shockwave that shoves stars outward (they drift back)
  * - rarely, far in the background: a small dark UFO wobbling past in a wave, or a spaceship (sometimes a convoy) cruising by
  */
-import { badgeEvent, rand, pick, type Effect } from './kit';
+import { badgeEvent, drawGlow, haze, layer, put, rand, pick, type Effect, type Layer } from './kit';
 
 interface Star { x: number; y: number; ox: number; oy: number; z: number; r: number; a: number; seed: number; c: string; px: number; py: number }
 
 export default function space(colors: string[]): Effect {
   let w = 0, h = 0;
   let stars: Star[] = [];
+  let sky: Layer | null = null, planet: Layer | null = null;
+  const PR = 46; // the planet's radius
+
+  /** The nebula: a diagonal river of violet, blue and rose gas with dark lanes, thick with faint stars. */
+  const paintSky = () => layer(w + 40, h + 40, (g) => {
+    const W = w + 40, H = h + 40, D = Math.hypot(W, H);
+    const band = layer(D, D * 0.5, (b) => {
+      b.drawImage(haze(320, 160, 4, '#6a3fd0', 0.36, 0.85, 5), 0, 0, D, D * 0.5);
+      b.globalAlpha = 0.8;
+      b.drawImage(haze(320, 160, 5, '#2b57c4', 0.48, 0.9, 5), 0, 0, D, D * 0.5);
+      b.drawImage(haze(320, 160, 6, '#c04a9c', 0.56, 0.9, 5), 0, D * 0.08, D, D * 0.34);
+      b.globalAlpha = 0.9;
+      b.drawImage(haze(320, 160, 7, '#07040f', 0.5, 0.75, 5), 0, D * 0.1, D, D * 0.3); // dust lanes
+      b.globalAlpha = 1;
+      b.globalCompositeOperation = 'destination-in'; // thickest along the middle
+      const f = b.createLinearGradient(0, 0, 0, D * 0.5);
+      f.addColorStop(0, 'rgba(0,0,0,0)');
+      f.addColorStop(0.5, '#000');
+      f.addColorStop(1, 'rgba(0,0,0,0)');
+      b.fillStyle = f;
+      b.fillRect(0, 0, D, D * 0.5);
+    }, 0.5);
+    g.save();
+    g.translate(W / 2, H * 0.52);
+    g.rotate(-0.42);
+    g.globalAlpha = 0.95;
+    g.drawImage(band, -D / 2, -D * 0.25, D, D * 0.5);
+    for (let i = 0; i < (W * H) / 550; i++) {
+      const off = rand(-1, 1) * rand(0, 1); // crowding towards the middle of the band
+      g.globalAlpha = rand(0.12, 0.6) * (1 - Math.abs(off) * 0.6);
+      g.fillStyle = pick(colors.slice(0, 2));
+      const r = rand(0.5, 1.5);
+      g.fillRect(rand(-D / 2, D / 2), off * D * 0.3, r, r);
+    }
+    g.restore();
+    for (let i = 0; i < 7; i++) { // a few bright stars with fine spikes
+      const x = rand(0, W), y = rand(0, H), r = rand(5, 11), c = pick(colors);
+      drawGlow(g, x, y, r * 0.3, c, 0.55);
+      g.globalAlpha = 0.6;
+      g.fillStyle = '#fff';
+      g.fillRect(x - r, y - 0.35, r * 2, 0.7);
+      g.fillRect(x - 0.35, y - r, 0.7, r * 2);
+    }
+  });
+
+  /** The planet: banded gas giant lit from the upper left, its rings passing behind and in front. */
+  const paintPlanet = () => layer(260, 180, (g) => {
+    g.translate(130, 90);
+    g.rotate(-0.35);
+    const rings = (front: boolean) => {
+      g.save();
+      g.beginPath();
+      g.rect(-130, front ? 0 : -90, 260, 90);
+      g.clip();
+      for (let i = 0; i < 22; i++) {
+        const r = 64 + i * 2.1;
+        g.globalAlpha = (i === 12 || i === 13 ? 0.06 : rand(0.25, 0.65)) * (front ? 1 : 0.6); // with a gap in them
+        g.strokeStyle = i % 3 ? '#b9a2ea' : '#e6d6ff';
+        g.lineWidth = 1.7;
+        g.beginPath();
+        g.ellipse(0, 0, r, r * 0.24, 0, 0, Math.PI * 2);
+        g.stroke();
+      }
+      g.restore();
+    };
+    rings(false);
+    g.save();
+    g.beginPath();
+    g.arc(0, 0, PR, 0, Math.PI * 2);
+    g.clip();
+    g.fillStyle = '#5b3f9c';
+    g.fillRect(-PR, -PR, PR * 2, PR * 2);
+    for (let y = -PR; y < PR; ) {
+      const bh = rand(3, 9);
+      g.globalAlpha = rand(0.25, 0.6);
+      g.fillStyle = pick(['#8a68cf', '#a98be0', '#44307e', '#c9a6e8', '#6b4bb2']);
+      g.beginPath();
+      g.ellipse(0, y, PR * 1.3, bh, 0, 0, Math.PI * 2);
+      g.fill();
+      y += bh * 0.9;
+    }
+    g.globalAlpha = 0.45; // the rings' shadow
+    g.strokeStyle = '#0a0518';
+    g.lineWidth = 5;
+    g.beginPath();
+    g.ellipse(0, -9, 70, 17, 0, 0, Math.PI);
+    g.stroke();
+    g.globalAlpha = 1;
+    const sh = g.createRadialGradient(-24, -10, 8, -10, -4, PR * 1.5);
+    sh.addColorStop(0, 'rgba(255,240,255,.4)');
+    sh.addColorStop(0.35, 'rgba(20,8,50,0)');
+    sh.addColorStop(0.95, 'rgba(6,3,18,.94)');
+    g.fillStyle = sh;
+    g.fillRect(-PR, -PR, PR * 2, PR * 2);
+    g.restore();
+    rings(true);
+  });
+
   let shoot: { x: number; y: number; vx: number; vy: number; life: number } | null = null;
   const waves: { x: number; y: number; r: number }[] = [];
   // distant visitors: rare, small and dark so they stay part of the background
@@ -69,6 +168,8 @@ export default function space(colors: string[]): Effect {
     resize(nw, nh) {
       w = nw;
       h = nh;
+      sky = paintSky();
+      planet = paintPlanet();
       stars = Array.from({ length: Math.min(220, Math.round((w * h) / 7000)) }, () => {
         const z = Math.random(), x = rand(0, w), y = rand(0, h);
         return { x, y, ox: 0, oy: 0, z, r: rand(0.3, 1.5) * (0.5 + z), a: rand(0.35, 1), seed: rand(0, 100), c: pick(colors), px: x, py: y };
@@ -83,22 +184,9 @@ export default function space(colors: string[]): Effect {
       }
     },
     frame({ ctx, t, mouse: m }) {
-      // planet
-      const px = w * 0.86 - m.nx * 12, py = h * 0.2 - m.ny * 10;
-      const pg = ctx.createRadialGradient(px - 18, py - 18, 4, px, py, 46);
-      pg.addColorStop(0, colors[1]);
-      pg.addColorStop(1, '#1a0f3a');
-      ctx.globalAlpha = 0.55;
-      ctx.fillStyle = pg;
-      ctx.beginPath();
-      ctx.arc(px, py, 40, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = colors[1];
-      ctx.lineWidth = 2;
-      ctx.globalAlpha = 0.35;
-      ctx.beginPath();
-      ctx.ellipse(px, py, 70, 16, -0.35, 0, Math.PI * 2);
-      ctx.stroke();
+      put(ctx, sky, -20 - m.nx * 14, -20 - m.ny * 10);
+      ctx.globalAlpha = 0.9;
+      put(ctx, planet, w * 0.86 - 130 - m.nx * 22, h * 0.2 - 90 - m.ny * 18);
 
       // distant visitors (drawn before the stars, so they pass behind them)
       nextVisitor -= 1 / 60;

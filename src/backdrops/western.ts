@@ -12,7 +12,7 @@
  *   (one on the tumbleweed locks on and follows it; up to the rounds left in the cylinder), and when the time runs out or the marks are all placed, they all
  *   fire in one quick volley.
  */
-import { badgeEvent, bit, clamp, drawGlow, pageCovers, pick, rand, stepBits, type Bit, type Effect } from './kit';
+import { badgeEvent, bit, clamp, drawGlow, pageCovers, pick, rand, stepBits, type Bit, type Effect, drawHaze, haze, layer, put, type Layer } from './kit';
 
 /** One twig of a tumbleweed: a bent stick in a unit ball (start, bend, end), with a depth for shading. */
 type Twig = { ax: number; ay: number; bx: number; by: number; cx: number; cy: number; z: number };
@@ -43,7 +43,7 @@ function makeTwigs(): Twig[] {
 export default function western(colors: string[]): Effect {
   const [gold, orange, rust] = colors;
   let w = 0, h = 0, k = 1;
-  let back: HTMLCanvasElement | null = null;
+  let back: Layer | null = null;
   let horizon = 0;
   let wheat: { x: number; y: number; hgt: number; seed: number; bend: number; c: string }[] = [];
   let posts: { x: number; y: number; bottle: { c: string; up: boolean; respawn: number; fall?: number; vy?: number } }[] = [];
@@ -97,16 +97,11 @@ export default function western(colors: string[]): Effect {
   }
 
   function paintBack() {
-    back = document.createElement('canvas');
-    back.width = w;
-    back.height = h;
+    back = layer(w, h, () => {});
     const c = back.getContext('2d')!;
     // sky: dusky brown-violet up top, burning orange at the horizon
     const sky = c.createLinearGradient(0, 0, 0, horizon);
-    sky.addColorStop(0, '#1d0e12');
-    sky.addColorStop(0.45, '#5a2418');
-    sky.addColorStop(0.8, '#c8561e');
-    sky.addColorStop(1, '#f2a03c');
+    for (const [q, col] of [[0, '#1c0f1c'], [0.3, '#4a1f28'], [0.58, '#9a3d24'], [0.82, '#dd6f26'], [1, '#ffbe5c']] as [number, string][]) sky.addColorStop(q, col);
     c.fillStyle = sky;
     c.fillRect(0, 0, w, horizon + 2);
     // the sun, half sunk, with a wide glow
@@ -120,6 +115,8 @@ export default function western(colors: string[]): Effect {
     c.beginPath();
     c.arc(sx, horizon, sr, Math.PI, 0);
     c.fill();
+    // long banks of cloud, burning along their undersides
+    for (const [y, H, col, a] of [[0.02, 0.34, '#2a1220', 0.75], [0.2, 0.3, '#6e2822', 0.7], [0.225, 0.29, '#ff8f45', 0.5], [0.5, 0.24, '#7a2c1c', 0.6], [0.52, 0.23, '#ffc36a', 0.6]] as [number, number, string, number][]) drawHaze(c, haze(256, 40, 3, col, 0.4, 0.72), rand(0, w), y * horizon, w * 2.2, H * horizon, a);
     // thin clouds across the sun
     c.fillStyle = 'rgba(120,40,30,.45)';
     for (const [y, x0, len] of [[horizon - sr * 0.55, sx - sr * 1.6, sr * 2.4], [horizon - sr * 0.25, sx - sr * 0.4, sr * 2.2], [horizon * 0.35, w * 0.1, w * 0.3]]) {
@@ -166,6 +163,20 @@ export default function western(colors: string[]): Effect {
         c.lineTo(R + W * 0.1, y + Math.sin(i) * 2);
         c.stroke();
       }
+      // flutes and cracks down the cliffs, gullies fanning out over the talus
+      for (let i = 0; i < Math.max(8, W / 5); i++) {
+        const u = rand(0.1, 0.9), x = L + W * u, y0 = top + ht * rand(0.02, 0.2), y1 = horizon - ht * rand(0.36, 0.6);
+        c.strokeStyle = i % 3 ? `rgba(38,12,8,${rand(0.12, 0.34)})` : `rgba(255,186,120,${rand(0.08, 0.2)})`;
+        c.lineWidth = rand(0.8, 2.4) * k;
+        c.beginPath();
+        c.moveTo(x, y0);
+        c.lineTo(x + rand(-1.5, 1.5) * k, y1);
+        c.stroke();
+        c.beginPath();
+        c.moveTo(x, y1 + ht * 0.08);
+        c.lineTo(x + (u - 0.5) * W * 0.3, horizon);
+        c.stroke();
+      }
       // the cap rock: a darker band along the top
       c.fillStyle = cap;
       c.fillRect(L, top, W, Math.max(2, ht * 0.07));
@@ -183,10 +194,10 @@ export default function western(colors: string[]): Effect {
     mesa(0.22, 0.09, 112 * k, '#b85e36', '#a5532f', '#94492b', '#8a4228');
     mesa(0.76, 0.21, 62 * k, '#b85e36', '#a5532f', '#94492b', '#8a4228');
     // a haze line over the far layer
-    const haze = c.createLinearGradient(0, horizon - 60 * k, 0, horizon);
-    haze.addColorStop(0, 'rgba(242,160,60,0)');
-    haze.addColorStop(1, 'rgba(242,160,60,.35)');
-    c.fillStyle = haze;
+    const hz = c.createLinearGradient(0, horizon - 60 * k, 0, horizon);
+    hz.addColorStop(0, 'rgba(242,160,60,0)');
+    hz.addColorStop(1, 'rgba(255,176,80,.6)');
+    c.fillStyle = hz;
     c.fillRect(0, horizon - 60 * k, w, 60 * k);
     // the near layer, darker
     mesa(0.07, 0.11, 42 * k, '#7a3a20', '#5e2716', '#4a1e10', '#3e180c');
@@ -205,9 +216,7 @@ export default function western(colors: string[]): Effect {
     c.fill();
     // the field: golden, darker toward the viewer
     const f = c.createLinearGradient(0, horizon, 0, h);
-    f.addColorStop(0, '#d99a3a');
-    f.addColorStop(0.35, '#b8742a');
-    f.addColorStop(1, '#4a250f');
+    for (const [q, col] of [[0, '#f0b252'], [0.12, '#d18f38'], [0.45, '#96591f'], [1, '#3a1c0d']] as [number, string][]) f.addColorStop(q, col);
     c.fillStyle = f;
     c.fillRect(0, horizon, w, h - horizon);
     // a dirt road winding off to the horizon
@@ -227,17 +236,54 @@ export default function western(colors: string[]): Effect {
       c.quadraticCurveTo(w * (0.55 + 0.05 * f), horizon + (h - horizon) * 0.4, w * (0.3 + 0.22 * f), h);
       c.stroke();
     }
-    // far wheat texture
-    c.strokeStyle = 'rgba(255,210,120,.18)';
-    c.lineWidth = 1;
-    for (let i = 0; i < w * 0.6; i++) {
-      const x = rand(0, w), y = rand(horizon + 4, field() + 10), l = rand(3, 7) * k;
+    // wheat over the whole field, growing taller towards us, lit from behind; not on the road
+    const D = h - horizon, road = (y: number) => {
+      const u = (y - horizon) / D; // roughly where the road's curve runs at this depth
+      return [w * (0.62 - 0.14 * u - 0.18 * u * u), w * (0.635 - 0.07 * u - 0.045 * u * u)];
+    };
+    for (let i = 0; i < w * 6; i++) {
+      const v = (i / (w * 6)) ** 1.5, y = horizon + 2 + v * D * 1.06, x = rand(0, w), [r0, r1] = road(y);
+      if (x > r0 - 3 && x < r1 + 3) continue;
+      const l = (3 + v * 44) * k * rand(0.7, 1.2), lean = rand(-0.12, 0.3) * l, glowing = Math.exp(-(((x - w * 0.62) / (w * 0.3)) ** 2));
+      c.strokeStyle = Math.random() < 0.3 + glowing * 0.35 ? `rgba(255,214,128,${0.5 - v * 0.2})` : `rgba(${98 - v * 50},${52 - v * 28},18,.5)`;
+      c.lineWidth = 0.8 + v * 1.1;
       c.beginPath();
       c.moveTo(x, y);
-      c.lineTo(x + 1, y - l);
+      c.quadraticCurveTo(x, y - l * 0.6, x + lean, y - l);
       c.stroke();
+      if (v > 0.15) {
+        c.fillStyle = c.strokeStyle;
+        c.beginPath();
+        c.ellipse(x + lean, y - l, 0.9 + v * 1.5, 2 + v * 5, lean / l, 0, Math.PI * 2);
+        c.fill();
+      }
     }
+    // the low sun raking across it
+    const rake = c.createRadialGradient(sx, horizon, 0, sx, horizon, w * 0.45);
+    rake.addColorStop(0, 'rgba(255,200,110,.4)');
+    rake.addColorStop(1, 'rgba(255,160,70,0)');
+    c.save();
+    c.beginPath();
+    c.rect(0, horizon, w, D);
+    c.clip();
+    c.translate(0, horizon * 0.65);
+    c.scale(1, 0.35);
+    c.fillStyle = rake;
+    c.fillRect(0, 0, w, h * 3);
+    c.restore();
   }
+
+  /** The long shadow of something standing at (x, y), thrown towards us, away from the setting sun. */
+  const shadow = (c: CanvasRenderingContext2D, x: number, y: number, wide: number, len: number) => {
+    const dx = ((x - w * 0.62) / w) * len * 2.2;
+    c.fillStyle = 'rgba(40,16,8,.34)';
+    c.beginPath();
+    c.moveTo(x - wide / 2, y);
+    c.lineTo(x + wide / 2, y);
+    c.lineTo(x + dx + wide * 0.8, y + len);
+    c.lineTo(x + dx - wide * 0.8, y + len);
+    c.fill();
+  };
 
   const drawCactus = (c: CanvasRenderingContext2D, x: number, y: number, s: number) => {
     c.fillStyle = '#2a140a';
@@ -507,7 +553,7 @@ export default function western(colors: string[]): Effect {
       horizon = h * 0.6;
       paintBack();
       const fy = field();
-      wheat = Array.from({ length: Math.round(w / 5) }, () => {
+      wheat = Array.from({ length: Math.round(w / 3.5) }, () => {
         const y = rand(h - 40 * k, h + 6);
         return { x: rand(-10, w + 10), y, hgt: rand(28, 70) * k, seed: rand(0, 10), bend: 0, c: pick(['#e8b04a', '#d99a3a', '#f2c66a', '#c8862e']) };
       }).sort((a, b) => a.y - b.y);
@@ -567,7 +613,7 @@ export default function western(colors: string[]): Effect {
         ctx.translate(s * 1.5, -s * 3.5);
         shake = Math.max(0, shake - dt * 5);
       }
-      if (back) ctx.drawImage(back, 0, 0);
+      put(ctx, back);
       // the hawk, circling high up
       const hx = w * 0.3 + Math.cos(t * 0.25) * w * 0.12, hy = h * 0.18 + Math.sin(t * 0.25) * h * 0.04;
       const flap = Math.sin(t * 3) * 0.25 + 0.4;
@@ -633,6 +679,9 @@ export default function western(colors: string[]): Effect {
           nextTrain = rand(25, 50);
         }
       }
+      for (const c of cacti) shadow(ctx, c.x, c.y - 2, 8 * c.s, 70 * c.s);
+      for (const p of posts) shadow(ctx, p.x, p.y + 12 * k, 6 * k, 34 * k);
+      shadow(ctx, w * 0.2, horizon + 26 * k, 14 * k, 60 * k);
       for (const c of cacti) drawCactus(ctx, c.x, c.y, c.s);
       drawWindmill(ctx, w * 0.2, horizon + 26 * k, 0.75 * k, t);
       // fence + bottles

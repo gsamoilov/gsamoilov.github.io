@@ -6,7 +6,7 @@
  * - click: six "wanted" stars pop up in an arc and fade. Click the car and it gets six stars of its own and
  *   floors it with police cars after it; click the boat and police boats and a helicopter give chase
  */
-import { badgeEvent, drawGlow, rand, type Effect } from './kit';
+import { badgeEvent, drawGlow, rand, type Effect, cumulus, drawHaze, haze, hexA, layer, put, type Layer } from './kit';
 
 const hash = (n: number) => {
   const s = Math.sin(n * 127.1) * 43758.5453;
@@ -16,9 +16,10 @@ const hash = (n: number) => {
 export default function coast(colors: string[]): Effect {
   const [pink, orange, teal] = colors;
   let w = 0, h = 0;
-  let sky: HTMLCanvasElement | null = null;
+  let sky: Layer | null = null, city: Layer | null = null;
+  let glints: { u: number; y: number; l: number; ph: number }[] = []; // the sun's broken path on the water
   let palms: { x: number; hgt: number; lean: number; seed: number; img: HTMLCanvasElement; ox: number; oy: number }[] = [];
-  let skyline: { x: number; w: number; h: number; neon: string; seed: number }[] = [];
+  let beacons: { x: number; y: number }[] = [];
   let car: { x: number; dir: number; wanted: number } | null = null;
   let nextCar = rand(4, 9);
   let boat: { x: number; dir: number; wanted: number } | null = null;
@@ -93,29 +94,28 @@ export default function coast(colors: string[]): Effect {
   const roadY = () => h - Math.max(36, h * 0.07);
 
   const buildSky = () => {
-    sky = document.createElement('canvas');
-    sky.width = w;
-    sky.height = h;
+    sky = layer(w, h, () => {});
     const g = sky.getContext('2d')!;
     const sg = g.createLinearGradient(0, 0, 0, horizon());
-    sg.addColorStop(0, '#2a0f4a');
-    sg.addColorStop(0.35, '#7a1f6e');
+    sg.addColorStop(0, '#1f0d42');
+    sg.addColorStop(0.34, '#6b1d72');
     sg.addColorStop(0.65, pink);
     sg.addColorStop(0.9, orange);
     sg.addColorStop(1, '#ffd08a');
     g.fillStyle = sg;
     g.fillRect(0, 0, w, horizon());
-    // soft clouds lit from below
-    for (let i = 0; i < 6; i++) {
-      const cy = horizon() * rand(0.25, 0.7), cx = rand(0, w), cw = rand(120, 300);
-      const cg = g.createLinearGradient(0, cy - 10, 0, cy + 10);
-      cg.addColorStop(0, 'rgba(255,170,190,0)');
-      cg.addColorStop(1, 'rgba(255,200,170,0.4)');
-      g.fillStyle = cg;
-      g.beginPath();
-      g.ellipse(cx, cy, cw, 9, 0, 0, Math.PI * 2);
-      g.fill();
+    // stars coming out in the violet, high streaks of cloud, and towers of cumulus along the horizon
+    for (let i = 0; i < w / 9; i++) {
+      g.fillStyle = `rgba(255,225,250,${rand(0.2, 0.7)})`;
+      g.fillRect(rand(0, w), rand(0, 1) ** 1.6 * horizon() * 0.45, 1.2, 1.2);
     }
+    for (const [y, H, c, a] of [[0.1, 0.4, '#3d1660', 0.6], [0.24, 0.34, '#ff6fae', 0.55], [0.45, 0.3, '#ffb08a', 0.6]] as [number, number, string, number][]) drawHaze(g, haze(256, 40, 3, c, 0.4, 0.72), rand(0, w), y * horizon(), w * 2, H * horizon(), a);
+    for (const [fx, cw] of [[0.02, 0.3], [0.2, 0.2], [0.42, 0.16], [0.8, 0.26], [1, 0.34]]) {
+      const W = Math.max(220, w * cw), c = cumulus(W, W * 0.42, ['#ffb59a', '#c8508f', '#6c2a80'], 0.55 - fx, 0.6);
+      g.globalAlpha = 0.92;
+      put(g, c, w * fx - W / 2, horizon() - W * 0.36);
+    }
+    g.globalAlpha = 1;
     // the sun, half set, with a glow
     const sr = Math.min(w, h) * 0.16, sx = w * (h > w ? 0.5 : 0.6), sy = horizon() + sr * 0.15; // clear of the headline
     const glow = g.createRadialGradient(sx, sy, sr * 0.6, sx, sy, sr * 3);
@@ -132,11 +132,109 @@ export default function coast(colors: string[]): Effect {
     g.fill();
     // ocean (over the sun's lower half)
     const og = g.createLinearGradient(0, horizon(), 0, h);
-    og.addColorStop(0, '#3b1d6e');
-    og.addColorStop(0.5, '#1f2a6b');
-    og.addColorStop(1, '#0f1a44');
+    for (const [k, c] of [[0, '#d8567f'], [0.06, '#8d3a86'], [0.3, '#45307f'], [0.65, '#1f2766'], [1, '#101848']] as [number, string][]) og.addColorStop(k, c);
     g.fillStyle = og;
     g.fillRect(0, horizon(), w, h - horizon());
+    // the swell: thousands of little faces, some catching the pink sky, some the deep water; larger towards us
+    const D = h - horizon();
+    for (let i = 0; i < w * 3; i++) {
+      const v = (i / (w * 3)) ** 1.6, y = horizon() + 2 + v * D, l = (3 + v * 46) * rand(0.5, 1.3), x = rand(-20, w), near = Math.exp(-(((x - sx) / (w * 0.22)) ** 2));
+      g.fillStyle = Math.random() < 0.45 + near * 0.3 ? `rgba(255,${Math.round(110 + near * 90)},${Math.round(170 - near * 40)},${(0.1 + near * 0.22) * (1.1 - v * 0.6)})` : `rgba(16,12,60,${0.1 + v * 0.14})`;
+      g.beginPath();
+      g.ellipse(x, y, l, 0.6 + v * 1.7, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+  };
+
+  /** The beach and the coast road (painted onto the still picture). */
+  const paintShore = () => {
+    const g = sky!.getContext('2d')!, ry = roadY();
+    const sand = g.createLinearGradient(0, ry - 30, 0, ry);
+    sand.addColorStop(0, 'rgba(150,70,120,0)');
+    sand.addColorStop(0.35, '#7c3c6c');
+    sand.addColorStop(1, '#4a2148');
+    g.fillStyle = sand;
+    g.fillRect(0, ry - 30, w, 30);
+    for (let i = 0; i < w; i++) {
+      g.fillStyle = i % 2 ? 'rgba(255,190,190,.16)' : 'rgba(20,4,30,.2)';
+      g.fillRect(rand(0, w), rand(ry - 18, ry - 2), rand(1, 4), 1);
+    }
+    const road = g.createLinearGradient(0, ry, 0, h);
+    road.addColorStop(0, '#2b1236');
+    road.addColorStop(1, '#130719');
+    g.fillStyle = road;
+    g.fillRect(0, ry, w, h - ry);
+    g.fillStyle = '#6a3a66'; // the kerb, catching the light
+    g.fillRect(0, ry - 2, w, 2.5);
+    const sheen = g.createRadialGradient(w * 0.6, ry, 0, w * 0.6, ry, w * 0.35);
+    sheen.addColorStop(0, 'rgba(255,130,140,.28)');
+    sheen.addColorStop(1, 'rgba(255,130,140,0)');
+    g.fillStyle = sheen;
+    g.fillRect(0, ry, w, h - ry);
+  };
+
+  /** The city on the right shore: a hazy far row, then towers of all shapes with lit windows and neon, on the water below. */
+  const paintCity = () => {
+    const D = h - horizon(), up = h * 0.34;
+    beacons = [];
+    const towers = layer(w, up, (g) => {
+      for (const near of [0, 1]) {
+        let x = w * (h > w ? 0.56 : near ? 0.7 : 0.64);
+        while (x < w + 10) {
+          const bw = rand(14, 36), mid = Math.exp(-(((x - w * 0.86) / (w * 0.09)) ** 2)), bh = h * (0.04 + (0.05 + mid * 0.16) * rand(0.5, 1.15)) * (near ? 1 : 1.12), top = up - bh, kind = rand(0, 1), neon = Math.random() < 0.5 ? pink : teal;
+          const gr = g.createLinearGradient(x, 0, x + bw, 0);
+          gr.addColorStop(0, near ? '#5a1f5c' : '#a03a78');
+          gr.addColorStop(0.22, near ? '#2a0f42' : '#87306f');
+          gr.addColorStop(1, near ? '#170829' : '#6f2867');
+          g.fillStyle = gr;
+          g.beginPath();
+          g.moveTo(x, up);
+          if (kind < 0.3) [[0, 0.1], [0.18, 0.1], [0.18, 0.04], [0.36, 0.04], [0.36, 0], [0.64, 0], [0.64, 0.04], [0.82, 0.04], [0.82, 0.1], [1, 0.1]].forEach(([u, v]) => g.lineTo(x + bw * u, top + bh * v)); // stepped
+          else if (kind < 0.5) g.lineTo(x, top + bw * 0.6), g.lineTo(x + bw, top); // slanted roof
+          else if (kind < 0.65) g.lineTo(x, top + bw * 0.5), g.quadraticCurveTo(x + bw / 2, top - bw * 0.4, x + bw, top + bw * 0.5); // rounded
+          else g.lineTo(x, top), g.lineTo(x + bw, top);
+          g.lineTo(x + bw, up);
+          g.fill();
+          if (!near) {
+            x += bw + rand(-4, 10);
+            continue;
+          }
+          for (let wy = top + bw * 0.7; wy < up - 4; wy += 4.5) for (let wx = x + 3; wx < x + bw - 3; wx += 4) {
+            if (Math.random() > 0.42) continue;
+            g.fillStyle = hexA(Math.random() < 0.7 ? '#ffd9a0' : neon, rand(0.35, 0.95));
+            g.fillRect(wx, wy, 1.9, 2.2);
+          }
+          if (Math.random() < 0.55) { // a neon edge up one side and over the roofline
+            g.fillStyle = neon;
+            g.fillRect(x, top + bw * 0.65, 1.4, bh * 0.75);
+            g.fillStyle = hexA(neon, 0.18);
+            g.fillRect(x - 2, top + bw * 0.65, 6, bh * 0.75);
+          }
+          if (bh > h * 0.14) {
+            g.fillStyle = '#170829';
+            g.fillRect(x + bw / 2 - 0.7, top - h * 0.025, 1.4, h * 0.03);
+            beacons.push({ x: x + bw / 2, y: horizon() - bh - h * 0.025 });
+          }
+          x += bw + rand(0, 6);
+        }
+      }
+    });
+    city = layer(w, up + D, (g) => {
+      // upside down in the water, sliced and smeared by the swell
+      for (let y = 0; y < up * 0.75; y += 2) {
+        const k = y / (up * 0.75);
+        g.save();
+        g.beginPath();
+        g.rect(0, up + y, w, 1.5);
+        g.clip();
+        g.globalAlpha = 0.6 * (1 - k);
+        g.translate(Math.sin(y * 0.7) * (1 + k * 5), up * 2);
+        g.scale(1, -1);
+        put(g, towers, 0, 0);
+        g.restore();
+      }
+      put(g, towers, 0, 0);
+    });
   };
 
   const drawPalm = (ctx: CanvasRenderingContext2D, x: number, base: number, ph: number, lean: number, t: number, seed: number) => {
@@ -164,19 +262,19 @@ export default function coast(colors: string[]): Effect {
     ctx.strokeStyle = '#1a0624';
     ctx.fillStyle = '#1a0624';
     // fronds: an arching midrib with leaflets hanging off both sides, longest mid-way, drooping with gravity
-    const leaf = Math.max(1.2, ph * 0.009);
+    const leaf = Math.max(1, ph * 0.0062);
     ctx.lineWidth = leaf;
     ctx.beginPath();
-    const n = 9;
+    const n = 11;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + seed + Math.sin(t * 1.2 + seed + i) * 0.05;
       const side = Math.cos(a), depth = Math.sin(a); // depth: towards/away from us, so foreshortened
       const reach = ph * (0.36 + hash(seed + i) * 0.1) * (0.35 + 0.65 * Math.abs(side));
-      const lift = ph * (0.06 + hash(seed * 2 + i) * 0.08);
-      const droop = reach * (0.55 + hash(seed * 3 + i) * 0.35) * (0.6 + 0.4 * Math.abs(side));
+      const lift = ph * (0.1 + hash(seed * 2 + i) * 0.2);
+      const droop = reach * (0.1 + hash(seed * 3 + i) * 0.95) * (0.6 + 0.4 * Math.abs(side));
       const p1x = tx + side * reach * 0.55, p1y = ty - lift + depth * ph * 0.02;
       const p2x = tx + side * reach, p2y = ty + droop * 0.5 + depth * ph * 0.04;
-      const steps = 16;
+      const steps = 34;
       let px = tx, py = ty;
       for (let j = 1; j <= steps; j++) {
         const u = j / steps, q = 1 - u;
@@ -185,12 +283,12 @@ export default function coast(colors: string[]): Effect {
         ctx.moveTo(px, py);
         ctx.lineTo(sx, sy);
         // leaflets: longest a third of the way out, angled towards the tip and hanging down
-        const len = reach * 0.24 * Math.sin(Math.PI * Math.min(1, u * 1.15)) ** 0.7;
+        const len = reach * 0.22 * Math.sin(Math.PI * Math.min(1, u * 1.15)) ** 0.7;
         const dx = sx - px, dy = sy - py, dl = Math.hypot(dx, dy) || 1;
         const ux = dx / dl, uy = dy / dl;
         for (const sgn of [1, -1]) {
           const nx = -uy * sgn, ny = ux * sgn;
-          let lx = ux * 0.55 + nx, ly = uy * 0.55 + ny + 0.9; // gravity pulls them down
+          let lx = ux * 0.95 + nx, ly = uy * 0.95 + ny + 0.45; // gravity pulls them down
           const ll = Math.hypot(lx, ly);
           lx /= ll;
           ly /= ll;
@@ -424,6 +522,7 @@ export default function coast(colors: string[]): Effect {
       w = nw;
       h = nh;
       buildSky();
+      paintShore();
       const p = h > w;
       palms = [
         { x: w * 0.04, hgt: h * 0.5, lean: 0.15 }, { x: w * 0.14, hgt: h * 0.36, lean: -0.05 },
@@ -440,15 +539,17 @@ export default function coast(colors: string[]): Effect {
         const g = img.getContext('2d')!;
         g.scale(k, k);
         drawPalm(g, ox, oy, q.hgt, q.lean, 0, seed);
+        // the sunset catching the side that faces it
+        const right = q.x < w * 0.6, rim = g.createLinearGradient(right ? W : 0, 0, W / 2, 0);
+        rim.addColorStop(0, 'rgba(255,110,130,.6)');
+        rim.addColorStop(1, 'rgba(255,110,130,0)');
+        g.globalCompositeOperation = 'source-atop';
+        g.fillStyle = rim;
+        g.fillRect(0, 0, W, H);
         return { ...q, seed, img, ox, oy };
       });
-      skyline = [];
-      let x = w * (h > w ? 0.62 : 0.72);
-      while (x < w * 0.99) {
-        const bw = rand(14, 34), bh = rand(h * 0.05, h * 0.2);
-        skyline.push({ x, w: bw, h: bh, neon: Math.random() < 0.5 ? pink : teal, seed: rand(0, 10) });
-        x += bw + rand(1, 5);
-      }
+      paintCity();
+      glints = Array.from({ length: 150 }, () => { const v = rand(0, 1) ** 1.3; return { u: rand(-1, 1), y: horizon() + 3 + v * (roadY() - 40 - horizon()), l: (5 + v * 34) * rand(0.5, 1.2), ph: rand(0, 6.3) }; });
       gulls = Array.from({ length: 3 }, () => ({ x: rand(0, w), y: rand(h * 0.12, h * 0.35), vx: rand(0.4, 0.8), flap: rand(0, 6) }));
     },
     click(x, y) {
@@ -471,27 +572,20 @@ export default function coast(colors: string[]): Effect {
       for (let i = 0; i < 6; i++) stars.push({ x: x + (i - 2.5) * 28, y: y - 30 + Math.abs(i - 2.5) * 5, life: 1.4, delay: i * 0.08 });
     },
     frame({ ctx, t, mouse: m }) {
-      if (sky) ctx.drawImage(sky, 0, 0);
+      put(ctx, sky);
       const hy = horizon();
       const sr = Math.min(w, h) * 0.16, sx = w * (h > w ? 0.5 : 0.6); // the sun (baked into the sky)
-      // the skyline on the right shore: dark towers with neon edges and windows
-      for (const b of skyline) {
-        ctx.fillStyle = '#1d0b33';
-        ctx.fillRect(b.x, hy - b.h, b.w, b.h);
-        ctx.globalAlpha = 0.65 + Math.sin(t * 2 + b.seed) * 0.2;
-        ctx.fillStyle = b.neon;
-        ctx.fillRect(b.x, hy - b.h, b.w, 2);
-        ctx.globalAlpha = 0.5;
-        for (let wy = hy - b.h + 6; wy < hy - 4; wy += 7) if (Math.sin(wy * 3.7 + b.seed) > 0.2) ctx.fillRect(b.x + 3, wy, b.w - 6, 2);
-        ctx.globalAlpha = 1;
-      }
-      // sun reflection on the water: broken horizontal strokes, shimmering
-      for (let y = hy + 4; y < h; y += 6) {
-        const k = (y - hy) / (h - hy);
-        const half = sr * (1 - k * 0.6) * (0.6 + Math.sin(t * 2 + y * 0.3) * 0.25);
-        ctx.globalAlpha = 0.5 * (1 - k);
-        ctx.fillStyle = k < 0.3 ? '#ffd9a0' : pink;
-        ctx.fillRect(sx - half + Math.sin(t + y) * 6, y, half * 2, 2);
+      put(ctx, city, 0, hy - h * 0.34);
+      for (const b of beacons) drawGlow(ctx, b.x, b.y, 1.8, '#ff4a5a', Math.max(0.1, Math.sin(t * 2 + b.x)));
+      // the sun's path on the water: glints that come and go, spreading as it nears us
+      for (const g of glints) {
+        const k = (g.y - hy) / (h - hy), a = Math.sin(t * 2.2 + g.ph);
+        if (a < -0.2) continue;
+        ctx.globalAlpha = (0.25 + a * 0.75) * (1 - k * 0.65);
+        ctx.fillStyle = k < 0.22 ? '#ffe9b8' : k < 0.5 ? '#ffb98a' : '#ff7fae';
+        ctx.beginPath();
+        ctx.ellipse(sx + g.u * sr * (0.55 + k * 0.7) + Math.sin(t * 0.8 + g.ph) * 4, g.y, g.l * (0.6 + a * 0.4), 0.9 + k * 1.6, 0, 0, Math.PI * 2);
+        ctx.fill();
       }
       ctx.globalAlpha = 1;
       // speedboat with a wake
@@ -526,10 +620,14 @@ export default function coast(colors: string[]): Effect {
       }
       // beach + the coast road
       const ry = roadY();
-      ctx.fillStyle = '#3a1a3f';
-      ctx.fillRect(0, ry - 12, w, 12);
-      ctx.fillStyle = '#16081f';
-      ctx.fillRect(0, ry, w, h - ry);
+      // foam sliding up the wet sand and back
+      ctx.lineWidth = 2;
+      for (const [i, c] of ['rgba(255,190,215,.35)', 'rgba(255,225,235,.7)'].entries()) {
+        ctx.strokeStyle = c;
+        ctx.beginPath();
+        for (let x = 0; x <= w; x += 14) ctx.lineTo(x, ry - 27 + i * 5 + Math.sin(x * 0.02 + i * 2) * 2.5 + Math.sin(x * 0.007 - t * 0.4) * 3 + Math.sin(t * 0.7 + i * 0.7) * 3);
+        ctx.stroke();
+      }
       ctx.strokeStyle = 'rgba(255,220,150,0.4)';
       ctx.setLineDash([16, 14]);
       ctx.lineWidth = 1.5;

@@ -1,18 +1,20 @@
 /**
- * Crimson: rising embers.
+ * Crimson: rising embers over a fire that's out of sight: its glow along the bottom, dark smoke drifting through.
  * - moving the cursor sheds a trail of sparks that fall and fade
  * - hold the mouse button: embers swirl in and glowing motes gather round the cursor, charging up over five
  *   seconds; release and they scatter (fully charged: fireworks all over the sky, the firestorm badge)
  * - click: an ember firework
  */
-import { badgeEvent, bit, drawGlow, rand, pick, stepBits, type Bit, type Effect } from './kit';
+import { badgeEvent, bit, drawGlow, drawHaze, haze, layer, put, type Layer, rand, pick, stepBits, type Bit, type Effect } from './kit';
 
-interface Ember { x: number; y: number; vx: number; vy: number; r: number; a: number; seed: number; c: string }
+interface Ember { x: number; y: number; vx: number; vy: number; r: number; a: number; seed: number; c: string; z: number /* 1, or a big soft ember close to the eye */ }
 
 export default function embers(colors: string[]): Effect {
   let w = 0, h = 0;
   let list: Ember[] = [];
   let sparks: Bit[] = [];
+  let glow: Layer | null = null; // the fire's light from below
+  let smoke: HTMLCanvasElement[] = [];
   let wasDown = false;
   let heat = 0; // 0 → 1 over five seconds while the button is held
   let motes: { a: number; r: number; v: number; ring: number; c: string; s: number }[] = []; // the charge
@@ -20,7 +22,7 @@ export default function embers(colors: string[]): Effect {
   let queued: { at: number; x: number; y: number }[] = []; // the firestorm's fireworks, staggered
   const CHARGE = 5; // seconds to full
   const spawn = (initial: boolean): Ember => ({
-    x: rand(0, w), y: initial ? rand(0, h) : h + 10, vx: 0, vy: -rand(0.3, 0.9), r: rand(0.8, 2.4), a: rand(0.4, 0.95), seed: Math.random() * 100, c: pick(colors),
+    x: rand(0, w), y: initial ? rand(0, h) : h + 10, vx: 0, vy: -rand(0.3, 0.9), r: rand(0.8, 2.4), a: rand(0.4, 0.95), seed: Math.random() * 100, c: pick(colors), z: Math.random() < 0.1 ? 2.6 : 1,
   });
 
   const boom = (x: number, y: number) => {
@@ -36,12 +38,30 @@ export default function embers(colors: string[]): Effect {
     resize(nw, nh) {
       w = nw;
       h = nh;
+      glow = layer(w, h, (g) => {
+        for (const [x, r, a] of [[0.5, 0.75, 0.3], [0.12, 0.5, 0.22], [0.9, 0.55, 0.26]]) {
+          const R = Math.max(w, h) * r, gr = g.createRadialGradient(0, 0, 0, 0, 0, R);
+          gr.addColorStop(0, `rgba(217,58,60,${a})`);
+          gr.addColorStop(0.45, `rgba(150,24,52,${a * 0.45})`);
+          gr.addColorStop(1, 'rgba(110,16,40,0)');
+          g.save();
+          g.translate(w * x, h * 1.08);
+          g.scale(1, 0.62);
+          g.fillStyle = gr;
+          g.fillRect(-R, -R, R * 2, R * 2);
+          g.restore();
+        }
+      }, 0.5);
+      smoke = [haze(320, 180, 6, '#c22c48', 0.38, 0.86, 5), haze(320, 180, 7, '#0b0406', 0.4, 0.8, 5)];
       list = Array.from({ length: Math.min(110, Math.round((w * h) / 15000)) }, () => spawn(true));
     },
     click(x, y) {
       boom(x, y);
     },
     frame({ ctx, t, dt, mouse: m }) {
+      put(ctx, glow);
+      drawHaze(ctx, smoke[0], t * 9 - m.nx * 20, h * 0.12, w * 1.3, h * 0.95, 0.38 + Math.sin(t * 0.7) * 0.06);
+      drawHaze(ctx, smoke[1], -t * 14 - m.nx * 40, h * 0.3, w * 1.7, h * 0.8, 0.55);
       // cursor spark trail
       const speed = Math.hypot(m.vx, m.vy);
       if (m.active && speed > 2 && Math.random() < Math.min(1, speed / 12)) {
@@ -68,10 +88,10 @@ export default function embers(colors: string[]): Effect {
         }
         p.vx = p.vx * 0.95 + Math.sin(t * 1.2 + p.seed) * 0.02;
         p.vy = p.vy * 0.96 - 0.03;
-        p.x += p.vx;
-        p.y += p.vy;
+        p.x += p.vx * p.z;
+        p.y += p.vy * p.z;
         if (p.y < -12 || p.x < -30 || p.x > w + 30) list[i] = spawn(false);
-        glowDot(ctx, p.x, p.y, p.r, p.c, p.a * (0.6 + Math.sin(t * 9 + p.seed) * 0.4));
+        glowDot(ctx, p.x, p.y, p.r * p.z, p.c, (p.a * (0.6 + Math.sin(t * 9 + p.seed) * 0.4)) / p.z);
       }
 
       // the charge: glowing motes drift in from all round and settle into three loose orbits that tighten

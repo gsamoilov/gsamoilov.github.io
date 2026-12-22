@@ -48,6 +48,22 @@ export default function phosphor(colors: string[]): Effect {
       for (let x = 0; x < W; x += 2) g.fillRect(x, bandY(i) - 1, 1, 1);
     }
 
+    // drifts of far-off stars and violet dust, dithered so it stays pixel art
+    for (let y = 0; y < H * 0.7; y++) for (let x = 0; x < W; x++) {
+      const v = Math.exp(-(((y - H * 0.3 - (x - W * 0.4) * 0.28 + Math.sin(x * 0.06) * H * 0.05) / (H * 0.13)) ** 2)) * (0.6 + 0.4 * Math.sin(x * 0.045 + Math.sin(y * 0.09) * 2));
+      const d = ((x & 1) * 2 + (y & 1) * 3) % 4;
+      if (v * 4.2 - 0.9 > d) (g.fillStyle = v > 0.8 && d < 2 ? '#2f1d52' : '#1f1339'), g.fillRect(x, y, 1, 1);
+      if (Math.random() < 0.004 + v * 0.02) (g.fillStyle = ['#544883', '#3c3366', '#8f86c4'][Math.floor(rand(0, 3))]), g.fillRect(x, y, 1, 1);
+    }
+    // two far ridges, paler towards the light
+    for (const [off, amp, c, edge] of [[0.1, 0.05, '#1c1240', '#33276a'], [0.045, 0.035, '#261a56', '#44368a']] as [number, number, string, string][]) for (let x = 0; x < W; x++) {
+      const y = Math.round(crest(x) - H * off - (Math.abs(Math.sin(x * 0.035 + off * 90)) * 0.7 + Math.abs(Math.sin(x * 0.11 + off * 50)) * 0.3) * H * amp + H * 0.02);
+      g.fillStyle = c;
+      g.fillRect(x, y, 1, H - y);
+      g.fillStyle = edge;
+      g.fillRect(x, y, 1, 1);
+    }
+
     // the beam: from the very top down to the crest, widening and brightening as it falls
     beam = { x: Math.round(W * (w > h ? 0.57 : 0.72)), foot: 0, wide: Math.max(6, Math.round(W * 0.026)) };
     beam.foot = crest(beam.x) + 2;
@@ -93,6 +109,14 @@ export default function phosphor(colors: string[]): Effect {
       }
       g.fillStyle = '#5b4bc0'; // lit crest
       g.fillRect(x, top, 1, 1);
+    }
+    // the beam's light pooling on the ground round its foot, in dithered steps
+    for (let y = crest(beam.x); y < H; y++) for (let x = 0; x < W; x++) {
+      if (y <= crest(x)) continue;
+      const v = 1 - Math.hypot((x - beam.x) / (W * 0.3), (y - beam.foot) / (H * 0.2)), d = (((x & 1) * 2 + (y & 1) * 3) % 4) / 4;
+      if (v <= 0) continue;
+      const lv = Math.floor(v * 4 + d - 0.3);
+      if (lv > 0) (g.fillStyle = ['#4336a0', '#5445b8', '#6e60cf', '#9d92e8'][Math.min(3, lv - 1)]), g.fillRect(x, y, 1, 1);
     }
     g.fillStyle = '#4a3ba6'; // speckle
     for (let i = 0; i < W / 2; i++) {

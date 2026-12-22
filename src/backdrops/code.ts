@@ -4,7 +4,7 @@
  * - hidden messages occasionally drip down a column
  * - click: a "hack" ripple that flips characters bright, plus a little terminal message where you clicked
  */
-import { badgeEvent, pick, rand, type Effect } from './kit';
+import { badgeEvent, layer, pick, put, rand, type Effect, type Layer } from './kit';
 
 const GLYPHS = [...'アイウエオカキクケコサシスセソタチツテト0123456789ABCDEF<>/*+=$#'];
 const MESSAGES = ['SAVE POINT', 'SAMOILOV', 'WAKE UP', 'GG', 'PRESS START', 'CONTINUE?'];
@@ -13,17 +13,45 @@ const POPUPS = ['> ACCESS GRANTED', '> SAVE LOADED', '> hello, player', '> sudo 
 export default function code(colors: string[]): Effect {
   let w = 0, h = 0;
   const colW = 18, rowH = 18;
-  let cols: { y: number; speed: number; chars: string[]; msg: string | null }[] = [];
+  let cols: { y: number; speed: number; chars: string[]; msg: string | null; z: number }[] = [];
   const ripples: { x: number; y: number; r: number }[] = [];
   const popups: { x: number; y: number; text: string; life: number; shown: number }[] = [];
 
+  // glyphs are drawn from a sheet (plain, bright, and a soft glow): much cheaper than setting them as text
+  const sheet = new Map<string, Layer>();
+  const glyph = (ch: string, hot: boolean) => {
+    const k = (hot ? '*' : '') + ch;
+    let s = sheet.get(k);
+    if (!s) {
+      s = layer(28, 28, (g) => {
+        g.font = '14px ui-monospace, Menlo, monospace';
+        g.fillStyle = hot ? '#d6ffe4' : colors[0];
+        if (hot) (g.shadowColor = colors[0]), (g.shadowBlur = 9);
+        g.fillText(ch, 8, 19);
+        if (hot) g.fillText(ch, 8, 19);
+      });
+      sheet.set(k, s);
+    }
+    return s;
+  };
+  let vignette: Layer | null = null;
   let typed = '';
   let root = 0; // seconds of the sudo surge left
   return {
     resize(nw, nh) {
       w = nw;
       h = nh;
-      cols = Array.from({ length: Math.ceil(w / colW) }, () => ({ y: rand(-h, h), speed: rand(1.5, 4), chars: Array.from({ length: 26 }, () => pick(GLYPHS)), msg: null }));
+      // the tube's glow: a green bloom in the middle, fine scanlines over it
+      vignette = layer(w, h, (g) => {
+        const gr = g.createRadialGradient(w / 2, h * 0.45, 0, w / 2, h * 0.45, Math.max(w, h) * 0.65);
+        gr.addColorStop(0, 'rgba(31,207,95,.13)');
+        gr.addColorStop(1, 'rgba(31,207,95,0)');
+        g.fillStyle = gr;
+        g.fillRect(0, 0, w, h);
+        g.fillStyle = 'rgba(0,0,0,.28)';
+        for (let y = 0; y < h; y += 3) g.fillRect(0, y, w, 1);
+      }, 1);
+      cols = Array.from({ length: Math.ceil(w / colW) }, () => ({ z: pick([0.45, 0.7, 1]), y: rand(-h, h), speed: rand(1.5, 4), chars: Array.from({ length: 26 }, () => pick(GLYPHS)), msg: null }));
     },
     // type "sudo" anywhere: root access
     key(k) {
@@ -42,7 +70,7 @@ export default function code(colors: string[]): Effect {
     },
     frame({ ctx, t, dt, mouse: m }) {
       root = Math.max(0, root - dt);
-      ctx.font = `14px ui-monospace, Menlo, monospace`;
+      put(ctx, vignette);
       for (const r of ripples) r.r += 8;
       for (let i = ripples.length - 1; i >= 0; i--) if (ripples[i].r > Math.max(w, h)) ripples.splice(i, 1);
 
@@ -68,9 +96,8 @@ export default function code(colors: string[]): Effect {
           }
           const isMsg = !!c.msg && j < c.msg.length;
           const fade = 1 - j / c.chars.length;
-          ctx.fillStyle = j === 0 || bright > 0.3 || isMsg ? '#d6ffe4' : colors[0];
-          ctx.globalAlpha = Math.min(1, (j === 0 ? 0.7 : fade * 0.22) * (0.5 + near * 0.9) + bright * 0.8 + (isMsg ? 0.6 : 0) + Math.min(1, root / 2) * fade * 0.5);
-          ctx.fillText(bright > 0.5 ? pick(GLYPHS) : ch, x, y);
+          ctx.globalAlpha = Math.min(1, (j === 0 ? 0.95 : fade * 0.5) * c.z * (0.75 + near * 0.8) + bright * 0.8 + (isMsg ? 0.6 : 0) + Math.min(1, root / 2) * fade * 0.5);
+          put(ctx, glyph(bright > 0.5 ? pick(GLYPHS) : ch, j === 0 || bright > 0.3 || isMsg), x - 8, y - 19);
         });
       });
 

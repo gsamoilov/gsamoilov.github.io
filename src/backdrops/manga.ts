@@ -105,6 +105,7 @@ export default function manga(_colors: string[]): Effect {
       g.fillStyle = tone(g, 7, 0.08 + k * 0.28);
       g.fillRect(0, y0, w, y1 - y0 + 1);
     }
+    const shade = tone(g, 5, 0.3);
     const base = h - Math.min(70, h * 0.09) + 6; // buildings stand just behind the rooftop railing
     // a big sun, toned, with faint rays like a manga sunburst
     const sx = w * (w > h ? 0.8 : 0.78), sy = h * 0.2, sr = Math.min(w, h) * 0.11;
@@ -133,6 +134,41 @@ export default function manga(_colors: string[]): Effect {
     g.beginPath();
     g.arc(sx, sy, sr, 0, Math.PI * 2);
     g.stroke();
+    // towering summer clouds behind the city: white, inked along the top, toned and hatched underneath
+    for (const [fx, W0, H0] of [[0.2, 0.46, 0.44], [0.62, 0.34, 0.26], [0.98, 0.36, 0.36]]) {
+      const cw = Math.max(260, w * W0), ch = h * H0, cx = w * fx, foot = base - h * 0.1;
+      // columns of puffs heaped up, highest in the middle
+      const puffs: { x: number; y: number; r: number }[] = [], n = 13;
+      for (let i = 0; i <= n; i++) {
+        const u = i / n, top = ch * Math.sin(u * Math.PI) ** 1.3 * rand(0.6, 1), r0 = cw * 0.075;
+        for (let y = 0; y <= top; y += r0 * 0.9) puffs.push({ x: cx + (u - 0.5) * cw * (1 - (y / ch) * 0.4) + rand(-6, 6), y: foot - y, r: r0 * rand(0.75, 1.25) });
+      }
+      const all = (grow: number, c: string) => {
+        g.fillStyle = c;
+        g.beginPath();
+        for (const p of puffs) g.moveTo(p.x + p.r, p.y), g.arc(p.x, p.y, p.r + grow, 0, Math.PI * 2);
+        g.fill();
+      };
+      g.globalAlpha = 1;
+      all(1.3, '#8d877c'); // the inked outline is what's left showing of a slightly bigger, darker cloud
+      all(0, '#f8f4eb');
+      g.save();
+      g.beginPath();
+      for (const p of puffs) g.moveTo(p.x + p.r, p.y), g.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      g.clip();
+      g.fillStyle = shade; // tone, heavier towards the foot
+      for (const [k, a] of [[0.5, 0.1], [0.25, 0.14]]) (g.globalAlpha = a), g.fillRect(cx - cw, foot - ch * k, cw * 2, ch);
+      g.strokeStyle = INK;
+      g.lineWidth = 1.3;
+      for (const p of puffs) { // inner curls, here and there
+        if (Math.random() > 0.4) continue;
+        g.globalAlpha = 0.38;
+        g.beginPath();
+        g.arc(p.x, p.y, p.r * 0.95, Math.PI * rand(1, 1.2), Math.PI * rand(1.5, 1.85));
+        g.stroke();
+      }
+      g.restore();
+    }
     // the far city: taller blocks in light screentone, no ink lines, so it reads as distance
     const far = tone(g, 4, 0.24);
     let fx = -20;
@@ -210,6 +246,12 @@ export default function manga(_colors: string[]): Effect {
       g.lineTo(x + bw, top);
       g.lineTo(x + bw, base);
       g.stroke();
+      if (Math.random() < 0.4) { // spot blacks: a side wall deep in shadow
+        g.globalAlpha = 0.8;
+        g.fillStyle = INK;
+        g.fillRect(x + bw * 0.86, top, bw * 0.14, bh);
+        g.globalAlpha = 0.6;
+      }
       // a parapet along the roof
       g.lineWidth = 1;
       g.beginPath();
@@ -218,7 +260,10 @@ export default function manga(_colors: string[]): Effect {
       g.stroke();
       // windows as simple ink rectangles
       for (let wy = top + 12; wy < base - 14; wy += 18) {
-        for (let wx = x + 8; wx < x + bw * 0.66 - 8; wx += 16) if (Math.random() < 0.45) g.strokeRect(wx + 0.5, wy + 0.5, 7, 9);
+        for (let wx = x + 8; wx < x + bw * 0.66 - 8; wx += 16) if (Math.random() < 0.45) {
+          if (Math.random() < 0.4) (g.fillStyle = INK), g.fillRect(wx, wy, 8, 10); // a dark room
+          else g.strokeRect(wx + 0.5, wy + 0.5, 7, 9);
+        }
       }
       // rooftop details: a water tank on legs, an aerial, or a stairwell hut with its door
       const r = Math.random();

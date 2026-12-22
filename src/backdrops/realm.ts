@@ -9,7 +9,7 @@
  * - tap: a burst of golden light, and birds lift out of the grass
  * Works with touch.
  */
-import { badgeCount, drawGlow, rand, type Effect } from './kit';
+import { badgeCount, cumulus, drawGlow, hexA, layer, mountain, put, rand, type Effect, type Layer } from './kit';
 
 interface Bird { x: number; y: number; vx: number; vy: number; flap: number; wait: number; layer: number; s: number }
 /** Where a pillar stands (layer coordinates), so birds can burst out from behind it. */
@@ -18,18 +18,19 @@ interface Spot { x: number; base: number; hgt: number; wid: number; lean: number
 export default function realm(colors: string[]): Effect {
   const [gold, green] = colors;
   let w = 0, h = 0, k = 1;
-  let sky: HTMLCanvasElement | null = null;
-  let layers: { c: HTMLCanvasElement; depth: number }[] = [];
-  let clouds: { x: number; y: number; s: number; v: number }[] = [];
+  let sky: Layer | null = null, rays: Layer | null = null;
+  let layers: { c: Layer; depth: number }[] = [];
+  let clouds: { x: number; y: number; img: Layer; v: number }[] = [];
   let grass: { x: number; hgt: number; seed: number; bend: number; c: string }[] = [];
   let motes: { x: number; y: number; vx: number; vy: number; s: number; life: number }[] = [];
   let birds: Bird[] = [];
   let spots: Spot[] = [];
   let rings: { x: number; y: number; r: number }[] = [];
   let nextFlock = rand(4, 9);
+  const BLADES = ['#1f4c2e', '#2f6a37', '#58933f', '#a4c659']; // back to front, dark to sunlit
   const PAD = 40; // parallax margin each side
   // the floating islands are painted once (they're detailed) and only bob; the water is animated
-  let isles: { c: HTMLCanvasElement; ox: number; oy: number; fall: { x: number; y: number } ; s: number }[] = [];
+  let isles: { c: Layer; ox: number; oy: number; fall: { x: number; y: number } ; s: number }[] = [];
   const ihash = (n: number) => {
     const v = Math.sin(n * 127.1) * 43758.5453;
     return v - Math.floor(v);
@@ -38,9 +39,7 @@ export default function realm(colors: string[]): Effect {
   /** One floating island, drawn around (ox, oy) on its own canvas: s is its scale. */
   function paintIsle(s: number, seed: number) {
     const W = Math.ceil(170 * s), H = Math.ceil(190 * s), ox = W / 2, oy = 60 * s;
-    const c = document.createElement('canvas');
-    c.width = W;
-    c.height = H;
+    const c = layer(W, H, () => {});
     const g = c.getContext('2d')!;
     const R = 58 * s; // half-width of the top
     // the rock underneath: a jagged cone, lit on the left, in shadow on the right, with strata
@@ -211,26 +210,34 @@ export default function realm(colors: string[]): Effect {
       g.arc(px - pw * 0.3 + Math.sin(j * 1.7) * 3 * s, oy - 6 * s - j * 5 * s, 2 * s, 0, Math.PI * 2);
       g.fill();
     }
-    return { c: g.canvas, ox, oy, fall: { x: -R * 0.72, y: 2 * s }, s };
+    return { c, ox, oy, fall: { x: -R * 0.72, y: 2 * s }, s };
   }
 
   const horizon = () => h * 0.58;
 
   const canvas = () => {
-    const c = document.createElement('canvas');
-    c.width = w + PAD * 2;
-    c.height = h;
+    const c = layer(w + PAD * 2, h, () => {});
     return [c, c.getContext('2d')!] as const;
   };
 
   /** A broken stone column stuck in the ground at an angle, with a mound of earth round its foot. */
   const pillar = (g: CanvasRenderingContext2D, x: number, base: number, hgt: number, wid: number, lean: number, ground: string, seed: number) => {
+    // its long evening shadow, falling away from the sun
+    g.fillStyle = 'rgba(24,48,40,.3)';
+    g.beginPath();
+    g.moveTo(x - wid * 0.5, base + 2);
+    g.lineTo(x + wid * 0.6, base + 2);
+    g.lineTo(x + hgt * 1.25, base + hgt * 0.3);
+    g.lineTo(x + hgt * 1.15, base + hgt * 0.36);
+    g.fill();
     g.save();
     g.translate(x, base);
     g.rotate(lean);
     // shaft: lit face and shadowed side
     const top = -hgt;
-    g.fillStyle = '#cfc6b0';
+    const round = g.createLinearGradient(-wid / 2, 0, wid / 2, 0);
+    for (const [k, c] of [[0, '#fff0cc'], [0.25, '#e2d5b6'], [0.65, '#a89c8c'], [1, '#6d6672']] as [number, string][]) round.addColorStop(k, c);
+    g.fillStyle = round;
     g.beginPath();
     g.moveTo(-wid / 2, 8);
     g.lineTo(-wid / 2, top + wid * 0.3);
@@ -240,12 +247,10 @@ export default function realm(colors: string[]): Effect {
     g.lineTo(wid / 2, 8);
     g.closePath();
     g.fill();
-    g.fillStyle = 'rgba(70,60,80,0.35)';
-    g.fillRect(wid * 0.15, top + wid * 0.6, wid * 0.35, hgt - wid * 0.6 + 8);
     // flutes
     g.strokeStyle = 'rgba(90,80,70,0.35)';
     g.lineWidth = Math.max(1, wid * 0.05);
-    for (const f of [-0.28, -0.05, 0.18]) {
+    for (const f of [-0.32, -0.16, 0, 0.16, 0.32]) {
       g.beginPath();
       g.moveTo(wid * f, 8);
       g.lineTo(wid * f, top + wid * 0.9);
@@ -305,18 +310,49 @@ export default function realm(colors: string[]): Effect {
   };
   const hillY = (x: number, y0: number, amp: number, f: number, ph: number) => y0 - Math.sin(x * f + ph) * amp - Math.sin(x * f * 2.7 + ph * 2) * amp * 0.3;
 
+  /** Meadow on a hill: mottled light and shade, then a great many short blades and specks of flowers. */
+  const meadow = (g: CanvasRenderingContext2D, yAt: (x: number) => number, n: number, size: number, tones: string[], deep: number) => {
+    const W = w + PAD * 2;
+    for (let i = 0; i < 26; i++) {
+      const x = rand(0, W), y = yAt(x) + rand(0.1, 1) * deep, R = rand(60, 200);
+      const gr = g.createRadialGradient(0, 0, 0, 0, 0, R), lit = i % 2;
+      gr.addColorStop(0, lit ? 'rgba(236,224,120,.24)' : 'rgba(24,66,50,.24)');
+      gr.addColorStop(1, lit ? 'rgba(236,224,120,0)' : 'rgba(24,66,50,0)');
+      g.save();
+      g.beginPath();
+      g.moveTo(0, h);
+      for (let q = 0; q <= W; q += 20) g.lineTo(q, yAt(q));
+      g.lineTo(W, h);
+      g.clip();
+      g.translate(x, y);
+      g.scale(1, 0.22);
+      g.fillStyle = gr;
+      g.fillRect(-R, -R, R * 2, R * 2);
+      g.restore();
+    }
+    for (let i = 0; i < n; i++) {
+      const x = rand(0, W), d = rand(0, 1) ** 1.4, y = yAt(x) + d * deep, l = size * (0.5 + d) * rand(0.6, 1.3);
+      if (Math.random() < 0.05) {
+        g.fillStyle = ['#fff6da', '#ffd27a', '#f7b2c4', '#d9c8ff'][i % 4];
+        g.fillRect(x, y - l, size * 0.32, size * 0.32);
+        continue;
+      }
+      g.strokeStyle = hexA(tones[i % tones.length], 0.55);
+      g.lineWidth = Math.max(0.7, size * 0.14);
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(x + rand(-0.4, 0.5) * l, y - l);
+      g.stroke();
+    }
+  };
+
   const build = () => {
     k = Math.max(0.6, Math.min(1.3, Math.min(w, h) / 800));
     // sky
-    sky = document.createElement('canvas');
-    sky.width = w;
-    sky.height = h;
+    sky = layer(w, h, () => {}, 1);
     const s = sky.getContext('2d')!;
     const grd = s.createLinearGradient(0, 0, 0, horizon());
-    grd.addColorStop(0, '#16304f');
-    grd.addColorStop(0.45, '#4f7fa6');
-    grd.addColorStop(0.8, '#e9c690');
-    grd.addColorStop(1, '#ffd98a');
+    for (const [k, c] of [[0, '#17355c'], [0.4, '#4f86b0'], [0.68, '#b9c3b4'], [0.86, '#f6cf94'], [1, '#ffe2a0']] as [number, string][]) grd.addColorStop(k, c);
     s.fillStyle = grd;
     s.fillRect(0, 0, w, h);
     const sx = w * 0.3, sy = horizon() - h * 0.06;
@@ -328,61 +364,66 @@ export default function realm(colors: string[]): Effect {
     s.fillStyle = sun;
     s.fillRect(0, 0, w, h);
 
+    // the sun's rays, soft-edged: one small picture, drawn turning slowly
+    const D = Math.hypot(w, h) * 1.5;
+    rays = layer(D, D, (g) => {
+      g.translate(D / 2, D / 2);
+      for (let i = 0; i < 22; i++) {
+        const a = (i / 22) * Math.PI * 2 + rand(-0.1, 0.1), wide = rand(0.03, 0.1);
+        for (let q = 4; q > 0; q--) {
+          g.fillStyle = `rgba(255,226,160,${0.035})`;
+          g.beginPath();
+          g.moveTo(0, 0);
+          g.arc(0, 0, D / 2, a - (wide * q) / 4, a + (wide * q) / 4);
+          g.fill();
+        }
+      }
+      g.globalCompositeOperation = 'destination-in';
+      const f = g.createRadialGradient(0, 0, 0, 0, 0, D / 2);
+      f.addColorStop(0, '#000');
+      f.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = f;
+      g.fillRect(-D / 2, -D / 2, D, D);
+    }, 0.3);
+
     layers = [];
     spots = [];
     // far: snowy mountains and a tall waterfall
     {
       const [c, g] = canvas();
+      const W = w + PAD * 2;
       const peaks = Math.max(4, Math.round(w / 260));
-      for (let i = -1; i <= peaks + 1; i++) {
-        const px = ((i + 0.5) / peaks) * (w + PAD * 2), ph = h * (0.12 + ((i * 37) % 10) / 90), base = horizon() + 10;
-        const pw = (w / peaks) * 0.9;
-        g.fillStyle = '#8aa0be';
-        g.beginPath();
-        g.moveTo(px - pw, h);
-        g.lineTo(px - pw, base);
-        g.lineTo(px, base - ph);
-        g.lineTo(px + pw, base);
-        g.lineTo(px + pw, h);
-        g.closePath();
-        g.fill();
-        g.fillStyle = 'rgba(40,60,90,0.25)'; // shadow side
-        g.beginPath();
-        g.moveTo(px, base - ph);
-        g.lineTo(px + pw, base);
-        g.lineTo(px + pw * 0.2, base);
-        g.closePath();
-        g.fill();
-        g.fillStyle = '#eef2f6'; // snow cap
-        g.beginPath();
-        g.moveTo(px - pw * 0.22, base - ph * 0.78);
-        g.lineTo(px, base - ph);
-        g.lineTo(px + pw * 0.22, base - ph * 0.78);
-        g.lineTo(px + pw * 0.08, base - ph * 0.72);
-        g.lineTo(px - pw * 0.05, base - ph * 0.8);
-        g.closePath();
-        g.fill();
+      for (const [row, tall, c] of [[0, 0.3, { lit: '#a9b4c4', dark: '#5f7896', snow: '#fff4e2', haze: '#f3cfa0' }], [1, 0.19, { lit: '#8fa6a6', dark: '#47697a', snow: '#f6efe2', haze: '#dcc79c' }]] as const) {
+        const list = Array.from({ length: peaks + 2 }, (_, i) => ({ x: ((i + (row ? 0.05 : 0.5) + rand(-0.25, 0.25)) / peaks) * W, H: h * tall * rand(0.6, 1.15) }));
+        for (const p of list.sort((a, b) => b.H - a.H)) mountain(g, p.x, horizon() + 14, (W / peaks) * rand(0.75, 1.15), p.H, c);
       }
-      // haze over the far range
-      const hz = g.createLinearGradient(0, horizon() - h * 0.25, 0, horizon() + 10);
-      hz.addColorStop(0, 'rgba(255,220,170,0)');
-      hz.addColorStop(1, 'rgba(255,220,170,0.55)');
-      g.fillStyle = hz;
-      g.fillRect(0, horizon() - h * 0.25, c.width, h * 0.25 + 10);
-      g.fillStyle = '#6f9a86';
+      const down = g.createLinearGradient(0, horizon() - h * 0.05, 0, horizon() + h * 0.08);
+      down.addColorStop(0, '#9dbb92');
+      down.addColorStop(1, '#5f927a');
+      g.fillStyle = down;
       g.beginPath();
       g.moveTo(0, h);
-      for (let x = 0; x <= c.width + 10; x += 10) g.lineTo(x, horizon() + h * 0.02 - Math.abs(Math.sin(x * 0.0035 + 0.6)) * h * 0.07);
-      g.lineTo(c.width, h);
+      for (let x = 0; x <= W + 10; x += 10) g.lineTo(x, horizon() + h * 0.02 - Math.abs(Math.sin(x * 0.0035 + 0.6)) * h * 0.07);
+      g.lineTo(W, h);
       g.closePath();
       g.fill();
+      // woods on the far downs
+      for (let i = 0; i < W * 1.1; i++) {
+        const x = rand(0, W), y = horizon() + h * 0.02 - Math.abs(Math.sin(x * 0.0035 + 0.6)) * h * 0.07 + rand(3, h * 0.05);
+        if (Math.sin(x * 0.013) + Math.sin(x * 0.031 + y * 0.12) < rand(0, 0.7)) continue;
+        g.fillStyle = hexA(['#4a7a64', '#5b8c70', '#7fa97c'][i % 3], 0.8);
+        g.beginPath();
+        g.ellipse(x, y, rand(1.5, 3.6), rand(2, 4), 0, 0, Math.PI * 2);
+        g.fill();
+      }
       layers.push({ c, depth: 0.25 });
     }
     // mid: rolling hills with a few pillars
     {
       const [c, g] = canvas();
       const y0 = horizon() + h * 0.06, amp = h * 0.03, f = 0.004, ph = 1;
-      hill(g, y0, amp, f, ph, '#8fbf6a', '#4f7f45');
+      hill(g, y0, amp, f, ph, '#b3cf74', '#4f7f45');
+      meadow(g, (x) => hillY(x, y0, amp, f, ph), w * 2.4, 6 * k, ['#d6e08a', '#7fae5c', '#5c9150'], h * 0.2);
       for (let i = 0; i < Math.max(2, Math.round(w / 420)); i++) {
         const x = rand(PAD, w + PAD), base = hillY(x, y0, amp, f, ph) + 6;
         const sp = { x, base, hgt: rand(40, 75) * k, wid: rand(10, 14) * k, lean: rand(-0.3, 0.3), layer: 0 };
@@ -395,7 +436,8 @@ export default function realm(colors: string[]): Effect {
     {
       const [c, g] = canvas();
       const y0 = horizon() + h * 0.22, amp = h * 0.04, f = 0.003, ph = 3;
-      hill(g, y0, amp, f, ph, '#6fa650', '#2f5a34');
+      hill(g, y0, amp, f, ph, '#8cba58', '#1f4a30');
+      meadow(g, (x) => hillY(x, y0, amp, f, ph), w * 4, 13 * k, ['#a9cc62', '#5f9a48', '#3b7840', '#7fb552'], h * 0.24);
       const at = w > h ? [0.08, 0.9, 0.62] : [0.12, 0.86];
       at.forEach((fx, i) => {
         const x = PAD + w * fx, base = hillY(x, y0, amp, f, ph) + 14;
@@ -466,8 +508,11 @@ export default function realm(colors: string[]): Effect {
       w = nw;
       h = nh;
       build();
-      clouds = Array.from({ length: 6 }, () => ({ x: rand(0, w), y: rand(h * 0.05, h * 0.35), s: rand(0.6, 1.4), v: rand(0.05, 0.15) }));
-      grass = Array.from({ length: Math.round(w / 7) }, () => ({ x: rand(0, w), hgt: rand(18, 46) * k, seed: rand(0, 10), bend: 0, c: Math.random() < 0.5 ? '#4f8a3e' : '#78b052' }));
+      clouds = Array.from({ length: 5 }, (_, i) => {
+        const W = rand(200, 420) * Math.max(0.7, k), far = i % 2;
+        return { x: (w * (i + rand(0, 0.8))) / 5, y: h * (far ? rand(0.3, 0.42) : rand(0.08, 0.24)), img: cumulus(W * (far ? 0.6 : 1), W * (far ? 0.26 : 0.48), ['#fffaf0', '#f3dcc8', '#a9a9c0'], -0.35, 0.2), v: rand(0.05, 0.15) };
+      });
+      grass = Array.from({ length: Math.round(w / 4) }, () => ({ x: rand(0, w), hgt: rand(18, 58) * k, seed: rand(0, 10), bend: 0, c: BLADES[Math.floor(rand(0, 4))] }));
       motes = Array.from({ length: 45 }, () => ({ x: rand(0, w), y: rand(0, h), vx: 0, vy: 0, s: rand(1, 2.6), life: 1 }));
       birds = [];
     },
@@ -483,36 +528,27 @@ export default function realm(colors: string[]): Effect {
     },
     frame({ ctx, t, mouse: m }) {
       ctxRef = ctx;
-      if (sky) ctx.drawImage(sky, 0, 0);
+      put(ctx, sky);
       const px = (m.active ? m.nx : Math.sin(t * 0.05) * 0.2) * PAD * 2;
       // sun rays, slowly turning
       ctx.save();
       ctx.translate(w * 0.3, horizon() - h * 0.06);
       ctx.globalCompositeOperation = 'lighter';
-      for (let i = 0; i < 9; i++) {
-        const a = -Math.PI + (i / 8) * Math.PI + Math.sin(t * 0.07 + i) * 0.05;
-        ctx.fillStyle = `rgba(255,220,150,${0.04 + Math.sin(t * 0.4 + i * 1.7) * 0.02})`;
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.arc(0, 0, Math.max(w, h), a - 0.05, a + 0.05);
-        ctx.closePath();
-        ctx.fill();
+      if (rays) {
+        ctx.rotate(t * 0.012);
+        ctx.globalAlpha = 0.75 + Math.sin(t * 0.4) * 0.2;
+        put(ctx, rays, -rays.lw / 2, -rays.lh / 2);
       }
       ctx.restore();
       // clouds
       for (const c of clouds) {
         c.x += c.v;
-        if (c.x > w + 200) c.x = -200;
-        ctx.fillStyle = 'rgba(255,240,225,0.5)';
-        for (const [dx, dy, r] of [[0, 0, 40], [35, 8, 30], [-35, 8, 28], [15, -14, 26]]) {
-          ctx.beginPath();
-          ctx.ellipse(c.x + dx * c.s, c.y + dy * c.s, r * c.s * 1.3, r * c.s * 0.7, 0, 0, Math.PI * 2);
-          ctx.fill();
-        }
+        if (c.x > w) c.x = -c.img.lw;
+        put(ctx, c.img, c.x, c.y - c.img.lh / 2);
       }
       // far layer, then a waterfall pouring off the tallest cliff and two floating islands
       const [far, mid, near] = layers;
-      if (far) ctx.drawImage(far.c, -PAD - px * far.depth, 0);
+      if (far) put(ctx, far.c, -PAD - px * far.depth, 0, h * 0.18);
       ([[0.16, 0.2, 1, 0], [0.84, 0.13, 0.7, 2]] as const).forEach(([fx, fy, sz, ph], i) => {
         const ix = w * fx - px * 0.4, iy = h * fy + Math.sin(t * 0.5 + ph) * 6, s = sz * k;
         if (!isles[i] || isles[i].s !== s) isles[i] = paintIsle(s, 3 + i * 11);
@@ -543,7 +579,7 @@ export default function realm(colors: string[]): Effect {
           ctx.arc(fx0 + Math.sin(j * 2.1 + t) * 8 * s, fy0 + len * 0.75 + a * 20 * s, (5 + a * 12) * s, 0, Math.PI * 2);
           ctx.fill();
         }
-        ctx.drawImage(isle.c, ix - isle.ox, iy - isle.oy);
+        put(ctx, isle.c, ix - isle.ox, iy - isle.oy);
         // little rocks drifting under it, each on its own bob
         ctx.fillStyle = '#6e5c4a';
         for (let j = 0; j < 3; j++) {
@@ -560,7 +596,7 @@ export default function realm(colors: string[]): Effect {
         }
       });
       drawBirds(0, px);
-      if (mid) ctx.drawImage(mid.c, -PAD - px * mid.depth, 0);
+      if (mid) put(ctx, mid.c, -PAD - px * mid.depth, 0, h * 0.44);
 
       nextFlock -= 1 / 60;
       if (nextFlock <= 0) {
@@ -568,24 +604,27 @@ export default function realm(colors: string[]): Effect {
         nextFlock = rand(9, 18);
       }
       drawBirds(1, px);
-      if (near) ctx.drawImage(near.c, -PAD - px * near.depth, 0);
+      if (near) put(ctx, near.c, -PAD - px * near.depth, 0, h * 0.5);
 
       // long grass along the bottom: sways, and parts around the cursor
       ctx.lineCap = 'round';
       ctx.lineWidth = 2;
-      for (const g of grass) {
-        const base = h + 2;
-        let push = 0;
-        if (m.active && m.y > base - g.hgt - 40) {
-          const dx = g.x - m.x;
-          if (Math.abs(dx) < 60) push = Math.sign(dx || 1) * (1 - Math.abs(dx) / 60) * 18;
+      for (const c of BLADES) {
+        ctx.strokeStyle = c;
+        ctx.beginPath(); // one path per shade
+        for (const g of grass) {
+          if (g.c !== c) continue;
+          const base = h + 2;
+          let push = 0;
+          if (m.active && m.y > base - g.hgt - 40) {
+            const dx = g.x - m.x;
+            if (Math.abs(dx) < 60) push = Math.sign(dx || 1) * (1 - Math.abs(dx) / 60) * 18;
+          }
+          g.bend += (push - g.bend) * 0.12;
+          const sway = Math.sin(t * 1.2 + g.seed + g.x * 0.01) * 5 + g.bend;
+          ctx.moveTo(g.x, base);
+          ctx.quadraticCurveTo(g.x + sway * 0.3, base - g.hgt * 0.6, g.x + sway, base - g.hgt);
         }
-        g.bend += (push - g.bend) * 0.12;
-        const sway = Math.sin(t * 1.2 + g.seed + g.x * 0.01) * 5 + g.bend;
-        ctx.strokeStyle = g.c;
-        ctx.beginPath();
-        ctx.moveTo(g.x, base);
-        ctx.quadraticCurveTo(g.x + sway * 0.3, base - g.hgt * 0.6, g.x + sway, base - g.hgt);
         ctx.stroke();
       }
 
