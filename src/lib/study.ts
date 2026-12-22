@@ -22,20 +22,38 @@ export type Seg = { t: string; i?: boolean };
 export const emptySource = (type: SourceType = 'article'): Source => ({ type, authors: '', title: '', container: '', publisher: '', year: '', volume: '', issue: '', pages: '', url: '', doi: '', accessed: '' });
 
 type Name = { given: string; family: string };
+// words that make a name an organisation's: it's kept whole, not split into first and last names
+const GROUP = /\b(organi[sz]ation|universit\p{L}+|college|institut\p{L}+|associat\p{L}+|society|foundation|department|ministry|council|committee|commission|agency|bank|bureau|cent(?:er|re)s?|contributors|editors|team|group|inc|ltd|llc|corporation|company|union|united|nations|national|international|news|museum|library|government|office|board|network|federation|services?|projects?|headquarters|laborator\p{L}+|academy|trust|alliance|of|for|the)\b|&/iu;
+const caps = (s: string) => /\p{Lu}/u.test(s) && s === s.toUpperCase();
+const proper = (s: string) => s.toLowerCase().replace(/(^|[\s\-'’.])(\p{L})/gu, (_, a, b) => a + b.toUpperCase()).replace(/\bMc(\p{L})/gu, (_, c) => `Mc${c.toUpperCase()}`);
+/** "WATSON, JAMES D." to "Watson, James D.": databases often store names in capitals. Initials stay. */
+function fixCase({ given, family }: Name): Name {
+  if (!given) return { given, family };
+  const shout = caps(family) && family.length > 1;
+  return {
+    family: shout ? proper(family).replace(/\b(Van|Von|Der|Den|De|Del|Di|Da|La)(?=\s)/g, (m) => m.toLowerCase()) : family,
+    given: given.split(' ').map((g) => (caps(g) && !g.includes('.') && g.length > (shout ? 2 : 3) ? proper(g) : g)).join(' '),
+  };
+}
 export function parseNames(s: string, literal = false): Name[] {
   return s.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
-    if (literal) return { family: l, given: '' };
+    const quoted = l.match(/^["“](.+)["”]$/)?.[1]; // quotes: "keep this whole"
+    if (literal || quoted) return { family: quoted ?? l, given: '' };
+    if (!l.includes(',') && GROUP.test(l)) return { family: l, given: '' };
     if (l.includes(',')) {
       const [family, ...rest] = l.split(',');
-      return { family: family.trim(), given: rest.join(',').trim() };
+      return fixCase({ family: family.trim(), given: rest.join(',').trim() });
     }
     const parts = l.split(/\s+/);
     // a single word (an organisation, a mononym) is all family name
-    return { family: parts.pop()!, given: parts.join(' ') };
+    return fixCase({ family: parts.pop()!, given: parts.join(' ') });
   });
 }
+/** An organisation's name for the authors box: in quotes only when it would be split like a person's. */
+const groupLine = (name: string) => (parseNames(name)[0]?.given ? `"${name}"` : name);
 
-const initials = (given: string) => given.split(/[\s-]+/).filter(Boolean).map((g) => `${g[0].toUpperCase()}.`).join(' ');
+// "James D.", "J.D." and "JD" are all J. D.
+const initials = (given: string) => given.split(/[\s.-]+/).filter(Boolean).flatMap((g) => (/^\p{Lu}{2,3}$/u.test(g) ? [...g] : [g[0].toUpperCase()])).map((c) => `${c}.`).join(' ');
 const full = (n: Name) => (n.given ? `${n.given} ${n.family}` : n.family);
 const inverted = (n: Name) => (n.given ? `${n.family}, ${n.given}` : n.family);
 const end = (s: string) => (/[.?!]$/.test(s) ? s : `${s}.`);
@@ -174,27 +192,51 @@ export const segHtml = (segs: Seg[]) => segs.map((s) => (s.i ? `<i>${esc(s.t)}</
 
 // ---------- lookups (Crossref and OpenLibrary answer cross-origin requests; web pages go through our server) ----------
 export const isDoi = (s: string) => /^(https?:\/\/(dx\.)?doi\.org\/)?10\.\d{4,9}\/\S+$/i.test(s.trim());
-export const isIsbn = (s: string) => /^(97[89])?\d{9}[\dX]$/i.test(s.replace(/[\s-]/g, ''));
+const bareIsbn = (s: string) => s.replace(/^\s*isbn(?:-1[03])?:?/i, '').replace(/[\s\-‐-–]/g, '');
+export const isIsbn = (s: string) => /^(97[89])?\d{9}[\dX]$/i.test(bareIsbn(s));
+
+/** fetch, tried three times: these free services are often slow or busy for a moment. */
+async function ask(url: string, headers?: Record<string, string>): Promise<Response> {
+  for (let n = 1; ; n++) {
+    const r = await fetch(url, { headers, signal: AbortSignal.timeout(8000) }).catch(() => null);
+    if (r && r.status < 500 && r.status !== 429) return r;
+    if (n === 3) throw new Error('The lookup service isn’t answering. Try again in a minute, or fill in the details yourself.');
+    await new Promise((done) => setTimeout(done, n * 600));
+  }
+}
 
 export async function lookup(q: string, readPage?: (url: string) => Promise<Partial<Source>>): Promise<Source> {
   q = q.trim();
   const doiInUrl = q.match(/^https?:\/\/(?:dx\.)?doi\.org\/(10\.\S+)$/i);
   if (isDoi(q) || doiInUrl) {
     const doi = doiInUrl?.[1] ?? q;
-    const r = await fetch(`https://api.crossref.org/works/${encodeURIComponent(doi)}`);
-    if (!r.ok) throw new Error('No record for that DOI.');
-    const w = (await r.json()).message;
-    const dp = w.issued?.['date-parts']?.[0] ?? [];
-    const authors = (w.author ?? []).map((a: { given?: string; family?: string; name?: string }) => (a.family ? `${a.family}, ${a.given ?? ''}`.replace(/, $/, '') : a.name)).filter(Boolean).join('\n');
+    // Crossref knows most papers; doi.org itself answers for the rest (arXiv, Zenodo) and when Crossref is down
+    let w = await ask(`https://api.crossref.org/works/${encodeURIComponent(doi)}`).then(async (r) => (r.ok ? (await r.json()).message : null), () => null);
+    if (!w) {
+      const r = await ask(`https://doi.org/${doi}`, { accept: 'application/vnd.citationstyles.csl+json' });
+      w = r.ok ? await r.json().catch(() => null) : null;
+    }
+    if (!w) throw new Error('No record for that DOI. Check it for typos.');
+    const first = (x: string | string[] | undefined) => (Array.isArray(x) ? x[0] : x) ?? '';
+    const authors = (w.author ?? []).map((a: { given?: string; family?: string; name?: string; literal?: string }) => {
+      if (!a.family) return groupLine(a.name ?? a.literal ?? '');
+      const n = fixCase({ family: a.family, given: a.given ?? '' });
+      return n.given ? `${n.family}, ${n.given}` : n.family;
+    }).filter(Boolean).join('\n');
     const book = /book|monograph/.test(w.type);
-    return { ...emptySource(book ? 'book' : 'article'), authors, title: w.title?.[0] ?? '', container: book ? '' : w['container-title']?.[0] ?? '', publisher: w.publisher ?? '', year: String(dp[0] ?? ''), volume: w.volume ?? '', issue: w.issue ?? '', pages: (w.page ?? '').replace('-', '–'), doi };
+    return { ...emptySource(book ? 'book' : 'article'), authors, title: first(w.title), container: book ? '' : first(w['container-title']), publisher: w.publisher ?? '', year: String(w.issued?.['date-parts']?.[0]?.[0] ?? ''), volume: w.volume ?? '', issue: w.issue ?? '', pages: (w.page ?? '').replace('-', '–'), doi };
   }
   if (isIsbn(q)) {
-    const isbn = q.replace(/[\s-]/g, '');
-    const r = await fetch(`https://openlibrary.org/api/books?bibkeys=ISBN:${isbn}&format=json&jscmd=data`);
-    const b = r.ok ? (await r.json())[`ISBN:${isbn}`] : null;
-    if (!b) throw new Error('No book found for that ISBN.');
-    return { ...emptySource('book'), authors: (b.authors ?? []).map((a: { name: string }) => a.name).join('\n'), title: b.subtitle ? `${b.title}: ${b.subtitle}` : b.title, publisher: b.publishers?.[0]?.name ?? '', year: (String(b.publish_date ?? '').match(/\d{4}/) ?? [''])[0] };
+    const isbn = bareIsbn(q);
+    const book = (title: string, authors: string[], publisher = '', year = '') => ({ ...emptySource('book'), title, authors: authors.join('\n'), publisher, year });
+    const b = await ask(`https://openlibrary.org/api/books?bibkeys=ISBN:${isbn}&format=json&jscmd=data`).then(async (r) => (r.ok ? (await r.json())[`ISBN:${isbn}`] : null), () => null);
+    if (b) return book(b.subtitle ? `${b.title}: ${b.subtitle}` : b.title, (b.authors ?? []).map((a: { name: string }) => a.name), b.publishers?.[0]?.name, String(b.publish_date ?? '').match(/\d{4}/)?.[0]);
+    // Open Library's search runs separately, and knows editions the first address misses. Its year and publisher
+    // can be another edition's, so those are left to fill in
+    const r = await ask(`https://openlibrary.org/search.json?isbn=${isbn}&fields=title,subtitle,author_name&limit=1`);
+    const d = r.ok ? (await r.json()).docs?.[0] : null;
+    if (!d) throw new Error('No book found for that ISBN. Check it for typos, or fill in the details yourself.');
+    return book(d.subtitle ? `${d.title}: ${d.subtitle}` : d.title, d.author_name ?? []);
   }
   if (/^https?:\/\/\S+$/i.test(q) || /^[\w-]+(\.[\w-]+)+\/\S*$/.test(q)) {
     const url = /^https?:/i.test(q) ? q : `https://${q}`;
@@ -202,6 +244,8 @@ export async function lookup(q: string, readPage?: (url: string) => Promise<Part
     const page = readPage ? await readPage(url).catch(() => null) : null;
     if (!page) return base;
     const s = { ...base, ...Object.fromEntries(Object.entries(page).filter(([, v]) => v)) } as Source;
+    // the server puts organisations in quotes; drop them where the name reads as one anyway
+    s.authors = s.authors.split('\n').map((l) => (/^".+"$/.test(l) ? groupLine(l.slice(1, -1)) : l)).join('\n');
     // a scholarly page with a DOI: use the full record
     return s.doi && s.type === 'article' ? { ...s, ...(await lookup(s.doi).catch(() => ({}))), url } : s;
   }
@@ -220,9 +264,24 @@ export function syllables(word: string) {
   return Math.max(1, n);
 }
 
+/** The text with every full stop that doesn't end a sentence swapped for "․" (so positions stay the same): "e.g.", "p. 5", "Dr. Lee", "3.5". */
+export function hideStops(text: string) {
+  const hide = (m: string) => m.replace(/\./g, '․');
+  return text
+    .replace(/\.(?=[\p{L}\p{N}])/gu, '․') // inside a word or number: e.g, 3.5, bbc.co.uk
+    .replace(/(?<![\p{L}․])(?:e․g|i․e|eg|ie|viz|cf|vs|approx|dr|mr|mrs|ms|prof|rev|hon|gen|sgt)\./giu, hide)
+    .replace(/(?<!\p{L})(?:pp?|vols?|nos?|figs?|chs?|secs?|paras?|eds?|ca?|art)\.(?=\s*[\d(])/giu, hide)
+    .replace(/(?<!\p{L})pp?\.(?=\s*[ivxlc]+\b)/giu, hide)
+    // these can end a sentence too: only when the next word doesn't start with a capital (so no i flag here)
+    .replace(/(?<!\p{L})(?:etc|al|[Jj]r|[Ss]r|[Ii]nc|[Ll]td|[Cc]o|[Dd]ept|est|[Ss]t|(?:\p{L}․)+\p{L})\.(?=[,;:)]|\s+[^\s\p{Lu}])/gu, hide)
+    .replace(/(?<![\p{L}․])(?!I\.)\p{Lu}\.(?=\s*\p{Lu})/gu, hide); // initials: J. K. Rowling
+}
+const sentencesIn = (text: string) => hideStops(text).split(/[.!?…]+["”’')\]]*(?=\s|$)|\n\s*\n/).filter((x) => /[\p{L}\p{N}]/u.test(x)).length;
+
 export function textStats(text: string, wpm = 238) {
-  const words = text.match(/[\p{L}\p{N}'’-]+/gu) ?? [];
-  const sentences = Math.max(words.length ? 1 : 0, (text.match(/[^.!?]+[.!?]+(?=\s|$)/g) ?? []).length);
+  // "e.g", "3.5" and "1,000" are one word each
+  const words = text.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*(?:[.,]\p{N}+|\.\p{L}[\p{L}\p{N}'’-]*)*/gu) ?? [];
+  const sentences = sentencesIn(text);
   const paragraphs = text.split(/\n\s*\n/).filter((p) => p.trim()).length;
   const syl = words.reduce((n, w) => n + syllables(w), 0);
   const wps = sentences ? words.length / sentences : 0;
@@ -281,27 +340,38 @@ const WORDLISTS: [IssueKind, string[]][] = [
   ['person', ['i', 'me', 'my', 'mine', 'we', 'our', 'us', 'you', 'your', 'yours']],
 ];
 const IRREGULAR = 'been|born|broken|built|bought|caught|chosen|done|drawn|driven|eaten|fallen|felt|found|forgotten|given|gone|grown|heard|held|hidden|kept|known|laid|led|left|lost|made|meant|met|paid|put|read|run|said|seen|sent|set|shown|sold|spent|spoken|stolen|taken|taught|thought|told|understood|won|worn|written';
+// "were tired" describes someone; "were built" is something done to it. With "by" after it, it's passive after all
+const STATES = new Set('tired excited bored interested worried scared pleased surprised confused married determined concerned convinced ashamed amazed annoyed disappointed embarrassed exhausted frightened relaxed satisfied shocked thrilled delighted dedicated devoted committed experienced talented skilled educated advanced complicated detailed limited related supposed used prepared motivated frustrated depressed relieved crowded aged red bed need indeed hundred naked wicked sacred'.split(' '));
 const STOP = new Set('the a an and or but of to in on at for with by from as is are was were be been it its this that these those they them their he she his her not no so if then than there which who whom what when where while also into over under about after before more most such can could would should may might will shall do does did has have had i you we our your my me us'.split(' '));
 
 export function findIssues(text: string): Issue[] {
+  const flat = hideStops(text); // same length, but only real sentence ends still have their full stop
   const out: Issue[] = [];
   const add = (start: number, end: number, kind: IssueKind) => out.push({ start, end, kind, text: text.slice(start, end) });
   for (const [kind, words] of WORDLISTS) {
     const re = new RegExp(`(?<![\\p{L}'’])(${words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![\\p{L}'’])`, 'giu');
-    for (const m of text.matchAll(re)) add(m.index!, m.index! + m[0].length, kind);
+    for (const m of flat.matchAll(re)) {
+      const [i, j] = [m.index!, m.index! + m[0].length];
+      // not pronouns: the "i" of "i.e." or "(i)", and the US
+      if (kind === 'person' && (m[0] === 'US' || flat[j] === '․' || flat[i - 1] === '․' || (m[0] === 'i' && flat[i - 1] === '(' && flat[j] === ')'))) continue;
+      add(i, j, kind);
+    }
   }
   for (const m of text.matchAll(/\b\p{L}+(?:n['’]t|['’](?:re|ve|ll|d|m|s))\b/giu)) {
     // "John's" is a possessive, not a contraction: only flag the usual short words
     if (/['’]s$/i.test(m[0]) && !/^(it|that|there|what|here|who|he|she|let)['’]s$/i.test(m[0])) continue;
     add(m.index!, m.index! + m[0].length, 'contraction');
   }
-  for (const m of text.matchAll(new RegExp(`\\b(am|is|are|was|were|be|been|being)\\s+(\\w+ly\\s+)?(\\w+ed|${IRREGULAR})\\b`, 'gi'))) add(m.index!, m.index! + m[0].length, 'passive');
+  for (const m of text.matchAll(new RegExp(`\\b(am|is|are|was|were|be|been|being)\\s+(\\w+ly\\s+)?(\\w+ed|${IRREGULAR})\\b(\\s+by\\b)?`, 'gi'))) {
+    if (STATES.has(m[3].toLowerCase()) && !m[4]) continue;
+    add(m.index!, m.index! + m[0].length - (m[4]?.length ?? 0), 'passive');
+  }
   // "There is/are…", "It is/was…" at the start of a sentence
-  for (const m of text.matchAll(/(?:^|[.!?]\s+|\n)((?:there)\s+(?:is|are|was|were)|it\s+(?:is|was))\b/gi)) {
+  for (const m of flat.matchAll(/(?:^|[.!?]\s+|\n)((?:there)\s+(?:is|are|was|were)|it\s+(?:is|was))\b/gi)) {
     const start = m.index! + m[0].length - m[1].length;
     add(start, start + m[1].length, 'opener');
   }
-  for (const m of text.matchAll(/[^.!?\n]+[.!?]*/g)) {
+  for (const m of flat.matchAll(/[^.!?\n]+[.!?]*/g)) {
     if ((m[0].match(/[\p{L}\p{N}'’-]+/gu) ?? []).length > 35) {
       const lead = m[0].length - m[0].trimStart().length;
       add(m.index! + lead, m.index! + m[0].trimEnd().length, 'long');
@@ -406,21 +476,30 @@ export function overlap(text: string, source: string, n = 6) {
 }
 /** The longest sentences: the ones worth searching for word-for-word online. */
 export const searchableSentences = (text: string, max = 8) =>
-  (text.match(/[^.!?\n]+[.!?]?/g) ?? []).map((s) => s.trim()).filter((s) => s.split(/\s+/).length >= 8).sort((x, y) => y.length - x.length).slice(0, max);
+  (hideStops(text).match(/[^.!?\n]+[.!?]?/g) ?? []).map((s) => s.replace(/․/g, '.').trim()).filter((s) => s.split(/\s+/).length >= 8).sort((x, y) => y.length - x.length).slice(0, max);
 
 // ---------- IB Diploma ----------
 // Theory of Knowledge × Extended Essay → core points (null: a failing E)
 const CORE: Record<string, Record<string, number>> = { A: { A: 3, B: 3, C: 2, D: 2 }, B: { A: 3, B: 2, C: 2, D: 1 }, C: { A: 2, B: 2, C: 1, D: 0 }, D: { A: 2, B: 1, C: 0, D: 0 } };
 export const corePoints = (tok: string, ee: string) => (tok && ee ? CORE[tok]?.[ee] ?? null : 0);
 export type IbSubject = { name: string; level: 'HL' | 'SL'; grade: number };
+/** Every way to leave one out, until six are left. */
+const sixes = <T,>(l: T[], from = 0): T[][] => (l.length <= 6 ? [l] : l.slice(from).flatMap((_, i) => sixes(l.filter((_, k) => k !== from + i), from + i)));
+const hlCount = (l: IbSubject[]) => l.filter((s) => s.level === 'HL').length;
 export function ibResult(subjects: IbSubject[], tok: string, ee: string) {
-  const graded = subjects.filter((s) => s.grade >= 1 && s.grade <= 7);
+  const all = subjects.filter((s) => s.grade >= 1 && s.grade <= 7);
+  // the diploma counts six subjects: with more, the best six, keeping to three or four HL when that's possible
+  const points = (l: IbSubject[]) => l.reduce((n, s) => n + s.grade, 0);
+  const fits = (l: IbSubject[]) => +(hlCount(l) === 3 || hlCount(l) === 4);
+  const graded = sixes(all).reduce((best, l) => (fits(l) - fits(best) || points(l) - points(best)) > 0 ? l : best);
   const core = corePoints(tok, ee);
-  const total = graded.reduce((n, s) => n + s.grade, 0) + (core ?? 0);
+  const total = points(graded) + (core ?? 0);
   const hl = graded.filter((s) => s.level === 'HL').map((s) => s.grade).sort((a, b) => b - a);
   const sl = graded.filter((s) => s.level === 'SL').map((s) => s.grade);
   const problems: string[] = [];
-  if (graded.length < 6) problems.push(`Add all six subjects (${graded.length} so far).`);
+  if (all.length < 6) problems.push(`Add all six subjects (${all.length} so far).`);
+  if (all.length > 6) problems.push(`The diploma is exactly six subjects and you have ${all.length}. Only the best six are counted here.`);
+  if (all.length >= 6 && !fits(graded)) problems.push(`Three or four subjects must be HL (you have ${hl.length}).`);
   if (core === null) problems.push('An E in TOK or the Extended Essay fails the diploma.');
   if (total < 24) problems.push('At least 24 points are needed.');
   if (graded.some((s) => s.grade === 1)) problems.push('A grade 1 in any subject fails the diploma.');

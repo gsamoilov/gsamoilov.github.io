@@ -46,15 +46,15 @@ export function Deadlines({ filter }: { filter: string }) {
   const shown = list.filter((d) => !filter || d.subject === filter).sort((a, b) => +a.done - +b.done || a.due.localeCompare(b.due));
   return (
     <>
-      <form class="row" onSubmit={(e) => {
+      <form class="add-row" onSubmit={(e) => {
         e.preventDefault();
         if (!draft.title.trim() || !draft.due) return;
         setList([...list, { id: uid(), ...draft, title: draft.title.trim(), done: false }]);
         setDraft({ ...draft, title: '' });
       }}>
-        <input class="grow" style="flex:2 1 200px" value={draft.title} onInput={(e) => setDraft({ ...draft, title: e.currentTarget.value })} placeholder="Assignment, e.g. History essay" aria-label="Assignment" />
-        <div style="flex:1 1 140px"><SubjectSelect value={draft.subject} onChange={(subject) => setDraft({ ...draft, subject })} /></div>
-        <input type="date" style="flex:1 1 140px" value={draft.due} min={today()} onInput={(e) => setDraft({ ...draft, due: e.currentTarget.value })} aria-label="Due date" />
+        <input value={draft.title} onInput={(e) => setDraft({ ...draft, title: e.currentTarget.value })} placeholder="Assignment, e.g. History essay" aria-label="Assignment" />
+        <SubjectSelect value={draft.subject} onChange={(subject) => setDraft({ ...draft, subject })} />
+        <input type="date" value={draft.due} min={today()} onInput={(e) => setDraft({ ...draft, due: e.currentTarget.value })} aria-label="Due date" />
         <IconBtn icon="plus" label="Add deadline" primary disabled={!draft.title.trim() || !draft.due} />
       </form>
       {shown.length === 0 ? <p class="empty">Nothing due. Add an assignment above.</p> : (

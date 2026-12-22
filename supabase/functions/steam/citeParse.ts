@@ -36,7 +36,8 @@ function jsonLd(html: string): Record<string, any>[] {
 }
 
 const isoDate = (s?: string) => (s?.match(/^\d{4}(-\d{2}-\d{2})?/) ?? [''])[0];
-const names = (a: any): string[] => (Array.isArray(a) ? a.flatMap(names) : typeof a === 'string' ? [a] : a?.name ? [String(a.name)] : []);
+// an organisation goes in quotes, so the citation keeps its name whole instead of splitting it into first and last names
+const names = (a: any): string[] => (Array.isArray(a) ? a.flatMap(names) : typeof a === 'string' ? [a] : !a?.name ? [] : /Organization/.test(String(a['@type'])) ? [`"${a.name}"`] : [String(a.name)]);
 // "By Jane Smith" and site names posing as authors are common in meta tags
 const cleanAuthor = (s: string) => s.replace(/^by\s+/i, '').trim();
 

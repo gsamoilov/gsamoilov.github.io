@@ -41,7 +41,7 @@ export function Timetable() {
   return (
     <div class="stack" style="gap:24px">
       <div class="spread">
-        <span class="small muted">{editing ? 'Click a lesson to change it, or a free period to fill it. Colours and subjects apply to every lesson with that name.' : ''}</span>
+        <span class="small muted">{editing ? 'Tap a lesson to change it, or a free period to fill it. Colours and subjects apply to every lesson with that name.' : ''}</span>
         <IconBtn icon={editing ? 'ok' : 'pencil'} label={editing ? 'Done' : 'Edit timetable'} primary={editing} onClick={() => (setEditing(!editing), setDraft(null))} />
       </div>
 

@@ -19,7 +19,8 @@ const LEVELS: Record<System, string[]> = { gpa: [], ib: ['HL', 'SL'], alevel: Ob
 
 /** Your overall result from each subject's current grade (or target). */
 export function overall(subjects: Subject[], system: System, which: 'grade' | 'target', core = { tok: '', ee: '' }) {
-  // a subject without a target counts at its current grade, so the target total isn't dragged down by blanks
+  // no targets at all: nothing to show. With some, a subject without one counts at its current grade, so blanks don't drag the total down
+  if (which === 'target' && !subjects.some((s) => s.target)) return { value: null, of: '', label: '' };
   const g = (s: Subject) => (which === 'target' ? s.target || s.grade : s.grade) ?? '';
   if (system === 'gpa') {
     const v = gpa(subjects.map((s) => ({ grade: g(s), credits: s.credits ?? 3 })));

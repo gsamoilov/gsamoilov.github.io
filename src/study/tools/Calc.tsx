@@ -48,6 +48,7 @@ function Scientific() {
   const run = () => {
     if (!live) return;
     if ('error' in live) return;
+    if (!Number.isFinite(live.value)) return; // undefined isn't an answer to keep or carry on from
     if (isEgg) dump(); // "=" says they're done typing
     setHist([{ e: expr, r: fmt(live.value) }, ...hist].slice(0, 30));
     setAns(live.value);

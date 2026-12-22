@@ -12,14 +12,22 @@ const shuffle = <T,>(a: T[]) => a.map((x) => [Math.random(), x] as const).sort((
 export function Cards() {
   const [decks, setDecks] = useSaved<Deck[]>('decks', []);
   const [view, setView] = useState<View>({ mode: 'list' });
-  const deck = view.mode !== 'list' ? decks.find((d) => d.id === view.id) : undefined;
+  // a new deck is only a draft, saved once there's something in it
+  const [draft, setDraft] = useState<Deck | null>(null);
+  const deck = view.mode !== 'list' ? decks.find((d) => d.id === view.id) ?? (draft?.id === view.id ? draft : undefined) : undefined;
+  const blank = (d: Deck) => !d.cards.trim() && (!d.name.trim() || d.name === 'New deck');
   const back = () => setView({ mode: 'list' });
   if (!deck || view.mode === 'list') return <DeckList decks={decks} open={(mode, id) => setView({ mode, id })} add={() => {
     const d = { id: uid(), name: 'New deck', subject: '', cards: '' };
-    setDecks([...decks, d]);
+    setDraft(d);
     setView({ mode: 'edit', id: d.id });
   }} />;
-  if (view.mode === 'edit') return <Editor deck={deck} back={back} save={(d) => setDecks(decks.map((x) => (x.id === d.id ? d : x)))} remove={() => (setDecks(decks.filter((x) => x.id !== deck.id)), back())} />;
+  if (view.mode === 'edit') return <Editor deck={deck} back={back} save={(d) => {
+    const rest = decks.filter((x) => x.id !== d.id);
+    setDraft(d);
+    if (!blank(d)) setDecks(rest.length < decks.length ? decks.map((x) => (x.id === d.id ? d : x)) : [...decks, d]);
+    else if (rest.length < decks.length) setDecks(rest); // emptied again
+  }} remove={() => (setDecks(decks.filter((x) => x.id !== deck.id)), back())} />;
   const cards = parseCards(deck.cards);
   if (view.mode === 'learn') return <Learn deck={deck} cards={cards} back={back} />;
   return view.mode === 'study' ? <Study deck={deck} cards={cards} back={back} /> : <Quiz deck={deck} cards={cards} back={back} />;
@@ -80,7 +88,7 @@ function Editor({ deck, back, save, remove }: { deck: Deck; back: () => void; sa
           <textarea class="essay" value={deck.cards} onInput={(e) => save({ ...deck, cards: e.currentTarget.value })} placeholder={'mitosis - cell division into two identical cells\nphotosynthesis - turning light into chemical energy'} />
         </Field>
         <div class="spread">
-          <span class={`small ${lines > n ? 'bad' : 'muted'}`}>{n} card{n === 1 ? '' : 's'}{lines > n ? ` · ${lines - n} line${lines - n === 1 ? '' : 's'} without a “ - ” aren't cards` : ''}</span>
+          <span class={`small ${lines > n ? 'bad' : 'muted'}`}>{n} card{n === 1 ? '' : 's'}{lines > n ? ` · ${lines - n === 1 ? "1 line without a “ - ” isn't a card" : `${lines - n} lines without a “ - ” aren't cards`}` : ''}</span>
           <button class="btn sm" onClick={() => confirm(`Delete “${deck.name}”?`) && remove()}><Icon name="trash" size={15} /> Delete deck</button>
         </div>
       </div>

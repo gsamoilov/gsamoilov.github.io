@@ -36,7 +36,10 @@ export function Cite() {
       if (s.type === 'website' && !s.title) setErr('Couldn’t read that page. Fill in the details below.');
       else if (s.type === 'video' && !s.year) setErr('Add the date the video was posted: it’s under the video, and video sites don’t share it.');
     } catch (x) {
-      setErr(x instanceof TypeError ? 'Couldn’t reach the lookup service.' : (x as Error).message);
+      setErr((x as Error).message);
+      // don't leave the last source sitting there, ready to be added by mistake
+      setSrc(emptySource(src.type));
+      setEditing(null);
     }
     setBusy(false);
   };
@@ -49,6 +52,7 @@ export function Cite() {
     setQ('');
   };
   const segs = cite(src, style);
+  const started = !!(src.title.trim() || src.url.trim() || src.authors.trim());
   const sorted = useMemo(() => list.map((s) => ({ ...s, c: cite(s.src, style) })).sort((a, b) => segText(a.c).localeCompare(segText(b.c))), [list, style]);
   const withNotes = sorted.some((s) => s.note.trim());
   const copyAll = () =>
@@ -71,8 +75,8 @@ export function Cite() {
           </form>
           {err && <p class="small bad">{err}</p>}
           <Tabs label="Source type" value={src.type} options={TYPES} onChange={(t) => set('type', t)} />
-          <Field label={src.type === 'video' ? 'Channel or creator' : 'Authors, one per line'}>
-            <textarea rows={2} style="min-height:0" value={src.authors} onInput={(e) => set('authors', e.currentTarget.value)} placeholder={src.type === 'video' ? 'Crash Course' : 'Jane Smith\nDoe, John'} />
+          <Field label={src.type === 'video' ? 'Channel or creator' : 'Authors, one per line (an organisation in "quotes")'}>
+            <textarea rows={2} style="min-height:0" value={src.authors} onInput={(e) => set('authors', e.currentTarget.value)} placeholder={src.type === 'video' ? 'Crash Course' : 'Jane Smith\n"Doctors Without Borders"'} />
           </Field>
           <div class="fields">
             {FIELDS[src.type].map(([k, label, ph]) => (
@@ -86,10 +90,11 @@ export function Cite() {
         </div>
         <div class="stack">
           <Tabs label="Citation style" value={style} options={STYLES} onChange={setStyle} />
-          <p class="cite-out">{src.title || src.url || src.authors ? <Cited segs={segs} /> : <span class="muted">Your citation shows up here.</span>}</p>
+          <p class="cite-out">{started ? <Cited segs={segs} /> : <span class="muted">Your citation shows up here.</span>}</p>
+          {started && !src.title.trim() && <p class="small bad">The title is missing, so this says “Untitled”. Add it before you use this citation.</p>}
           <div class="row">
-            <IconBtn icon="copy" label="Copy citation" onClick={() => copy(segText(segs), segHtml(segs))} />
-            <button class="btn primary" disabled={!src.title.trim()} onClick={save}><Icon name={editing ? 'ok' : 'plus'} size={15} /> {editing ? 'Save changes' : 'Add to bibliography'}</button>
+            <IconBtn icon="copy" label="Copy citation" disabled={!started || busy} onClick={() => copy(segText(segs), segHtml(segs))} />
+            <button class="btn primary" disabled={!src.title.trim() || busy} onClick={save}><Icon name={editing ? 'ok' : 'plus'} size={15} /> {editing ? 'Save changes' : 'Add to bibliography'}</button>
             {(editing || src.title || src.url) && <IconBtn icon={editing ? 'close' : 'erase'} label={editing ? 'Cancel editing' : 'Clear form'} onClick={() => (setSrc(emptySource(src.type)), setEditing(null))} />}
           </div>
         </div>

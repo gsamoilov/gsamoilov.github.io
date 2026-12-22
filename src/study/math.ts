@@ -4,20 +4,28 @@ export type Fn = (vars: Record<string, number>) => number;
 const FNS: Record<string, (deg: boolean) => (...a: number[]) => number> = {
   sin: (d) => (x) => Math.sin(d ? (x * Math.PI) / 180 : x),
   cos: (d) => (x) => Math.cos(d ? (x * Math.PI) / 180 : x),
-  tan: (d) => (x) => Math.tan(d ? (x * Math.PI) / 180 : x),
+  tan: (d) => (x) => {
+    const r = d ? (x * Math.PI) / 180 : x;
+    // at 90° the cosine is 0, give or take rounding: no answer, not a huge one
+    return Math.abs(Math.cos(r)) < 1e-15 * Math.max(1, Math.abs(r)) ? NaN : Math.tan(r);
+  },
   asin: (d) => (x) => Math.asin(x) * (d ? 180 / Math.PI : 1),
   acos: (d) => (x) => Math.acos(x) * (d ? 180 / Math.PI : 1),
   atan: (d) => (x) => Math.atan(x) * (d ? 180 / Math.PI : 1),
   sinh: () => Math.sinh, cosh: () => Math.cosh, tanh: () => Math.tanh,
   sqrt: () => Math.sqrt, cbrt: () => Math.cbrt, abs: () => Math.abs, exp: () => Math.exp,
-  ln: () => Math.log,
-  log: () => (x, b) => (b === undefined ? Math.log10(x) : Math.log(x) / Math.log(b)),
+  ln: () => (x) => (x > 0 ? Math.log(x) : NaN),
+  // log2 and log10 are exact where Math.log(x) / Math.log(b) is a hair off
+  log: () => (x, b = 10) => (!(x > 0) || !(b > 0) || b === 1 ? NaN : b === 10 ? Math.log10(x) : b === 2 ? Math.log2(x) : Math.log(x) / Math.log(b)),
   floor: () => Math.floor, ceil: () => Math.ceil, round: () => Math.round,
   min: () => Math.min, max: () => Math.max,
   nCr: () => (n, r) => fact(n) / (fact(r) * fact(n - r)),
   nPr: () => (n, r) => fact(n) / fact(n - r),
 };
 const CONSTS: Record<string, number> = { pi: Math.PI, π: Math.PI, e: Math.E, tau: 2 * Math.PI };
+
+/** Dividing by zero has no answer, where JavaScript says ∞. */
+const over = (a: number, b: number) => (b === 0 ? NaN : a / b);
 
 function fact(n: number) {
   if (n < 0 || !Number.isInteger(n)) return NaN;
@@ -30,7 +38,10 @@ function fact(n: number) {
 type Tok = { t: 'num'; v: number } | { t: 'id'; v: string } | { t: 'op'; v: string };
 function tokenize(src: string): Tok[] {
   const out: Tok[] = [];
-  const s = src.replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-').replace(/√/g, 'sqrt').replace(/²/g, '^2').replace(/³/g, '^3');
+  const s = src.replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-').replace(/√/g, 'sqrt').replace(/²/g, '^2').replace(/³/g, '^3')
+    // log2(8), log₂(8) and "log2 8" are log base 2; a bare "log2" stays log(2)
+    .replace(/log([₀-₉]+)/g, (_, b) => `log_${[...b].map((c) => c.charCodeAt(0) - 0x2080).join('')}`)
+    .replace(/log(\d+(?:\.\d+)?)(?=\s*\(|\s+[\w.π])/g, 'log_$1');
   let i = 0;
   while (i < s.length) {
     const c = s[i];
@@ -88,7 +99,7 @@ export function compile(src: string, deg = false, user: UserFns = {}): Fn {
     for (;;) {
       if (isOp('*') || isOp('/') || isOp('%')) {
         const op = toks[p++].v, a = l, b = unary();
-        l = op === '*' ? (v) => a(v) * b(v) : op === '/' ? (v) => a(v) / b(v) : (v) => a(v) % b(v);
+        l = op === '*' ? (v) => a(v) * b(v) : op === '/' ? (v) => over(a(v), b(v)) : (v) => a(v) % b(v);
       } else if (startsValue()) {
         const a = l, b = power();
         l = (v) => a(v) * b(v);
@@ -109,7 +120,10 @@ export function compile(src: string, deg = false, user: UserFns = {}): Fn {
     if (!isOp('^')) return base;
     p++;
     const e = unary(); // right-associative: 2^3^2 = 2^9
-    return (v) => Math.pow(base(v), e(v));
+    return (v) => {
+      const b = base(v), n = e(v);
+      return b === 0 && n < 0 ? NaN : Math.pow(b, n);
+    };
   }
   function postfix(): Fn {
     let a = primary();
@@ -207,4 +221,4 @@ export function calc(src: string, vars: Record<string, number> = {}, deg = false
   }
 }
 
-export const fmt = (n: number) => (!Number.isFinite(n) ? (Number.isNaN(n) ? 'Not a number' : n > 0 ? '∞' : '−∞') : Math.abs(n) >= 1e12 || (n !== 0 && Math.abs(n) < 1e-6) ? n.toExponential(8).replace(/\.?0+e/, 'e') : String(+n.toPrecision(12)));
+export const fmt = (n: number) => (!Number.isFinite(n) ? (Number.isNaN(n) ? 'undefined' : 'too large') : Math.abs(n) >= 1e12 || (n !== 0 && Math.abs(n) < 1e-6) ? n.toExponential(8).replace(/\.?0+e/, 'e') : String(+n.toPrecision(12)));

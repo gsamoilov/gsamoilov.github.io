@@ -16,7 +16,7 @@ export function Essay() {
     <>
       <div class="head">
         <h1>Essay</h1>
-        <p>Counts and reading time, the words to avoid, and a check for anything copied from your sources.</p>
+        <p>Counts and reading time, the words to avoid, and a comparison with your sources.</p>
       </div>
       <textarea class="essay" value={text} onInput={(e) => setText(e.currentTarget.value)} placeholder="Paste or type your essay…" aria-label="Your essay" />
       <div class="stats even" style="margin-top:12px">
@@ -197,7 +197,7 @@ function Review({ text, setText }: { text: string; setText: (t: string) => void 
     counts[i.kind]++;
     parts.push(text.slice(at, i.start));
     parts.push(
-      <mark class={`k k-${i.kind}${hover && hover !== i.kind ? ' dim' : ''}${fix?.issue === i ? ' cur' : ''}`} title={`${ISSUE_INFO[i.kind].label}: click for suggestions`} role="button" tabIndex={0}
+      <mark class={`k k-${i.kind}${hover && hover !== i.kind ? ' dim' : ''}${fix?.issue === i ? ' cur' : ''}`} title={`${ISSUE_INFO[i.kind].label}: tap for suggestions`} role="button" tabIndex={0}
         onMouseEnter={() => setHover(i.kind)} onMouseLeave={() => setHover(null)}
         onClick={(e) => open(i, e.currentTarget)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), open(i, e.currentTarget))}>{text.slice(i.start, i.end)}</mark>,
     );
@@ -208,11 +208,11 @@ function Review({ text, setText }: { text: string; setText: (t: string) => void 
     <section>
       <div class="head" style="margin-bottom:12px">
         <h2>Words to avoid</h2>
-        <p class="small">Hover over a category for an explanation and to step through each instance. These are guidelines; your teacher's instructions come first.</p>
+        <p class="small">Tap a category for an explanation and to step through each instance. Tap a highlighted word for suggestions. These are guidelines; your teacher's instructions come first.</p>
       </div>
       <div class="kinds">
         {KINDS.map((k) => (
-          <div class={`kind k-${k}${hover === k ? ' lit' : ''}${counts[k] ? '' : ' none'}`} tabIndex={0} onMouseEnter={() => setHover(k)} onMouseLeave={() => setHover(null)} onFocusIn={() => setHover(k)} onFocusOut={() => setHover(null)}>
+          <div class={`kind k-${k}${hover === k ? ' lit' : ''}${counts[k] ? '' : ' none'}`} tabIndex={0} onMouseEnter={() => setHover(k)} onMouseLeave={() => setHover(null)} onClick={() => setHover(k)} onFocusIn={() => setHover(k)} onFocusOut={() => setHover(null)}>
             <span class="kind-top"><i class="sw" /><b>{ISSUE_INFO[k].label}</b><span class="num">{counts[k]}</span></span>
             <div class="pop">
               <p>{ISSUE_INFO[k].tip}</p>
@@ -269,7 +269,7 @@ function Plagiarism({ text }: { text: string }) {
   return (
     <section>
       <div class="head" style="margin-bottom:12px">
-        <h2>Plagiarism check</h2>
+        <h2>Compare with my sources</h2>
         <p class="small">Add the websites and passages you used. Any run of six or more words copied word for word is highlighted, so you can quote or reword it.</p>
       </div>
       <div class="stack">

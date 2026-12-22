@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { SAMPLE, applyFix, suggest, cite, emptySource, gpa, neededOnFinal, parseCards, segHtml, segText, textStats } from '../src/lib/study';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { lookup, hideStops, parseNames, searchableSentences, SAMPLE, applyFix, suggest, cite, emptySource, gpa, neededOnFinal, parseCards, segHtml, segText, textStats } from '../src/lib/study';
 
 const article = { ...emptySource('article'), authors: 'Jane Q. Smith\nDoe, John', title: 'Sleep and memory', container: 'Journal of Sleep', year: '2020', volume: '12', issue: '3', pages: '45–67', doi: '10.1000/xyz' };
 const book = { ...emptySource('book'), authors: 'Toni Morrison', title: 'Beloved', publisher: 'Knopf', year: '1987' };
@@ -95,6 +95,15 @@ describe('IB and A level', () => {
     expect(ibResult(six([4, 4, 4, 4, 4, 4]), 'C', 'C')).toMatchObject({ total: 25, passes: true });
     expect(ibResult(six([7, 7, 1, 7, 7, 7]), 'A', 'A').passes).toBe(false);
     expect(ibResult(six([3, 3, 4, 7, 7, 7]), 'A', 'A').problems).toContain('Your HL subjects need at least 12 points.');
+  });
+  it('IB counts exactly six subjects, three or four at HL', () => {
+    const seven = [...Array(7)].map((_, i) => ({ name: 's' + i, level: i < 3 ? 'HL' : 'SL', grade: 7 })) as any[];
+    expect(ibResult(seven, 'A', 'A')).toMatchObject({ total: 45, passes: false });
+    expect(ibResult(seven.slice(0, 6), 'A', 'A').passes).toBe(true);
+    expect(ibResult(seven.slice(0, 6).map((x) => ({ ...x, level: 'HL' })), 'A', 'A').problems).toEqual(['Three or four subjects must be HL (you have 6).']);
+    // the third HL stays in even though it's the lowest grade
+    expect(ibResult(seven.map((x, i) => (i === 2 ? { ...x, grade: 4 } : x)), '', '').total).toBe(39);
+    expect(ibResult([], '', '').total).toBe(0);
   });
   it('UCAS', () => expect(ucasPoints([{ kind: 'A level', grade: 'A*' }, { kind: 'A level', grade: 'B' }, { kind: 'EPQ', grade: 'A' }])).toBe(120));
 });
@@ -198,5 +207,74 @@ describe('reading pace', () => {
     expect(p.finish).toEqual(new Date(2026, 11, 41)); // 200 pages left: 20 more days
     expect(readingPace({ ...b, sessions: [] }, now)).toBeNull();
     expect(readingPace({ ...b, page: 300 }, now)!.finish).toBeNull();
+  });
+});
+
+describe('names', () => {
+  const apa = (authors: string) => segText(cite({ ...emptySource('website'), authors, title: 'T', year: '2020' }, 'apa')).split(' (')[0];
+  it('keeps organisations whole', () => {
+    for (const org of ['Contributors to Wikimedia projects', 'World Health Organization', 'Centers for Disease Control', 'NASA', 'Marks & Spencer']) expect(apa(org)).toBe(`${org}.`);
+    expect(apa('"Doctors Without Borders"')).toBe('Doctors Without Borders.');
+    expect(apa('Jane Smith\nLudwig van Beethoven')).toBe('Smith, J., & Beethoven, L. v.'.replace('L. v.', 'L. V.'));
+  });
+  it('turns capitals into normal names, and leaves initials', () => {
+    expect(parseNames("WATSON, J. D.\nJAMES O'BRIEN\nMCDONALD, ANN-MARIE\nVAN DER BERG, JD\nJane Smith")).toEqual([
+      { family: 'Watson', given: 'J. D.' }, { family: "O'Brien", given: 'James' }, { family: 'McDonald', given: 'Ann-Marie' }, { family: 'van der Berg', given: 'JD' }, { family: 'Smith', given: 'Jane' },
+    ]);
+    expect([apa('WATSON, J. D.'), apa('WATSON, J.D.'), apa('Watson, JD')]).toEqual(Array(3).fill('Watson, J. D.'));
+  });
+});
+
+describe('lookups', () => {
+  const answer = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+  const mock = (...replies: (() => Response)[]) => {
+    const calls: string[] = [];
+    vi.useFakeTimers();
+    vi.stubGlobal('fetch', async (u: string) => (calls.push(u), (replies[calls.length - 1] ?? replies[replies.length - 1])()));
+    return calls;
+  };
+  const run = async (q: string) => {
+    const p = lookup(q).then((s) => s, (e: Error) => e.message);
+    await vi.runAllTimersAsync();
+    return p;
+  };
+  afterEach(() => (vi.useRealTimers(), vi.unstubAllGlobals()));
+  const down = () => { throw new TypeError('Failed to fetch'); };
+  it('tries again when the service is busy or unreachable', async () => {
+    const calls = mock(down, () => answer({}, 503), () => answer({ message: { type: 'journal-article', title: ['DNA'], author: [{ family: 'WATSON', given: 'J. D.' }, { name: 'Doctors Without Borders' }] } }));
+    expect(await run('10.1038/171737a0')).toMatchObject({ title: 'DNA', authors: 'Watson, J. D.\n"Doctors Without Borders"' });
+    expect(calls.length).toBe(3);
+  });
+  it('falls back to doi.org and to Open Library search', async () => {
+    mock(() => answer({}, 404), () => answer({ type: 'article', title: 'Attention', author: [{ family: 'Vaswani', given: 'Ashish' }] }));
+    expect(await run('10.48550/arXiv.1706.03762')).toMatchObject({ title: 'Attention', authors: 'Vaswani, Ashish' });
+    mock(() => answer({}), () => answer({ docs: [{ title: 'Emma', author_name: ['Jane Austen'] }] }));
+    expect(await run('ISBN 978-0-14-143958-7')).toMatchObject({ type: 'book', title: 'Emma', authors: 'Jane Austen' });
+  });
+  it('says so when nothing answers or nothing is found', async () => {
+    mock(down);
+    expect(await run('9780141439587')).toMatch(/isn’t answering/);
+    mock(() => answer({ docs: [] }));
+    expect(await run('9780141439587')).toMatch(/No book found/);
+  });
+});
+
+describe('abbreviations', () => {
+  const kinds = (t: string, k: string) => findIssues(t).filter((i) => i.kind === k).map((i) => i.text);
+  it('do not end sentences', () => {
+    const t = 'Birds fly south (Lee, p. 5). E.g. Swallows leave in autumn. Dr. J. K. Smith et al. (2017) agree, i.e. they saw it. It rose 3.5 percent, etc. in May. It ended at 5 p.m. Then it rained.';
+    expect(textStats(t).sentences).toBe(6);
+    expect(hideStops(t).length).toBe(t.length);
+    expect(searchableSentences('Doctors such as Dr. Smith said that all of the birds had left.')).toEqual(['Doctors such as Dr. Smith said that all of the birds had left.']);
+    expect(textStats('The answer was no. Then we left. He said “stop.” She did.').sentences).toBe(4);
+    expect(textStats('It cost 1,000.50 dollars, e.g. a lot - really').words).toBe(8);
+  });
+  it('are not pronouns', () => {
+    expect(kinds('Mammals, i.e. whales, (i) in the US.', 'person')).toEqual([]);
+    expect(kinds('I think i do, and it helped us.', 'person')).toEqual(['I', 'i', 'us']);
+  });
+  it('feelings are not passive', () => {
+    expect(kinds('They were tired. He was very excited. She is indeed interested in it.', 'passive')).toEqual([]);
+    expect(kinds('It was built in May. They were surprised by it.', 'passive')).toEqual(['was built', 'were surprised']);
   });
 });

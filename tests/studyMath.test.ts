@@ -26,6 +26,14 @@ describe('calculator', () => {
     expect(v('nCr(5,2)')).toBe(10);
     expect(v('1.5e3')).toBe(1500);
   });
+  it('log bases, and sums without an answer', () => {
+    expect(['log2(8)', 'log₂(8)', 'log2 8', 'log_(2)(8)', 'log10(1000)', 'log 1000'].map((x) => v(x))).toEqual([3, 3, 3, 3, 3, 3]);
+    expect(v('log2')).toBeCloseTo(0.30103);
+    for (const x of ['5/0', '0/0', '0^-1', 'tan(90)', 'tan(270)', 'tan(-90)', 'ln(0)', 'log(0)', 'sqrt(-1)', 'log(5, 1)']) expect([x, v(x, {}, true)]).toEqual([x, NaN]);
+    expect([v('tan(pi/2)'), v('tan(101pi/2)')]).toEqual([NaN, NaN]);
+    expect(v('tan(89.9999)', {}, true)).toBeGreaterThan(1e5);
+    expect(v('tan(45)', {}, true)).toBeCloseTo(1);
+  });
   it('errors', () => {
     expect(v('2+')).toBe('Incomplete expression');
     expect(v('(2')).toBe('Missing “)”');
@@ -38,7 +46,7 @@ describe('calculator', () => {
   });
   it('formats', () => {
     expect(fmt(0.1 + 0.2)).toBe('0.3');
-    expect(fmt(1 / 0)).toBe('∞');
+    expect(fmt(NaN)).toBe('undefined');
     expect(fmt(1e15)).toBe('1e+15');
   });
 });
@@ -81,7 +89,7 @@ it('overall result from subjects', () => {
   const subs = [{ id: '1', name: 'A', grade: 'A', target: 'A', credits: 3 }, { id: '2', name: 'B', grade: 'B', target: 'A', credits: 1 }];
   expect(overall(subs, 'gpa', 'grade').value).toBe('3.75');
   expect(overall(subs, 'gpa', 'target').value).toBe('4.00');
-  expect(overall([{ id: '1', name: 'A', grade: 'B' }], 'gpa', 'target').value).toBe('3.00');
+  expect(overall([{ id: '1', name: 'A', grade: 'B' }], 'gpa', 'target').value).toBeNull();
   expect(overall([{ id: '1', name: 'M', level: 'A level', grade: 'A*' }], 'alevel', 'grade').value).toBe('56');
   expect(overall([], 'ib', 'grade').value).toBeNull();
 });
