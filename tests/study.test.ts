@@ -199,6 +199,33 @@ describe('timetable helpers', () => {
     ]);
     expect(freePeriods([])).toEqual([]);
   });
+  const at = (title: string, start: string, end: string, day = 0, room = '') => ({ id: `${title}${day}${start}`, day, title, room, start, end });
+  it('finds the usual lesson length, ignoring breaks', async () => {
+    const { usualLength, addMins } = await import('../src/lib/study');
+    expect(usualLength([at('A', '08:00', '09:00'), at('B', '09:00', '10:00'), at('C', '10:00', '11:35'), at('D', '12:00', '13:35'), at('Lunch', '11:35', '12:20', 0), at('Lunch', '11:35', '12:20', 1), at('Lunch', '11:35', '12:20', 2)])).toBe(60);
+    expect(usualLength([])).toBe(60);
+    expect([addMins('09:45', 95), addMins('23:30', 60)]).toEqual(['11:20', '23:59']);
+  });
+  it('saves a lesson, and the others with its name where they matched', async () => {
+    const { saveLesson } = await import('../src/lib/study');
+    const list = [at('Lunch', '12:40', '13:25', 0, 'Hall'), at('lunch', '12:40', '13:25', 1, 'Hall'), at('Lunch', '11:30', '12:00', 4, 'Gym'), at('Math', '12:40', '13:25', 2)];
+    const edited = { ...list[0], title: 'Lunch Break', start: '12:45', end: '13:30', room: 'Café', day: 3 };
+    expect(saveLesson(list, edited, true).map((l) => [l.day, l.title, l.start, l.end, l.room])).toEqual([
+      [3, 'Lunch Break', '12:45', '13:30', 'Café'], [1, 'Lunch Break', '12:45', '13:30', 'Café'], [4, 'Lunch Break', '11:30', '12:00', 'Gym'], [2, 'Math', '12:40', '13:25', ''],
+    ]);
+    expect(saveLesson(list, edited, false).slice(1)).toEqual(list.slice(1));
+  });
+  it('puts overlapping lessons side by side, and a break inside its lesson', async () => {
+    const { placeDay } = await import('../src/lib/study');
+    const place = (...l: ReturnType<typeof at>[]) => placeDay(l).map((p) => [p.l.title, p.lane, p.lanes, p.inside, p.clear]);
+    expect(place(at('Snack Break', '10:15', '10:35'), at('Physics', '09:45', '11:35'), at('Math', '11:35', '12:35'))).toEqual([['Physics', 0, 1, false, 30], ['Math', 0, 1, false, 60], ['Snack Break', 0, 1, true, 20]]);
+    expect(place(at('A', '09:00', '10:00'), at('B', '09:30', '10:30'), at('C', '10:00', '11:00'), at('D', '11:00', '12:00'))).toEqual([['A', 0, 2, false, 60], ['B', 1, 2, false, 60], ['C', 0, 2, false, 60], ['D', 0, 1, false, 60]]);
+  });
+  it('leaves meals out of the hours', async () => {
+    const { weekHours, isMeal } = await import('../src/lib/study');
+    expect(weekHours([at('Economics', '11:40', '13:55'), at('Lunch', '12:40', '13:25'), at('Lunch', '12:40', '13:25', 1), at('Economics', '12:00', '13:00', 2)], (l) => l.title)).toEqual({ groups: [['Economics', 150]], total: 150 });
+    expect(['Snack Break', 'LUNCH', 'Breakfast club', 'Break', 'Breakdance', 'Math'].map(isMeal)).toEqual([true, true, true, true, false, false]);
+  });
   it('adds up minutes a week per group', async () => {
     const { weekHours, fmtMinutes } = await import('../src/lib/study');
     const l = (title: string, start: string, end: string) => ({ id: title + start, day: 0, title, room: '', start, end });

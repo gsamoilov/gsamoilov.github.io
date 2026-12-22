@@ -24,9 +24,10 @@ const TOOLS: { group: string; items: { id: string; label: string; C: ComponentTy
 ];
 const ALL = TOOLS.flatMap((g) => g.items);
 
+// each dark theme sits under the light one closest to it
 export const THEMES = [
   ['paper', 'Paper'], ['sky', 'Sky'], ['blush', 'Blush'], ['sand', 'Sand'],
-  ['maroon', 'Maroon'], ['dusk', 'Dusk'], ['iris', 'Iris'], ['moss', 'Moss'],
+  ['moss', 'Moss'], ['dusk', 'Dusk'], ['maroon', 'Maroon'], ['iris', 'Iris'],
 ] as const;
 // themes that were renamed; study.css keeps the old ids as aliases so the first paint is right too
 const RENAMED: Record<string, string> = { plum: 'maroon', night: 'dusk', ink: 'iris', lagoon: 'iris' };

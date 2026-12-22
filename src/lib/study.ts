@@ -604,11 +604,70 @@ export function splitRoom(name: string, room = '') {
   const inside = m && (m[2] ?? m[3] ?? m[4]).trim();
   return m && m[1] && inside ? { title: m[1], room: inside } : { title: name.trim(), room: room.trim() };
 }
-const mins = (hm: string) => +hm.slice(0, 2) * 60 + +hm.slice(3, 5);
-/** Minutes a week per group (a lesson's subject, or its name when it has none), most first; and the week's total. */
+export const mins = (hm: string) => +hm.slice(0, 2) * 60 + +hm.slice(3, 5);
+/** "09:00" and 60 minutes: "10:00" (at most 23:59). */
+export function addMins(hm: string, n: number) {
+  const m = Math.min(1439, mins(hm) + n);
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+}
+const length = (l: { start: string; end: string }) => Math.max(0, mins(l.end) - mins(l.start));
+/** Snack Break, Lunch, Dinner…: on the timetable like any lesson, but not one in the summary. */
+export const isMeal = (title: string) => /snack|lunch|dinner|breakfast|brunch|supper|recess|\bbreak\b/i.test(title);
+/** The timetable's usual lesson length: the most common one of half an hour or more, the shorter on a tie. */
+export function usualLength(list: Lesson[]) {
+  const by = new Map<number, number>();
+  for (const l of list) if (!isMeal(l.title) && length(l) >= 30) by.set(length(l), (by.get(length(l)) ?? 0) + 1);
+  return [...by].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] ?? 60;
+}
+/** Save an edited lesson. With `others`, the ones that had its name follow: new name always, room and times where they were the same. */
+export function saveLesson(list: Lesson[], l: Lesson, others: boolean): Lesson[] {
+  const was = list.find((x) => x.id === l.id);
+  if (!was) return list;
+  return list.map((x) => {
+    if (x.id === l.id) return l;
+    if (!others || !sameName(x.title, was.title)) return x;
+    const time = x.start === was.start && x.end === was.end ? { start: l.start, end: l.end } : {};
+    return { ...x, ...time, title: l.title, room: x.room === was.room ? l.room : x.room };
+  });
+}
+export const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+export type Placed = { l: Lesson; lane: number; lanes: number; inside: boolean; clear: number };
+/** Where one day's lessons go: overlapping ones side by side, but a break in the middle of a lesson inside it. clear: minutes before that break. */
+export function placeDay(day: Lesson[]): Placed[] {
+  const sorted = [...day].sort((a, b) => a.start.localeCompare(b.start) || b.end.localeCompare(a.end));
+  const hosts = new Map<Lesson, Lesson>();
+  for (const l of sorted) {
+    const h = isMeal(l.title) && sorted.find((x) => !isMeal(x.title) && mins(l.start) - mins(x.start) >= 15 && l.end <= x.end);
+    if (h) hosts.set(l, h);
+  }
+  const out: Placed[] = [];
+  let group: Placed[] = [], ends: string[] = [];
+  const close = () => (group.forEach((g) => (g.lanes = ends.length)), (group = []), (ends = []));
+  for (const l of sorted) {
+    if (hosts.has(l)) continue;
+    if (ends.every((e) => e <= l.start)) close();
+    let lane = ends.findIndex((e) => e <= l.start);
+    if (lane < 0) lane = ends.length;
+    ends[lane] = l.end;
+    const p = { l, lane, lanes: 1, inside: false, clear: length(l) };
+    group.push(p), out.push(p);
+  }
+  close();
+  for (const [l, h] of hosts) {
+    const at = out.find((p) => p.l === h)!;
+    at.clear = Math.min(at.clear, mins(l.start) - mins(h.start));
+    out.push({ l, lane: at.lane, lanes: at.lanes, inside: true, clear: length(l) });
+  }
+  return out;
+}
+/** Minutes a week per group (a lesson's subject, or its name when it has none), most first; and the week's total. Meals don't count, nor do the parts of lessons they interrupt. */
 export function weekHours(list: Lesson[], group: (l: Lesson) => string) {
-  const by = new Map<string, number>();
-  for (const l of list) by.set(group(l), (by.get(group(l)) ?? 0) + Math.max(0, mins(l.end) - mins(l.start)));
+  const by = new Map<string, number>(), meals = list.filter((l) => isMeal(l.title));
+  for (const l of list) {
+    if (isMeal(l.title)) continue;
+    const eaten = meals.filter((m) => m.day === l.day).reduce((t, m) => t + Math.max(0, Math.min(mins(m.end), mins(l.end)) - Math.max(mins(m.start), mins(l.start))), 0);
+    by.set(group(l), (by.get(group(l)) ?? 0) + Math.max(0, length(l) - eaten));
+  }
   return { groups: [...by].sort((a, b) => b[1] - a[1]), total: [...by.values()].reduce((a, b) => a + b, 0) };
 }
 /** "1 h 30 min", "45 min", "2 h". */

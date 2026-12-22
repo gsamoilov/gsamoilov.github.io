@@ -317,15 +317,30 @@ mark.k[role=button] { cursor: pointer; }
 .meter i { flex: 1; height: 6px; border-radius: 1px; background: var(--c, var(--line)); transition: background-color .3s; }
 
 /* ---------- timetable ---------- */
-.week { display: grid; grid-template-columns: repeat(var(--days), minmax(0, 1fr)); gap: 8px; }
-@media (max-width: 700px) { .week { grid-template-columns: 1fr; } }
-.day { display: grid; align-content: start; gap: 6px; }
-.day h3 { font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); padding-bottom: 6px; border-bottom: 2px solid var(--line); }
-.day.today h3 { color: var(--acc); border-color: var(--acc); }
+.cal { --time: 46px; }
+.cal-row { position: relative; display: grid; grid-template-columns: var(--time) repeat(var(--days), minmax(0, 1fr)); column-gap: 6px; }
+.cal-head { margin-bottom: 8px; }
+.cal h3 { font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+.cal h3.today { color: var(--acc); border-color: var(--acc); }
+.cal-day { position: relative; }
+.hour { position: absolute; left: 0; right: 0; border-top: 1px solid var(--line); }
+.hour span { position: absolute; top: -.75em; left: 0; padding-right: 6px; background: var(--bg); color: var(--muted); font-size: .7rem; line-height: 1.5; }
+.cal-pick { display: none; }
+@media (max-width: 700px) {
+  .cal-pick { display: block; margin-bottom: 16px; } .cal-head, .cal-day:not(.picked) { display: none; }
+  .cal-row { grid-template-columns: var(--time) minmax(0, 1fr); }
+}
+/* placed by time. one line under 25 minutes or so, then the time under the name, then the room too */
+.lesson.at { position: absolute; left: calc(100% / var(--lanes, 1) * var(--lane, 0)); width: calc(100% / var(--lanes, 1)); overflow: hidden; gap: 0; padding: 4px 8px 4px 10px; text-align: left; font-size: .75rem; line-height: 1.35; background-color: var(--panel); }
+.lesson.at b { font-size: .85rem; } .lesson.at .num { font-size: .72rem; letter-spacing: -.02em; }
+.lesson.at:not(.tall) > * , .lesson.at > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
+.lesson.at.full { padding-top: 7px; }
+.lesson.at.line { grid-template-columns: minmax(0, 1fr) auto; align-content: center; align-items: center; gap: 6px; padding-block: 0; }
+.lesson.at.line b { font-size: .76rem; }
+.lesson.at.free { background: var(--bg); } .lesson.at.free.line { padding-block: 0; }
+/* a break in the middle of a lesson: the lesson's strip runs on beside it */
+.lesson.at.inside { left: calc(100% / var(--lanes) * var(--lane) + 9px); width: calc(100% / var(--lanes) - 9px); border-radius: 3px 0 0 3px; outline: 2px solid var(--bg); outline-offset: 0; }
 .lesson { position: relative; display: grid; align-content: start; gap: 1px; padding: 8px 10px; background: var(--panel); border-radius: 3px; font-size: .88rem; }
-.lesson .icon-btn { position: absolute; top: 2px; right: 2px; width: 26px; height: 26px; opacity: 0; }
-.lesson:hover .icon-btn, .lesson .icon-btn:focus-visible { opacity: 1; }
-@media (hover: none) { .lesson .icon-btn { opacity: .6; } }
 .file-btn { position: relative; cursor: pointer; }
 .file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 
@@ -339,11 +354,9 @@ button.lesson.free:hover { border-color: var(--acc); color: var(--ink); }
 .lesson.past { opacity: .5; }
 .lesson.now { outline: 2px solid var(--acc); outline-offset: -2px; }
 /* a lesson name's own colour: a strip on the left and a light wash */
-.lesson[style*='--h'] { box-shadow: inset 3px 0 oklch(var(--kl) var(--kc) var(--h)); background: color-mix(in oklch, oklch(var(--kl) var(--kc) var(--h)) 16%, var(--panel)); }
-.lesson.editable .lesson-hit { position: absolute; inset: 0; border-radius: inherit; }
+.lesson[style*='--h'] { box-shadow: inset 3px 0 oklch(var(--kl) var(--kc) var(--h)); background: color-mix(in oklch, oklch(var(--kl) var(--kc) var(--h)) 24%, var(--panel)); }
 .lesson.editable:hover, .lesson.editable.on { outline: 1px solid var(--muted); outline-offset: -1px; }
-.lesson.editable .icon-btn { z-index: 1; }
-.lesson > :not(.lesson-hit) { pointer-events: none; } .lesson .icon-btn { pointer-events: auto; }
+.lesson-form { scroll-margin: 16px; }
 .look-row select { width: auto !important; }
 .hues { display: flex; gap: 6px; flex-wrap: wrap; }
 .hue { width: 22px; height: 22px; border-radius: 50%; background: oklch(var(--kl) var(--kc) var(--h)); }

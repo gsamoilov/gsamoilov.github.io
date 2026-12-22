@@ -6,7 +6,7 @@ export const Wordmark = () => <span class="word"><span class="acc">/</span>study
 
 /** The "/s." mark, drawn as paths so it needs no font. */
 export const markSvg = (bg: string, acc: string, ink: string) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="4" fill="${bg}"/>` +
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="1" fill="${bg}"/>` +
   `<g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M11 6 5 26" stroke="${acc}" stroke-width="3"/>` +
   `<path d="M21 14.6c-.8-1.3-2.1-1.9-3.6-1.9-2 0-3.4 1-3.4 2.6 0 3.6 7.2 2 7.2 5.8 0 1.7-1.6 2.9-3.8 2.9-1.8 0-3.2-.8-3.9-2.1" stroke="${ink}" stroke-width="2.6"/></g>` +
   `<circle cx="26.2" cy="24.4" r="2.1" fill="${acc}"/></svg>`;

@@ -10,8 +10,11 @@
 import { adminClient, publicClient } from '../_shared/clients.ts';
 import { allowedOrigins, corsHeaders, json } from '../_shared/http.ts';
 import { buildCheckAuthBody, isCheckAuthValid, precheckAssertion, STEAM_OPENID_ENDPOINT } from '../_shared/openid.ts';
-import { steamUser } from '../_shared/steamUser.ts';
 import { getPlayerSummaries } from '../_shared/steamApi.ts';
+
+// Placeholder address that identifies the user inside Supabase Auth. Nothing is ever emailed to it
+// (generateLink below only creates a token; it does not send mail). steam.samoilov.org has no mail server.
+const userEmail = (steamid: string) => `${steamid}@steam.samoilov.org`;
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders(req) });
@@ -57,13 +60,23 @@ Deno.serve(async (req) => {
   await admin.from('steam_auth_nonces').delete().lt('created_at', new Date(Date.now() - 864e5).toISOString());
 
   // 4. find or create the user
-  let user: { id: string; token: string };
-  try {
-    user = await steamUser(admin, steamid);
-  } catch (e) {
-    console.error('steamUser', e);
+  const email = userEmail(steamid);
+  const { error: createErr } = await admin.auth.admin.createUser({
+    email,
+    email_confirm: true,
+    app_metadata: { provider: 'steam', steamid },
+  });
+  if (createErr && !/already|exists|registered/i.test(createErr.message)) {
+    console.error('createUser', createErr);
+    return json(req, { error: 'Could not create your account.' }, 500);
+  }
+
+  const { data: link, error: linkErr } = await admin.auth.admin.generateLink({ type: 'magiclink', email });
+  if (linkErr || !link?.user || !link.properties?.hashed_token) {
+    console.error('generateLink', linkErr);
     return json(req, { error: 'Could not start your session.' }, 500);
   }
+  const userId = link.user.id;
 
   // refresh public Steam profile info (non-fatal if Steam's API hiccups)
   let summary: Awaited<ReturnType<typeof getPlayerSummaries>>[number] | undefined;
@@ -73,7 +86,7 @@ Deno.serve(async (req) => {
     console.warn('GetPlayerSummaries failed', e);
   }
   const { error: profErr } = await admin.from('profiles').upsert({
-    id: user.id,
+    id: userId,
     steamid,
     ...(summary && {
       persona_name: summary.personaname,
@@ -90,9 +103,9 @@ Deno.serve(async (req) => {
 
   // 5. exchange the one-time token for a real session
   const pub = publicClient();
-  let { data: verified, error: otpErr } = await pub.auth.verifyOtp({ type: 'email', token_hash: user.token });
+  let { data: verified, error: otpErr } = await pub.auth.verifyOtp({ type: 'email', token_hash: link.properties.hashed_token });
   if (otpErr || !verified?.session) {
-    ({ data: verified, error: otpErr } = await pub.auth.verifyOtp({ type: 'magiclink', token_hash: user.token }));
+    ({ data: verified, error: otpErr } = await pub.auth.verifyOtp({ type: 'magiclink', token_hash: link.properties.hashed_token }));
   }
   if (otpErr || !verified?.session) {
     console.error('verifyOtp', otpErr);

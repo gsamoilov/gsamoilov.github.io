@@ -368,7 +368,7 @@ function Graph() {
     };
     plots.forEach((p, i) => {
       if (!p || !('fn' in p) || !shown(rows[i])) return;
-      g.lineWidth = rows[i].group === LOGO_ID ? 3.2 : 2.25; // the logo's strokes are as bold as its letters
+      g.lineWidth = rows[i].group === LOGO_ID ? Math.max(1.5, view.scale * 0.36) : 2.25; // the logo is as bold as the real one, at any zoom
       draw(p, col(COLORS[rows[i].c % COLORS.length]));
     });
     // roots and intersections, labelled where the label fits; the one under the pointer always is
