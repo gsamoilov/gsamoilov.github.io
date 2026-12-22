@@ -1191,3 +1191,11 @@ actions are unchanged. Rule used throughout: paint still scenery once into a `La
 - **Neon Coast lens flare**: starburst, iris-shaped ghosts with colour fringing, dust on the glass, an anamorphic streak and
   a rainbow arc. Costs ~10 ms headless (no GPU) while the cursor is on screen.
 - Open: the owner asked which game could replace Void (suggested: Outer Wilds). Nothing changed there yet.
+
+## Round 71: lost machines in Void, a calmer flare
+
+- **Void** (`space.ts`, `STRAYS`): four original little machines tumble by now and then: Pip (radio, 40%), Brisk (lantern, 25%),
+  Mumble (sleeping buoy, 18%), Tally (tape deck, 10%). Each rolls separately every 60 to 110 s (first roll at 20 to 40 s).
+  They watch the cursor; a click near one startles it and knocks it away. Debug panel: Void, Strays. Void itself is staying.
+- **Neon Coast flare**: only the ghosts that follow the cursor. No starburst, streak, dust or rainbow on the sun: the owner
+  found those overwhelming. The ghosts fade out as the cursor reaches the sun.

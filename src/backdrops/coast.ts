@@ -46,7 +46,7 @@ export default function coast(colors: string[]): Effect {
     [1.95, 0.55, [255, 120, 80], 0.2, false],
   ];
   // everything in it is painted once, then only laid over the scene
-  let lens: { ghosts: Layer[]; burst: Layer; streak: Layer; dust: Layer } | null = null;
+  let lens: Layer[] | null = null;
   const paintLens = () => {
     const iris = (g: CanvasRenderingContext2D, r: number) => {
       g.beginPath();
@@ -73,58 +73,7 @@ export default function coast(colors: string[]): Effect {
         g.fill();
       });
     }, 1));
-    const burst = layer(512, 512, (g) => {
-      g.translate(256, 256);
-      g.globalCompositeOperation = 'lighter';
-      const n = 72;
-      for (let i = 0; i < n; i++) {
-        const main = i % 9 === 0, L = main ? rand(225, 256) : rand(60, 170), a = (i / n) * Math.PI * 2 + (main ? 0 : rand(-0.04, 0.04)), wd = main ? 5 : rand(1.5, 4);
-        const rg = g.createLinearGradient(0, 0, L, 0);
-        rg.addColorStop(0, `rgba(255,244,220,${main ? 0.75 : 0.3})`);
-        rg.addColorStop(0.35, `rgba(255,205,150,${main ? 0.3 : 0.12})`);
-        rg.addColorStop(1, 'rgba(255,120,150,0)');
-        g.save();
-        g.rotate(a);
-        g.fillStyle = rg;
-        g.beginPath(), g.moveTo(0, -wd), g.lineTo(L, 0), g.lineTo(0, wd), g.fill();
-        g.restore();
-      }
-      const core = g.createRadialGradient(0, 0, 0, 0, 0, 150);
-      core.addColorStop(0, 'rgba(255,250,235,.95)');
-      core.addColorStop(0.18, 'rgba(255,232,190,.5)');
-      core.addColorStop(0.5, 'rgba(255,170,130,.14)');
-      core.addColorStop(1, 'rgba(255,120,140,0)');
-      g.fillStyle = core;
-      g.fillRect(-150, -150, 300, 300);
-    }, 1);
-    const streak = layer(512, 32, (g) => {
-      for (const [H, a] of [[14, 0.28], [4, 0.6], [1.4, 1]]) {
-        g.save();
-        g.translate(256, 16);
-        g.scale(256, H);
-        const rg = g.createRadialGradient(0, 0, 0, 0, 0, 1);
-        rg.addColorStop(0, `rgba(255,240,235,${a})`);
-        rg.addColorStop(0.25, `rgba(255,150,200,${a * 0.6})`);
-        rg.addColorStop(0.6, `rgba(120,150,255,${a * 0.3})`);
-        rg.addColorStop(1, 'rgba(90,120,255,0)');
-        g.fillStyle = rg;
-        g.fillRect(-1, -1, 2, 2);
-        g.restore();
-      }
-    }, 1);
-    // specks and smears on the front of the glass, only seen where the sun rakes across them
-    const dust = layer(512, 512, (g) => {
-      for (let i = 0; i < 90; i++) {
-        const a = rand(0, 7), d = rand(0.1, 1) ** 0.7 * 250, x = 256 + Math.cos(a) * d, y = 256 + Math.sin(a) * d, r = rand(1, 3) + rand(0, 1) ** 5 * 15, al = (1 - d / 256) * rand(0.15, 0.55);
-        const rg = g.createRadialGradient(x, y, 0, x, y, r);
-        rg.addColorStop(0, `rgba(255,215,180,${al * 0.5})`);
-        rg.addColorStop(0.8, `rgba(255,200,170,${al})`);
-        rg.addColorStop(1, 'rgba(255,190,170,0)');
-        g.fillStyle = rg;
-        g.fillRect(x - r, y - r, r * 2, r * 2);
-      }
-    }, 1);
-    return { ghosts, burst, streak, dust };
+    return ghosts;
   };
   const drawFlare = (g: CanvasRenderingContext2D, lx: number, ly: number, cx: number, cy: number, a: number, sr: number) => {
     lens ??= paintLens();
@@ -139,29 +88,12 @@ export default function coast(colors: string[]): Effect {
     };
     g.save();
     g.globalCompositeOperation = 'lighter';
-    at(lens.dust, lx, ly, sr * 2.9, sr * 2.9, a * a * 0.9);
-    // the starburst turns slightly as the camera moves
-    const R = sr * (1.4 + a * 1.1);
-    at(lens.burst, lx, ly, R, R, a, dx * 0.0007 - dy * 0.0005 + 0.1);
-    // a thin rainbow round the sun, only on the side away from where the camera looks (stroked: a picture this big,
-    // mostly empty, costs far more)
-    const ux = -Math.cos(turn), uy = -Math.sin(turn), H = sr * 2.55;
-    g.lineWidth = sr * 0.037;
-    g.globalAlpha = a * a * 0.42;
-    for (const [q, col] of [[-2, '110,80,255'], [-1, '70,170,255'], [0, '90,255,190'], [1, '255,225,110'], [2, '255,130,70'], [3, '255,60,90']] as const) {
-      const lg = g.createLinearGradient(lx + ux * H, ly + uy * H, lx - ux * H * 0.3, ly - uy * H * 0.3);
-      lg.addColorStop(0, `rgba(${col},${Math.abs(q - 0.5) > 2 ? 0.45 : 0.9})`);
-      lg.addColorStop(1, `rgba(${col},0)`);
-      g.strokeStyle = lg;
-      g.beginPath();
-      g.arc(lx, ly, H + q * sr * 0.036, turn + Math.PI - 1.9, turn + Math.PI + 1.9);
-      g.stroke();
-    }
-    at(lens.streak, lx, ly, sr * (3.5 + a * 4.5), sr * 0.16, a * 0.9);
+    // only what moves with the cursor: nothing sits on the sun itself, and they fade out rather than pile up on it
+    a *= Math.min(1, Math.hypot(dx, dy) / (sr * 1.5));
     // the ghosts: further out they stretch towards the edge of the frame and dim
     GHOSTS.forEach(([f, rk, , k], i) => {
       const r = sr * rk, far = Math.min(1, (Math.hypot(dx, dy) * Math.abs(f)) / (sr * 7));
-      at(lens!.ghosts[i], lx + dx * f, ly + dy * f, r * (1 + far * 0.25), r * (1 - far * 0.1), k * a * (1 - far * 0.45), turn);
+      at(lens![i], lx + dx * f, ly + dy * f, r * (1 + far * 0.25), r * (1 - far * 0.1), k * a * (1 - far * 0.45), turn);
     });
     g.restore();
   };
