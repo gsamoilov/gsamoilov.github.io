@@ -7,7 +7,7 @@
  * - little houses with warm windows on the hills, a street lamp, cars passing on the road below
  * - now and then: a little train crosses the far hills with lit windows, or a shooting star
  */
-import { badgeEvent, bit, clamp, cumulus, drawGlow, drawHaze, haze, hexA, layer, put, rand, stepBits, type Bit, type Effect, type Layer } from './kit';
+import { badgeEvent, bit, clamp, cumulus, drawGlow, drawRing, drawStreak, drawHaze, haze, hexA, layer, put, rand, stepBits, type Bit, type Effect, type Layer } from './kit';
 
 interface Cloud { x: number; y: number; speed: number; img: Layer }
 
@@ -35,6 +35,112 @@ export default function anime(colors: string[]): Effect {
   let houses: { x: number; w: number; h: number; lit: number[] }[] = [];
   let cars: { x: number; dir: number; speed: number; c: string }[] = [];
   let nextCar = rand(2, 6);
+  let blooms: { x: number; y: number; vx: number; vy: number; rot: number; vr: number; life: number; r: number }[] = []; // whole blossoms, spun off by a click
+  let puffs: { x: number; y: number; life: number }[] = [];
+
+  /** One carriage of the evening train (kind 0: the cab end, facing right): cream and maroon, every window lit. */
+  const carriage = (cab: boolean) => layer(48, 22, (g) => {
+    const y = 19, body = g.createLinearGradient(0, 4, 0, y);
+    body.addColorStop(0, '#ffe3cf');
+    body.addColorStop(0.5, '#e8b3b0');
+    body.addColorStop(0.52, '#8e2f55');
+    body.addColorStop(1, '#54204a');
+    g.fillStyle = '#1a1028';
+    g.fillRect(5, y - 1, 9, 3), g.fillRect(34, y - 1, 9, 3); // bogies
+    g.fillRect(-1, y - 4, 50, 2);
+    g.fillStyle = body;
+    g.beginPath();
+    g.roundRect(0.5, 4, 47, y - 5, cab ? [2, 7, 2, 1] : 2);
+    g.fill();
+    g.fillStyle = '#6d4468'; // roof and its air-con box
+    g.beginPath();
+    g.roundRect(1.5, 2.6, cab ? 41 : 45, 2.4, 1);
+    g.fill();
+    g.fillRect(14, 1.2, 12, 2);
+    g.fillStyle = '#fff1b8';
+    for (let k = 0; k < (cab ? 4 : 5); k++) g.fillRect(4 + k * 8.6, 7, 6, 5);
+    g.fillStyle = 'rgba(90,40,80,.55)'; // people going home
+    for (const [x, q] of [[6, 3], [14.5, 2.4], [24.5, 3.2], [31, 2.6]]) g.fillRect(x, 12 - q, 2, q);
+    if (cab) (g.fillStyle = '#cfe4ff'), g.beginPath(), g.moveTo(40, 6.4), g.lineTo(44, 7), g.lineTo(46.4, 12), g.lineTo(40, 12), g.fill();
+    g.fillStyle = 'rgba(255,255,255,.55)';
+    g.fillRect(3, 4.2, 38, 0.8);
+  }, 4);
+  let cabImg: Layer | null = null, coachImg: Layer | null = null;
+
+  /** A small rounded town car, facing right, in one body colour. */
+  const cars3 = new Map<string, Layer>();
+  const carArt = (c: string) => {
+    let img = cars3.get(c);
+    if (!img) cars3.set(c, (img = layer(44, 24, (g) => {
+      const b = g.createLinearGradient(0, 4, 0, 19);
+      b.addColorStop(0, '#fff');
+      b.addColorStop(0.22, c);
+      b.addColorStop(1, '#22102e');
+      g.fillStyle = b;
+      g.beginPath();
+      g.moveTo(2, 18);
+      g.quadraticCurveTo(1, 11, 5, 10.5);
+      g.quadraticCurveTo(8, 3.4, 14, 3.2);
+      g.lineTo(24, 3.2);
+      g.quadraticCurveTo(29, 3.6, 33, 10);
+      g.quadraticCurveTo(41, 10.6, 42, 14);
+      g.lineTo(42, 18);
+      g.closePath();
+      g.fill();
+      const win = g.createLinearGradient(8, 4, 30, 11);
+      win.addColorStop(0, '#5b3f74');
+      win.addColorStop(0.6, '#ffb8b0');
+      win.addColorStop(1, '#ffe2c4');
+      g.fillStyle = win;
+      g.beginPath();
+      g.moveTo(8, 10); g.quadraticCurveTo(10, 5, 14, 4.8); g.lineTo(18, 4.8); g.lineTo(18, 10); g.closePath();
+      g.moveTo(19.6, 10); g.lineTo(19.6, 4.8); g.lineTo(24, 4.8); g.quadraticCurveTo(27.5, 5.2, 30.6, 10); g.closePath();
+      g.fill();
+      g.strokeStyle = 'rgba(20,8,30,.5)';
+      g.lineWidth = 0.6;
+      g.beginPath();
+      g.moveTo(18.8, 4.8); g.lineTo(18.8, 17); g.moveTo(3, 14.4); g.lineTo(41, 14.4);
+      g.stroke();
+      for (const x of [10.5, 33.5]) {
+        g.fillStyle = '#120a1a';
+        g.beginPath(), g.arc(x, 18.4, 4.2, 0, Math.PI * 2), g.fill();
+        g.fillStyle = '#cbb6cf';
+        g.beginPath(), g.arc(x, 18.4, 1.9, 0, Math.PI * 2), g.fill();
+      }
+      g.fillStyle = '#fff6d8';
+      g.fillRect(39.6, 11.6, 2.4, 2.4);
+      g.fillStyle = '#ff4a68';
+      g.fillRect(1.8, 11.6, 1.8, 2.8);
+    }, 4)));
+    return img;
+  };
+  const bloomArt = layer.bind(null, 40, 40, (g: CanvasRenderingContext2D) => {
+    g.translate(20, 20);
+    for (let i = 0; i < 5; i++) {
+      g.rotate((Math.PI * 2) / 5);
+      const p = g.createLinearGradient(0, 0, 0, -18);
+      p.addColorStop(0, '#ff7fae');
+      p.addColorStop(0.45, petalPink);
+      p.addColorStop(1, '#fff2f7');
+      g.fillStyle = p;
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.bezierCurveTo(-12, -6, -9, -18, -2.4, -17.5);
+      g.lineTo(0, -14.8); // the notch
+      g.lineTo(2.4, -17.5);
+      g.bezierCurveTo(9, -18, 12, -6, 0, 0);
+      g.fill();
+    }
+    g.strokeStyle = '#ffd98a';
+    g.fillStyle = '#ffe9b0';
+    g.lineWidth = 0.7;
+    for (let i = 0; i < 10; i++) {
+      const q = (i / 10) * Math.PI * 2, r = 5 + (i % 2) * 2;
+      g.beginPath(), g.moveTo(0, 0), g.lineTo(Math.cos(q) * r, Math.sin(q) * r), g.stroke();
+      g.beginPath(), g.arc(Math.cos(q) * r, Math.sin(q) * r, 0.9, 0, Math.PI * 2), g.fill();
+    }
+  }, 2);
+  let bloomImg: Layer | null = null;
   const horizon = () => h * 0.78;
   const roadY = () => horizon() + Math.max(26, (h - horizon()) * 0.45);
 
@@ -201,7 +307,12 @@ export default function anime(colors: string[]): Effect {
         const a = rand(0, Math.PI * 2), s = rand(0.8, 3);
         petals.push(newPetal(x, y, Math.cos(a) * s, Math.sin(a) * s - 0.8));
       }
-      for (let i = 0; i < 5; i++) sparkles.push(bit({ x: x + rand(-40, 40), y: y + rand(-40, 30), decay: rand(0.015, 0.025), r: rand(4, 9), c: glowC }));
+      puffs.push({ x, y, life: 1 });
+      for (let i = 0; i < 4; i++) {
+        const a = -Math.PI / 2 + (i - 1.5) * 0.85 + rand(-0.2, 0.2), s = rand(3, 5);
+        blooms.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, rot: rand(0, 6), vr: rand(0.04, 0.1) * (i % 2 ? 1 : -1), life: 1, r: rand(8, 13) });
+      }
+      for (let i = 0; i < 9; i++) sparkles.push(bit({ x: x + rand(-40, 40), y: y + rand(-40, 30), decay: rand(0.015, 0.025), r: rand(4, 9), c: glowC }));
     },
     frame({ ctx, t, mouse: m }) {
       const hy = horizon();
@@ -289,45 +400,74 @@ export default function anime(colors: string[]): Effect {
       nextTrain -= 1 / 60;
       if (!train && nextTrain <= 0) {
         const dir = Math.random() < 0.5 ? 1 : -1;
-        train = { x: dir > 0 ? -160 : w + 160, dir, cars: 4 + Math.floor(rand(0, 3)) };
+        train = { x: dir > 0 ? -60 : w + 60, dir, cars: 4 + Math.floor(rand(0, 3)) };
         nextTrain = rand(40, 75);
       }
       if (train) {
-        train.x += train.dir * 1.1;
+        train.x += train.dir * 1.25;
+        cabImg ??= carriage(true);
+        coachImg ??= carriage(false);
+        const glowY = trackY(train.x);
+        drawStreak(ctx, train.x + train.dir * 110, glowY - 7, train.dir, 0, 100, 2, '#ffe9b0', 0.5); // its headlamps
+        ctx.globalAlpha = 1;
         for (let k = 0; k < train.cars; k++) {
-          const cx = train.x - train.dir * k * 30;
+          const cx = train.x - train.dir * k * 36;
           // the car's wheels both on the rails: tilt it to the slope between them
-          const ly = trackY(cx - 12), ry = trackY(cx + 12);
-          ctx.save();
-          ctx.translate(cx, (ly + ry) / 2 + 1);
-          ctx.rotate(Math.atan2(ry - ly, 24));
-          ctx.fillStyle = '#1a1028';
-          ctx.fillRect(-13, -9, 26, 9);
-          if (k < train.cars - 1) ctx.fillRect(train.dir > 0 ? -17 : 13, -4, 4, 2); // coupling
-          ctx.fillStyle = '#ffd9a0';
-          ctx.globalAlpha = 0.85;
-          for (let wdw = 0; wdw < 4; wdw++) ctx.fillRect(-11 + wdw * 6, -7, 3, 3);
+          const ly = trackY(cx - 14), ry = trackY(cx + 14);
+          drawGlow(ctx, cx, ly - 5, 5, '#ffb070', 0.22); // its light spilling on the hillside
           ctx.globalAlpha = 1;
+          ctx.save();
+          ctx.translate(cx, (ly + ry) / 2 + 2);
+          ctx.rotate(Math.atan2(ry - ly, 28));
+          const last = k === train.cars - 1;
+          ctx.scale(train.dir * (last && k ? -1 : 1), 1); // a cab at both ends
+          ctx.drawImage(k === 0 || last ? cabImg : coachImg, -18, -15.8, 36, 16.5);
+          if (last && k) (ctx.fillStyle = '#ff4060'), ctx.fillRect(16.6, -5, 1.4, 1.6);
           ctx.restore();
+          if (k === 1) {
+            // the pantograph, sparking where it rides the wire now and then
+            ctx.strokeStyle = '#2a1838';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(cx - 3, ly - 11);
+            ctx.lineTo(cx + 3, ly - 15);
+            ctx.lineTo(cx - 3, ly - 19);
+            ctx.moveTo(cx - 6, ly - 19);
+            ctx.lineTo(cx, ly - 19);
+            ctx.stroke();
+            if (Math.sin(t * 1.3) > 0.93 && Math.random() < 0.6) drawGlow(ctx, cx - 3, ly - 19, rand(1, 2.4), '#cfe4ff'), (ctx.globalAlpha = 1);
+          }
         }
-        if (train.x < -300 || train.x > w + 300) train = null;
+        if (train.x < -340 || train.x > w + 340) train = null;
       }
 
       // little houses on the hills, windows lit warm (a few switch on and off over time)
       for (const hs of houses) {
         const by = trackY(hs.x) + 12;
-        ctx.fillStyle = '#1f1330';
-        ctx.fillRect(hs.x - hs.w / 2, by - hs.h, hs.w, hs.h);
+        const x0 = hs.x - hs.w / 2, top = by - hs.h, rise = hs.w * 0.36;
+        ctx.fillStyle = '#2b1a3e';
+        ctx.fillRect(x0, top, hs.w, hs.h);
+        ctx.fillStyle = 'rgba(12,5,20,.45)';
+        ctx.fillRect(x0 + hs.w * 0.66, top, hs.w * 0.34, hs.h);
+        // a tiled roof with upturned eaves, the sunset along its ridge
+        ctx.fillStyle = '#1a0f28';
         ctx.beginPath();
-        ctx.moveTo(hs.x - hs.w / 2 - 3, by - hs.h);
-        ctx.lineTo(hs.x, by - hs.h - hs.w * 0.4);
-        ctx.lineTo(hs.x + hs.w / 2 + 3, by - hs.h);
+        ctx.moveTo(x0 - 5, top - 0.5);
+        ctx.quadraticCurveTo(x0 + hs.w * 0.12, top - 1, x0 + hs.w * 0.26, top - rise);
+        ctx.lineTo(x0 + hs.w * 0.74, top - rise);
+        ctx.quadraticCurveTo(x0 + hs.w * 0.88, top - 1, x0 + hs.w + 5, top - 0.5);
+        ctx.lineTo(x0 + hs.w + 3, top + 1.5);
+        ctx.lineTo(x0 - 3, top + 1.5);
         ctx.fill();
+        ctx.fillStyle = 'rgba(255,170,150,.6)';
+        ctx.fillRect(x0 + hs.w * 0.26, top - rise - 0.6, hs.w * 0.48, 1);
         hs.lit.forEach((seed, k) => {
           if (Math.sin(t * 0.05 + seed * 40) < -0.6) return;
           ctx.fillStyle = '#ffcf8a';
-          ctx.globalAlpha = 0.85;
-          ctx.fillRect(hs.x - hs.w / 2 + 3 + k * (hs.w / 2), by - hs.h + 3, 3, 3);
+          ctx.globalAlpha = 0.95;
+          const wx = hs.x - hs.w / 2 + 3 + k * (hs.w / 2);
+          ctx.fillRect(wx, by - hs.h + 3, 4, 3.4);
+          drawGlow(ctx, wx + 2, by - hs.h + 5, 2.2, '#ffb060', 0.35);
           ctx.globalAlpha = 1;
         });
       }
@@ -364,35 +504,30 @@ export default function anime(colors: string[]): Effect {
       nextCar -= 1 / 60;
       if (nextCar <= 0 && cars.length < 2) {
         const dir = Math.random() < 0.5 ? 1 : -1;
-        cars.push({ x: dir > 0 ? -60 : w + 60, dir, speed: rand(1.6, 2.6), c: ['#2a1b3d', '#331a2a', '#1d2238'][Math.floor(rand(0, 3))] });
+        cars.push({ x: dir > 0 ? -60 : w + 60, dir, speed: rand(1.6, 2.6), c: ['#5f7fd0', '#d2506a', '#e6c08a'][Math.floor(rand(0, 3))] });
         nextCar = rand(5, 14);
       }
       for (let i = cars.length - 1; i >= 0; i--) {
         const c = cars[i];
         c.x += c.dir * c.speed;
         const cy = ry - (c.dir > 0 ? 1 : -3);
-        // headlight beam
-        const bx = c.x + c.dir * 14;
-        const beam = ctx.createLinearGradient(bx, 0, bx + c.dir * 70, 0);
-        beam.addColorStop(0, 'rgba(255,240,200,0.35)');
-        beam.addColorStop(1, 'rgba(255,240,200,0)');
-        ctx.fillStyle = beam;
+        // headlight beam, and the light it leaves on the road
+        const bx = c.x + c.dir * 21;
+        drawStreak(ctx, bx + c.dir * 100, cy - 4, c.dir, 0.06, 104, 2.6, '#ffefc8', 0.4);
+        ctx.globalAlpha = 0.35;
+        ctx.fillStyle = '#05020a';
         ctx.beginPath();
-        ctx.moveTo(bx, cy - 6);
-        ctx.lineTo(bx + c.dir * 70, cy - 14);
-        ctx.lineTo(bx + c.dir * 70, cy + 4);
-        ctx.lineTo(bx, cy - 3);
+        ctx.ellipse(c.x, cy + 1.5, 21, 2.4, 0, 0, Math.PI * 2);
         ctx.fill();
-        // body
-        ctx.fillStyle = c.c;
-        ctx.fillRect(c.x - 14, cy - 9, 28, 7);
-        ctx.fillRect(c.x - 8, cy - 14, 15, 6);
-        ctx.fillStyle = 'rgba(255,200,170,0.35)';
-        ctx.fillRect(c.x - 6, cy - 13, 11, 3);
-        ctx.fillStyle = '#ffeec8';
-        ctx.fillRect(c.x + c.dir * 13 - 1, cy - 7, 2, 2);
-        ctx.fillStyle = '#ff4060';
-        ctx.fillRect(c.x - c.dir * 14 - 1, cy - 7, 2, 2);
+        ctx.globalAlpha = 1;
+        ctx.save();
+        ctx.translate(c.x, cy);
+        ctx.scale(c.dir, 1);
+        ctx.drawImage(carArt(c.c), -22, -21 + Math.sin(t * 17 + c.speed) * 0.25, 44, 24);
+        ctx.restore();
+        drawGlow(ctx, bx - c.dir * 2, cy - 8, 1.4, '#fff3d0', 0.9);
+        drawGlow(ctx, c.x - c.dir * 20, cy - 8, 1.3, '#ff4060', 0.8);
+        ctx.globalAlpha = 1;
         if (c.x < -100 || c.x > w + 100) cars.splice(i, 1);
       }
 
@@ -458,6 +593,33 @@ export default function anime(colors: string[]): Effect {
         ctx.fill();
         ctx.restore();
       }
+
+      // a click: a soft ring of pink light, blossoms spinning up and out of it, then drifting down
+      for (const p of puffs) {
+        p.life -= 1 / 40;
+        const l = Math.max(0, p.life);
+        drawGlow(ctx, p.x, p.y, 5 + (1 - l) * 9, glowC, l * l * 0.7);
+        drawRing(ctx, p.x, p.y, 10 + (1 - l * l) * 74, petalPink, l * l * 0.4);
+      }
+      puffs = puffs.filter((p) => p.life > 0);
+      bloomImg ??= bloomArt();
+      for (const b of blooms) {
+        b.vx = b.vx * 0.96 + wind * 0.015;
+        b.vy = Math.min(1.1, b.vy * 0.96 + 0.055);
+        b.x += b.vx;
+        b.y += b.vy;
+        b.rot += b.vr;
+        b.life -= 1 / 190;
+        const pop = Math.min(1, (1 - b.life) * 14);
+        ctx.save();
+        ctx.translate(b.x, b.y);
+        ctx.rotate(b.rot);
+        ctx.scale(pop, pop * (0.72 + Math.sin(t * 2.4 + b.r) * 0.28));
+        ctx.globalAlpha = Math.min(1, b.life * 3);
+        ctx.drawImage(bloomImg, -b.r, -b.r, b.r * 2, b.r * 2);
+        ctx.restore();
+      }
+      blooms = blooms.filter((b) => b.life > 0);
 
       // click sparkles: four-pointed twinkles
       sparkles = stepBits(sparkles, 0, 1);

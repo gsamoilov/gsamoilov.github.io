@@ -154,6 +154,49 @@ export function drawGlow(ctx: CanvasRenderingContext2D, x: number, y: number, r:
   ctx.drawImage(glowSprite(c), x - R, y - R, R * 2, R * 2);
 }
 
+/** Draw a glowing streak ending at (x, y), pointing along (vx, vy): a spark or comet with its tail. r: core radius. */
+export function drawStreak(ctx: CanvasRenderingContext2D, x: number, y: number, vx: number, vy: number, len: number, r: number, c: string, a = 1) {
+  const v = Math.hypot(vx, vy) || 1, R = r * 6;
+  ctx.save();
+  ctx.transform(vx / v, vy / v, -vy / v, vx / v, x, y);
+  ctx.globalAlpha = a;
+  ctx.drawImage(glowSprite(c), -len - R * 0.4, -R * 0.5, len + R * 0.8, R);
+  ctx.restore();
+}
+
+const ringSprites = new Map<string, HTMLCanvasElement>();
+/** Draw a soft ring of light, bright at radius r and trailing off inwards (a shockwave). Cached per colour. */
+export function drawRing(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, c: string, a = 1) {
+  // a big ring keeps a thin edge instead of swelling into a tube: the soft sprite hands over to outlines
+  // (which only touch the pixels of the edge: a stretched sprite would blend the whole screen)
+  const thin = Math.max(0, Math.min(1, (r - 70) / 90));
+  if (thin > 0) {
+    ctx.strokeStyle = c;
+    for (const [wd, al] of [[0.09, 0.1], [0.05, 0.16], [0.025, 0.26], [0.01, 0.4]]) {
+      ctx.globalAlpha = Math.max(0, a * thin * al);
+      ctx.lineWidth = Math.min(r * wd, wd * 420) + 0.6;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+  if (thin >= 1) return;
+  a *= 1 - thin;
+  let s = ringSprites.get(c);
+  if (!s) {
+    s = document.createElement('canvas');
+    s.width = s.height = 256;
+    const g = s.getContext('2d')!, gr = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+    for (const [k, v] of [[0.55, 0], [0.82, 0.12], [0.93, 1], [0.95, 0.85], [1, 0]]) gr.addColorStop(k, hexA(c, v));
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 256, 256);
+    ringSprites.set(c, s);
+  }
+  const R = r / 0.93;
+  ctx.globalAlpha = Math.max(0, a);
+  ctx.drawImage(s, x - R, y - R, R * 2, R * 2);
+}
+
 /**
  * Is the page drawn on top of this point (the save point, the home hero's text/buttons, the bars)?
  * Backgrounds use it to put things people should see or click (bottles, strawberries) in the open.
@@ -258,6 +301,8 @@ export function layer(lw: number, lh: number, paint: (g: CanvasRenderingContext2
 /** Draw a layer; `from`: skip its (empty) rows above that y, which are paid for like any others. */
 export function put(ctx: CanvasRenderingContext2D, l: Layer | null, x = 0, y = 0, from = 0) {
   if (!l) return;
+  // a full-screen layer lands on whole device pixels: a plain copy, where a fraction would re-filter all of it
+  if (l.lw >= innerWidth) x = (Math.round((x * l.width) / l.lw) * l.lw) / l.width;
   const sy = Math.round((from * l.height) / l.lh), top = (sy * l.lh) / l.height;
   ctx.drawImage(l, 0, sy, l.width, l.height - sy, x, y + top, l.lw, l.lh - top);
 }
@@ -302,7 +347,7 @@ export function drawHaze(ctx: CanvasRenderingContext2D, z: HTMLCanvasElement | n
   const x = -(((shift % W) + W) % W);
   ctx.globalAlpha = a;
   ctx.drawImage(z, x, y, W + 1, H);
-  if (x + W < ctx.canvas.width) ctx.drawImage(z, x + W, y, W + 1, H);
+  if (x + W < innerWidth) ctx.drawImage(z, x + W, y, W + 1, H);
   ctx.globalAlpha = 1;
 }
 

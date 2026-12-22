@@ -7,7 +7,7 @@
  * - click: a supernova shockwave that shoves stars outward (they drift back)
  * - rarely, far in the background: a small dark UFO wobbling past in a wave, or a spaceship (sometimes a convoy) cruising by
  */
-import { badgeEvent, drawGlow, haze, layer, put, rand, pick, type Effect, type Layer } from './kit';
+import { badgeEvent, bit, drawGlow, drawRing, drawStreak, haze, layer, put, rand, pick, stepBits, type Bit, type Effect, type Layer } from './kit';
 
 interface Star { x: number; y: number; ox: number; oy: number; z: number; r: number; a: number; seed: number; c: string; px: number; py: number }
 
@@ -114,52 +114,110 @@ export default function space(colors: string[]): Effect {
 
   let shoot: { x: number; y: number; vx: number; vy: number; life: number } | null = null;
   const waves: { x: number; y: number; r: number }[] = [];
+  let novae: { x: number; y: number; life: number; rot: number }[] = []; // a click's little star, flaring and gone
+  let dust: Bit[] = [];
   // distant visitors: rare, small and dark so they stay part of the background
   let visitor: { kind: 'ufo' | 'ship' | 'convoy'; x: number; y: number; y0: number; dir: number; speed: number; t: number; tilt: number } | null = null;
   let nextVisitor = 10; // the first visitor (always the UFO) comes ten seconds in
   let first = true;
 
-  const drawUfo = (ctx: CanvasRenderingContext2D, x: number, y: number, t: number) => {
-    ctx.globalAlpha = 0.75;
-    ctx.fillStyle = '#2a2f47';
-    ctx.beginPath();
-    ctx.ellipse(x, y, 13, 3.6, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#3d4566';
-    ctx.beginPath();
-    ctx.ellipse(x, y - 2.5, 5.5, 4.5, 0, Math.PI, 0);
-    ctx.fill();
-    for (let k = -1; k <= 1; k++) {
-      ctx.globalAlpha = Math.sin(t * 6 + k * 2) > 0 ? 0.7 : 0.15;
-      ctx.fillStyle = '#9fffd0';
-      ctx.fillRect(x + k * 6 - 0.75, y, 1.5, 1.5);
+  // both craft are painted once, close up, and drawn small
+  const ufo = () => layer(64, 34, (g) => {
+    const dome = g.createRadialGradient(28, 8, 1, 32, 13, 12);
+    dome.addColorStop(0, '#e8fff6');
+    dome.addColorStop(0.35, 'rgba(140,255,214,.75)');
+    dome.addColorStop(1, 'rgba(60,140,150,.55)');
+    g.fillStyle = dome;
+    g.beginPath();
+    g.ellipse(32, 15, 11, 11, 0, Math.PI, 0);
+    g.fill();
+    g.fillStyle = '#123038'; // someone's home: a head and two big eyes
+    g.beginPath();
+    g.ellipse(32, 11, 3.4, 4, 0, 0, Math.PI * 2);
+    g.fill();
+    g.fillRect(30.5, 13, 3, 3);
+    g.fillStyle = '#c8ffe6';
+    g.fillRect(29.8, 10.4, 1.6, 1.2);
+    g.fillRect(32.6, 10.4, 1.6, 1.2);
+    const hull = g.createLinearGradient(0, 13, 0, 27);
+    hull.addColorStop(0, '#aeb6d6');
+    hull.addColorStop(0.35, '#5a6390');
+    hull.addColorStop(1, '#1c2036');
+    g.fillStyle = hull;
+    g.beginPath();
+    g.ellipse(32, 19, 29, 6.5, 0, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = '#141728';
+    g.beginPath();
+    g.ellipse(32, 23.5, 12, 3, 0, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = 'rgba(230,236,255,.7)';
+    g.lineWidth = 0.8;
+    g.beginPath();
+    g.ellipse(32, 18.4, 28, 5.6, 0, Math.PI * 1.05, Math.PI * 1.95);
+    g.stroke();
+  }, 3);
+  let ufoImg: Layer | null = null, shipImg: Layer | null = null;
+  const drawUfo = (ctx: CanvasRenderingContext2D, x: number, y: number, t: number, bolt: boolean, dir: number, tilt: number) => {
+    ufoImg ??= ufo();
+    // bolting: a streak of light behind it; otherwise its beam sweeps about underneath, looking for something
+    if (bolt) drawStreak(ctx, x, y, dir, 0, 260, 2.6, '#9fffd0', 0.8);
+    else {
+      const sw = Math.sin(t * 0.9) * 26, bg = ctx.createLinearGradient(0, y, 0, y + 74);
+      bg.addColorStop(0, 'rgba(159,255,208,.34)');
+      bg.addColorStop(1, 'rgba(159,255,208,0)');
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      ctx.moveTo(x - 5, y + 4);
+      ctx.lineTo(x + 5, y + 4);
+      ctx.lineTo(x + sw + 22, y + 74);
+      ctx.lineTo(x + sw - 22, y + 74);
+      ctx.fill();
     }
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(tilt);
+    ctx.globalAlpha = 0.92;
+    ctx.drawImage(ufoImg, -20, -11.5, 40, 21.25);
+    for (let k = -2; k <= 2; k++) drawGlow(ctx, k * 6.6, 2.2 - k * k * 0.45, 0.75, k % 2 ? '#ff8ad8' : '#9fffd0', 0.25 + 0.75 * Math.max(0, Math.sin(t * 6 + k * 1.3)));
+    drawGlow(ctx, 0, 4, 1.7, '#9fffd0', 0.55 + Math.sin(t * 8) * 0.15);
+    ctx.restore();
   };
-  const drawShip = (ctx: CanvasRenderingContext2D, x: number, y: number, dir: number, size: number, t: number) => {
+  const ship = () => layer(76, 34, (g) => {
+    // a long freighter-ish hull lit from above, swept fins, a glowing bridge
+    const hull = g.createLinearGradient(0, 8, 0, 27);
+    hull.addColorStop(0, '#b9c2e4');
+    hull.addColorStop(0.4, '#5b6594');
+    hull.addColorStop(1, '#1b1f36');
+    g.fillStyle = '#343b60';
+    g.beginPath();
+    g.moveTo(34, 14); g.lineTo(10, 2); g.lineTo(5, 3); g.lineTo(14, 15); g.closePath(); g.fill();
+    g.fillStyle = hull;
+    g.beginPath();
+    g.moveTo(75, 18); g.lineTo(52, 11); g.lineTo(18, 10); g.lineTo(6, 13); g.lineTo(6, 23); g.lineTo(18, 26); g.lineTo(54, 23); g.closePath(); g.fill();
+    g.fillStyle = '#272d4b';
+    g.beginPath();
+    g.moveTo(36, 20); g.lineTo(9, 33); g.lineTo(4, 32); g.lineTo(13, 20); g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(10,12,28,.5)';
+    g.lineWidth = 0.7;
+    for (const x of [16, 24, 33, 44]) g.beginPath(), g.moveTo(x, 10.5), g.lineTo(x + 2, 24.5), g.stroke();
+    g.fillStyle = '#ffd89a';
+    g.fillRect(53, 14.4, 5, 1.6);
+    for (let x = 20; x < 48; x += 4) g.fillRect(x, 17.6, 1.5, 1);
+    g.fillStyle = 'rgba(240,244,255,.8)';
+    g.fillRect(19, 10, 33, 0.8);
+  }, 3);
+  const drawShip = (ctx: CanvasRenderingContext2D, x: number, y: number, dir: number, size: number, t: number, tilt: number) => {
+    shipImg ??= ship();
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(dir * size, size);
-    // engine glow
-    const flick = 0.6 + Math.sin(t * 30) * 0.15;
-    const eg = ctx.createRadialGradient(-14, 0, 0, -14, 0, 9);
-    eg.addColorStop(0, `rgba(150,190,255,${0.8 * flick})`);
-    eg.addColorStop(1, 'rgba(150,190,255,0)');
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = eg;
-    ctx.fillRect(-24, -9, 18, 18);
-    // hull: a dark wedge
-    ctx.globalAlpha = 0.85;
-    ctx.fillStyle = '#262b40';
-    ctx.beginPath();
-    ctx.moveTo(14, 0);
-    ctx.lineTo(-10, -5);
-    ctx.lineTo(-13, -2);
-    ctx.lineTo(-13, 2);
-    ctx.lineTo(-10, 5);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#4a5378';
-    ctx.fillRect(-4, -1, 8, 1.2);
+    ctx.rotate(tilt);
+    for (const k of [-1.6, 2.2]) drawStreak(ctx, -14, k, 1, 0, 30 + Math.sin(t * 30 + k) * 5, 1.1, '#96beff', 0.9);
+    ctx.globalAlpha = 0.95;
+    ctx.drawImage(shipImg, -16, -7.5, 34, 15.2);
+    if (Math.sin(t * 5) > 0.75) drawGlow(ctx, -11, -6.6, 0.9, '#ff5a6a');
     ctx.restore();
   };
 
@@ -177,6 +235,11 @@ export default function space(colors: string[]): Effect {
     },
     click(x, y) {
       waves.push({ x, y, r: 0 });
+      novae.push({ x, y, life: 1, rot: rand(-0.3, 0.3) });
+      for (let i = 0; i < 22; i++) {
+        const a = rand(0, Math.PI * 2), v = rand(1.2, 6);
+        dust.push(bit({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, decay: rand(0.012, 0.026), r: rand(0.5, 1.2), c: pick(colors) }));
+      }
       // tag the UFO and it bolts
       if (visitor?.kind === 'ufo' && Math.hypot(x - visitor.x, y - visitor.y) < 32) {
         visitor.speed = 9;
@@ -205,13 +268,13 @@ export default function space(colors: string[]): Effect {
         v.x += v.dir * v.speed;
         if (v.kind === 'ufo') {
           v.y = v.y0 + Math.sin(v.t * 1.6) * 28; // lazy wave
-          drawUfo(ctx, v.x, v.y, t);
+          drawUfo(ctx, v.x, v.y, t, v.speed > 5, v.dir, Math.cos(v.t * 1.6) * 0.18 * v.dir);
         } else {
           v.y = v.y0 + v.tilt * (v.x - (v.dir > 0 ? 0 : w)) * v.dir;
-          drawShip(ctx, v.x, v.y, v.dir, 1, t);
+          drawShip(ctx, v.x, v.y, v.dir, 1.15, t, v.tilt);
           if (v.kind === 'convoy') {
-            drawShip(ctx, v.x - v.dir * 34, v.y - 14, v.dir, 0.7, t + 1);
-            drawShip(ctx, v.x - v.dir * 40, v.y + 12, v.dir, 0.7, t + 2);
+            drawShip(ctx, v.x - v.dir * 34, v.y - 14, v.dir, 0.75, t + 1, v.tilt);
+            drawShip(ctx, v.x - v.dir * 40, v.y + 12, v.dir, 0.75, t + 2, v.tilt);
           }
         }
         if (v.x < -120 || v.x > w + 120) visitor = null;
@@ -245,7 +308,8 @@ export default function space(colors: string[]): Effect {
         ctx.fill();
         if (m.active && Math.hypot(s.px - m.x, s.py - m.y) < 150) near.push(s);
       }
-      // constellation around the cursor
+      // constellation around the cursor: its stars light up, joined by fine lines
+      for (const s of near) drawGlow(ctx, s.px, s.py, s.r * 0.9, colors[1], (1 - Math.hypot(s.px - m.x, s.py - m.y) / 150) * 0.9);
       if (near.length > 1) {
         ctx.strokeStyle = colors[1];
         ctx.lineWidth = 0.8;
@@ -262,30 +326,40 @@ export default function space(colors: string[]): Effect {
           }
         }
       }
-      // shockwave rings
+      // the shockwave, bending two colours out of the dark, and the nova at its heart
       for (const wv of waves) {
-        ctx.globalAlpha = Math.max(0, 0.5 - wv.r / 900);
-        ctx.strokeStyle = colors[1];
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(wv.x, wv.y, wv.r, 0, Math.PI * 2);
-        ctx.stroke();
+        const a = Math.max(0, 1 - wv.r / 420) ** 1.6;
+        if (a <= 0) continue;
+        drawRing(ctx, wv.x, wv.y, wv.r, colors[1], a * 0.55);
+        drawRing(ctx, wv.x, wv.y, wv.r * 0.86, colors[2] ?? colors[0], a * 0.3);
       }
+      dust = stepBits(dust, 0, 0.955);
+      for (const b of dust) {
+        const v = Math.hypot(b.vx, b.vy);
+        if (v > 0.6) drawStreak(ctx, b.x, b.y, b.vx, b.vy, v * 7, b.r, b.c, b.life);
+        else drawGlow(ctx, b.x, b.y, b.r * 0.6, b.c, b.life * (0.6 + Math.sin(t * 14 + b.r * 40) * 0.4));
+      }
+      for (const n of novae) {
+        n.life -= 1 / 42;
+        const l = Math.max(0, n.life), e = l * l;
+        drawGlow(ctx, n.x, n.y, 10 + (1 - l) * 12, colors[1], e * 0.45);
+        drawGlow(ctx, n.x, n.y, 5 * e + 0.5, '#ffffff', l);
+        for (let k = 0; k < 4; k++) {
+          const a = n.rot + (k * Math.PI) / 2, len = (k % 2 ? 46 : 84) * e;
+          drawStreak(ctx, n.x + Math.cos(a) * len, n.y + Math.sin(a) * len, Math.cos(a), Math.sin(a), len, 1.2, '#ffffff', l);
+        }
+      }
+      novae = novae.filter((n) => n.life > 0);
 
       // shooting stars
       if (!shoot && Math.random() < 0.006) shoot = { x: rand(0, w * 0.7), y: rand(0, h * 0.4), vx: rand(8, 12), vy: rand(2, 4), life: 1 };
       if (shoot) {
         const s = shoot;
-        const g = ctx.createLinearGradient(s.x, s.y, s.x - s.vx * 10, s.y - s.vy * 10);
-        g.addColorStop(0, '#ffffff');
-        g.addColorStop(1, 'rgba(255,255,255,0)');
-        ctx.globalAlpha = s.life;
-        ctx.strokeStyle = g;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(s.x, s.y);
-        ctx.lineTo(s.x - s.vx * 10, s.y - s.vy * 10);
-        ctx.stroke();
+        const a = Math.min(1, s.life * 2, (1 - s.life) * 8);
+        drawStreak(ctx, s.x, s.y, s.vx, s.vy, 190, 1.6, colors[1], a * 0.6);
+        drawStreak(ctx, s.x, s.y, s.vx, s.vy, 110, 0.9, '#ffffff', a);
+        drawGlow(ctx, s.x, s.y, 1.5, '#ffffff', a);
+        if (Math.random() < 0.4) dust.push(bit({ x: s.x, y: s.y, vx: s.vx * 0.1, vy: s.vy * 0.1 + 0.2, decay: 0.03, r: 0.7, c: '#ffffff' }));
         s.x += s.vx;
         s.y += s.vy;
         s.life -= 0.015;

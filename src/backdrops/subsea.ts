@@ -8,7 +8,7 @@
  *   that's the Snack badge)
  * - click: a scanner pulse (ring + grid sweep) and a burst of bubbles; on the wreck, it's mapped in green grid
  */
-import { badgeEvent, pageCovers, rand, type Effect, layer, put, type Layer } from './kit';
+import { badgeEvent, drawGlow, drawRing, drawStreak, pageCovers, rand, type Effect, layer, put, type Layer } from './kit';
 
 interface Fish { x: number; y: number; vx: number; vy: number; s: number; school: number; face: number }
 
@@ -111,79 +111,115 @@ function drawFish(ctx: CanvasRenderingContext2D, f: Fish, t: number) {
   ctx.restore();
 }
 
-/** A far-off giant: a long dark shape that drifts across the deep, very slowly. Body, fins and tail are one
- *  path filled once, so where they overlap the see-through shape doesn't get darker. */
-function drawLeviathan(ctx: CanvasRenderingContext2D, x: number, y: number, len: number, dir: number, t: number, spots: string | null) {
-  const N = 40, top: [number, number][] = [], bot: [number, number][] = [], mid: [number, number][] = [];
+/** A far-off giant, facing right with its nose at (0, 0): a long armoured body that thins to a whip, a heavy jaw
+ *  with hooked feelers, sail fins with ribs. Drawn solid and small on its own canvas; the caller lays that down
+ *  see-through, so overlapping parts stay one even shade and the deep water softens it. */
+function paintLeviathan(g: CanvasRenderingContext2D, len: number, t: number): [number, number, number][] {
+  const N = 44, top: [number, number][] = [], bot: [number, number][] = [], mid: [number, number, number][] = [];
   for (let i = 0; i <= N; i++) {
-    const f = i / N; // 0 = head, 1 = tail tip
-    const px = x - dir * f * len;
-    const py = y + Math.sin(t * 0.6 - f * 5) * len * 0.035 * f + Math.sin(f * 3) * len * 0.02;
-    // a blunt, rounded head, a long thick body, a thin whip of a tail
-    const wdt = len * (f < 0.1 ? 0.03 + Math.sqrt(f / 0.1) * 0.05 : 0.08 * (1 - Math.pow((f - 0.1) / 0.9, 1.5)) + 0.004);
-    top.push([px, py - wdt]);
-    bot.push([px, py + wdt * 0.8]);
-    mid.push([px, py]);
+    const f = i / N; // 0 = nose, 1 = tail tip
+    const y = Math.sin(t * 0.6 - f * 5) * len * 0.045 * f + Math.sin(f * 3) * len * 0.02;
+    // a wedge of a head, a neck, a deep chest, then a long taper
+    const wd = len * (f < 0.1 ? 0.004 + Math.sqrt(f / 0.1) * 0.044 : f < 0.16 ? 0.048 - Math.sin(((f - 0.1) / 0.06) * Math.PI) * 0.007 : 0.05 * Math.sin(Math.min(1, 0.72 + (f - 0.16) * 2) * (Math.PI / 2)) * (1 - Math.max(0, f - 0.3) / 0.7) ** 1.25 + 0.003);
+    top.push([-f * len, y - wd]);
+    bot.push([-f * len, y + wd * 0.85]);
+    mid.push([-f * len, y, wd]);
   }
-  if (spots) {
-    // a row of faint glowing spots down its flank, and the eye
-    ctx.fillStyle = spots;
-    for (let i = 3; i < N * 0.8; i += 2) {
-      const [px, py] = mid[i];
-      ctx.globalAlpha = 0.22 + Math.sin(t * 1.2 + i) * 0.1;
-      ctx.fillRect(px - 1, py + len * 0.012 * (1 - i / N), 2, 2);
+  const fin = (i: number, up: number, L: number, back: number, ph: number) => {
+    // a sail: a leading spine, three ribs behind it, the web scalloped between their tips
+    const [x, y] = up > 0 ? top[i] : bot[i], sw = Math.sin(t * 0.9 + ph) * 0.16, tips: [number, number][] = [];
+    for (let q = 0; q < 4; q++) {
+      const a = 0.95 + q * 0.3 + sw, r = L * (1 - q * 0.17);
+      tips.push([x - Math.cos(1.62 - a) * r * back, y - up * Math.abs(Math.sin(1.62 - a + 0.55)) * r]);
     }
-    ctx.globalAlpha = 0.5;
-    ctx.beginPath();
-    ctx.arc(mid[1][0], mid[1][1] - len * 0.012, Math.max(1.5, len * 0.004), 0, Math.PI * 2);
-    ctx.fill();
-    ctx.globalAlpha = 1;
-    return;
+    g.beginPath();
+    g.moveTo(x + L * 0.12, y + up * len * 0.012);
+    g.quadraticCurveTo(x - L * 0.05, y - up * L * 0.5, ...tips[0]);
+    for (let q = 1; q < 4; q++) g.quadraticCurveTo((tips[q - 1][0] + tips[q][0]) / 2 + L * 0.1, (tips[q - 1][1] + tips[q][1]) / 2 + up * L * 0.06, ...tips[q]);
+    g.quadraticCurveTo(x - L * 0.3, y, x - L * 0.42, y + up * len * 0.012);
+    g.fillStyle = '#0a4250';
+    g.fill();
+    g.strokeStyle = '#1b6f7c';
+    g.lineWidth = len * 0.0022;
+    g.beginPath();
+    for (const [tx, ty] of tips) g.moveTo(x, y), g.quadraticCurveTo((x + tx) / 2 + L * 0.08, (y + ty) / 2, tx, ty);
+    g.stroke();
+  };
+  fin(9, 1, len * 0.12, 1, 0);
+  fin(21, 1, len * 0.075, 1, 1.4);
+  fin(31, 1, len * 0.045, 1, 2.6);
+  // the tail's fluke
+  const [tx, ty] = mid[N], fl = Math.sin(t * 0.6 - 5) * len * 0.02;
+  g.fillStyle = '#0a4250';
+  g.beginPath();
+  g.moveTo(tx + len * 0.03, ty);
+  g.quadraticCurveTo(tx - len * 0.01, ty - len * 0.012, tx - len * 0.06, ty - len * 0.055 + fl);
+  g.quadraticCurveTo(tx - len * 0.028, ty, tx - len * 0.055, ty + len * 0.045 + fl);
+  g.quadraticCurveTo(tx - len * 0.01, ty + len * 0.01, tx + len * 0.03, ty);
+  g.fill();
+  // the lower jaw, working slowly, and the feelers round it
+  const jaw = 0.1 + Math.max(0, Math.sin(t * 0.5)) * 0.16, [jx, jy] = bot[4];
+  g.save();
+  g.translate(jx, jy - len * 0.012);
+  g.rotate(jaw);
+  g.fillStyle = '#062a34';
+  g.beginPath();
+  g.moveTo(-len * 0.012, -len * 0.01);
+  g.quadraticCurveTo(len * 0.05, len * 0.004, len * 0.088, -len * 0.006);
+  g.quadraticCurveTo(len * 0.05, len * 0.024, -len * 0.012, len * 0.016);
+  g.fill();
+  g.restore();
+  g.strokeStyle = '#0a4250';
+  g.lineCap = 'round';
+  for (const [q, sp] of [[0, 0.055], [1, 0.075], [2, 0.09]]) {
+    const wv = Math.sin(t * 1.1 + q) * 0.012;
+    g.lineWidth = len * (0.006 - q * 0.0012);
+    g.beginPath();
+    g.moveTo(-len * 0.055, len * 0.02);
+    g.bezierCurveTo(-len * 0.02, len * (0.05 + sp * 0.4), len * 0.02, len * (sp + wv), len * (0.05 - q * 0.018), len * (0.03 + sp * 0.35 + wv));
+    g.stroke();
   }
-  // the shape, each part filled solid (on its own canvas: the caller lays it down see-through in one go)
-  ctx.beginPath();
-  ctx.moveTo(...top[0]);
-  for (const p of top) ctx.lineTo(...p);
-  // a fluke at the tail tip
-  const [tx, ty] = mid[N], flick = Math.sin(t * 0.6 - 5) * len * 0.02;
-  ctx.lineTo(tx - dir * len * 0.05, ty - len * 0.05 + flick);
-  ctx.lineTo(tx - dir * len * 0.025, ty + flick * 0.5);
-  ctx.lineTo(tx - dir * len * 0.05, ty + len * 0.045 + flick);
-  for (let i = bot.length - 1; i >= 0; i--) ctx.lineTo(...bot[i]);
-  ctx.closePath();
-  ctx.fill();
-  ctx.beginPath();
-  // fins under the body, rippling one after another
-  for (const f of [0.16, 0.3, 0.46, 0.62]) {
-    const i = Math.round(f * N), [px, py] = bot[i];
-    const flap = Math.sin(t * 0.9 - f * 6) * len * 0.02, k = 1 - f * 0.6;
-    ctx.moveTo(px + dir * len * 0.01, py - len * 0.01);
-    ctx.quadraticCurveTo(px - dir * len * 0.03 * k, py + len * 0.05 * k + flap, px - dir * len * 0.1 * k, py + len * 0.075 * k + flap);
-    ctx.quadraticCurveTo(px - dir * len * 0.07 * k, py + len * 0.02 * k, px - dir * len * 0.08 * k, py - len * 0.005);
-    ctx.closePath();
-    ctx.fill();
-    ctx.beginPath();
+  // the body: dark above, the faint light of the deep along its belly
+  g.beginPath();
+  g.moveTo(...top[0]);
+  for (const p of top) g.lineTo(...p);
+  for (let i = N; i >= 0; i--) g.lineTo(...bot[i]);
+  g.closePath();
+  g.fillStyle = '#062c37';
+  g.fill();
+  g.save();
+  g.clip();
+  g.fillStyle = '#12525f';
+  g.beginPath();
+  g.moveTo(0, len);
+  mid.forEach(([x, y, d]) => g.lineTo(x, y + d * 0.42));
+  g.lineTo(-len, len);
+  g.fill();
+  // plates down its flank
+  g.strokeStyle = '#02181f';
+  g.lineWidth = len * 0.0024;
+  g.beginPath();
+  for (let i = 6; i < N - 3; i++) g.moveTo(mid[i][0], mid[i][1] - mid[i][2]), g.quadraticCurveTo(mid[i][0] - mid[i][2] * 0.55, mid[i][1], mid[i][0], mid[i][1] + mid[i][2]);
+  g.stroke();
+  g.restore();
+  // the last sunlight, along its back, and a row of spines
+  g.fillStyle = '#062c37';
+  for (let i = 11; i < N - 6; i++) {
+    const [x, y] = top[i], q = len * 0.022 * (1 - i / N);
+    g.beginPath();
+    g.moveTo(x + q * 0.5, y + 1);
+    g.lineTo(x - q * 0.9, y - q);
+    g.lineTo(x - q * 0.35, y + 1);
+    g.fill();
   }
-  // a crest of spines along the back
-  for (let i = 6; i < N * 0.7; i += 3) {
-    const [px, py] = top[i], k = 1 - i / N;
-    ctx.moveTo(px + dir * len * 0.012, py + 1);
-    ctx.lineTo(px - dir * len * 0.012, py - len * 0.03 * k);
-    ctx.lineTo(px - dir * len * 0.02, py + 1);
-    ctx.closePath();
-    ctx.fill();
-    ctx.beginPath();
-  }
-  // a pair of long head fins sweeping back
-  const [hx, hy] = top[3];
-  for (const k of [1, 0.75]) {
-    ctx.moveTo(hx, hy);
-    ctx.quadraticCurveTo(hx - dir * len * 0.08 * k, hy - len * 0.09 * k, hx - dir * len * 0.22 * k, hy - len * 0.05 * k + Math.sin(t * 0.7 + k * 3) * len * 0.012);
-    ctx.lineTo(hx - dir * len * 0.06, hy + len * 0.012);
-    ctx.closePath();
-    ctx.fill();
-    ctx.beginPath();
-  }
+  g.strokeStyle = '#3d9aa4';
+  g.lineWidth = len * 0.003;
+  g.beginPath();
+  top.forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p)));
+  g.stroke();
+  // the near flipper, over the body
+  fin(12, -1, len * 0.13, 1, 0.7);
+  return mid;
 }
 
 /** The wreck: a crashed starship half buried in the sand, its sleek hull broken in two, a tall fin, big engine
@@ -337,10 +373,10 @@ export default function subsea(colors: string[]): Effect {
   let bubbles: { x: number; y: number; r: number; vy: number }[] = [];
   let scans: { x: number; y: number; r: number }[] = [];
   let stripes: CanvasPattern | null = null;
-  let big: { x: number; y: number; dir: number; t: number; lunge: number } | null = null;
+  let big: { x: number; y: number; dir: number; t: number; lunge: number; seen: number } | null = null;
   let nextBig = rand(12, 22);
   let giant: { x: number; y: number; dir: number; len: number } | null = null;
-  let giantLayer: HTMLCanvasElement | null = null;
+  let giantLayer: Layer | null = null, bubbleImg: Layer | null = null;
   let nextGiant = rand(15, 30);
   let fanSprites: HTMLCanvasElement[] = [];
   const bed = () => h - Math.max(50, h * 0.11);
@@ -602,9 +638,9 @@ export default function subsea(colors: string[]): Effect {
         wreckGrid = 1; // mapped: a green grid over it, fading out
         if (++wreckScans === 5) badgeEvent('salvager');
       }
-      for (let i = 0; i < 12; i++) bubbles.push({ x: x + rand(-12, 12), y: y + rand(-8, 8), r: rand(1.5, 4.5), vy: rand(0.8, 2) });
+      for (let i = 0; i < 12; i++) bubbles.push({ x: x + rand(-14, 14), y: y + rand(-10, 10), r: rand(1.5, 6), vy: rand(0.6, 1.8) });
     },
-    frame({ ctx, t, mouse: m }) {
+    frame({ ctx, t, mouse: m, paint }) {
       put(ctx, back);
       // a shoal so far off it's only shadows, wheeling about
       const fx = w * (0.5 + Math.sin(t * 0.05) * 0.42), fy = h * (0.42 + Math.sin(t * 0.11) * 0.08), dir = Math.cos(t * 0.05) > 0 ? 1 : -1;
@@ -652,18 +688,33 @@ export default function subsea(colors: string[]): Effect {
       }
       if (giant) {
         giant.x += giant.dir * 0.45;
-        // drawn solid on its own canvas, then laid down see-through, so overlapping parts stay one even shade
-        if (!giantLayer || giantLayer.width !== w || giantLayer.height !== h) giantLayer = Object.assign(document.createElement('canvas'), { width: w, height: h });
-        const gg = giantLayer.getContext('2d')!;
-        gg.clearRect(0, 0, w, h);
-        gg.fillStyle = '#08343f';
-        drawLeviathan(gg, giant.x, giant.y, giant.len, giant.dir, t, null);
-        ctx.globalAlpha = 0.26;
-        ctx.drawImage(giantLayer, 0, 0, w, h);
-        ctx.globalAlpha = 1;
-        drawLeviathan(ctx, giant.x, giant.y, giant.len, giant.dir, t, '#b6fff2');
+        // drawn small and solid on its own canvas, then laid down large and see-through
+        const L = giant.len, GW = L * 1.2, GH = L * 0.46, d = giant.dir;
+        giantLayer ??= layer(GW, GH, () => {}, 0.6);
+        if (paint) {
+          const gg = giantLayer.getContext('2d')!;
+          gg.clearRect(0, 0, GW, GH);
+          gg.save();
+          gg.translate(L * 1.08, GH / 2);
+          const spine = paintLeviathan(gg, L, t);
+          gg.restore();
+          ctx.save();
+          ctx.translate(giant.x, giant.y);
+          ctx.scale(d, 1);
+          ctx.globalAlpha = 0.5;
+          put(ctx, giantLayer, -L * 1.08, -GH / 2);
+          // lights along its flank: a pulse of glow runs from its head to its tail
+          for (let i = 5; i < spine.length - 4; i += 2) {
+            const [px, py, wd] = spine[i], beat = Math.max(0, Math.sin(t * 1.5 - i * 0.22)) ** 4;
+            drawGlow(ctx, px, py + wd * 0.18, (0.0016 + wd / L * 0.024) * L, '#5ff5dc', 0.16 + beat * 0.6);
+          }
+          drawGlow(ctx, -L * 0.047, -L * 0.004, L * 0.0034, '#d8fff4', 0.75 + Math.sin(t * 0.8) * 0.15);
+          ctx.restore();
+          ctx.globalAlpha = 1;
+        }
         if ((giant.dir > 0 && giant.x - giant.len > w + 60) || (giant.dir < 0 && giant.x + giant.len < -60)) {
           giant = null;
+          giantLayer = null;
           nextGiant = rand(90, 150);
         }
       }
@@ -676,7 +727,7 @@ export default function subsea(colors: string[]): Effect {
       nextBig -= 1 / 60;
       if (!big && nextBig <= 0) {
         const dir = Math.random() < 0.5 ? 1 : -1;
-        big = { x: dir > 0 ? -120 : w + 120, y: rand(h * 0.3, h * 0.6), dir, t: 0, lunge: 0 };
+        big = { x: dir > 0 ? -120 : w + 120, y: rand(h * 0.3, h * 0.6), dir, t: 0, lunge: 0, seen: 0 };
         nextBig = rand(25, 45);
       }
       if (big) {
@@ -699,7 +750,10 @@ export default function subsea(colors: string[]): Effect {
         ctx.save();
         ctx.translate(B.x, by);
         ctx.scale(B.dir * s, s);
-        const wag = Math.sin(B.t * 5);
+        // lunging: it tears the water into streaks behind it
+        if (B.lunge > 0.25) for (let q = 0; q < 5; q++) drawStreak(ctx, -60 - ((t * 420 + q * 37) % 90), -26 + q * 13, 1, 0, 60, 0.7, '#e8fffb', B.lunge * 0.45);
+        ctx.globalAlpha = 1;
+        const wag = Math.sin(B.t * (5 + B.lunge * 9));
         const finFill = (c1: string, c2: string, x0: number, y0: number, x1: number, y1: number) => {
           const gr = ctx.createLinearGradient(x0, y0, x1, y1);
           gr.addColorStop(0, c1);
@@ -774,8 +828,35 @@ export default function subsea(colors: string[]): Effect {
         ctx.moveTo(-36, -22);
         ctx.bezierCurveTo(-20, -38, 20, -40, 40, -18);
         ctx.stroke();
-        ctx.fillStyle = 'rgba(120,40,0,.12)';
-        ctx.fillRect(-50, 22, 110, 20);
+        const under = ctx.createLinearGradient(0, 8, 0, 38);
+        under.addColorStop(0, 'rgba(120,40,0,0)');
+        under.addColorStop(1, 'rgba(120,40,0,.3)');
+        ctx.fillStyle = under;
+        ctx.fillRect(-50, 8, 110, 32);
+        ctx.restore();
+        // its markings: three soft bars, a dark saddle under the fin
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(-46, 0);
+        ctx.bezierCurveTo(-40, -40, 34, -44, 52, -2);
+        ctx.bezierCurveTo(54, 26, 20, 40, -6, 36);
+        ctx.bezierCurveTo(-30, 32, -46, 18, -46, 0);
+        ctx.clip();
+        ctx.fillStyle = 'rgba(150,44,16,.3)';
+        for (const [bx, bw] of [[-32, 9], [-12, 12], [9, 8]]) {
+          ctx.beginPath();
+          ctx.moveTo(bx - bw / 2, -46);
+          ctx.quadraticCurveTo(bx - bw * 1.1, -4, bx - bw * 0.2, 22);
+          ctx.quadraticCurveTo(bx + bw * 0.7, -4, bx + bw / 2, -46);
+          ctx.fill();
+        }
+        ctx.fillStyle = 'rgba(255,255,255,.22)'; // light rippling over its back
+        for (let q = 0; q < 4; q++) {
+          const rx = ((q * 27 + t * 22) % 108) - 52;
+          ctx.beginPath();
+          ctx.ellipse(rx, -23 + Math.sin(q * 2.2) * 5, 11, 1.7, 0.12, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.restore();
         // gill curve
         ctx.strokeStyle = 'rgba(150,60,10,.5)';
@@ -906,33 +987,78 @@ export default function subsea(colors: string[]): Effect {
 
       // bubbles
       if (Math.random() < 0.08) bubbles.push({ x: rand(0, w), y: bed(), r: rand(1, 3.5), vy: rand(0.5, 1.4) });
-      ctx.strokeStyle = 'rgba(255,255,255,0.7)';
-      ctx.lineWidth = 1;
+      bubbleImg ??= layer(24, 24, (g) => {
+        const b = g.createRadialGradient(12, 12, 4, 12, 12, 11);
+        b.addColorStop(0, 'rgba(210,255,250,.05)');
+        b.addColorStop(0.75, 'rgba(210,255,250,.22)');
+        b.addColorStop(0.95, 'rgba(240,255,252,.95)');
+        b.addColorStop(1, 'rgba(240,255,252,0)');
+        g.fillStyle = b;
+        g.fillRect(0, 0, 24, 24);
+        g.fillStyle = '#fff';
+        g.beginPath();
+        g.ellipse(8.4, 7.6, 2.6, 1.6, -0.7, 0, Math.PI * 2);
+        g.fill();
+      }, 3);
+      ctx.globalAlpha = 0.9;
       for (let i = bubbles.length - 1; i >= 0; i--) {
         const b = bubbles[i];
         b.y -= b.vy;
+        b.vy = Math.min(2.6, b.vy + 0.006); // they gather speed as they rise
         b.x += Math.sin(t * 2 + b.r * 3) * 0.3;
         if (b.y < -10) {
           bubbles.splice(i, 1);
           continue;
         }
-        ctx.beginPath();
-        ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
-        ctx.stroke();
+        // big ones wobble as they go
+        const q = Math.sin(t * 7 + b.r * 9) * 0.09 * Math.min(1, b.r / 3), R = b.r * 1.15;
+        ctx.drawImage(bubbleImg, b.x - R * (1 + q), b.y - R * (1 - q), R * 2 * (1 + q), R * 2 * (1 - q));
       }
+      ctx.globalAlpha = 1;
       if (bubbles.length > 140) bubbles.splice(0, bubbles.length - 140);
+
+      // the big fish, once scanned: corner brackets close in on it and hold a moment
+      if (big && big.seen > 0) {
+        big.seen -= 1 / 110;
+        const sz = Math.max(0.9, Math.min(1.6, w / 800)), q = Math.min(1, (1 - big.seen) * 6), X = 98 * sz * (1.5 - q * 0.5), Y = 66 * sz * (1.5 - q * 0.5), c = 16;
+        ctx.globalAlpha = Math.min(1, big.seen * 4) * q;
+        ctx.strokeStyle = teal;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (const [ux, uy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+          const px = big.x - big.dir * 14 * sz + ux * X, py = big.y + uy * Y;
+          ctx.moveTo(px - ux * c, py);
+          ctx.lineTo(px, py);
+          ctx.lineTo(px, py - uy * c);
+        }
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
 
       // scanner pulses
       for (let i = scans.length - 1; i >= 0; i--) {
         const s = scans[i];
-        s.r += 6;
+        s.r += 7 - (s.r / 300) * 3.5;
         const a = Math.max(0, 1 - s.r / 260);
-        ctx.strokeStyle = teal;
+        drawRing(ctx, s.x, s.y, s.r, '#eafffb', a * 0.75);
+        drawRing(ctx, s.x, s.y, s.r * 0.72, teal, a * 0.3);
+        // the scanner's cross at its heart, ticks round its edge
         ctx.globalAlpha = a;
-        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = '#eafffb';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        for (let q = 0; q < 24; q++) {
+          const an = (q / 24) * Math.PI * 2 + s.r * 0.004, r1 = s.r + 5, r2 = s.r + (q % 6 ? 9 : 16);
+          ctx.moveTo(s.x + Math.cos(an) * r1, s.y + Math.sin(an) * r1);
+          ctx.lineTo(s.x + Math.cos(an) * r2, s.y + Math.sin(an) * r2);
+        }
+        for (const [ux, uy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) ctx.moveTo(s.x + ux * 5, s.y + uy * 5), ctx.lineTo(s.x + ux * 13, s.y + uy * 13);
+        ctx.stroke();
+        // whatever the pulse sweeps over answers with a glint
+        for (const f of fish) if (Math.abs(Math.hypot(f.x - s.x, f.y - s.y) - s.r) < 16) drawGlow(ctx, f.x, f.y, f.s * 0.5, '#d8fff4', a * 0.8);
+        if (big && Math.hypot(big.x - s.x, big.y - s.y) < s.r + 60) big.seen = 1;
         ctx.beginPath();
         ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-        ctx.stroke();
         // the lines inside: one fill with a cached stripe pattern (it used to clip and stroke ~40 lines per pulse)
         stripes ??= ctx.createPattern(stripeTile(teal), 'repeat');
         ctx.globalAlpha = a * 0.5;

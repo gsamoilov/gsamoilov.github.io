@@ -18,6 +18,7 @@ export default function phosphor(colors: string[]): Effect {
   let stars: { x: number; y: number; s: number }[] = [];
   let clumps: { x: number; y: number; n: number; seed: number; glow: number }[] = [];
   let specks: { x: number; y: number; vx: number; vy: number }[] = [];
+  let pops: { x: number; y: number; age: number }[] = [];
   const waves: { x: number; y: number; r: number }[] = [];
   let beam = { x: 0, foot: 0, wide: 0 };
   let inBeam = 0;
@@ -162,6 +163,7 @@ export default function phosphor(colors: string[]): Effect {
     },
     click(x, y) {
       waves.push({ x: x / S, y: y / S, r: 0 });
+      pops.push({ x: Math.round(x / S), y: Math.round(y / S), age: 0 });
       for (let i = 0; i < 14; i++) {
         const a = rand(0, Math.PI * 2), sp = rand(0.3, 1);
         specks.push({ x: x / S, y: y / S, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp });
@@ -214,7 +216,29 @@ export default function phosphor(colors: string[]): Effect {
         c.globalAlpha = Math.max(0, 1 - (wv.r / Math.max(W, H)) * 1.5);
         c.fillStyle = glowCol;
         pixelRing(c, wv.x, wv.y, wv.r);
+        // echoes behind it, fewer and fewer lit pixels
+        c.fillStyle = deep;
+        for (const [back, step] of [[2, 2], [4, 3], [7, 5]]) {
+          const r = wv.r - back, n = Math.max(12, Math.round(r * 6));
+          if (r > 1) for (let i = Math.floor(wv.r) % step; i < n; i += step) c.fillRect(Math.round(wv.x + Math.cos((i / n) * Math.PI * 2) * r), Math.round(wv.y + Math.sin((i / n) * Math.PI * 2) * r * 0.45), 1, 1);
+        }
       }
+      // at the spot: a thread of light stands up, thins and lets go of its top
+      for (const q of pops) {
+        q.age += dt * 1.5;
+        const k = Math.min(1, q.age), up = Math.round(34 * (1 - (1 - k) ** 3)), low = Math.round(34 * k * k);
+        c.globalAlpha = 1 - k * k;
+        for (let y = low; y < up; y++) {
+          if (y / 34 + k > 1.1 && (y + Math.floor(t * 20)) % 2) continue;
+          c.fillStyle = y < up * 0.55 ? '#ffffff' : glowCol;
+          c.fillRect(q.x, q.y - y, 1, 1);
+          if (k < 0.35 && y < up * 0.5) (c.fillStyle = glowCol), c.fillRect(q.x - 1, q.y - y, 3, 1);
+        }
+        const e = Math.round((1 - k) * 5);
+        c.fillStyle = '#ffffff';
+        c.fillRect(q.x - e, q.y, e * 2 + 1, 1);
+      }
+      pops = pops.filter((q) => q.age < 1);
       c.globalAlpha = 1;
 
       for (let i = specks.length - 1; i >= 0; i--) {

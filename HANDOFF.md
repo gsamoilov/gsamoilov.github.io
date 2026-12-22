@@ -1161,3 +1161,21 @@ actions are unchanged. Rule used throughout: paint still scenery once into a `La
 - Hero small print has a halo in the page colour (`pages.css`), it was lost on the brighter scenes.
 - Per-frame cost on the headless *CPU* renderer rose for some (Realm ~9 ms, Cyberpunk ~7, Crimson/Ragnarök ~5): large image
   draws. Not measured on a real GPU or phone. If one lags, drop its haze passes first.
+
+## Round 69: every click, hold, event and creature redrawn, and a lag pass
+
+- **kit.ts**: `drawStreak` (a glowing tail ending at a point) and `drawRing` (soft shockwave; past r≈70 it hands over to
+  stroked outlines, because a stretched sprite blended the whole screen). `put` snaps wide layers to whole device pixels
+  (a plain copy instead of a resample: this alone was most of Cyberpunk's cost).
+- **The three asks**: Western bottles have no browns (green, blue, red, aqua, violet, dark outline, label);
+  Underground is a brick wall again, no tunnel; Terminal's click popup is one strip that always contains its block cursor.
+- **Clicks / holds**: Crimson fire burst + charge corona, Void nova, Alien Sea sonar with fish glints, Cyberpunk
+  hex lock + circuit traces, Undercity souls gather then nova, Ragnarok ice crystals, Neon Coast stars land with flashes,
+  Realm sun flash + leaves, Frostfell shout with driven snow, Lightbulb thread of light + echoes, Overworld falling
+  stars (tail, landing ring, beam), Anime blossoms, Manga crows caw in print and drop feathers. Summit was left as is.
+- **Things that move**, painted once and drawn small: Western train and hawk, Anime train/cars/houses, leviathan, big fish,
+  UFO and ships, flying cars, Coast car/police car/boats, axe, dragon (breathes fire when a shout hits it), eye dash trails.
+- No per-frame `shadowBlur` in Norse or Undercity any more.
+- **Lag** (headless, no GPU, 1440×900, avg ms a frame, before → after): Crimson 21 → 10, Cyberpunk 31 → 18, Realm 21 → 16;
+  the rest are within a few ms of before. Rapid clicking is heaviest on Frostfell, Realm (~23) and Alien Sea (~20).
+  Not measured on a real GPU or phone.

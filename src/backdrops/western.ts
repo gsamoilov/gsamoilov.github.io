@@ -40,6 +40,9 @@ function makeTwigs(): Twig[] {
   return out.sort((p, q) => p.z - q.z);
 }
 
+/** bottle glass: only colours that stand clear of golden wheat (no browns or olives) */
+const GLASS = ['#1f9e68', '#2f74c8', '#c8343c', '#8fe6e0', '#7a4fc0'];
+
 export default function western(colors: string[]): Effect {
   const [gold, orange, rust] = colors;
   let w = 0, h = 0, k = 1;
@@ -93,7 +96,7 @@ export default function western(colors: string[]): Effect {
     const n = w < 600 ? 4 : 6;
     const gap = Math.min(70, (w * 0.42) / n) * clamp(k, 0.8, 1.2);
     const old = posts;
-    posts = Array.from({ length: n }, (_, i) => ({ x: fenceAt.x + i * gap, y: fenceAt.y + i * 2 * k, bottle: old[i]?.bottle ?? { c: pick(['#3f8f5a', '#8a5a24', '#9cc6c0', '#5a7a3a']), up: true, respawn: 0 } }));
+    posts = Array.from({ length: n }, (_, i) => ({ x: fenceAt.x + i * gap, y: fenceAt.y + i * 2 * k, bottle: old[i]?.bottle ?? { c: pick(GLASS), up: true, respawn: 0 } }));
   }
 
   function paintBack() {
@@ -343,18 +346,95 @@ export default function western(colors: string[]): Effect {
     }
   };
 
+  // each colour of bottle is painted once: a dark outline so it's never lost against the wheat, the low sun
+  // through the glass on one side, a paper label
+  const bottles = new Map<string, Layer>();
   const drawBottle = (c: CanvasRenderingContext2D, x: number, y: number, col: string, s: number) => {
+    let img = bottles.get(col);
+    if (!img) {
+      img = layer(18, 36, (g) => {
+        g.translate(9, 34);
+        const shape = () => {
+          g.beginPath();
+          g.moveTo(-5.5, -1.5);
+          g.lineTo(-5.5, -15);
+          g.bezierCurveTo(-5.5, -20, -2.2, -19.5, -2.2, -24);
+          g.lineTo(-2.2, -30);
+          g.lineTo(2.2, -30);
+          g.lineTo(2.2, -24);
+          g.bezierCurveTo(2.2, -19.5, 5.5, -20, 5.5, -15);
+          g.lineTo(5.5, -1.5);
+          g.quadraticCurveTo(5.5, 0, 4, 0);
+          g.lineTo(-4, 0);
+          g.quadraticCurveTo(-5.5, 0, -5.5, -1.5);
+          g.closePath();
+        };
+        shape();
+        g.strokeStyle = 'rgba(28,10,4,.9)';
+        g.lineWidth = 2.4;
+        g.stroke();
+        g.fillStyle = col;
+        g.fill();
+        g.save();
+        g.clip();
+        const lit = g.createLinearGradient(-6, 0, 6, 0);
+        lit.addColorStop(0, 'rgba(10,4,12,.55)');
+        lit.addColorStop(0.45, 'rgba(0,0,0,0)');
+        lit.addColorStop(0.8, 'rgba(255,240,190,.55)');
+        lit.addColorStop(1, 'rgba(255,226,160,.9)');
+        g.fillStyle = lit;
+        g.fillRect(-6, -32, 12, 32);
+        g.fillStyle = '#f4e3bd'; // the label
+        g.fillRect(-6, -13, 12, 7);
+        g.fillStyle = 'rgba(90,40,16,.75)';
+        g.fillRect(-3, -11.4, 6, 1.1);
+        g.fillRect(-2, -9, 4, 0.9);
+        g.fillStyle = 'rgba(90,40,16,.3)';
+        g.fillRect(-6, -13, 3, 7);
+        g.restore();
+        g.fillStyle = 'rgba(255,255,255,.9)';
+        g.fillRect(-3.8, -17, 1.2, 3);
+        g.fillRect(-1.3, -28, 0.9, 6);
+        g.fillStyle = '#8a4a20'; // cork
+        g.fillRect(-1.7, -32.6, 3.4, 3);
+        g.strokeStyle = 'rgba(28,10,4,.8)';
+        g.lineWidth = 0.8;
+        g.strokeRect(-1.7, -32.6, 3.4, 3);
+      }, 4);
+      bottles.set(col, img);
+    }
+    c.drawImage(img, x - 9 * s, y - 34 * s, 18 * s, 36 * s);
+  };
+
+  /** The hawk: broad wings with splayed fingertips, gliding, a few slow beats now and then. face: which way it's circling. */
+  const drawHawk = (c: CanvasRenderingContext2D, x: number, y: number, face: number, t: number) => {
+    const beat = Math.max(0, Math.sin(t * 0.7)) ** 3 * Math.sin(t * 9), up = 5 + beat * 7;
     c.save();
     c.translate(x, y);
-    c.fillStyle = col;
-    c.globalAlpha = 0.85;
+    c.scale(k * 0.95 * (face < 0 ? -1 : 1), k * 0.95);
+    c.rotate(-0.12 + Math.abs(face) * 0.1);
+    c.fillStyle = '#2a120c';
+    for (const [d, reach] of [[-1, 1], [1, 0.82]]) {
+      c.beginPath();
+      c.moveTo(3 * d + 2, -1.5);
+      c.quadraticCurveTo(10 * d, -up - 3, 21 * d * reach, -up);
+      // four primaries at the tip
+      for (let q = 0; q < 4; q++) {
+        c.lineTo((26 - q * 1.6) * d * reach - 2, -up - 1.5 + q * 2.5);
+        c.lineTo((20 - q * 2) * d * reach - 2, -up + 1.8 + q * 1.5);
+      }
+      c.quadraticCurveTo(7 * d, -1, 2 * d - 3, 3);
+      c.fill();
+    }
     c.beginPath();
-    c.roundRect(-5 * s, -20 * s, 10 * s, 20 * s, 2.5 * s);
+    c.ellipse(1, 0.4, 7, 2.2, 0, 0, Math.PI * 2);
     c.fill();
-    c.fillRect(-2 * s, -28 * s, 4 * s, 9 * s);
-    c.globalAlpha = 0.5;
-    c.fillStyle = '#fff';
-    c.fillRect(-3.5 * s, -17 * s, 1.6 * s, 13 * s);
+    c.beginPath(); // tail fan, head and beak
+    c.moveTo(-4, 0); c.lineTo(-13, -2.4); c.lineTo(-12.4, 3.6); c.closePath();
+    c.moveTo(6, -1.6); c.lineTo(11, -0.8); c.lineTo(9.6, 1); c.lineTo(6, 2);
+    c.fill();
+    c.fillStyle = 'rgba(255,190,120,.55)'; // sun on its breast
+    c.fillRect(-2, 1.4, 7, 0.9);
     c.restore();
   };
 
@@ -388,24 +468,105 @@ export default function western(colors: string[]): Effect {
     c.restore();
   };
 
-  const drawTrain = (c: CanvasRenderingContext2D) => {
-    if (!train) return;
-    const s = 0.55 * k, y = horizon + 3 * k, d = train.dir;
-    c.fillStyle = '#2a120a';
-    const box = (dx: number, wd: number, ht: number) => c.fillRect(train!.x + dx * s * d - (d < 0 ? wd * s : 0), y - ht * s, wd * s, ht * s);
-    // locomotive: boiler, cab, stack, cowcatcher; then a tender and three cars
-    box(0, 22, 9);
-    box(d > 0 ? -2 : 2, 9, 15);
-    box(16, 3, 15);
-    box(22, 4, 4);
-    for (let i = 0; i < 4; i++) box(-14 - i * 20, 18, i ? 11 : 8);
-    for (const p of train.smoke) {
-      c.globalAlpha = Math.max(0, p.life) * 0.5;
-      c.fillStyle = '#d9b48c';
-      c.beginPath();
-      c.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      c.fill();
+  // the train, painted once (facing right): an old 4-4-0 with its tender and four lit coaches
+  const TW = 236, TH = 34;
+  let trainImg: Layer | null = null;
+  const paintTrain = () => layer(TW, TH, (g) => {
+    const y = 28, dark = '#2a120c', mid = '#4a2214';
+    const wheel = (x: number, r: number) => {
+      g.fillStyle = '#1a0a06';
+      g.beginPath();
+      g.arc(x, y + 3 - r, r, 0, Math.PI * 2);
+      g.fill();
+      g.strokeStyle = '#a0522a';
+      g.lineWidth = 0.8;
+      g.beginPath();
+      g.arc(x, y + 3 - r, r * 0.68, 0, Math.PI * 2);
+      g.stroke();
+    };
+    for (let i = 0; i < 4; i++) {
+      const x = 2 + i * 41;
+      g.fillStyle = mid;
+      g.fillRect(x, y - 16, 38, 15);
+      g.fillStyle = dark;
+      g.fillRect(x - 1, y - 18, 40, 2.6);
+      g.fillRect(x + 6, y - 20, 26, 2.4); // the raised roof
+      g.fillRect(x, y - 5, 38, 4);
+      g.fillStyle = '#ffd98a';
+      for (let k = 0; k < 5; k++) g.fillRect(x + 4 + k * 6.6, y - 13, 3.8, 5);
+      g.fillStyle = 'rgba(255,190,110,.55)'; // the sun along the roof
+      g.fillRect(x - 1, y - 18.4, 40, 0.7);
+      for (const q of [7, 12, 27, 32]) wheel(x + q, 3);
+      g.fillStyle = dark;
+      g.fillRect(x + 38, y - 3, 4, 1.4);
     }
+    // tender, heaped with wood
+    g.fillStyle = dark;
+    g.fillRect(166, y - 10, 21, 9);
+    g.fillStyle = '#7a4522';
+    for (let k = 0; k < 6; k++) g.fillRect(168 + k * 3, y - 12 - (k % 2), 2.6, 3);
+    wheel(171, 3), wheel(182, 3);
+    g.fillStyle = dark;
+    g.fillRect(187, y - 3, 4, 1.4);
+    // cab
+    g.fillStyle = mid;
+    g.fillRect(190, y - 17, 11, 16);
+    g.fillStyle = dark;
+    g.fillRect(188, y - 19, 15, 2.4);
+    g.fillStyle = '#ffb45a';
+    g.fillRect(193, y - 14, 5, 5);
+    // boiler: round, banded, the sun along its top
+    const b = g.createLinearGradient(0, y - 13, 0, y - 3);
+    b.addColorStop(0, '#d08048');
+    b.addColorStop(0.25, '#5a2a18');
+    b.addColorStop(1, '#1e0c08');
+    g.fillStyle = b;
+    g.fillRect(201, y - 13, 24, 10);
+    g.beginPath();
+    g.ellipse(225, y - 8, 2, 5, 0, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = '#e0a03c';
+    for (const x of [205, 213, 221]) g.fillRect(x, y - 13, 0.9, 10);
+    g.fillStyle = dark;
+    g.beginPath(); // the balloon stack, a steam dome, a bell
+    g.moveTo(218, y - 13); g.lineTo(217, y - 20); g.lineTo(214.5, y - 25); g.lineTo(224.5, y - 25); g.lineTo(222, y - 20); g.lineTo(221, y - 13);
+    g.fill();
+    g.beginPath();
+    g.arc(209, y - 13, 2.8, Math.PI, 0);
+    g.fill();
+    g.fillRect(200, y - 3, 27, 2.4);
+    g.beginPath(); // cowcatcher
+    g.moveTo(226, y - 3); g.lineTo(235, y + 3); g.lineTo(226, y + 3);
+    g.fill();
+    g.fillStyle = '#fff0b8'; // headlamp
+    g.fillRect(225, y - 16, 3.4, 3.4);
+    wheel(196, 5), wheel(208, 5), wheel(217, 2.8), wheel(224, 2.8);
+  }, 3);
+  const drawTrain = (c: CanvasRenderingContext2D, t: number) => {
+    if (!train) return;
+    const s = 0.62 * k, y = horizon + 4 * k, d = train.dir;
+    trainImg ??= paintTrain();
+    // smoke first, lit gold underneath by the sun, thinning as it's left behind
+    for (const p of train.smoke) {
+      const l = Math.max(0, p.life);
+      drawGlow(c, p.x, p.y, p.r * 0.42, '#6e4a44', l * 0.55);
+      drawGlow(c, p.x + d * p.r * 0.2, p.y - p.r * 0.25, p.r * 0.3, '#f6c896', l * 0.6);
+    }
+    c.globalAlpha = 1;
+    c.save();
+    c.translate(train.x, y);
+    c.scale(d * s, s);
+    c.drawImage(trainImg, -TW + 10, -TH + 3, TW, TH);
+    // the coupling rod going round
+    c.strokeStyle = '#d9a066';
+    c.lineWidth = 1.3;
+    const a = (train.x / 5 / s) * d;
+    c.beginPath();
+    c.moveTo(196 - TW + 10 + Math.cos(a) * 3, -5 + Math.sin(a) * 3 + 0);
+    c.lineTo(208 - TW + 10 + Math.cos(a) * 3, -5 + Math.sin(a) * 3 + 0);
+    c.stroke();
+    c.restore();
+    drawGlow(c, train.x + d * 2 * s, y - 16 * s, 2.6 * k, '#ffe9a8', 0.75 + Math.sin(t * 9) * 0.05);
     c.globalAlpha = 1;
   };
 
@@ -478,8 +639,11 @@ export default function western(colors: string[]): Effect {
   };
   const shatter = (x: number, y: number, col: string) => {
     for (let i = 0; i < 22; i++) {
-      bits.push(bit({ x, y, vx: rand(-4, 4), vy: rand(-6, -1), decay: rand(0.012, 0.025), r: rand(1.5, 3.5), c: Math.random() < 0.3 ? '#fff' : col, vr: rand(-0.3, 0.3), kind: 1 }));
+      bits.push(bit({ x, y: y + rand(-12, 12), vx: rand(-4, 4), vy: rand(-6, -1), decay: rand(0.012, 0.025), r: rand(1.5, 3.8), c: Math.random() < 0.25 ? '#fff' : col, rot: rand(0, 6), vr: rand(-0.3, 0.3), kind: 1 }));
     }
+    // what was in it, and a sparkle of fine glass
+    for (let i = 0; i < 14; i++) bits.push(bit({ x, y, vx: rand(-2.2, 2.2), vy: rand(-5, -1), decay: rand(0.02, 0.035), r: rand(0.8, 1.6), c: '#ffd9a0', kind: 5 }));
+    for (let i = 0; i < 8; i++) bits.push(bit({ x, y, vx: rand(-3, 3), vy: rand(-4, 0), decay: rand(0.02, 0.04), r: 1.1, c: '#fff6dc', rot: rand(0, 6), kind: 6 }));
   };
 
   function shoot(x: number, y: number) {
@@ -610,20 +774,13 @@ export default function western(colors: string[]): Effect {
 
         // one sharp jolt that settles (a recoil, not a rattle)
         const s = Math.sin((1 - shake) * Math.PI * 3) * shake * shake;
-        ctx.translate(s * 1.5, -s * 3.5);
+        ctx.translate(0, Math.round(-s * 4)); // whole pixels: a fraction re-filters the whole backdrop
         shake = Math.max(0, shake - dt * 5);
       }
       put(ctx, back);
       // the hawk, circling high up
       const hx = w * 0.3 + Math.cos(t * 0.25) * w * 0.12, hy = h * 0.18 + Math.sin(t * 0.25) * h * 0.04;
-      const flap = Math.sin(t * 3) * 0.25 + 0.4;
-      ctx.strokeStyle = '#2a120c';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(hx - 14 * k, hy - flap * 10 * k);
-      ctx.quadraticCurveTo(hx - 6 * k, hy - 2 * k, hx, hy);
-      ctx.quadraticCurveTo(hx + 6 * k, hy - 2 * k, hx + 14 * k, hy - flap * 10 * k);
-      ctx.stroke();
+      drawHawk(ctx, hx, hy, -Math.sin(t * 0.25), t);
       // bullet holes in the sky (they fade)
       for (const o of holes) {
         o.life -= dt / 5;
@@ -663,8 +820,8 @@ export default function western(colors: string[]): Effect {
       if (train) {
         train.x += train.dir * 26 * k * dt;
         if ((train.puff -= dt) <= 0) {
-          train.puff = 0.35;
-          train.smoke.push({ x: train.x + 17.5 * 0.55 * k * train.dir, y: horizon - 6 * k, r: 2 * k, life: 1 });
+          train.puff = 0.22;
+          train.smoke.push({ x: train.x - 7 * 0.62 * k * train.dir, y: horizon - 12 * k, r: 3 * k, life: 1 });
         }
         for (const p of train.smoke) {
           p.life -= dt / 3;
@@ -673,8 +830,8 @@ export default function western(colors: string[]): Effect {
           p.x -= train.dir * dt * 6 * k;
         }
         train.smoke = train.smoke.filter((p) => p.life > 0);
-        drawTrain(ctx);
-        if (train.x < -200 * k || train.x > w + 200 * k) {
+        drawTrain(ctx, t);
+        if (train.x < -260 * k || train.x > w + 260 * k) {
           train = null;
           nextTrain = rand(25, 50);
         }
@@ -719,7 +876,7 @@ export default function western(colors: string[]): Effect {
           }
           if (b.fall !== undefined) drawBottle(ctx, p.x, p.y + b.fall, b.c, k * 1.25);
         } else if ((b.respawn -= dt) <= 0) {
-          b.c = pick(['#3f8f5a', '#8a5a24', '#9cc6c0', '#5a7a3a']);
+          b.c = pick(GLASS);
           b.fall = -(p.y + 60);
           b.vy = 0;
         }
@@ -785,7 +942,9 @@ export default function western(colors: string[]): Effect {
       for (const b of bits) {
         ctx.globalAlpha = clamp(b.life, 0, 1);
         ctx.fillStyle = b.c;
-        if (b.kind === 5) {
+        if (b.kind === 6) {
+          drawGlow(ctx, b.x, b.y, b.r, b.c, b.life * (0.3 + 0.7 * Math.abs(Math.sin(t * 16 + b.rot))));
+        } else if (b.kind === 5) {
           // a spark: a short bright streak along its path
           ctx.strokeStyle = b.c;
           ctx.lineWidth = 1.4;
@@ -824,7 +983,7 @@ export default function western(colors: string[]): Effect {
         p.y += p.vy;
         p.vy *= 0.985;
         p.r += 0.22;
-        drawGlow(ctx, p.x, p.y, p.r * 0.38, '#e0d4c2', Math.max(0, p.life) * 0.55);
+        drawGlow(ctx, p.x, p.y, p.r * 0.42, '#c9a283', Math.max(0, p.life) ** 1.5 * 0.2);
       }
       puffs = puffs.filter((p) => p.life > 0);
       // the tracer: a hot streak from the gun that shrinks toward the target
@@ -847,7 +1006,8 @@ export default function western(colors: string[]): Effect {
       for (const fl of flashes) {
         fl.life -= dt * 6;
         const l = Math.max(0, fl.life);
-        drawGlow(ctx, fl.x, fl.y, 4 + 7 * l, '#ffd88a', l * 0.8);
+        drawGlow(ctx, fl.x, fl.y, 5 + 12 * l, '#ff9a3a', l * 0.6);
+        drawGlow(ctx, fl.x, fl.y, 4 + 7 * l, '#ffd88a', l * 0.9);
         ctx.globalAlpha = l;
         ctx.fillStyle = l > 0.6 ? '#fffbe8' : '#ffd27a';
         ctx.beginPath();

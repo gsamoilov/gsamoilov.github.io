@@ -11,7 +11,7 @@
  *   and the words build (FUS… RO… DAH!), the last one a real blast that shakes the view. Shout at the dragon and
  *   it's knocked off course and flees
  */
-import { badgeEvent, clamp, drawGlow, rand, type Effect, spruce } from './kit';
+import { badgeEvent, bit, clamp, drawGlow, drawRing, drawStreak, rand, stepBits, type Bit, type Effect, spruce } from './kit';
 
 const hash = (n: number) => {
   const s = Math.sin(n * 127.1) * 43758.5453;
@@ -582,61 +582,89 @@ export default function tundra(colors: string[]): Effect {
   }
 
   function drawDragon(ctx: CanvasRenderingContext2D, d: NonNullable<typeof dragon>, t: number) {
-    const dir = d.vx >= 0 ? 1 : -1;
-    const flap = Math.sin(d.ph);
-    const s = d.s;
+    const dir = d.vx >= 0 ? 1 : -1, s = d.s * 1.75, hide = '#1d2f33', rim = 'rgba(170,255,226,.95)'; // the aurora on its back
+    // the downstroke is quicker than the lift
+    const flap = Math.sin(d.ph + Math.sin(d.ph) * 0.35);
     ctx.save();
-    ctx.translate(d.x, d.y);
+    ctx.translate(d.x, d.y - flap * 3 * s); // its body rides the beat
     ctx.scale(dir * s, s);
-    ctx.rotate(d.vy * 0.004);
-    ctx.fillStyle = 'rgba(6,10,12,.88)';
-    // tail: a long tapering S
-    ctx.beginPath();
-    ctx.moveTo(-10, -2);
-    const tw = Math.sin(t * 2 + d.ph * 0.3) * 4;
-    ctx.quadraticCurveTo(-30, 4 + tw, -52, 1 - tw);
-    ctx.quadraticCurveTo(-62, -2 - tw, -70, 2);
-    ctx.lineTo(-66, -1);
-    ctx.quadraticCurveTo(-56, -4 - tw, -48, -2 - tw * 0.5);
-    ctx.quadraticCurveTo(-28, 0 + tw, -10, 3);
-    ctx.fill();
-    // body
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 14, 5, 0, 0, Math.PI * 2);
-    ctx.fill();
-    // neck and head, with horns
-    ctx.beginPath();
-    ctx.moveTo(10, -3);
-    ctx.quadraticCurveTo(20, -7, 26, -6);
-    ctx.lineTo(33, -5);
-    ctx.lineTo(34, -3);
-    ctx.lineTo(27, -2);
-    ctx.quadraticCurveTo(20, -1, 11, 3);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(26, -7);
-    ctx.lineTo(22, -12);
-    ctx.lineTo(28, -7);
-    ctx.fill();
-    // wings: a membrane between finger bones; the far wing a little behind and darker
+    ctx.rotate(clamp(d.vy * 0.004, -0.5, 0.5));
+    // a wing: arm out to the wrist, four long fingers fanned behind it, the skin sagging between their tips
     const wing = (far: boolean) => {
-      const up = flap * (far ? 0.8 : 1);
+      const a = flap * (far ? 0.85 : 1) * 0.9 + 0.2, ox = far ? 5 : 0, wr = [13 + ox, -5 - 17 * a];
+      const tips = [[-1 + ox, -8 - 40 * a], [-17 + ox, -5 - 32 * a], [-29 + ox, -2 - 19 * a], [-33 + ox, 1 - 5 * a]];
       ctx.beginPath();
-      ctx.moveTo(-4, -2);
-      ctx.lineTo(4, -2);
-      ctx.lineTo(12 + up * 2, -14 - up * 22);
-      ctx.lineTo(-2 + up * 2, -34 - up * 26 + (far ? 4 : 0));
-      ctx.quadraticCurveTo(-6, -22 - up * 14, -10, -18 - up * 10);
-      ctx.quadraticCurveTo(-14, -12 - up * 6, -20, -10 - up * 6);
-      ctx.quadraticCurveTo(-14, -6, -4, -2);
+      ctx.moveTo(8 + ox, -2);
+      ctx.lineTo(wr[0], wr[1]);
+      ctx.quadraticCurveTo(wr[0] - 3, (wr[1] + tips[0][1]) / 2, tips[0][0], tips[0][1]);
+      for (let i = 1; i < 4; i++) ctx.quadraticCurveTo((tips[i - 1][0] + tips[i][0]) / 2 + 5, (tips[i - 1][1] + tips[i][1]) / 2 + 5 * a, tips[i][0], tips[i][1]);
+      ctx.quadraticCurveTo(-18, -1, -9, 1);
+      ctx.closePath();
+      ctx.fillStyle = far ? '#26413f' : '#34565a';
       ctx.fill();
+      ctx.strokeStyle = far ? '#182a2a' : hide;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (const [x, y] of tips) ctx.moveTo(wr[0], wr[1]), ctx.quadraticCurveTo((wr[0] + x) / 2 + 3, (wr[1] + y) / 2 - 2 * a, x, y);
+      ctx.stroke();
+      ctx.lineWidth = 2.6;
+      ctx.beginPath(), ctx.moveTo(6 + ox, -1), ctx.lineTo(wr[0], wr[1]), ctx.stroke();
+      if (far) return;
+      ctx.strokeStyle = rim;
+      ctx.lineWidth = 0.8;
+      ctx.beginPath(), ctx.moveTo(9, -4), ctx.lineTo(wr[0] + 0.8, wr[1] - 0.6), ctx.quadraticCurveTo(wr[0] - 2, (wr[1] + tips[0][1]) / 2 - 1, tips[0][0], tips[0][1]), ctx.stroke();
     };
-    ctx.fillStyle = 'rgba(4,7,9,.7)';
     wing(true);
-    ctx.fillStyle = 'rgba(6,10,12,.9)';
+    const tw = Math.sin(t * 2 + d.ph * 0.3) * 4, nod = Math.sin(d.ph - 0.8) * 1.6;
+    ctx.fillStyle = hide;
+    // one line from the nose down the neck and chest to a tail that ends in a blade
+    ctx.beginPath();
+    ctx.moveTo(41, -6 + nod);
+    ctx.lineTo(34, -8.6 + nod);
+    ctx.lineTo(29, -8.4 + nod);
+    ctx.quadraticCurveTo(21, -9, 14, -5);
+    ctx.quadraticCurveTo(2, -7, -12, -3);
+    ctx.quadraticCurveTo(-30, -2 + tw, -50, -2 - tw);
+    ctx.quadraticCurveTo(-60, -3 - tw, -68, 0);
+    ctx.lineTo(-76, -4);
+    ctx.lineTo(-73, 1.4);
+    ctx.lineTo(-77, 6);
+    ctx.lineTo(-67, 2);
+    ctx.quadraticCurveTo(-58, 0 - tw, -49, 1 - tw);
+    ctx.quadraticCurveTo(-30, 4 + tw, -13, 5);
+    ctx.quadraticCurveTo(4, 9, 15, 2);
+    ctx.quadraticCurveTo(22, -3, 29, -3.6 + nod);
+    ctx.lineTo(36, -2.8 + nod);
+    ctx.closePath();
+    ctx.fill();
+    // horns swept back, legs tucked under, spines along the neck and tail
+    ctx.beginPath();
+    ctx.moveTo(31, -8 + nod), ctx.quadraticCurveTo(25, -11 + nod, 20, -15 + nod), ctx.quadraticCurveTo(24, -9 + nod, 28, -7 + nod);
+    ctx.moveTo(33, -8 + nod), ctx.quadraticCurveTo(29, -13 + nod, 25, -17 + nod), ctx.quadraticCurveTo(28, -10 + nod, 31, -7 + nod);
+    ctx.moveTo(-6, 5), ctx.lineTo(-18, 10), ctx.lineTo(-25, 9), ctx.lineTo(-15, 5.6), ctx.lineTo(-12, 3);
+    ctx.moveTo(9, 5), ctx.lineTo(4, 10), ctx.lineTo(-2, 10.6), ctx.lineTo(3, 6.4);
+    for (let i = 0; i < 12; i++) {
+      const x = 22 - i * 6.4, y = i < 2 ? -7.4 : i < 6 ? -5 : -2.6 + (tw * (i - 5) * -0.1);
+      ctx.moveTo(x, y + 1), ctx.lineTo(x - 4, y - 3 + i * 0.14), ctx.lineTo(x - 3.4, y + 1);
+    }
+    ctx.fill();
+    ctx.strokeStyle = rim;
+    ctx.lineWidth = 0.8;
+    ctx.beginPath(), ctx.moveTo(40, -6.4 + nod), ctx.lineTo(34, -9 + nod), ctx.lineTo(29, -8.8 + nod), ctx.quadraticCurveTo(21, -9.4, 14, -5.4), ctx.quadraticCurveTo(2, -7.4, -12, -3.4), ctx.stroke();
+    ctx.fillStyle = '#ffb45a'; // the eye
+    ctx.fillRect(32.6, -7.4 + nod, 1.6, 1);
     wing(false);
     ctx.restore();
+    // hit by a shout, it answers with fire
+    if (d.hit > 0.35) {
+      const mx = d.x + dir * 41 * s, my = d.y - 4 * s;
+      drawGlow(ctx, mx, my, 5 * s, '#ff9a3a', 0.7);
+      for (let i = 0; i < 4; i++) fires.push(bit({ x: mx, y: my, vx: dir * rand(5, 9) * s + d.vx / 60, vy: rand(-0.6, 1.8) * s, decay: rand(0.02, 0.035), r: rand(1.6, 3) * s, c: pickFire() }));
+      ctx.globalAlpha = 1;
+    }
   }
+  let fires: Bit[] = [];
+  const pickFire = () => (Math.random() < 0.35 ? '#ffe2a0' : Math.random() < 0.6 ? '#ff9a3a' : '#e8481f');
 
   return {
     dev: { Dragon: () => (nextDragon = 0) },
@@ -732,7 +760,7 @@ export default function tundra(colors: string[]): Effect {
       if (!dragon && nextDragon <= 0) {
         const dir = Math.random() < 0.5 ? 1 : -1;
         const s = clamp(h / 900, 0.6, 1.3) * rand(0.8, 1.15);
-        dragon = { x: dir > 0 ? -120 : w + 120, y: rand(0.16, 0.32) * h, vx: dir * rand(55, 75) * s, vy: 0, s, ph: 0, hit: 0 };
+        dragon = { x: dir > 0 ? -170 : w + 170, y: rand(0.16, 0.32) * h, vx: dir * rand(55, 75) * s, vy: 0, s, ph: 0, hit: 0 };
       }
       if (dragon) {
         const d = dragon;
@@ -747,6 +775,9 @@ export default function tundra(colors: string[]): Effect {
           nextDragon = rand(40, 80);
         }
       }
+      fires = stepBits(fires, 0.02, 0.965);
+      for (const f of fires) drawGlow(ctx, f.x, f.y, f.r * (1.7 - f.life), f.life > 0.35 ? f.c : '#5a4038', f.life * 0.75);
+      ctx.globalAlpha = 1;
       ctx.drawImage(near, offNear, 0); // the mid range with the near ridge on it
       ctx.save();
       ctx.translate(offNear, 0);
@@ -810,21 +841,17 @@ export default function tundra(colors: string[]): Effect {
       }
       ctx.globalAlpha = 1;
 
-      // the shout: rings rolling out, and the words
+      // the shout: a wall of air rolling out, streaked with driven snow, and the words
       for (const s of shouts) {
-        const age = t - s.t0;
-        for (let i = 0; i < 3; i++) {
-          const a = age - i * 0.08;
-          if (a <= 0) continue;
-          const r = a * 700 * (0.85 + i * 0.08);
-          const alpha = Math.max(0, 1 - a / 1.1) * (0.35 - i * 0.08) * Math.min(1.6, s.power);
-          if (alpha <= 0) continue;
-          ctx.strokeStyle = i ? jade : bone;
-          ctx.globalAlpha = alpha;
-          ctx.lineWidth = (i ? 2 : 5) * s.power;
-          ctx.beginPath();
-          ctx.arc(s.x, s.y, r, 0, Math.PI * 2);
-          ctx.stroke();
+        const age = t - s.t0, reach = 420 * Math.min(1.7, s.power), k = Math.min(1, age / 0.85), R = reach * (1 - (1 - k) ** 2.2), a = 1 - k;
+        if (a <= 0) continue;
+        drawGlow(ctx, s.x, s.y, (5 + k * 20) * Math.min(1.6, s.power), jade, a * a * 0.55);
+        drawRing(ctx, s.x, s.y, R, bone, a * a * 0.8);
+        drawRing(ctx, s.x, s.y, R * 0.78, jade, a * a * 0.7);
+        const n = s.power > 1 ? 34 : 20;
+        for (let i = 0; i < n; i++) {
+          const an = (i / n) * Math.PI * 2 + hash(i * 3.1 + s.t0) * 0.3, r = R * (0.62 + hash(i * 7.7 + s.t0) * 0.5);
+          drawStreak(ctx, s.x + Math.cos(an) * r, s.y + Math.sin(an) * r, Math.cos(an), Math.sin(an), 26 + 60 * a, 1.1, '#f2fbf8', a * 0.85);
         }
       }
       ctx.globalAlpha = 1;

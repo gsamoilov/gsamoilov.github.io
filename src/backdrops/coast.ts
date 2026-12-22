@@ -6,7 +6,7 @@
  * - click: six "wanted" stars pop up in an arc and fade. Click the car and it gets six stars of its own and
  *   floors it with police cars after it; click the boat and police boats and a helicopter give chase
  */
-import { badgeEvent, drawGlow, rand, type Effect, cumulus, drawHaze, haze, hexA, layer, put, type Layer } from './kit';
+import { badgeEvent, drawGlow, drawRing, drawStreak, rand, type Effect, cumulus, drawHaze, haze, hexA, layer, put, type Layer } from './kit';
 
 const hash = (n: number) => {
   const s = Math.sin(n * 127.1) * 43758.5453;
@@ -320,128 +320,171 @@ export default function coast(colors: string[]): Effect {
     ctx.closePath();
   };
 
-  /** A low convertible (or a police cruiser, with a light bar) at x on line y, facing dir. */
-  const drawCar = (ctx: CanvasRenderingContext2D, x: number, y: number, dir: number, cop: boolean, t: number) => {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(dir, 1);
-    const beam = ctx.createLinearGradient(30, 0, 120, 0);
-    beam.addColorStop(0, 'rgba(255,245,210,0.5)');
-    beam.addColorStop(1, 'rgba(255,245,210,0)');
-    ctx.fillStyle = beam;
-    ctx.beginPath();
-    ctx.moveTo(30, -6);
-    ctx.lineTo(120, -14);
-    ctx.lineTo(120, 4);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = cop ? '#101634' : teal;
-    ctx.beginPath();
-    ctx.moveTo(-32, -2);
-    ctx.lineTo(-30, -12);
-    ctx.lineTo(18, -13);
-    ctx.lineTo(32, -7);
-    ctx.lineTo(32, -1);
-    ctx.closePath();
-    ctx.fill();
-    if (cop) {
-      ctx.fillStyle = '#e8ecf8';
-      ctx.fillRect(-12, -11, 22, 8); // the door panel
-      ctx.fillStyle = '#0b0614';
-      ctx.fillRect(-14, -19, 26, 6); // the cabin roof
-      const on = Math.floor(t * 8) % 2;
-      ctx.fillStyle = on ? '#ff2a4a' : '#5a1020';
-      ctx.fillRect(-8, -22, 7, 3);
-      ctx.fillStyle = on ? '#2a3a7a' : '#3a8cff';
-      ctx.fillRect(-1, -22, 7, 3);
-    } else {
-      ctx.strokeStyle = 'rgba(220,245,255,0.8)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(4, -13);
-      ctx.lineTo(10, -21);
-      ctx.stroke();
-    }
-    ctx.fillStyle = '#0b0614';
-    for (const wx of [-20, 20]) {
-      ctx.beginPath();
-      ctx.arc(wx, 0, 5, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.fillStyle = '#ff3b6b';
-    ctx.fillRect(-33, -10, 3, 4);
-    ctx.restore();
-    if (cop) drawGlow(ctx, x - dir * 4 + (Math.floor(t * 8) % 2 ? -4 : 4) * dir, y - 20, 5, Math.floor(t * 8) % 2 ? '#ff2a4a' : '#3a8cff', 0.6);
+  // the vehicles are painted once, large, facing right, and drawn small
+  const art = new Map<string, Layer>();
+  const pic = (id: string, W: number, H: number, paint: (g: CanvasRenderingContext2D) => void) => {
+    let l = art.get(id);
+    if (!l) art.set(id, (l = layer(W, H, paint, 4)));
+    return l;
+  };
+  const wheel = (g: CanvasRenderingContext2D, x: number, y: number) => {
+    g.fillStyle = '#0b0614';
+    g.beginPath(), g.arc(x, y, 5.4, 0, Math.PI * 2), g.fill();
+    g.fillStyle = '#d8d2ea';
+    g.beginPath(), g.arc(x, y, 3.1, 0, Math.PI * 2), g.fill();
+    g.fillStyle = '#4a3f66';
+    for (let i = 0; i < 5; i++) g.beginPath(), g.arc(x + Math.cos(i * 1.257) * 2, y + Math.sin(i * 1.257) * 2, 0.65, 0, Math.PI * 2), g.fill();
+  };
+  const convertible = () => pic('car', 76, 32, (g) => {
+    const b = g.createLinearGradient(0, 10, 0, 25);
+    b.addColorStop(0, '#eafffb');
+    b.addColorStop(0.18, teal);
+    b.addColorStop(0.6, teal);
+    b.addColorStop(1, '#123a52');
+    // two people out for a drive, their hair in the wind
+    g.fillStyle = '#5a2a22';
+    g.beginPath(), g.arc(29, 9, 3, 0, Math.PI * 2), g.arc(38, 8.6, 3, 0, Math.PI * 2), g.fill();
+    g.fillStyle = '#ffd36a';
+    g.beginPath(), g.moveTo(31, 6), g.quadraticCurveTo(25, 4, 19, 8.6), g.quadraticCurveTo(25, 8.4, 28, 11), g.fill();
+    g.fillStyle = '#1a0d22';
+    g.beginPath(), g.moveTo(40.6, 7), g.quadraticCurveTo(38, 4.4, 34.6, 6.6), g.lineTo(35.4, 9.6), g.fill();
+    g.fillStyle = pink;
+    g.fillRect(26, 11.6, 6.4, 4), g.fillRect(35, 11.4, 6.4, 4);
+    g.fillStyle = b;
+    g.beginPath();
+    g.moveTo(2, 22.5); g.quadraticCurveTo(0.5, 14.6, 5, 13.2); g.lineTo(22, 13.4); g.quadraticCurveTo(24, 15.4, 27, 15.4); g.lineTo(44, 15); g.quadraticCurveTo(62, 14, 72, 18); g.quadraticCurveTo(75, 20, 73.4, 24); g.lineTo(3, 24); g.closePath();
+    g.fill();
+    g.strokeStyle = 'rgba(235,250,255,.9)'; // windshield
+    g.lineWidth = 1.4;
+    g.beginPath(), g.moveTo(45, 15), g.lineTo(51.4, 6.6), g.stroke();
+    g.fillStyle = 'rgba(200,240,255,.28)';
+    g.beginPath(), g.moveTo(45, 15), g.lineTo(51.4, 6.6), g.lineTo(52.4, 15), g.fill();
+    g.fillStyle = '#ffffff'; // a pinstripe of chrome
+    g.fillRect(4, 18.6, 67, 0.9);
+    g.strokeStyle = 'rgba(8,24,44,.45)';
+    g.lineWidth = 0.7;
+    g.beginPath(), g.moveTo(26, 15.6), g.lineTo(26.6, 23), g.moveTo(45, 15), g.lineTo(44, 23), g.stroke();
+    g.fillStyle = '#ff3b6b', g.fillRect(1.6, 15.6, 2.4, 3);
+    g.fillStyle = '#fff8dc', g.fillRect(70.6, 18, 3, 2.6);
+    wheel(g, 16.5, 24.4), wheel(g, 58, 24.4);
+  });
+  const cruiser = () => pic('cop', 76, 32, (g) => {
+    const b = g.createLinearGradient(0, 8, 0, 25);
+    b.addColorStop(0, '#7f8ed0');
+    b.addColorStop(0.25, '#1d2656');
+    b.addColorStop(1, '#070a1c');
+    g.fillStyle = b;
+    g.beginPath();
+    g.moveTo(2, 23); g.lineTo(2.4, 14.4); g.lineTo(17, 13.2); g.quadraticCurveTo(22, 6.2, 28, 6); g.lineTo(42, 6); g.quadraticCurveTo(48, 6.6, 54, 13.4); g.lineTo(71, 15.4); g.quadraticCurveTo(74.6, 17, 73.6, 24); g.lineTo(3, 24); g.closePath();
+    g.fill();
+    g.fillStyle = '#eef1fb'; // the white doors
+    g.beginPath(), g.moveTo(22, 14), g.lineTo(51, 14), g.lineTo(50, 23.4), g.lineTo(21, 23.4), g.fill();
+    const win = g.createLinearGradient(20, 6, 52, 14);
+    win.addColorStop(0, '#141a34');
+    win.addColorStop(1, '#ff9ac0');
+    g.fillStyle = win;
+    g.beginPath(), g.moveTo(19.6, 13), g.quadraticCurveTo(24, 7.6, 28.4, 7.6), g.lineTo(34.4, 7.6), g.lineTo(34.4, 13), g.closePath();
+    g.moveTo(36, 13), g.lineTo(36, 7.6), g.lineTo(41.6, 7.6), g.quadraticCurveTo(46, 8, 51, 13), g.closePath(), g.fill();
+    g.fillStyle = '#c9a24a'; // the badge on the door
+    drawStar(g, 42, 18.4, 3), g.fill();
+    g.strokeStyle = 'rgba(8,10,28,.5)';
+    g.lineWidth = 0.7;
+    g.beginPath(), g.moveTo(35.2, 7.6), g.lineTo(35.2, 23.4), g.stroke();
+    g.fillStyle = '#0b0e20', g.fillRect(28, 3.8, 14, 2.4);
+    g.fillStyle = '#ff3b6b', g.fillRect(1.8, 15.4, 2.2, 3);
+    g.fillStyle = '#fff8dc', g.fillRect(71, 17, 2.8, 2.6);
+    wheel(g, 15.5, 24.4), wheel(g, 59, 24.4);
+  });
+  /** The two lamps of a light bar at (x, y), taking turns, and what they throw around them. */
+  const strobe = (ctx: CanvasRenderingContext2D, x: number, y: number, dir: number, t: number) => {
+    const on = Math.floor(t * 8) % 2, col = on ? '#ff2a4a' : '#3a8cff';
+    drawGlow(ctx, x, y + 8, 11, col, 0.3);
+    drawGlow(ctx, x + (on ? -4 : 4) * dir, y, 3, col, 1);
+    drawGlow(ctx, x + (on ? -4 : 4) * dir, y, 1.2, '#ffffff', 0.9);
     ctx.globalAlpha = 1;
   };
 
+  /** A low convertible (or a police cruiser, with a light bar) at x on line y, facing dir. */
+  const drawCar = (ctx: CanvasRenderingContext2D, x: number, y: number, dir: number, cop: boolean, t: number) => {
+    ctx.globalAlpha = 0.4;
+    ctx.fillStyle = '#08020e';
+    ctx.beginPath(), ctx.ellipse(x, y + 5, 35, 3, 0, 0, Math.PI * 2), ctx.fill();
+    drawStreak(ctx, x + dir * 158, y - 3, dir, 0.03, 126, 3.4, '#fff1cc', 0.5);
+    ctx.globalAlpha = 1;
+    ctx.save();
+    ctx.translate(x, y + Math.sin(t * 15 + x * 0.01) * 0.3);
+    ctx.scale(dir, 1);
+    ctx.drawImage(cop ? cruiser() : convertible(), -38, -25, 76, 32);
+    ctx.restore();
+    drawGlow(ctx, x + dir * 34, y - 6, 1.8, '#fff3d0', 0.9);
+    drawGlow(ctx, x - dir * 35, y - 8, 1.6, '#ff3b6b', 0.8);
+    ctx.globalAlpha = 1;
+    if (cop) strobe(ctx, x - dir * 3, y - 21, dir, t);
+  };
+
+  const launch = (cop: boolean) => pic(cop ? 'copboat' : 'boat', 96, 40, (g) => {
+    const b = g.createLinearGradient(0, 14, 0, 34);
+    b.addColorStop(0, cop ? '#8c9ada' : '#ffffff');
+    b.addColorStop(0.3, cop ? '#1d2656' : '#f7f0ff');
+    b.addColorStop(1, cop ? '#070a1c' : '#a78fc4');
+    g.fillStyle = '#0b0614'; // the outboards
+    g.beginPath(), g.roundRect(3, 13, 8, 17, 2), g.fill();
+    // the cabin: a raked screen, a hardtop on struts
+    g.fillStyle = cop ? '#e8ecf8' : '#33204f';
+    g.beginPath(), g.moveTo(30, 20), g.lineTo(31, 14), g.lineTo(53, 14), g.lineTo(60, 20), g.fill();
+    const win = g.createLinearGradient(32, 8, 60, 18);
+    win.addColorStop(0, '#26305c');
+    win.addColorStop(1, '#ffc6d8');
+    g.fillStyle = win;
+    g.beginPath(), g.moveTo(45, 18), g.lineTo(45, 9.4), g.lineTo(50, 9.4), g.lineTo(59.6, 18), g.fill();
+    g.fillStyle = cop ? '#f4f6ff' : pink;
+    g.beginPath(), g.roundRect(28, 6.6, 25, 2.8, 1.2), g.fill();
+    g.strokeStyle = '#d8d2ea';
+    g.lineWidth = 1.2;
+    g.beginPath(), g.moveTo(31, 9), g.lineTo(30, 18), g.stroke();
+    g.fillStyle = b;
+    g.beginPath();
+    g.moveTo(8, 18.4); g.lineTo(60, 18); g.quadraticCurveTo(78, 16.6, 94, 9); g.quadraticCurveTo(88, 26, 68, 31.6); g.lineTo(11, 32); g.closePath();
+    g.fill();
+    g.fillStyle = cop ? '#eef1fb' : pink; // the stripe, sweeping up to the bow
+    g.beginPath(), g.moveTo(8.6, 23), g.lineTo(60, 23), g.quadraticCurveTo(78, 21.6, 91, 13.4), g.quadraticCurveTo(80, 24.4, 62, 26), g.lineTo(9.4, 26), g.fill();
+    if (!cop) g.fillStyle = teal, g.fillRect(9.6, 27.4, 50, 1.2);
+    g.fillStyle = 'rgba(255,255,255,.85)';
+    g.fillRect(9, 18, 52, 0.9);
+    g.strokeStyle = '#e4dcf2'; // bow rail
+    g.lineWidth = 0.8;
+    g.beginPath(), g.moveTo(62, 17.4), g.lineTo(64, 13), g.lineTo(87, 8), g.moveTo(72, 16), g.lineTo(73.4, 11), g.moveTo(80, 14), g.lineTo(81, 9.4), g.stroke();
+  });
   /** A speedboat with its wake and bow spray (a police boat: navy hull, white stripe, a light bar on the cabin). */
   const drawBoat = (ctx: CanvasRenderingContext2D, x: number, y: number, dir: number, cop: boolean, t: number) => {
-    ctx.strokeStyle = 'rgba(255,255,255,0.5)';
-    ctx.lineWidth = 1.5;
+    // the wake: a churned white road narrowing into the distance behind it, two bow waves spreading either side
+    ctx.fillStyle = 'rgba(255,240,248,.5)';
     ctx.beginPath();
-    ctx.moveTo(x - dir * 40, y + 3);
-    ctx.lineTo(x - dir * 190, y - 5);
-    ctx.moveTo(x - dir * 40, y + 3);
-    ctx.lineTo(x - dir * 190, y + 12);
+    ctx.moveTo(x - dir * 30, y + 2);
+    for (let i = 0; i <= 12; i++) ctx.lineTo(x - dir * (30 + i * 17), y + 2 + i * 0.5 + Math.sin(t * 9 - i * 1.3) * 1.1);
+    for (let i = 12; i >= 0; i--) ctx.lineTo(x - dir * (30 + i * 17), y + 7 - i * 0.05 + Math.cos(t * 8 - i * 1.7) * 1.1 - i * 0.1);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.45)';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(x + dir * 22, y + 4), ctx.quadraticCurveTo(x - dir * 60, y + 3, x - dir * 210, y - 7);
+    ctx.moveTo(x + dir * 22, y + 6), ctx.quadraticCurveTo(x - dir * 60, y + 10, x - dir * 210, y + 19);
     ctx.stroke();
+    // skipping over the swell, bow up
+    const hop = Math.abs(Math.sin(t * 3.1)) * 2;
     ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(dir * 1.5, 1.5);
-    // churned water at the stern, spray off the bow
-    ctx.fillStyle = 'rgba(255,255,255,0.55)';
-    for (let i = 0; i < 5; i++) ctx.fillRect(-30 - i * 5 - ((t * 60 + i * 7) % 5), 1 + Math.sin(t * 9 + i) * 1.5, 4, 1.5);
-    for (let i = 0; i < 4; i++) {
-      const k = (t * 3 + i * 0.25) % 1;
-      ctx.globalAlpha = 1 - k;
-      ctx.fillRect(18 - k * 10, -2 - Math.sin(k * Math.PI) * 6 - i, 1.5, 1.5);
+    ctx.translate(x, y - hop);
+    ctx.scale(dir, 1);
+    ctx.rotate(-0.035 - hop * 0.012);
+    ctx.drawImage(launch(cop), -48, -25, 96, 40);
+    ctx.restore();
+    // spray off the bow and the rooster tail at the stern
+    for (let i = 0; i < 9; i++) {
+      const q = (t * 2.1 + i / 9) % 1, bow = i % 2;
+      drawGlow(ctx, x + dir * (bow ? 26 - q * 34 : -42 - q * 40), y + 4 - Math.sin(q * Math.PI) * (bow ? 9 : 15) - (i % 3), 1.1 + q * 1.3, '#fff4fa', (1 - q) * 0.75);
     }
     ctx.globalAlpha = 1;
-    // the hull: a flat stern, the bow raised to a point
-    ctx.fillStyle = cop ? '#101634' : '#f4f0ff';
-    ctx.beginPath();
-    ctx.moveTo(-26, -3);
-    ctx.lineTo(12, -4);
-    ctx.lineTo(28, -9);
-    ctx.quadraticCurveTo(24, 1, 12, 3);
-    ctx.lineTo(-24, 3);
-    ctx.closePath();
-    ctx.fill();
-    // a stripe down the side
-    ctx.strokeStyle = cop ? '#e8ecf8' : pink;
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(-25, 0);
-    ctx.lineTo(20, -2.5);
-    ctx.stroke();
-    // the cabin: a raked windshield and a low roof
-    ctx.fillStyle = cop ? '#e8ecf8' : '#2a1846';
-    ctx.beginPath();
-    ctx.moveTo(4, -4);
-    ctx.lineTo(-3, -11);
-    ctx.lineTo(-12, -11);
-    ctx.lineTo(-12, -4);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = 'rgba(160,220,255,0.75)';
-    ctx.beginPath();
-    ctx.moveTo(2.5, -5);
-    ctx.lineTo(-3.5, -10);
-    ctx.lineTo(-5, -10);
-    ctx.lineTo(-5, -5);
-    ctx.closePath();
-    ctx.fill();
-    // the outboard
-    ctx.fillStyle = '#0b0614';
-    ctx.fillRect(-30, -7, 5, 9);
-    ctx.restore();
-    if (cop) {
-      const on = Math.floor(t * 8) % 2;
-      ctx.fillStyle = on ? '#ff2a4a' : '#3a8cff';
-      ctx.fillRect(x - dir * 12 - 4, y - 20, 8, 3);
-      drawGlow(ctx, x - dir * 12, y - 19, 4, on ? '#ff2a4a' : '#3a8cff', 0.7);
-      ctx.globalAlpha = 1;
-    }
+    if (cop) strobe(ctx, x - dir * 8, y - 20 - hop, dir, t);
   };
 
   /** The police helicopter, its searchlight on (tx, ty) when there's something to light. */
@@ -605,18 +648,23 @@ export default function coast(colors: string[]): Effect {
       }
       for (const c of cops) if (c.kind === 'boat' && c.lane >= 0) (c.x += c.dir * c.v), drawBoat(ctx, c.x, by + c.lane, c.dir, true, t);
       // gulls
-      ctx.strokeStyle = '#2a0f3a';
-      ctx.lineWidth = 1.6;
+      ctx.fillStyle = '#2a0f3a';
       for (const gl of gulls) {
         gl.x += gl.vx;
         gl.flap += 0.12;
         if (gl.x > w + 30) Object.assign(gl, { x: -30, y: rand(h * 0.12, h * 0.35) });
         const f = Math.sin(gl.flap) * 4;
+        // narrow bent wings on a small body
         ctx.beginPath();
-        ctx.moveTo(gl.x - 8, gl.y - f);
-        ctx.quadraticCurveTo(gl.x - 3, gl.y - 3, gl.x, gl.y);
-        ctx.quadraticCurveTo(gl.x + 3, gl.y - 3, gl.x + 8, gl.y - f);
-        ctx.stroke();
+        ctx.moveTo(gl.x - 11, gl.y - f * 0.6 + 1);
+        ctx.quadraticCurveTo(gl.x - 7, gl.y - f - 4, gl.x - 1, gl.y - 0.8);
+        ctx.quadraticCurveTo(gl.x + 6, gl.y - f - 4, gl.x + 11, gl.y - f * 0.6 + 1);
+        ctx.quadraticCurveTo(gl.x + 6, gl.y - f - 1.4, gl.x + 2, gl.y + 1);
+        ctx.lineTo(gl.x + 6, gl.y + 1.2);
+        ctx.lineTo(gl.x + 1, gl.y + 2.4);
+        ctx.lineTo(gl.x - 5, gl.y + 1.4);
+        ctx.quadraticCurveTo(gl.x - 6, gl.y - f - 1.4, gl.x - 11, gl.y - f * 0.6 + 1);
+        ctx.fill();
       }
       // beach + the coast road
       const ry = roadY();
@@ -688,12 +736,16 @@ export default function coast(colors: string[]): Effect {
           continue;
         }
         s.life -= 0.012;
-        const pop = Math.min(1, (1.4 - s.life) * 6);
-        ctx.globalAlpha = Math.max(0, Math.min(1, s.life));
+        const q = Math.min(1, (1.4 - s.life) * 5), pop = 1 + 2.7 * (q - 1) ** 3 + 1.7 * (q - 1) ** 2; // past full size and back
+        const a = Math.max(0, Math.min(1, s.life)), age = 1.4 - s.life;
+        // each lands with a flash, and the row flickers red and blue like something's coming
+        if (age < 0.25) drawRing(ctx, s.x, s.y, 8 + age * 130, '#ffffff', (1 - age / 0.25) * 0.8);
+        drawGlow(ctx, s.x, s.y, 5, Math.floor(age * 9 + s.x * 0.02) % 2 ? '#ff2a4a' : '#3a8cff', a * 0.5);
+        ctx.globalAlpha = a;
         ctx.fillStyle = '#ffffff';
         ctx.strokeStyle = '#1a0624';
         ctx.lineWidth = 3;
-        drawStar(ctx, s.x, s.y, 11 * pop);
+        drawStar(ctx, s.x, s.y, Math.max(0, 12 * pop));
         ctx.stroke();
         ctx.fill();
         if (s.life <= 0) stars.splice(i, 1);

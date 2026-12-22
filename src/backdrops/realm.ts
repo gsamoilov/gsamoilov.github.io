@@ -9,7 +9,7 @@
  * - tap: a burst of golden light, and birds lift out of the grass
  * Works with touch.
  */
-import { badgeCount, cumulus, drawGlow, hexA, layer, mountain, put, rand, type Effect, type Layer } from './kit';
+import { badgeCount, bit, cumulus, drawGlow, drawRing, drawStreak, hexA, layer, mountain, put, rand, stepBits, type Bit, type Effect, type Layer } from './kit';
 
 interface Bird { x: number; y: number; vx: number; vy: number; flap: number; wait: number; layer: number; s: number }
 /** Where a pillar stands (layer coordinates), so birds can burst out from behind it. */
@@ -25,6 +25,7 @@ export default function realm(colors: string[]): Effect {
   let motes: { x: number; y: number; vx: number; vy: number; s: number; life: number }[] = [];
   let birds: Bird[] = [];
   let spots: Spot[] = [];
+  let leaves: Bit[] = [];
   let rings: { x: number; y: number; r: number }[] = [];
   let nextFlock = rand(4, 9);
   const BLADES = ['#1f4c2e', '#2f6a37', '#58933f', '#a4c659']; // back to front, dark to sunlit
@@ -491,13 +492,27 @@ export default function realm(colors: string[]): Effect {
         birds.splice(i, 1);
         continue;
       }
-      const f = Math.sin(b.flap) * 4 * b.s, r = 6 * b.s;
-      ctx.lineWidth = 1.6 * b.s;
+      // a little body with a forked tail, broad wings beating, the sun catching the upper one
+      const f = Math.sin(b.flap), s = b.s * 1.15, d = Math.sign(b.vx) || 1;
+      ctx.save();
+      ctx.translate(sx, b.y);
+      ctx.scale(d * s, s);
+      ctx.rotate(Math.atan2(b.vy, Math.abs(b.vx)) * 0.6);
+      ctx.fillStyle = '#2f3a4c';
       ctx.beginPath();
-      ctx.moveTo(sx - r, b.y - f);
-      ctx.quadraticCurveTo(sx - r / 3, b.y - 2 * b.s, sx, b.y);
-      ctx.quadraticCurveTo(sx + r / 3, b.y - 2 * b.s, sx + r, b.y - f);
-      ctx.stroke();
+      ctx.ellipse(0, 0, 5, 1.9, 0, 0, Math.PI * 2);
+      ctx.moveTo(-3, 0), ctx.lineTo(-9, -2), ctx.lineTo(-7.4, 0.2), ctx.lineTo(-9, 2), ctx.closePath();
+      ctx.moveTo(4, -1.4), ctx.lineTo(7.6, -0.2), ctx.lineTo(4, 1);
+      ctx.fill();
+      for (const [k, c] of [[0.75, '#4a586c'], [1, '#fff0c8']] as const) {
+        ctx.fillStyle = c;
+        ctx.beginPath();
+        ctx.moveTo(3, -0.6);
+        ctx.quadraticCurveTo(3, -f * 6 * k, -2 * k, -f * 11 * k);
+        ctx.quadraticCurveTo(-4, -f * 5 * k, -3.4, 0.4);
+        ctx.fill();
+      }
+      ctx.restore();
     }
   };
 
@@ -518,6 +533,10 @@ export default function realm(colors: string[]): Effect {
     },
     click(x, y) {
       rings.push({ x, y, r: 0 });
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2 + rand(-0.2, 0.2), s = rand(2, 5);
+        leaves.push(bit({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 1, decay: rand(0.007, 0.012), r: rand(4, 7), c: ['#a9cc62', '#5f9a48', '#e6d27a'][i % 3], rot: a, vr: rand(-0.12, 0.12), kind: rand(0, 9) }));
+      }
       for (let i = 0; i < 18; i++) {
         const a = rand(0, Math.PI * 2), sp = rand(1, 4);
         motes.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, s: rand(1.5, 3), life: 1 });
@@ -533,6 +552,9 @@ export default function realm(colors: string[]): Effect {
       // sun rays, slowly turning
       ctx.save();
       ctx.translate(w * 0.3, horizon() - h * 0.06);
+      ctx.beginPath(); // nothing of them shows below the hills, so don't paint it
+      ctx.rect(-w, -h, w * 2, h * 1.1);
+      ctx.clip();
       ctx.globalCompositeOperation = 'lighter';
       if (rays) {
         ctx.rotate(t * 0.012);
@@ -653,22 +675,36 @@ export default function realm(colors: string[]): Effect {
       }
       ctx.globalAlpha = 1;
 
-      // tap rings of light
+      // a tap: rings of gold and green light, a flash like the sun in a blade, leaves whirling up out of it
       for (let i = rings.length - 1; i >= 0; i--) {
         const r = rings[i];
         r.r += 5;
-        const a = Math.max(0, 1 - r.r / 180);
-        ctx.strokeStyle = green;
-        ctx.globalAlpha = a * 0.5;
-        ctx.lineWidth = 6;
-        ctx.beginPath();
-        ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.strokeStyle = gold;
-        ctx.globalAlpha = a;
-        ctx.lineWidth = 2;
-        ctx.stroke();
+        const a = Math.max(0, 1 - r.r / 180), k = 1 - a, R = 180 * (1 - a ** 2.4);
+        drawRing(ctx, r.x, r.y, R, gold, a * 0.75);
+        drawRing(ctx, r.x, r.y, R * 0.68, green, a * 0.6);
+        drawGlow(ctx, r.x, r.y, 6 + k * 14, gold, a * a * 0.8);
+        drawGlow(ctx, r.x, r.y, 5 * a, '#ffffff', a);
+        for (let q = 0; q < 8; q++) {
+          const an = (q / 8) * Math.PI * 2 + 0.2 + k * 0.3, L = (q % 2 ? 40 : 78) * a;
+          drawStreak(ctx, r.x + Math.cos(an) * (R * 0.4 + L), r.y + Math.sin(an) * (R * 0.4 + L), Math.cos(an), Math.sin(an), L, 1.3, '#fff6cf', a * 0.9);
+        }
         if (r.r > 180) rings.splice(i, 1);
+      }
+      leaves = stepBits(leaves, 0.03, 0.965);
+      for (const l of leaves) {
+        l.vx += Math.sin(t * 3 + l.kind) * 0.05;
+        ctx.save();
+        ctx.translate(l.x, l.y);
+        ctx.rotate(l.rot);
+        ctx.scale(1, 0.35 + Math.abs(Math.sin(t * 4 + l.kind)) * 0.65);
+        ctx.globalAlpha = Math.min(1, l.life * 3);
+        ctx.fillStyle = l.c;
+        ctx.beginPath();
+        ctx.moveTo(-l.r, 0);
+        ctx.quadraticCurveTo(0, -l.r * 0.75, l.r, 0);
+        ctx.quadraticCurveTo(0, l.r * 0.75, -l.r, 0);
+        ctx.fill();
+        ctx.restore();
       }
       ctx.globalAlpha = 1;
     },

@@ -475,6 +475,11 @@ export default function sandbox(colors: string[]): Effect {
   }
 
   /** A click on the astral theme: a chunky pixel ring pops, shards fly out and cool from orange to cyan. */
+  // a star's landing: a gold pixel ring flattened on the grass, and a thin beam that shrinks into it
+  let lands: { x: number; y: number; age: number }[] = [];
+  // the eye's afterimages while it dashes
+  let ghosts: { x: number; y: number; ang: number; img: HTMLCanvasElement; life: number }[] = [];
+
   function burst(x: number, y: number, big: boolean) {
     rings.push({ x, y, age: 0, big });
     const n = big ? 32 : 20;
@@ -1648,6 +1653,7 @@ export default function sandbox(colors: string[]): Effect {
             s.air = false;
             s.wait = rand(0.7, 1.6);
             s.squash = 0.35;
+            for (let i = 0; i < 6; i++) bits.push(bit({ x: s.x + (i - 2.5) * 2, y: gy - 1, vx: (i - 2.5) * 0.3, vy: rand(-0.9, -0.3), decay: rand(0.04, 0.06), r: 1, c: i % 2 ? '#7ab8ff' : '#3f8fe8' }));
           }
         } else {
           s.y = groundY(s.x);
@@ -1662,6 +1668,11 @@ export default function sandbox(colors: string[]): Effect {
         s.squash *= Math.exp(-dt * 6);
         const breathe = s.air ? 0 : Math.sin(t * 3) * 0.06;
         const sw = Math.round(16 * (1 + s.squash + breathe)), shh = Math.round(12 * (1 - s.squash - breathe));
+        // its shadow on the grass, smaller the higher it hops
+        const gy = Math.round(groundY(s.x)), wide = Math.max(4, Math.round(14 - (gy - s.y) * 0.3));
+        g.globalAlpha = 0.28;
+        g.fillStyle = '#06142a';
+        g.fillRect(Math.round(s.x - wide / 2), gy, wide, 1);
         g.globalAlpha = 0.85; // see-through, like jelly
         g.drawImage(slimeSprite, Math.round(s.x - sw / 2), Math.round(s.y - shh), sw, shh);
         g.globalAlpha = 1;
@@ -1742,6 +1753,19 @@ export default function sandbox(colors: string[]): Effect {
           }
           e.hurt = Math.max(0, e.hurt - dt);
           const img = eyeSprites[Math.round(e.m * 5)][Math.floor(t * 6) % 2];
+          if (Math.hypot(e.vx, e.vy) > 40 && Math.floor(t * 15) !== Math.floor((t - dt) * 15)) ghosts.push({ x: e.x, y: e.y, ang: e.ang, img, life: 1 });
+          for (const q of ghosts) {
+            q.life -= dt * 3;
+            if (q.life <= 0) continue;
+            g.save();
+            g.globalAlpha = q.life * 0.35;
+            g.translate(Math.round(q.x), Math.round(q.y));
+            g.rotate(q.ang);
+            if (Math.cos(q.ang) < 0) g.scale(1, -1);
+            g.drawImage(q.img, -EYE_CX, -Math.floor(EYE_CY));
+            g.restore();
+          }
+          ghosts = ghosts.filter((q) => q.life > 0);
           g.save();
           g.translate(Math.round(e.x), Math.round(e.y));
           g.rotate(e.ang);
@@ -1760,23 +1784,55 @@ export default function sandbox(colors: string[]): Effect {
       // falling stars and their trails
       falling = falling.filter((s) => {
         s.trail.push({ x: s.x, y: s.y });
-        if (s.trail.length > 12) s.trail.shift();
+        if (s.trail.length > 22) s.trail.shift();
         s.x += s.vx;
         s.y += s.vy;
-        const trail = s.trail.map((p) => ({ ...p }));
+        if (Math.random() < 0.35) bits.push(bit({ x: s.x, y: s.y, vx: rand(-0.3, 0.3), vy: rand(-0.3, 0.1), decay: rand(0.03, 0.05), r: 1, c: Math.random() < 0.5 ? '#fff0a0' : '#ffb0d0' }));
+        const trail = s.trail.map((p) => ({ ...p })), spin = Math.floor(t * 12) % 2, hx = Math.round(s.x), hy = Math.round(s.y);
         paintLate(() =>
+        {
+          // white-gold at the head, then rose, then violet: three pixels wide, tapering to one
           trail.forEach((p, i) => {
-            // (on the astral theme: a cyan head with an orange tail)
-            g.fillStyle = forever ? (i > 8 ? '#e9fbff' : i > 4 ? 'rgba(95,232,255,.75)' : 'rgba(255,154,69,.45)') : i > 8 ? '#fff0a0' : i > 4 ? 'rgba(255,190,140,.7)' : 'rgba(255,140,190,.35)';
-            g.fillRect(Math.round(p.x), Math.round(p.y), 1, 1);
-          }),
-        );
+            const k = i / trail.length, tw = k > 0.75 ? 1 : 0;
+            g.globalAlpha = 0.15 + k * 0.85;
+            g.fillStyle = k > 0.8 ? '#fff6c8' : k > 0.5 ? '#ffc48c' : k > 0.25 ? '#ff8cbe' : '#a884ff';
+            g.fillRect(Math.round(p.x) - tw, Math.round(p.y) - tw, 1 + tw * 2, 1 + tw * 2);
+          });
+          // a dim halo, and the star itself turning over
+          g.globalAlpha = 0.22;
+          g.fillStyle = '#ffe07a';
+          g.fillRect(hx - 4, hy - 2, 9, 5), g.fillRect(hx - 2, hy - 4, 5, 9);
+          g.globalAlpha = 1;
+          g.fillStyle = '#ffe07a';
+          if (spin) g.fillRect(hx - 2, hy, 5, 1), g.fillRect(hx, hy - 2, 1, 5), g.fillRect(hx - 1, hy - 1, 3, 3);
+          else g.fillRect(hx - 2, hy - 2, 1, 1), g.fillRect(hx + 2, hy - 2, 1, 1), g.fillRect(hx - 2, hy + 2, 1, 1), g.fillRect(hx + 2, hy + 2, 1, 1), g.fillRect(hx - 1, hy - 1, 3, 3);
+          g.fillStyle = '#ffffff';
+          g.fillRect(hx, hy, 1, 1);
+        });
         if (s.y >= groundY(s.x) - 3) {
           items.push({ x: s.x - 1, y: groundY(s.x) - 4, vx: 0, vy: -1, kind: 0, star: true, age: 0, landed: false });
-          for (let i = 0; i < 10; i++) bits.push(bit({ x: s.x, y: s.y, vx: rand(-1, 1), vy: rand(-1.4, -0.2), decay: rand(0.03, 0.05), r: 1, c: i % 2 ? '#fff0a0' : '#ffb0d0' }));
+          lands.push({ x: Math.round(s.x), y: Math.round(groundY(s.x)), age: 0 });
+          for (let i = 0; i < 16; i++) bits.push(bit({ x: s.x, y: s.y, vx: rand(-1, 1), vy: rand(-1.4, -0.2), decay: rand(0.03, 0.05), r: 1, c: i % 2 ? '#fff0a0' : '#ffb0d0' }));
           return false;
         }
         return s.x > -20 && s.x < lw + 20;
+      });
+
+      lands = lands.filter((q) => {
+        q.age += dt;
+        const k = q.age / 0.6;
+        if (k >= 1) return false;
+        paintLate(() => {
+          const R = 3 + 17 * (1 - (1 - k) ** 3), n = Math.round(R * 5), up = Math.round(26 * (1 - k) ** 2);
+          g.globalAlpha = 1 - k * k;
+          g.fillStyle = k < 0.4 ? '#fff6c8' : '#ffc46a';
+          for (let i = 0; i < n; i++) g.fillRect(Math.round(q.x + Math.cos((i / n) * Math.PI * 2) * R), Math.round(q.y - 1 + Math.sin((i / n) * Math.PI * 2) * R * 0.35), 1, 1);
+          g.fillStyle = '#fff6c8';
+          g.fillRect(q.x, q.y - up, 1, up);
+          if (k < 0.3) g.fillRect(q.x - 1, q.y - Math.round(up * 0.6), 3, Math.round(up * 0.6));
+          g.globalAlpha = 1;
+        });
+        return true;
       });
 
       // dropped blocks and stars: bounce, then float to the cursor
@@ -1912,11 +1968,13 @@ export default function sandbox(colors: string[]): Effect {
         mt.x += mt.vx * dt;
         mt.y += mt.vy * dt;
         mt.trail.push({ x: mt.x, y: mt.y });
-        if (mt.trail.length > 26) mt.trail.shift();
+        if (mt.trail.length > 40) mt.trail.shift();
+        for (let i = 0; i < 2; i++) bits.push(bit({ x: mt.x + rand(-2, 2), y: mt.y + rand(-2, 2), vx: rand(-0.6, 0.6), vy: rand(-0.8, 0.2), decay: rand(0.02, 0.05), r: 1, c: i ? '#ffa25a' : '#5fe8ff' }));
         mt.trail.forEach((p, i) => {
           g.globalAlpha = i / mt.trail.length;
           g.fillStyle = i % 3 === 0 ? '#ffa25a' : i % 3 === 1 ? '#3fd8ff' : '#e6e2f4';
-          g.fillRect(Math.round(p.x) - 1, Math.round(p.y) - 1, 2, 2);
+          const z = 1 + Math.round((i / mt.trail.length) * 4), j = Math.round(Math.sin(i * 1.7 + t * 20));
+          g.fillRect(Math.round(p.x) - (z >> 1) + j, Math.round(p.y) - (z >> 1), z, z);
         });
         g.globalAlpha = 1;
         g.fillStyle = '#2a1d46';

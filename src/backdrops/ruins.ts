@@ -37,6 +37,7 @@ export default function ruins(colors: string[]): Effect {
   const [gold] = colors;
   let w = 0, h = 0;
   let wall: HTMLCanvasElement | null = null;
+  let pops: { x: number; y: number; age: number }[] = [];
   let vines: { x: number; len: number; seed: number; sway: number }[] = [];
   let leaves: { x: number; y: number; vx: number; vy: number; c: string; spin: number }[] = [];
   let dust: { x: number; y: number; s: number; a: number }[] = [];
@@ -99,60 +100,22 @@ export default function ruins(colors: string[]): Effect {
         g.fillRect(px - grow, y, pillarW + grow * 2, 1);
       }
     }
-    // the big arch in the middle opens onto a long hall: arch after arch, each paler in the distance, light at its end
-    const cx = Math.round(lw / 2), fy = Math.floor((h - 26) / PX), sy = Math.round(lh * 0.6), R = Math.round(Math.min(lw * 0.36, lh * 0.48));
-    const arch = (r: number, top: number, foot: number, c: string) => {
-      g.fillStyle = c;
-      for (let dy = 0; dy <= r; dy++) g.fillRect(cx - Math.floor(Math.sqrt(r * r - dy * dy)), top - dy, Math.floor(Math.sqrt(r * r - dy * dy)) * 2 + 1, 1); // its round top
-      g.fillRect(cx - Math.floor(r), top, Math.floor(r) * 2 + 1, foot - top);
-    };
-    arch(R + 9, sy, fy, '#1a0b29');
-    arch(R + 7, sy, fy, '#4a2668');
-    // the ring's stones: a joint every few degrees, alternate ones lighter
-    for (let a = 0; a < 26; a++) {
-      const an = Math.PI + (a / 26) * Math.PI;
-      for (let r = R; r <= R + 7; r++) {
-        for (let q = 0; q < 1; q += 0.12) {
-          g.fillStyle = q < 0.12 ? '#2a1340' : a % 2 ? '#5d3383' : r > R + 5 ? '#7a4aa6' : '#51296f';
-          g.fillRect(Math.round(cx + Math.cos(an + (q * Math.PI) / 26) * r), Math.round(sy + Math.sin(an + (q * Math.PI) / 26) * r), 1, 1);
-        }
+    // light falling from a gap high above onto the middle of the wall, in dithered steps
+    const cx = Math.round(lw / 2), fy = Math.floor((h - 26) / PX);
+    const spill = ['#5d3383', '#6b3d94', '#7d4ca8'];
+    for (let y = 0; y < fy; y++) {
+      if (y % 6 === 5) continue; // the mortar stays dark
+      const half = lh * (0.1 + (y / fy) * 0.3);
+      for (let x = Math.max(0, Math.round(cx - half)); x < Math.min(lw, cx + half); x++) {
+        const v = (1 - Math.abs(x - cx) / half) * (0.35 + 0.65 * (y / fy)) * 2.4, d = (((x & 1) * 2 + (y & 1) * 3) % 4) / 4;
+        const lv = Math.floor(v + d - 0.35);
+        if (lv > 0 && (x + ((y / 6) | 0) * 6) % 13 !== 12) (g.fillStyle = spill[Math.min(2, lv - 1)]), g.globalAlpha = 0.5, g.fillRect(x, y, 1, 1);
       }
     }
-    for (let y = sy; y < fy; y += 9) {
-      for (const x of [cx - R - 7, cx + R]) {
-        g.fillStyle = (y / 9) % 2 < 1 ? '#5d3383' : '#51296f';
-        g.fillRect(x, y, 8, 8);
-        g.fillStyle = '#7a4aa6';
-        g.fillRect(x, y, 8, 1);
-      }
-    }
-    arch(R, sy, fy, '#12071d');
-    const tones = ['#1c0d2c', '#2b1542', '#3d2060', '#55307f', '#7a4ba3'], horizonUp = Math.round(lh * 0.13);
-    // the hall's floor, running away to the light
-    for (let y = fy - horizonUp; y < fy; y++) {
-      const k = (fy - y) / horizonUp;
-      g.fillStyle = (Math.floor(8 / (1.15 - k)) % 2) ? '#2b1542' : '#25123a';
-      g.fillRect(cx - R, y, R * 2 + 1, 1);
-    }
-    tones.forEach((c, i) => {
-      const s = [0.86, 0.66, 0.49, 0.36, 0.26][i], foot = Math.round(fy - (1 - s) * horizonUp * 1.1), top = Math.round(foot - (fy - sy) * s);
-      arch(R * s + 2, top, foot, tones[Math.min(4, i + 1)]); // its lit rim
-      arch(R * s, top, foot, c);
-    });
-    arch(R * 0.19, Math.round(fy - 0.82 * horizonUp * 1.1 - (fy - sy) * 0.19), Math.round(fy - 0.82 * horizonUp * 1.1), '#ffe9b0');
-    // that light spills down the hall and over the floor
-    const lightY = fy - horizonUp;
-    const lg = g.createRadialGradient(cx, lightY, 0, cx, lightY, R * 0.95);
-    lg.addColorStop(0, 'rgba(255,214,130,.42)');
-    lg.addColorStop(0.5, 'rgba(230,140,170,.12)');
-    lg.addColorStop(1, 'rgba(200,110,190,0)');
-    g.fillStyle = lg;
-    g.fillRect(cx - R, sy - R, R * 2, fy - sy + R);
-    // moss and little ferns in the joints and along the arch
+    g.globalAlpha = 1;
+    // moss and little ferns in the joints
     for (let i = 0; i < lw / 2.2; i++) {
-      const onArch = Math.random() < 0.4, a = Math.PI + rand(0, Math.PI);
-      const x = Math.round(onArch ? cx + Math.cos(a) * (R + 8) : rand(0, lw)), y = Math.round(onArch ? sy + Math.sin(a) * (R + 8) : Math.random() < 0.6 ? fy - 1 : Math.floor(rand(0, lh / 6)) * 6 - 1);
-      if (!onArch && Math.abs(x - cx) < R + 8 && y > sy - R && y < fy - 1) continue; // not hanging in the air inside the arch
+      const x = Math.round(rand(0, lw)), y = Math.random() < 0.6 ? fy - 1 : Math.floor(rand(0, lh / 6)) * 6 - 1;
       g.fillStyle = pick(['#3f7d3a', '#2f5f33', '#5fa04e']);
       g.fillRect(x, y, Math.ceil(rand(1, 5)), 1);
       if (Math.random() < 0.4) g.fillRect(x + 1, y - 1, 2, 1);
@@ -161,7 +124,7 @@ export default function ruins(colors: string[]): Effect {
     g.fillStyle = '#211033';
     g.fillRect(0, fy, lw, lh - fy);
     for (let x = 0; x < lw; x += 10) {
-      g.fillStyle = Math.abs(x - cx) < R * 0.7 ? '#6b4283' : '#3a1f55';
+      g.fillStyle = Math.abs(x - cx) < lh * 0.3 ? '#6b4283' : '#3a1f55';
       g.fillRect(x, fy, 9, 1);
       g.fillStyle = '#2a1541';
       g.fillRect(x, fy + 1, 9, 5);
@@ -196,8 +159,9 @@ export default function ruins(colors: string[]): Effect {
     click(x, y) {
       for (let i = 0; i < 10; i++) {
         const a = rand(0, Math.PI * 2), s = rand(1, 3.5);
-        sparks.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 1, r: rand(4, 8) });
+        sparks.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 1, r: rand(5, 11) });
       }
+      pops.push({ x, y, age: 0 });
       const bw = Math.min(360, w - 24);
       box = { text: nextLine(), shown: 0, life: 1, x: Math.max(12, Math.min(w - bw - 12, x - bw / 2)), y: Math.min(h - 120, y + 20) };
     },
@@ -266,6 +230,20 @@ export default function ruins(colors: string[]): Effect {
         ctx.fillRect(snap(s.x - r), snap(s.y) - 1, snap(r * 2), PX);
         ctx.fillRect(snap(s.x) - 1, snap(s.y - r), PX, snap(r * 2));
       }
+      // …out of a big star that pops at the spot, with a ring of pixels racing away from it
+      for (const p of pops) {
+        p.age += 1 / 30;
+        const k = 1 - (1 - Math.min(1, p.age)) ** 3, R = 10 + k * 54, n = 24, big = Math.round((1 - p.age) * 5);
+        ctx.globalAlpha = 1 - p.age * p.age;
+        ctx.fillStyle = '#ffe9a0';
+        for (let i = 0; i < n; i++) if (p.age < 0.5 || i % 2) ctx.fillRect(snap(p.x + Math.cos((i / n) * Math.PI * 2) * R), snap(p.y + Math.sin((i / n) * Math.PI * 2) * R), PX, PX);
+        ctx.fillStyle = '#ffffff';
+        for (let i = -big; i <= big; i++) {
+          const half = i === 0 ? big : Math.abs(i) === 1 ? 1 : 0;
+          ctx.fillRect(snap(p.x) - half * PX, snap(p.y) + i * PX, (half * 2 + 1) * PX, PX);
+        }
+      }
+      pops = pops.filter((p) => p.age < 1);
       ctx.globalAlpha = 1;
 
       // text box: black with a white border, typed out. Wrapped into lines up front (never squeezed to fit).
