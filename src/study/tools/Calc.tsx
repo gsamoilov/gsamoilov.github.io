@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { calc, fmt } from '../math';
-import { firstGraph, keyPoints, LOGO_ID, logoRows, minded, plotRows, toHtml, type GraphRow, type GraphState, type Group, type Parsed, type Plot, type Row } from '../graph';
+import { firstGraph, keyPoints, LOGO_ID, logoRows, minded, newLogo, outlines, plotRows, toHtml, type GraphRow, type GraphState, type Group, type Parsed, type Plot, type Row } from '../graph';
 import { get, uid, useSaved } from '../store';
 import { Icon, IconBtn, Tabs, toast } from '../ui';
 import { Stats } from './Stats';
@@ -272,6 +272,8 @@ function EquationRow({ row, parsed, groups, dim, focus, put, move, remove, slide
 
 function Graph() {
   const [state, setState] = useSaved<GraphState>('graph', firstGraph(get<Row[]>('graph-rows', get<string[]>('graph-fns', []).filter(Boolean).map((r) => ({ l: 'y', r })))));
+  const oldLogo = state.rows.some((r) => /^logo\d/.test(r.id));
+  useEffect(() => void (oldLogo && setState(newLogo)), [oldLogo]);
   const { rows, groups } = state;
   const change = (f: (s: GraphState) => GraphState) => setState((s) => minded(s, f(s)));
   const [theme] = useSaved('theme', 'paper');
@@ -367,9 +369,17 @@ function Graph() {
       g.stroke();
     };
     plots.forEach((p, i) => {
-      if (!p || !('fn' in p) || !shown(rows[i])) return;
-      g.lineWidth = rows[i].group === LOGO_ID ? Math.max(1.5, view.scale * 0.36) : 2.25; // the logo is as bold as the real one, at any zoom
+      if (!p || !('fn' in p) || !shown(rows[i]) || rows[i].group === LOGO_ID) return;
+      g.lineWidth = 2.25;
       draw(p, col(COLORS[rows[i].c % COLORS.length]));
+    });
+    // the logo's equations trace its letters, which are then filled in
+    COLORS.forEach((color, c) => {
+      const traced = plots.filter((p, i): p is Plot => !!p && 'fn' in p && rows[i].group === LOGO_ID && rows[i].c % COLORS.length === c && shown(rows[i]));
+      if (!traced.length) return;
+      g.beginPath();
+      for (const line of outlines(traced)) line.forEach(([x, y], i) => (i ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y)))), g.closePath();
+      g.fillStyle = col(color), g.fill('evenodd');
     });
     // roots and intersections, labelled where the label fits; the one under the pointer always is
     const boxes: number[][] = [];
@@ -514,7 +524,7 @@ function Graph() {
                 <span class="small muted num">{n}</span>
                 <IconBtn icon={g.hidden ? 'eyeoff' : 'eye'} label={`${g.hidden ? 'Show' : 'Hide'} ${name}`} onClick={() => putGroup(g.id, { hidden: !g.hidden })} />
                 {logo ? (
-                  JSON.stringify(rows.filter((r) => r.group === LOGO_ID)) !== JSON.stringify(logoRows()) && <IconBtn icon="reset" label="Restore the logo" onClick={() => change((s) => ({ ...s, rows: [...s.rows.filter((r) => r.group !== LOGO_ID), ...logoRows()] }))} />
+                  JSON.stringify(rows.filter((r) => r.group === LOGO_ID)) !== JSON.stringify(logoRows()) && <IconBtn icon="reset" label="Restore the logo" onClick={() => change(newLogo)} />
                 ) : (
                   <>
                     {mine < MAX_ROWS && <IconBtn icon="plus" label={`Add an equation to ${name}`} onClick={() => (g.folded && putGroup(g.id, { folded: false }), add(g.id))} />}

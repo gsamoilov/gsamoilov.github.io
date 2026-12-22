@@ -4,8 +4,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BED, DumpWorld, PIVOT_Y, R, type Plane } from './dumpPhysics';
 
-// seconds: parked, doors open, tipping, creeping forward to clear the pile, driving off, the ground giving way, over
-const PARK = 2.3, DOORS = 2.5, TIP = 3, CREEP = 6.2, GO = 8.4, DROP = 11.6, END = 13;
+// seconds: parked, doors open, tipping, creeping forward to clear the pile, driving off, fading out, over
+const PARK = 2.3, DOORS = 2.5, TIP = 3, CREEP = 5, GO = 10.4, FADE = 14, END = 14.8;
 const START = 19; // how far off it starts, metres
 const MAX_TILT = 0.74;
 const { L, H, W, T } = BED;
@@ -160,8 +160,8 @@ export async function mountDumpTruck(canvas: HTMLCanvasElement, onDone: () => vo
   camera.position.copy(target).addScaledVector(back, dist).setY(3.1);
   // aim so the ground a little in front of the pile sits on the bottom edge of the screen
   const FRONT = 4.6;
+  camera.rotation.order = 'YXZ'; // before lookAt: changing it afterwards tips the view, and the pile runs off the bottom
   camera.lookAt(target);
-  camera.rotation.order = 'YXZ';
   camera.rotation.x = Math.atan2(-camera.position.y, dist - FRONT) + THREE.MathUtils.degToRad(15);
   camera.updateMatrixWorld();
 
@@ -183,7 +183,9 @@ export async function mountDumpTruck(canvas: HTMLCanvasElement, onDone: () => vo
   const rig = buildTruck();
   scene.add(rig.truck);
 
-  const world = new DumpWorld(aspect < 1 ? 520 : 730);
+  // enough to cover the ground from one side of the screen to the other, most of it slipped in while the truck is tipping
+  const across = 2 * Math.tan(THREE.MathUtils.degToRad(15)) * aspect * dist;
+  const world = new DumpWorld(730, Math.random, 870);
   // the screen's edges are walls, so nothing rolls out of sight: left, right, and the glass at the front
   const edge = Math.atan(Math.tan(THREE.MathUtils.degToRad(15)) * aspect);
   const flat = new THREE.Vector3().copy(back).negate(), side = new THREE.Vector3(-flat.z, 0, flat.x); // into the screen, to its right
@@ -196,14 +198,14 @@ export async function mountDumpTruck(canvas: HTMLCanvasElement, onDone: () => vo
   joy.colorSpace = THREE.SRGBColorSpace;
   joy.anisotropy = 4;
   // drawn far to near (see draw), so their soft edges blend over whatever is behind them
-  const faces = new THREE.InstancedMesh(new THREE.PlaneGeometry(2.16 * R, 2.16 * R), new THREE.MeshBasicMaterial({ map: joy, transparent: true, alphaTest: 0.03 }), world.n);
+  const faces = new THREE.InstancedMesh(new THREE.PlaneGeometry(2.16 * R, 2.16 * R), new THREE.MeshBasicMaterial({ map: joy, transparent: true, alphaTest: 0.03 }), world.max);
   // shadows come from round balls you never see, not from the flat pictures
-  const balls = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(R, 1), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), world.n);
+  const balls = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(R, 1), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), world.max);
   balls.castShadow = true;
   faces.frustumCulled = balls.frustumCulled = false;
   scene.add(faces, balls);
-  const lean = Float32Array.from({ length: world.n }, () => (Math.random() - 0.5) * 0.7), roll = lean.slice();
-  const depth = new Float32Array(world.n), order = Array.from({ length: world.n }, (_, i) => i);
+  const lean = Float32Array.from({ length: world.max }, () => (Math.random() - 0.5) * 0.7), roll = lean.slice();
+  const depth = new Float32Array(world.max), order: number[] = [];
   const eye = new THREE.Vector3();
   camera.getWorldDirection(eye);
   const q = new THREE.Quaternion(), turn = new THREE.Quaternion(), Z = new THREE.Vector3(0, 0, 1), m = new THREE.Matrix4(), pos = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1);
@@ -227,7 +229,8 @@ export async function mountDumpTruck(canvas: HTMLCanvasElement, onDone: () => vo
       const aim = MAX_TILT * (t < GO ? smooth((t - TIP) / 2.6) : 1 - smooth((t - GO) / 2));
       world.tiltV = (aim - world.tilt) / DT;
     }
-    if (t > DROP) world.floor = false;
+    if (world.tilt > 0.4 && t < GO - 0.5) world.pour();
+    if (t > TIP + 1 && t < FADE - 1) world.spread(side.x, side.z, side.dot(target), across / 2, DT);
     world.step();
     for (let i = 0; i < world.n; i++) {
       const spin = world.w[i * 3] * eye.x + world.w[i * 3 + 1] * eye.y + world.w[i * 3 + 2] * eye.z;
@@ -241,8 +244,9 @@ export async function mountDumpTruck(canvas: HTMLCanvasElement, onDone: () => vo
     const parked = t >= PARK;
     const shake = (parked ? Math.max(0, 1 - (t - PARK) * 2.5) : 0.4) * 0.018 * Math.sin(t * 34);
     rig.pose(rideX + world.truckX, world.tilt, smooth((t - DOORS) / 0.55), shake);
-    rig.truck.visible = t < DROP;
-    ground.visible = t < DROP + 0.1;
+    canvas.style.opacity = String(Math.min(1, (END - t) / (END - FADE)));
+    for (let i = order.length; i < world.n; i++) order.push(i);
+    faces.count = balls.count = world.n;
     for (let i = 0; i < world.n; i++) depth[i] = (world.p[i * 3] + rideX) * eye.x + world.p[i * 3 + 1] * eye.y + world.p[i * 3 + 2] * eye.z;
     order.sort((a, b) => depth[b] - depth[a]);
     for (let k = 0; k < world.n; k++) {

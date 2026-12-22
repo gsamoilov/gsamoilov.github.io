@@ -162,11 +162,13 @@ describe('graph rows', () => {
     expect(toHtml('x^2+x^(a+1)<3')).toBe('x<sup>2</sup>+x<sup>a+1</sup>&lt;3');
     expect(toHtml('log_(2)(x)^')).toBe('log<sub>2</sub>(x)^');
   });
-  it('draws the logo with rows that all compile', async () => {
-    const { LOGO, plotRows } = await import('../src/study/graph');
-    const plots = plotRows(LOGO);
+  it('traces the logo with equations that join up into closed letters', async () => {
+    const { LOGO, outlines, plotRows } = await import('../src/study/graph');
+    const plots = plotRows(LOGO) as any[];
     expect(plots.every((p) => p && 'fn' in p)).toBe(true);
-    expect(LOGO.length).toBe(21);
+    const lines = outlines(plots);
+    expect(lines.length).toBe(8); // seven characters, and the hole in the d
+    for (const l of lines) expect(Math.hypot(l[0][0] - l.at(-1)![0], l[0][1] - l.at(-1)![1])).toBeLessThan(0.01);
   });
   it('variables work from any row, in limits too, and unknown ones are offered as sliders', async () => {
     const { plotRows } = await import('../src/study/graph');

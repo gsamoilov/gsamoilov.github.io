@@ -318,9 +318,11 @@ export const parseCards = (s: string) =>
   s.split('\n').map((l) => l.match(/^\s*(.+?)\s*(?:\t| [-–—=] |: )\s*(.+?)\s*$/)).filter((m): m is RegExpMatchArray => !!m).map((m) => ({ front: m[1], back: m[2] }));
 
 // ---------- words to avoid in essays ----------
-export type IssueKind = 'filler' | 'vague' | 'informal' | 'cliche' | 'contraction' | 'person' | 'passive' | 'opener' | 'long' | 'repeat';
-export type Issue = { start: number; end: number; kind: IssueKind; text: string };
+export type IssueKind = 'spelling' | 'grammar' | 'filler' | 'vague' | 'informal' | 'cliche' | 'contraction' | 'person' | 'passive' | 'opener' | 'long' | 'repeat';
+export type Issue = { start: number; end: number; kind: IssueKind; text: string; fix?: { options: string[]; advice: string } }; // fix: from the grammar checker
 export const ISSUE_INFO: Record<IssueKind, { label: string; tip: string }> = {
+  spelling: { label: 'Spelling', tip: 'Words that aren’t in the dictionary. Names and technical terms can turn up here: tap one and choose Ignore.' },
+  grammar: { label: 'Grammar', tip: 'Agreement, mixed-up words, capitals and punctuation. The checker follows rules, so it can miss things and is sometimes wrong.' },
   filler: { label: 'Filler', tip: 'Intensifiers such as “very”, “really” and “basically” rarely add meaning. Remove them, or choose a more precise word.' },
   vague: { label: 'Vague', tip: 'Words such as “things”, “a lot” or “good” leave the reader to guess. Name the specific idea, amount or quality.' },
   informal: { label: 'Informal', tip: 'Conversational words such as “kids”, “cool” or “gonna” lower the register. Use the standard academic term.' },
@@ -434,6 +436,7 @@ const matchCase = (src: string, rep: string) => (rep && /^[A-Z]/.test(src) && sr
 
 /** Replacements for a flagged passage ('' = remove it) and one line of advice. */
 export function suggest(i: Issue): { options: string[]; advice: string } {
+  if (i.fix) return i.fix;
   const key = i.text.toLowerCase().replace(/’/g, "'");
   let options: string[] = [];
   if (i.kind === 'contraction') {
@@ -446,7 +449,8 @@ export function suggest(i: Issue): { options: string[]; advice: string } {
 /** `text` with the issue replaced by `rep`; removing a word also removes the space it leaves behind. */
 export function applyFix(text: string, i: Pick<Issue, 'start' | 'end'>, rep: string) {
   let { start, end } = i;
-  if (!rep) {
+  // only a word leaves a space behind, not a stray comma or space
+  if (!rep && /^[\p{L}\p{N}].*[\p{L}\p{N}]$|^[\p{L}\p{N}]$/u.test(text.slice(start, end))) {
     if (text[end] === ' ') end++;
     else if (text[start - 1] === ' ') start--;
     // removing the first word of a sentence: capitalise the next one

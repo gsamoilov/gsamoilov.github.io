@@ -29,7 +29,9 @@ const BODY: Slab[] = [
 export type Plane = { n: [number, number, number]; d: number };
 
 export class DumpWorld {
-  readonly n: number;
+  /** how many there are now; pour() adds more, up to the most there's room for */
+  n: number;
+  readonly max: number;
   readonly p: Float64Array; // positions, xyz
   readonly v: Float64Array;
   readonly w: Float64Array; // spin
@@ -39,7 +41,6 @@ export class DumpWorld {
   tilt = 0;
   tiltV = 0;
   gate = true;
-  floor = true;
   planes: Plane[] = [];
   /** While it reverses in, everything is worked out as seen from the truck: braking then sloshes the load by itself. */
   riding = 0;
@@ -56,8 +57,9 @@ export class DumpWorld {
   private cB: Int32Array;
   private cD: Float64Array;
 
-  constructor(n = 730, rand: () => number = Math.random) {
-    this.n = n;
+  constructor(load = 730, rand: () => number = Math.random, more = 0) {
+    const n = (this.max = load + more);
+    this.n = load;
     this.p = new Float64Array(n * 3);
     this.v = new Float64Array(n * 3);
     this.w = new Float64Array(n * 3);
@@ -70,7 +72,7 @@ export class DumpWorld {
     this.cD = new Float64Array(n * 16 * 7);
     // loaded in loose layers; settle() lets them drop into place
     const s = 2 * R + 0.005, nx = Math.floor((L - 0.02) / s), nz = Math.floor((2 * W - 0.02) / s);
-    for (let i = 0; i < n; i++) {
+    for (let i = 0; i < load; i++) {
       const layer = Math.floor(i / (nx * nz)), j = i % (nx * nz);
       const jit = () => (rand() - 0.5) * 0.02;
       this.p[i * 3] = R + 0.03 + (j % nx) * ((L - 2 * R - 0.06) / (nx - 1)) + jit();
@@ -81,6 +83,36 @@ export class DumpWorld {
 
   settle(frames = 70) {
     for (let i = 0; i < frames; i++) this.step();
+  }
+
+  /** Slips more spheres in at the deep end of the container, wherever the load has slid away from. */
+  pour() {
+    const { p, v } = this, co = Math.cos(this.tilt), si = Math.sin(this.tilt), gap = 2 * R + 0.01;
+    for (let y = R + 0.02; y < BH - R; y += gap) for (let z = -W + R + 0.02; z < W - R; z += gap) {
+      if (this.n >= this.max) return;
+      const lx = L - R - 0.02, x = this.truckX + lx * co - y * si, up = PIVOT_Y + lx * si + y * co;
+      let clear = true;
+      for (let i = 0; clear && i < this.n * 3; i += 3) clear = Math.hypot(p[i] - x, p[i + 1] - up, p[i + 2] - z) > gap;
+      if (!clear) continue;
+      const a = this.n++ * 3;
+      p[a] = x, p[a + 1] = up, p[a + 2] = z;
+      v[a] = this.truckV - 2 * co, v[a + 1] = -2 * si; // already sliding, like the rest
+    }
+  }
+
+  /** Nudges the ones on the ground from crowded parts of the screen to emptier ones; sx, sz: the way to its right, half: its half-width. */
+  spread(sx: number, sz: number, mid: number, half: number, dt: number) {
+    const { p, v } = this, BINS = 16, count = new Float64Array(BINS);
+    const bin = (i: number) => Math.max(0, Math.min(BINS - 1, Math.floor(((p[i] * sx + p[i + 2] * sz - mid) / half + 1) * (BINS / 2))));
+    const loose = (i: number) => p[i + 1] < PIVOT_Y || p[i] < this.truckX - R;
+    for (let i = 0; i < this.n * 3; i += 3) if (loose(i)) count[bin(i)]++;
+    const even = this.max / BINS;
+    for (let i = 0; i < this.n * 3; i += 3) {
+      if (!loose(i)) continue;
+      const b = bin(i), slope = (count[Math.max(0, b - 1)] - count[Math.min(BINS - 1, b + 1)]) / even;
+      const a = Math.max(-1, Math.min(1, slope)) * 7 * dt;
+      v[i] += sx * a, v[i + 2] += sz * a;
+    }
   }
 
   /** One 60th of a second. */
@@ -194,7 +226,7 @@ export class DumpWorld {
           this.hit(i, -1, h[0], h[1], h[2], h[3], this.truckV);
         }
       }
-      if (this.floor && p[a + 1] < R) {
+      if (p[a + 1] < R) {
         const c = R - p[a + 1];
         p[a + 1] = R;
         this.hit(i, -1, 0, 1, 0, c, -this.riding);
