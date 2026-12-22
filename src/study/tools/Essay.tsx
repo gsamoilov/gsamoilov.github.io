@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { applyFix, findIssues, ISSUE_INFO, suggest, type Issue, overlap, SAMPLE, searchableSentences, textStats, type IssueKind } from '../../lib/study';
+import { checkInWorker, DIALECTS, guessDialect, ignoreKey, type DialectName } from '../../lib/grammar';
 import { callSteam } from '../../platform/steamClient';
 import { get, uid, useSaved } from '../store';
 import { Icon, IconBtn } from '../ui';
@@ -16,7 +17,7 @@ export function Essay() {
     <>
       <div class="head">
         <h1>Essay</h1>
-        <p>Counts and reading time, the words to avoid, and a comparison with your sources.</p>
+        <p>Counts and reading time, spelling and grammar, the words to avoid, and a comparison with your sources.</p>
       </div>
       <textarea class="essay" value={text} onInput={(e) => setText(e.currentTarget.value)} placeholder="Paste or type your essay…" aria-label="Your essay" />
       <div class="stats even" style="margin-top:12px">
@@ -148,7 +149,7 @@ function useSynonyms(word: string) {
 }
 
 /** Suggestions for one flagged passage: replacements to click, and advice when there's no simple swap. */
-function Fix({ issue, pos, apply }: { issue: Issue; pos: string; apply: (rep: string) => void }) {
+function Fix({ issue, pos, apply, ignore }: { issue: Issue; pos: string; apply: (rep: string) => void; ignore: () => void }) {
   const { options, advice } = suggest(issue);
   const syns = useSynonyms(SYNONYM_KINDS.includes(issue.kind) && /^[\p{L}-]+$/u.test(issue.text) ? issue.text.toLowerCase() : '');
   const extra = syns.filter((w) => !options.some((o) => o.toLowerCase() === w)).slice(0, 6);
@@ -167,8 +168,29 @@ function Fix({ issue, pos, apply }: { issue: Issue; pos: string; apply: (rep: st
         </div>
       )}
       <p>{advice}</p>
+      {issue.fix && <div><button class="btn sm" onClick={ignore}><Icon name="eyeoff" size={14} /> Ignore</button></div>}
     </div>
   );
+}
+
+/** Spelling and grammar for `text`, checked a moment after typing stops. state: whether the checker is loading, failed to load, or can't read the language. */
+function useGrammar(text: string, dialect: DialectName) {
+  const [state, setState] = useState<'loading' | 'ok' | 'failed' | 'language'>('loading');
+  const [found, setFound] = useState<Issue[]>([]);
+  const [tries, setTries] = useState(0);
+  const empty = !text.trim();
+  useEffect(() => {
+    if (empty) return setFound([]);
+    let live = true;
+    const t = setTimeout(() => {
+      checkInWorker(text, dialect)
+        .then((list) => live && (setFound(list ?? []), setState(list ? 'ok' : 'language')))
+        .catch(() => live && setState('failed'));
+    }, 350);
+    return () => ((live = false), clearTimeout(t));
+  }, [text, dialect, tries]);
+  // until the next check lands, only the ones an edit hasn't moved still fit
+  return { state, found: found.filter((i) => text.slice(i.start, i.end) === i.text), retry: () => (setState('loading'), setTries((n) => n + 1)) };
 }
 
 function Review({ text, setText }: { text: string; setText: (t: string) => void }) {
@@ -187,33 +209,48 @@ function Review({ text, setText }: { text: string; setText: (t: string) => void 
     setFix({ issue, top: b.height - (r.top - b.top) + 6, left: Math.min(r.left - b.left, b.width - 290) });
   };
   const box = useRef<HTMLDivElement>(null);
-  const issues = useMemo(() => findIssues(text), [text]);
-  // highlight without overlaps: an issue inside an earlier one is skipped, and isn't counted
-  const parts: preact.ComponentChildren[] = [];
+  const style = useMemo(() => findIssues(text), [text]);
+  const [dialect, setDialect] = useSaved<DialectName>('dialect', guessDialect(navigator.language));
+  const [ignored, setIgnored] = useSaved<string[]>('grammar-ignored', []);
+  const { state, found, retry } = useGrammar(text, dialect);
+  const grammar = found.filter((i) => !ignored.includes(ignoreKey(text, i)));
+  // mistakes come before matters of style
+  const issues = [...grammar, ...style.filter((i) => i.kind === 'long' || !grammar.some((g) => g.start < i.end && i.start < g.end))].sort((a, b) => a.start - b.start || b.end - a.end);
   const counts = Object.fromEntries(KINDS.map((k) => [k, 0])) as Record<IssueKind, number>;
-  let at = 0;
-  for (const i of issues) {
-    if (i.start < at) continue;
-    counts[i.kind]++;
-    parts.push(text.slice(at, i.start));
-    parts.push(
-      <mark class={`k k-${i.kind}${hover && hover !== i.kind ? ' dim' : ''}${fix?.issue === i ? ' cur' : ''}`} title={`${ISSUE_INFO[i.kind].label}: tap for suggestions`} role="button" tabIndex={0}
-        onMouseEnter={() => setHover(i.kind)} onMouseLeave={() => setHover(null)}
-        onClick={(e) => open(i, e.currentTarget)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), open(i, e.currentTarget))}>{text.slice(i.start, i.end)}</mark>,
-    );
-    at = i.end;
-  }
-  parts.push(text.slice(at));
+  // highlights never overlap, except that a long sentence holds the ones inside it; an issue that's skipped isn't counted
+  const paint = (from: number, to: number, list: Issue[]) => {
+    const parts: preact.ComponentChildren[] = [];
+    let at = from;
+    for (const i of list) {
+      if (i.start < at || i.end > to) continue;
+      counts[i.kind]++;
+      parts.push(text.slice(at, i.start));
+      parts.push(
+        <mark class={`k k-${i.kind}${hover && hover !== i.kind ? ' dim' : ''}${fix && fix.issue.start === i.start && fix.issue.kind === i.kind ? ' cur' : ''}`} title={`${ISSUE_INFO[i.kind].label}: tap for suggestions`} role="button" tabIndex={0}
+          onMouseEnter={() => setHover(i.kind)} onMouseLeave={() => setHover(null)}
+          onClick={(e) => (e.stopPropagation(), open(i, e.currentTarget))} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), e.stopPropagation(), open(i, e.currentTarget))}>
+          {i.kind === 'long' ? paint(i.start, i.end, list.filter((x) => x !== i && x.start >= i.start)) : text.slice(i.start, i.end)}
+        </mark>,
+      );
+      at = i.end;
+    }
+    parts.push(text.slice(at, to));
+    return parts;
+  };
+  const parts = paint(0, text.length, issues);
   return (
     <section>
       <div class="head" style="margin-bottom:12px">
-        <h2>Words to avoid</h2>
+        <div class="spread">
+          <h2>Grammar and words to avoid</h2>
+          <select style="width:auto" value={dialect} aria-label="Kind of English" title="Kind of English" onChange={(e) => setDialect(e.currentTarget.value as DialectName)}>{DIALECTS.map((d) => <option>{d}</option>)}</select>
+        </div>
         <p class="small">Tap a category for an explanation and to step through each instance. Tap a highlighted word for suggestions. These are guidelines; your teacher's instructions come first.</p>
       </div>
       <div class="kinds">
         {KINDS.map((k) => (
           <div class={`kind k-${k}${hover === k ? ' lit' : ''}${counts[k] ? '' : ' none'}`} tabIndex={0} onMouseEnter={() => setHover(k)} onMouseLeave={() => setHover(null)} onClick={() => setHover(k)} onFocusIn={() => setHover(k)} onFocusOut={() => setHover(null)}>
-            <span class="kind-top"><i class="sw" /><b>{ISSUE_INFO[k].label}</b><span class="num">{counts[k]}</span></span>
+            <span class="kind-top"><i class="sw" /><b>{ISSUE_INFO[k].label}</b><span class="num">{(k === 'spelling' || k === 'grammar') && text.trim() && state !== 'ok' ? (state === 'loading' ? '…' : '–') : counts[k]}</span></span>
             <div class="pop">
               <p>{ISSUE_INFO[k].tip}</p>
               <Jump box={box} sel={`mark.k-${k}`} n={counts[k]} />
@@ -224,9 +261,15 @@ function Review({ text, setText }: { text: string; setText: (t: string) => void 
       {text.trim() ? (
         <div class="review-wrap">
           <div ref={box} class="box review" onScroll={() => setFix(null)}>{parts}</div>
-          {fix && <Fix issue={fix.issue} pos={`bottom:${fix.top}px;left:${Math.max(8, fix.left)}px`} apply={(rep) => (setText(applyFix(text, fix.issue, rep)), setFix(null))} />}
+          {fix && <Fix issue={fix.issue} pos={`bottom:${fix.top}px;left:${Math.max(8, fix.left)}px`} apply={(rep) => (setText(applyFix(text, fix.issue, rep)), setFix(null))} ignore={() => (setIgnored([...ignored, ignoreKey(text, fix.issue)]), setFix(null))} />}
         </div>
       ) : <p class="empty">Write or paste your essay above.</p>}
+      <div class="row small muted" style="margin-top:8px">
+        {state === 'failed' && <><span class="bad">The spelling and grammar checker didn't load.</span><button class="btn sm" onClick={retry}><Icon name="reset" size={14} /> Try again</button></>}
+        {state === 'language' && text.trim() && <span>Spelling and grammar only work in English.</span>}
+        {ignored.length > 0 && <button class="btn sm" onClick={() => setIgnored([])}><Icon name="eye" size={14} /> Stop ignoring {ignored.length}</button>}
+        <span>Grammar by <a href="https://writewithharper.com" target="_blank" rel="noopener noreferrer">Harper</a>. It has no AI and runs on this device, so your essay isn't sent anywhere.</span>
+      </div>
     </section>
   );
 }

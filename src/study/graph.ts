@@ -193,53 +193,62 @@ export function toHtml(src: string): string {
 }
 
 // ---------- the /study. logo, drawn with equations: a group of its own that shows while the graph is empty ----------
-// each stroke in letter units (x-height 1, baseline 0). across is what the stroke gives: y from x, or x from y; lo to hi is the other one.
-// line: slope and start; arc: an oval's centre and radii, and which half
-type Stroke =
-  | { across: 'y' | 'x'; line: [slope: number, at: number]; lo: number; hi: number }
-  | { across: 'y' | 'x'; arc: [cx: number, cy: number, rx: number, ry: number, half: 1 | -1]; lo: number; hi: number };
-const up = (x: number, lo: number, hi: number): Stroke => ({ across: 'x', line: [0, x], lo, hi });
-const flat = (y: number, lo: number, hi: number): Stroke => ({ across: 'y', line: [0, y], lo, hi });
-const arc = (across: 'y' | 'x', cx: number, cy: number, r: number, half: 1 | -1, lo: number, hi: number): Stroke => ({ across, arc: [cx, cy, r, r, half], lo, hi });
-const GLYPHS: [width: number, accent: boolean, strokes: Stroke[]][] = [
-  [0.55, true, [{ across: 'y', line: [3.09, -0.25], lo: 0, hi: 0.55 }]], // /
-  [0.5, false, [arc('y', 0.25, 0.75, 0.25, 1, 0, 0.47), arc('x', 0.25, 0.75, 0.25, -1, 0.5, 0.75), arc('x', 0.25, 0.25, 0.25, 1, 0.25, 0.5), arc('y', 0.25, 0.25, 0.25, -1, 0.03, 0.5)]], // s
-  [0.45, false, [up(0.15, 0.2, 1.35), flat(1, 0, 0.45), arc('y', 0.35, 0.2, 0.2, -1, 0.15, 0.45)]], // t
-  [0.6, false, [up(0, 0.3, 1), arc('y', 0.3, 0.3, 0.3, -1, 0, 0.6), up(0.6, 0, 1)]], // u
-  [0.6, false, [{ across: 'y', arc: [0.3, 0.5, 0.3, 0.5, 1], lo: 0, hi: 0.6 }, { across: 'y', arc: [0.3, 0.5, 0.3, 0.5, -1], lo: 0, hi: 0.6 }, up(0.6, 0, 1.45)]], // d
-  [0.6, false, [up(0, 0.3, 1), arc('y', 0.3, 0.3, 0.3, -1, 0, 0.6), up(0.6, -0.15, 1), arc('y', 0.3, -0.15, 0.3, -1, 0.05, 0.6)]], // y
-  [0.12, true, [arc('y', 0.06, 0.06, 0.03, 1, 0.03, 0.09), arc('y', 0.06, 0.06, 0.03, -1, 0.03, 0.09), flat(0.06, 0.035, 0.085)]], // . (a ring with a line across fills in)
+// The name's real letters: Geist at weight 600, spaced as in the corner of the page. Each has its left edge, whether it's in
+// the accent colour, and its outline in font units (1000 to the letter height, baseline 0) as an SVG-style path.
+const GLYPHS: [left: number, accent: boolean, outline: string][] = [
+  [0, true, 'M34 -110L160 -110L456 750L330 750Z'],
+  [440, false, 'M287 -12Q390 -12 452 30Q513 71 513 148Q513 192 492 224Q472 255 424 276Q376 297 294 309Q254 316 231 324Q208 333 198 347Q189 361 189 382Q189 412 212 430Q236 448 281 448Q317 448 339 436Q361 425 372 405Q383 385 384 360L514 366Q510 416 484 456Q459 497 410 522Q360 546 283 546Q172 546 114 500Q57 453 57 378Q57 332 76 301Q94 270 140 250Q186 229 267 215Q314 206 338 197Q363 188 372 176Q380 164 380 146Q380 115 356 100Q333 86 288 86Q231 86 204 109Q177 132 170 174L39 168Q43 116 71 75Q99 34 152 11Q206 -12 287 -12Z'],
+  [945, false, 'M284 0L398 0L398 99L323 99Q289 99 273 114Q257 128 257 165L257 435L398 435L398 534L257 534L257 659L129 659L129 534L45 534L45 435L129 435L129 153Q129 74 166 37Q204 0 284 0Z'],
+  [1350, false, 'M246 -12Q320 -12 365 27Q392 50 407 87L409 0L526 0L526 534L398 534L398 227Q398 161 370 126Q341 92 289 92Q243 92 220 124Q198 155 198 222L198 534L70 534L70 190Q70 95 118 42Q165 -12 246 -12Z'],
+  [1917, false, 'M260 -12Q316 -12 360 12Q404 36 426 79L429 0L551 0L551 710L423 710L423 458Q401 500 358 523Q316 546 260 546Q193 546 143 512Q93 478 66 415Q39 352 39 267Q39 182 66 119Q93 56 142 22Q192 -12 260 -12ZM299 92Q241 92 206 140Q172 187 172 267Q172 349 206 396Q241 442 299 442Q339 442 366 422Q394 402 408 363Q423 324 423 267Q423 211 408 172Q394 132 366 112Q339 92 299 92Z'],
+  [2508, false, 'M108 -150L199 -150Q257 -150 290 -128Q322 -106 340 -56L549 534L416 534L288 141L154 534L21 534L212 21L249 21L234 -16Q227 -35 214 -43Q202 -51 176 -51L108 -51Z'],
+  [3003, true, 'M39 0L185 0L185 140L39 140Z'],
 ];
-/** The logo as graph rows, centred on the origin and written the way you'd type them; accent marks the "/" and the ".". */
-export const LOGO: (Row & { accent: boolean })[] = (() => {
-  const k = 2.5, gap = 0.2, oy = -1.2; // letter size in graph units, letter gap, baseline
-  const width = GLYPHS.reduce((t, [w]) => t + w + gap, -gap);
-  let ox = (-width * k) / 2;
-  const n = (x: number) => String(+x.toFixed(3));
-  const plus = (x: number) => (+n(x) === 0 ? '' : +n(x) < 0 ? n(x) : `+${n(x)}`);
+/** The logo as graph rows, written the way you'd type them: every piece of the outlines as a line or a parabola. */
+export const LOGO: (Row & { accent: boolean })[] = GLYPHS.flatMap(([left, accent, outline]) => {
+  const k = 1 / 275, put = (x: number, y: number) => [(x + left - 1604) * k, (y - 300) * k]; // centred on the origin
+  const n = (x: number) => String(+x.toFixed(4) + 0), plus = (x: number) => (+n(x) < 0 ? n(x) : `+${n(x)}`);
+  let start = [0, 0], pen = start;
   const rows: (Row & { accent: boolean })[] = [];
-  for (const [w, accent, strokes] of GLYPHS) {
-    for (const s of strokes) {
-      const v = s.across === 'y' ? 'x' : 'y';
-      // where the letter's zero lands, along what's given and along what comes out
-      const [o, out] = s.across === 'y' ? [ox, oy] : [oy, ox];
-      let r: string;
-      if ('line' in s) {
-        const [m, at] = s.line;
-        r = m ? `${m}${v}${plus(out + k * at - m * o)}` : n(out + k * at);
-      } else {
-        const [cx, cy, rx, ry, half] = s.arc;
-        const [c, mid, along, high] = s.across === 'y' ? [o + k * cx, out + k * cy, k * rx, k * ry] : [o + k * cy, out + k * cx, k * ry, k * rx];
-        const x = plus(-c) ? `(${v}${plus(-c)})` : v, sign = half > 0 ? '+' : '-';
-        r = along === high ? `${n(mid)}${sign}sqrt(${n(along * along)}-${x}^2)` : `${n(mid)}${sign}${n(high)}sqrt(1-${x}^2/${n(along * along)})`;
-        r = r.replace(/^0(?=[+-])\+?/, '');
-      }
-      rows.push({ accent, l: s.across, r: `${r} {${n(o + k * s.lo)}<${v}<${n(o + k * s.hi)}}` });
-    }
-    ox += (w + gap) * k;
+  for (const [, cmd, nums] of outline.matchAll(/([MLQZ])([^MLQZ]*)/g)) {
+    const [a, b, c, d] = nums.split(' ').map(Number);
+    const p = pen, q = cmd === 'Z' ? start : cmd === 'Q' ? put(c, d) : put(a, b);
+    pen = q;
+    if (cmd === 'M') start = q;
+    if (cmd === 'M' || Math.hypot(q[0] - p[0], q[1] - p[1]) < 1e-9) continue;
+    // y from x where the piece runs more across than up, x from y elsewhere
+    const v = Math.abs(q[0] - p[0]) >= Math.abs(q[1] - p[1]) ? 0 : 1, o = 1 - v;
+    const step = (q[o] - p[o]) / (q[v] - p[v]);
+    let r = `${n(step)}${'xy'[v]}${plus(p[o] - step * p[v])}`;
+    if (cmd === 'Q') {
+      const ctrl = put(a, b), m = [0, 1].map((i) => (p[i] + 2 * ctrl[i] + q[i]) / 4); // halfway along: the parabola goes through it and both ends
+      const s = (m[o] - p[o]) / (m[v] - p[v]), bend = ((q[o] - m[o]) / (q[v] - m[v]) - s) / (q[v] - p[v]);
+      r = `${n(bend)}${'xy'[v]}^2${plus(s - bend * (p[v] + m[v]))}${'xy'[v]}${plus(p[o] - s * p[v] + bend * p[v] * m[v])}`;
+    } else if (+n(step) === 0) r = n(p[o]);
+    const [lo, hi] = [p[v], q[v]].sort((x, y) => x - y);
+    rows.push({ accent, l: 'yx'[v], r: `${r} {${n(lo)}<${'xy'[v]}<${n(hi)}}` });
   }
   return rows;
-})();
+});
+/** Curves that meet end to end, joined into outlines that can be filled in. */
+export function outlines(plots: Plot[]): [x: number, y: number][][] {
+  const N = 16, near = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.02;
+  const out: [number, number][][] = [];
+  let alone = false; // the last outline is one curve so far, so it could still run either way
+  for (const p of plots) {
+    const piece = Array.from({ length: N + 1 }, (_, i): [number, number] => {
+      const t = p.lo + ((p.hi - p.lo) * i) / N, u = p.fn({ [p.v]: t });
+      return p.across === 'x' ? [t, u] : [u, t];
+    }).filter((c) => c.every(Number.isFinite));
+    if (!piece.length) continue;
+    const line = out.at(-1), ends = [piece[0], piece.at(-1)!];
+    if (line && alone && !ends.some((e) => near(line.at(-1)!, e)) && ends.some((e) => near(line[0], e))) line.reverse();
+    if (line && near(line.at(-1)!, ends[1])) piece.reverse();
+    alone = !(line && near(line.at(-1)!, piece[0]));
+    alone ? out.push(piece) : line!.push(...piece);
+  }
+  return out;
+}
 
 // ---------- what's saved: rows, and the groups they sit in ----------
 /** c: its colour's place in the calculator's list, kept for good so deleting a row never repaints the others. */
@@ -247,13 +256,16 @@ export type GraphRow = Row & { id: string; c: number; group?: string; hidden?: b
 export type Group = { id: string; name: string; folded: boolean; hidden: boolean };
 export type GraphState = { rows: GraphRow[]; groups: Group[] };
 export const LOGO_ID = 'logo';
-export const logoRows = (): GraphRow[] => LOGO.map(({ l, r, accent }, i) => ({ id: `logo${i}`, l, r, c: accent ? 0 : 3, group: LOGO_ID }));
+export const logoRows = (): GraphRow[] => LOGO.map(({ l, r, accent }, i) => ({ id: `l${i}`, l, r, c: accent ? 0 : 3, group: LOGO_ID }));
 
 /** The first graph: whatever was there before groups existed, and the logo folded away at the end. */
 export function firstGraph(old: Row[]): GraphState {
   const rows: GraphRow[] = (old.length ? old : [{ l: 'y', r: '' }]).map(({ l, r }, i) => ({ id: `r${i}`, l, r, c: i % 5 }));
   return { rows: [...rows, ...logoRows()], groups: [{ id: LOGO_ID, name: '/study.', folded: true, hidden: rows.some((r) => r.r.trim()) }] };
 }
+
+/** Graphs saved while the logo was drawn with strokes (rows called logo0, logo1…) get the new one. */
+export const newLogo = (s: GraphState): GraphState => ({ ...s, rows: [...s.rows.filter((r) => r.group !== LOGO_ID), ...logoRows()] });
 
 /** The logo steps aside when something new is typed, and comes back once the graph is empty again. */
 export function minded(prev: GraphState, next: GraphState): GraphState {

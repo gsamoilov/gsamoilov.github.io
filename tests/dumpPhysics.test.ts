@@ -39,4 +39,20 @@ describe('dump truck physics', () => {
     expect(top).toBeGreaterThan(R * 5); // piled at least three high
     expect(deepest).toBeLessThan(R * 0.2); // nobody inside anybody else
   }, 30000);
+  it('keeps pouring from a tipped container and levels the heap from one side to the other', () => {
+    const w = new DumpWorld(200, seeded(), 300);
+    w.settle(20);
+    w.gate = false;
+    w.planes = [{ n: [1, 0, 0], d: -5 }, { n: [-1, 0, 0], d: -5 }]; // the screen's edges
+    for (let f = 0; f < 60 * 8; f++) {
+      w.tiltV = w.tilt < 0.74 ? 0.35 : 0;
+      w.truckV = f > 330 ? 6 : 0;
+      if (w.tilt > 0.4) w.pour();
+      w.spread(1, 0, 0, 5, 1 / 60);
+      w.step();
+    }
+    expect(w.n).toBe(500);
+    const side = Array.from({ length: w.n }, (_, i) => w.p[i * 3]).filter((x) => x > 0).length;
+    expect(side).toBeGreaterThan(150); // the truck tips on the left; the right gets its share
+  }, 30000);
 });
