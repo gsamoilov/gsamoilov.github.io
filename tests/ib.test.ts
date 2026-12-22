@@ -4,12 +4,14 @@ import { guessSubject, IB_SUBJECTS, ibGrade } from '../src/lib/ib';
 it('every subject adds up to 100% and has falling boundaries', () => {
   for (const s of IB_SUBJECTS) {
     for (const l of ['SL', 'HL'] as const) expect([s.name, l, s[l].reduce((n, [, w]) => n + w, 0)]).toEqual([s.name, l, 100]);
-    expect(s.bounds.length).toBe(6);
-    expect([...s.bounds].sort((a, b) => b - a)).toEqual(s.bounds);
+    for (const b of [s.bounds, s.boundsHL ?? s.bounds]) {
+      expect(b.length).toBe(6);
+      expect([...b].sort((x, y) => y - x)).toEqual(b);
+    }
   }
 });
 it('guesses the papers from the subject name', () => {
-  expect(['Biology', 'Maths AA', 'Math AI HL', 'English', 'English B', 'Spanish', 'Film', 'World history', 'Philosophy', 'Physics'].map(guessSubject)).toEqual(['Biology', 'Maths: Analysis and Approaches', 'Maths: Applications and Interpretation', 'Language A (Literature, Lang & Lit)', 'Language B', 'Language B', 'Another subject', 'History', 'Philosophy', 'Physics']);
+  expect(['Biology', 'Maths AA', 'Math AI HL', 'English', 'English B', 'Spanish', 'Film', 'World history', 'Philosophy', 'Physics', 'ESS', 'Business', 'Comp Sci', 'CS HL', 'Psychology'].map(guessSubject)).toEqual(['Biology', 'Maths: Analysis and Approaches', 'Maths: Applications and Interpretation', 'Language A (Literature, Lang & Lit)', 'Language B', 'Language B', 'Another subject', 'History', 'Philosophy', 'Physics', 'Environmental Systems and Societies', 'Business Management', 'Computer Science', 'Computer Science', 'Psychology']);
 });
 it('weights papers and says what the next grade takes', () => {
   const b = [70, 60, 50, 40, 30, 15];

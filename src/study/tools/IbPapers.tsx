@@ -25,7 +25,7 @@ export function IbPapers() {
   const preset = IB_SUBJECTS.find((p) => p.name === (sheet.preset ?? guessSubject(s.name)))!;
   const edit = (p: Partial<Sheet>) => setSheets((all) => ({ ...all, [s.id]: { ...all[s.id], ...p } }));
   const rows = preset[level].map(([name, weight, of]) => ({ name, mark: sheet.marks?.[name] ?? '', of: sheet.of?.[name] ?? String(of ?? ''), weight: sheet.weight?.[name] ?? String(weight) }));
-  const bounds = preset.bounds.map((b, i) => sheet.bounds?.[i] ?? String(b));
+  const bounds = ((level === 'HL' && preset.boundsHL) || preset.bounds).map((b, i) => sheet.bounds?.[i] ?? String(b));
   const r = ibGrade(rows.map((x) => ({ weight: +x.weight || 0, mark: x.mark === '' ? null : +x.mark, of: +x.of || 0 })), bounds.map(Number));
   const total = rows.reduce((n, x) => n + (+x.weight || 0), 0);
   const over = rows.find((x) => +x.of > 0 && +x.mark > +x.of), noMax = rows.find((x) => x.mark !== '' && !(+x.of > 0));
@@ -49,7 +49,7 @@ export function IbPapers() {
           <details>
             <summary class="small muted" style="cursor:pointer">Grade boundaries</summary>
             <div class="bounds">{bounds.map((b, i) => <Field label={`${7 - i} from %`}><input type="number" min="0" max="100" value={b} onInput={(e) => edit({ bounds: bounds.map((x, k) => (k === i ? e.currentTarget.value : x)) })} /></Field>)}</div>
-            <p class="small muted" style="margin-top:8px">From one recent session. The IB sets new ones every session and time zone, so use your teacher’s if you have them.</p>
+            <p class="small muted" style="margin-top:8px">{preset.guess ? `${preset.guess} These are typical of other subjects.` : 'From one recent session.'} The IB sets new ones every session and time zone, so use your teacher’s if you have them.</p>
           </details>
         </div>
         <div class="panel stack tight">
@@ -59,7 +59,7 @@ export function IbPapers() {
                 <p class="big">{r.grade}<span class="muted" style="font-size:1rem"> · {r.pct}%</span></p>
                 {s.grade !== String(r.grade) && <IconBtn icon="ok" label={`Save ${r.grade} as your grade in ${s.name}`} primary onClick={() => setSubjects(subjects.map((x) => (x.id === s.id ? { ...x, grade: String(r.grade) } : x)))} />}
               </div>
-              <span class="small muted">{r.covered < 100 ? `on the papers so far, ${r.covered}% of the grade` : 'on all your papers'}</span>
+              <span class="small muted">{preset.guess && !sheet.bounds && 'A rough guess, with typical boundaries, '}{r.covered < 100 ? `on the papers so far, ${r.covered}% of the grade` : 'on all your papers'}</span>
               {r.next !== null && <p class="small">{r.need === null ? `A ${r.grade + 1} starts at ${r.next}%: ${r.next - r.pct} more.` : r.need > 100 ? `A ${r.grade + 1} is out of reach with what’s left.` : `For a ${r.grade + 1}, average ${Math.max(0, Math.ceil(r.need))}% on the rest.`}</p>}
             </>
           )}
