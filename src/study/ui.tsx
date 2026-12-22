@@ -52,14 +52,15 @@ export const ICONS: Record<string, ComponentChildren> = {
   eyeoff: <path d="M8.5 18.3A12 12 0 0 1 2.5 12c2.5-4.2 5.7-6.2 9.5-6.2q1.5 0 2.9.4M18 7.9a14 14 0 0 1 3.5 4.1c-2.5 4.2-5.7 6.2-9.5 6.2M18 4 7 20" />,
   folder: <path d="M3.5 6h6l2 2.5h9V19h-17Z" />,
   slider: <><path d="M3 8h9M17 8h4M3 16h3M11 16h10" /><circle cx="14.5" cy="8" r="2.5" /><circle cx="8.5" cy="16" r="2.5" /></>,
+  points: <><path d="M3 19C9 19 9 5 21 5" /><path d="M4 5l16 14" /><circle cx="12" cy="12" r="2.6" fill="currentColor" /></>,
   minus: <path d="M5 12h14" />,
   out: <path d="M14 5h5v5M19 5l-8 8M17 14v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h4" />,
   erase: <path d="M20 6H9l-5 6 5 6h11ZM16 10l-4 4M12 10l4 4" />,
   pause: <path d="M8 5v14M16 5v14" />,
 };
 /** A square button that's just an icon; the label shows as a tooltip and is read out by screen readers. */
-export const IconBtn = ({ icon, label, onClick, disabled, primary }: { icon: string; label: string; onClick?: () => void; disabled?: boolean; primary?: boolean }) => (
-  <button type={onClick ? 'button' : 'submit'} class={`icon-btn${primary ? ' primary' : ''}`} aria-label={label} title={label} onClick={onClick} disabled={disabled}><Icon name={icon} /></button>
+export const IconBtn = ({ icon, label, onClick, disabled, primary, on }: { icon: string; label: string; onClick?: () => void; disabled?: boolean; primary?: boolean; on?: boolean }) => (
+  <button type={onClick ? 'button' : 'submit'} class={`icon-btn${primary ? ' primary' : ''}${on ? ' on' : ''}`} aria-pressed={on} aria-label={label} title={label} onClick={onClick} disabled={disabled}><Icon name={icon} /></button>
 );
 export const Icon = ({ name, size = 17 }: { name: string; size?: number }) => <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" {...P}>{ICONS[name]}</svg>;
 

@@ -100,6 +100,28 @@ export async function startSync(uid: string | null) {
   await upload();
 }
 
+/** Everything as a file to keep, and back again. */
+export const backup = () => JSON.stringify({ app: '/study.', saved: new Date().toISOString(), kv: data.kv }, null, 1);
+const kind = (v: unknown) => (Array.isArray(v) ? 'list' : typeof v);
+/** Put a backup's values in place of the ones here; what it doesn't have stays. False if it isn't a backup. */
+export function restore(text: string): boolean {
+  let kv: Record<string, unknown>;
+  try {
+    const f = JSON.parse(text);
+    if (f.app !== '/study.' || kind(f.kv) !== 'object' || !f.kv) return false;
+    kv = f.kv;
+  } catch {
+    return false;
+  }
+  const keys = Object.keys(kv);
+  if (keys.some((k) => kv[k] === null || (k in data.kv && kind(kv[k]) !== kind(data.kv[k])))) return false; // damaged
+  data = { kv: { ...data.kv, ...kv }, at: { ...data.at, ...Object.fromEntries(keys.map((k) => [k, Date.now()])) } };
+  persist();
+  emit();
+  queueUpload();
+  return true;
+}
+
 /** Signing out on a shared computer: don't leave the work behind (the cloud copy stays). */
 export function forgetLocal() {
   userId = null;

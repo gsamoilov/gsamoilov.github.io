@@ -2,6 +2,7 @@
 import type { adminClient } from '../_shared/clients.ts';
 import { cached, steamKey } from '../_shared/steamApi.ts';
 import { WIKI_HOSTS } from '../_shared/wikiHosts.ts';
+import { isSteamEmail } from '../_shared/steamUser.ts';
 
 export const MIN = 60;
 export const HOUR = 3600;
@@ -148,11 +149,12 @@ export async function wiki(db: ReturnType<typeof adminClient>, apiUrl: string, p
 // ---------- signed-in ----------
 
 // one sign-in check (and one profile read) per request, however many actions a batched request runs
-const users = new WeakMap<Request, Promise<string>>();
+const users = new WeakMap<Request, Promise<{ id: string; steam: boolean }>>();
 const steamids = new WeakMap<Request, Promise<string>>();
 
 /** The signed-in user's id from the Authorization header. */
-export function userIdFor(db: ReturnType<typeof adminClient>, req: Request): Promise<string> {
+/** The signed-in Steam user. `anyone` also takes the Google and email accounts of /study, which the rest of the site isn't open to. */
+export async function userIdFor(db: ReturnType<typeof adminClient>, req: Request, anyone = false): Promise<string> {
   let p = users.get(req);
   if (!p) {
     p = (async () => {
@@ -160,11 +162,13 @@ export function userIdFor(db: ReturnType<typeof adminClient>, req: Request): Pro
       if (!token) throw new HttpError(401, 'Sign in to see this.');
       const { data, error } = await db.auth.getUser(token);
       if (error || !data?.user) throw new HttpError(401, 'Sign in to see this.');
-      return data.user.id;
+      return { id: data.user.id, steam: isSteamEmail(data.user.email) };
     })();
     users.set(req, p);
   }
-  return p;
+  const u = await p;
+  if (!u.steam && !anyone) throw new HttpError(401, 'Sign in with Steam to see this.');
+  return u.id;
 }
 
 export function steamidFor(db: ReturnType<typeof adminClient>, req: Request): Promise<string> {

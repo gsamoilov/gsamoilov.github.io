@@ -93,6 +93,75 @@ export function plotRows(rows: Row[]): Parsed[] {
   return out;
 }
 
+// ---------- roots and intersections ----------
+export type KeyPoint = { x: number; y: number; root: boolean };
+/** Where h is zero between xs[0] and the last x: crossings, touching points (x² at 0) and zeros at the edge of its domain (√x at 0). */
+function zeros(h: (t: number) => number, xs: number[], hs: number[]) {
+  const out: number[] = [];
+  if (hs.filter((v) => v === 0).length > 5) return out; // zero all along: the same curve twice, not a crossing
+  const near = (t: number, scale: number) => Math.abs(h(t)) < 1e-6 * (1 + scale) && out.push(t);
+  for (let i = 0; i < xs.length; i++) {
+    const a = hs[i - 1], b = hs[i], c = hs[i + 1];
+    if (b === 0) out.push(xs[i]);
+    if (i === 0) continue;
+    const ok = Number.isFinite(a), ok2 = Number.isFinite(b);
+    if (ok !== ok2 && a !== 0 && b !== 0) {
+      let [yes, no] = ok ? [xs[i - 1], xs[i]] : [xs[i], xs[i - 1]];
+      for (let k = 0; k < 60; k++) Number.isFinite(h((yes + no) / 2)) ? (yes = (yes + no) / 2) : (no = (yes + no) / 2);
+      near(yes, 0);
+    } else if (ok && a * b < 0) {
+      let [lo, hi] = [xs[i - 1], xs[i]];
+      for (let k = 0; k < 60; k++) h((lo + hi) / 2) * a > 0 ? (lo = (lo + hi) / 2) : (hi = (lo + hi) / 2);
+      near(lo, Math.min(Math.abs(a), Math.abs(b))); // a jump, like tan at 90°, changes sign without a zero
+    } else if (a * b > 0 && b * c > 0 && Math.abs(b) <= Math.abs(a) && Math.abs(b) <= Math.abs(c)) {
+      let [lo, hi] = [xs[i - 1], xs[i + 1]];
+      for (let k = 0; k < 80; k++) {
+        const u = lo + (hi - lo) / 3, w = hi - (hi - lo) / 3;
+        Math.abs(h(u)) < Math.abs(h(w)) ? (hi = w) : (lo = u);
+      }
+      if (Math.abs(h((lo + hi) / 2)) < 1e-9 * (1 + Math.abs(a))) out.push((lo + hi) / 2);
+    }
+  }
+  return out;
+}
+/** Every root and intersection of these curves inside the view. */
+export function keyPoints(plots: Plot[], [x0, x1]: [number, number], [y0, y1]: [number, number], n = 400): KeyPoint[] {
+  const grid = (a: number, b: number) => Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n);
+  const at = (p: Plot) => (t: number) => {
+    if (t < p.lo || t > p.hi) return NaN;
+    try {
+      return p.fn({ [p.v]: t });
+    } catch {
+      return NaN;
+    }
+  };
+  const out: KeyPoint[] = [];
+  const add = (x: number, y: number, root: boolean) => {
+    if (!(x >= x0 && x <= x1 && y >= y0 && y <= y1)) return;
+    if (!out.some((o) => Math.abs(o.x - x) < (x1 - x0) * 1e-5 && Math.abs(o.y - y) < (y1 - y0) * 1e-5)) out.push({ x, y, root });
+  };
+  // curves of the same kind share a grid, so each is only worked out once
+  const [xs, ys] = [grid(x0, x1), grid(y0, y1)];
+  const all = plots.map((p) => ({ up: p.across === 'x', f: at(p), vals: (p.across === 'x' ? xs : ys).map(at(p)) }));
+  for (const { up, f, vals } of all) {
+    if (up) zeros(f, xs, vals).forEach((x) => add(x, 0, true));
+    else add(f(0), 0, true);
+  }
+  all.forEach((a, i) => {
+    for (const b of all.slice(i + 1)) {
+      if (a.up === b.up) {
+        const g = a.up ? xs : ys;
+        zeros((t) => a.f(t) - b.f(t), g, a.vals.map((v, k) => v - b.vals[k])).forEach((t) => (a.up ? add(t, a.f(t), false) : add(a.f(t), t, false)));
+      } else {
+        const [y, x] = a.up ? [a, b] : [b, a]; // y = f(x) meets x = g(y) where g(f(x)) = x
+        const h = (t: number) => x.f(y.f(t)) - t;
+        zeros(h, xs, xs.map(h)).forEach((t) => add(t, y.f(t), false));
+      }
+    }
+  });
+  return out;
+}
+
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 /** "x^(2+1)" or "x^2" to x<sup>2+1</sup>, "log_(2)" to log<sub>2</sub>: how the graph's input shows saved rows. */
 export function toHtml(src: string): string {

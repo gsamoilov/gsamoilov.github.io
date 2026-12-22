@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calc, compile, fmt } from '../src/study/math';
+import { calc, compile, describe as sumUp, fitLine, fmt } from '../src/study/math';
 import { pageText, parseMeta } from '../supabase/functions/steam/citeParse';
 
 const v = (s: string, vars = {}, deg = false) => {
@@ -48,6 +48,27 @@ describe('calculator', () => {
     expect(fmt(0.1 + 0.2)).toBe('0.3');
     expect(fmt(NaN)).toBe('undefined');
     expect(fmt(1e15)).toBe('1e+15');
+  });
+});
+
+describe('statistics', () => {
+  it('combinations, as a function and between numbers', () => {
+    expect(['nCr(5,2)', '5 nCr 2', '5nCr2', '5 nCr (4-2)', 'ncr(5,2)'].map((x) => v(x))).toEqual([10, 10, 10, 10, 10]);
+    expect([v('2nCr(5,2)'), v('3*5 nCr 2+1'), v('200 nCr 2'), v('5 nPr 2'), v('3 nCr 5'), v('3 nPr 5')]).toEqual([20, 31, 19900, 20, 0, 0]);
+    expect(v('5 nCr 2.5')).toBeNaN();
+  });
+  it('averages, spread and distributions', () => {
+    expect([v('mean(1,2,6)'), v('median(3,1,2,10)'), v('stdevp(2,4,4,4,5,5,7,9)'), v('sum(1,2,3)')]).toEqual([3, 2.5, 2, 6]);
+    expect(v('stdev(2,4,4,4,5,5,7,9)')).toBeCloseTo(2.13809, 5);
+    expect(v('normcdf(-1.96,1.96)')).toBeCloseTo(0.9500042097, 9);
+    expect(v('normcdf(90,110,100,10)')).toBeCloseTo(0.6826894921, 9);
+    expect(v('invnorm(0.975)')).toBeCloseTo(1.959963985, 8);
+    expect(v('binompdf(10,0.5,5)')).toBeCloseTo(0.24609375, 12);
+    expect(v('binomcdf(10,0.5,5)')).toBeCloseTo(0.623046875, 12);
+    expect(sumUp([1, 2, 3, 4, 5, 6, 7])).toMatchObject({ q1: 2, q3: 6, median: 4, mode: [] });
+    expect(sumUp([1, 1, 2, 2, 3])!.mode).toEqual([1, 2]);
+    expect(fitLine([1, 2, 3], [3, 5, 7])).toEqual({ m: 2, b: 1, r: 1 });
+    expect(fitLine([1, 1], [3, 5])).toBeNull();
   });
 });
 
@@ -166,5 +187,18 @@ describe('graph rows', () => {
     const shown = { ...s1, groups: s1.groups.map((g: any) => ({ ...g, hidden: false })) }; // the eye was pressed
     expect([logo(s0), logo(s1), logo(type(shown, 'x+1')), logo(type(s1, ''))]).toEqual([false, true, false, false]);
     expect(logo(firstGraph([{ l: 'y', r: 'x' }]))).toBe(true);
+  });
+  it('finds roots and intersections, and only real ones', async () => {
+    const { keyPoints, plotRows } = await import('../src/study/graph');
+    const at = (...rows: [string, string][]) => keyPoints(plotRows(rows.map(([l, r]) => ({ l, r }))) as any, [-10.03, 9.98], [-6, 6]).map((p) => [+p.x.toFixed(4) + 0, +p.y.toFixed(4) + 0, p.root]).sort((a: any, b: any) => a[0] - b[0]);
+    expect(at(['y', 'x^2-4'])).toEqual([[-2, 0, true], [2, 0, true]]);
+    expect(at(['y', '(x-1)^2'])).toEqual([[1, 0, true]]);
+    expect(at(['y', 'sqrt(9-x^2)'])).toEqual([[-3, 0, true], [3, 0, true]]);
+    expect(at(['y', '1/x'], ['y', 'floor(x)+0.5'])).toEqual([]);
+    expect(at(['y', 'tan(x)']).map((p) => p[0])).toEqual([-9.4248, -6.2832, -3.1416, 0, 3.1416, 6.2832, 9.4248]);
+    expect(at(['y', 'x'], ['y', 'x^2'])).toEqual([[0, 0, true], [1, 1, false]]);
+    expect(at(['y', 'x+1'], ['x', '2'])).toEqual([[-1, 0, true], [2, 0, true], [2, 3, false]]);
+    expect(at(['y', '2'], ['y', '2'])).toEqual([]);
+    expect(at(['y', 'x {1<x<3}'])).toEqual([]);
   });
 });

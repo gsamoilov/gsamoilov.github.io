@@ -1,17 +1,20 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import { answerMatches, parseCards, relearn } from '../../lib/study';
+import { answerMatches, daysUntil, dueCards, isoDay, nextGap, parseCards, relearn, type Review } from '../../lib/study';
 import { uid, useSaved } from '../store';
 import { ManageSubjects, SubjectFilter, SubjectSelect, useSubjectName } from '../subjects';
-import { Field, Icon, IconBtn, Tabs } from '../ui';
+import { Field, Icon, IconBtn, relDays, Tabs } from '../ui';
 
-type Deck = { id: string; name: string; subject: string; cards: string };
+export type Deck = { id: string; name: string; subject: string; cards: string };
 type Card = { front: string; back: string };
+/** When each card is due again: deck → the card's front → its next review. */
+export const useReviews = () => useSaved<Record<string, Record<string, Review>>>('reviews', {});
 type View = { mode: 'list' } | { mode: 'edit' | 'study' | 'quiz' | 'learn'; id: string };
 const shuffle = <T,>(a: T[]) => a.map((x) => [Math.random(), x] as const).sort((p, q) => p[0] - q[0]).map((p) => p[1]);
 
 export function Cards() {
   const [decks, setDecks] = useSaved<Deck[]>('decks', []);
   const [view, setView] = useState<View>({ mode: 'list' });
+  const [, setReviews] = useReviews();
   // a new deck is only a draft, saved once there's something in it
   const [draft, setDraft] = useState<Deck | null>(null);
   const deck = view.mode !== 'list' ? decks.find((d) => d.id === view.id) ?? (draft?.id === view.id ? draft : undefined) : undefined;
@@ -27,7 +30,7 @@ export function Cards() {
     setDraft(d);
     if (!blank(d)) setDecks(rest.length < decks.length ? decks.map((x) => (x.id === d.id ? d : x)) : [...decks, d]);
     else if (rest.length < decks.length) setDecks(rest); // emptied again
-  }} remove={() => (setDecks(decks.filter((x) => x.id !== deck.id)), back())} />;
+  }} remove={() => (setDecks(decks.filter((x) => x.id !== deck.id)), setReviews(({ [deck.id]: _, ...rest }) => rest), back())} />;
   const cards = parseCards(deck.cards);
   if (view.mode === 'learn') return <Learn deck={deck} cards={cards} back={back} />;
   return view.mode === 'study' ? <Study deck={deck} cards={cards} back={back} /> : <Quiz deck={deck} cards={cards} back={back} />;
@@ -36,6 +39,7 @@ export function Cards() {
 function DeckList({ decks, open, add }: { decks: Deck[]; open: (m: 'edit' | 'study' | 'quiz' | 'learn', id: string) => void; add: () => void }) {
   const [filter, setFilter] = useState('');
   const name = useSubjectName();
+  const [reviews] = useReviews();
   const shown = decks.filter((d) => !filter || d.subject === filter);
   // grouped by subject, decks without one last
   const groups = [...new Set(shown.map((d) => d.subject))].sort((a, b) => (!a ? 1 : !b ? -1 : name(a).localeCompare(name(b))));
@@ -43,7 +47,7 @@ function DeckList({ decks, open, add }: { decks: Deck[]; open: (m: 'edit' | 'stu
     <>
       <div class="head">
         <div class="spread"><h1>Flashcards</h1><button class="btn primary" onClick={add}><Icon name="plus" size={15} /> New deck</button></div>
-        <p>Make decks and group them by subject. <b>Learn</b> repeats each card until you rate it 5; <b>Browse</b> flips through; <b>Quiz</b> tests you.</p>
+        <p>Make decks and group them by subject. <b>Learn</b> repeats each card until you rate it 5, then brings it back days or weeks later, just before you'd forget it; <b>Browse</b> flips through; <b>Quiz</b> tests you.</p>
       </div>
       <SubjectFilter value={filter} onChange={setFilter} used={decks.map((d) => d.subject)} />
       {decks.length === 0 && <p class="empty">No decks yet. Make one to start.</p>}
@@ -52,10 +56,11 @@ function DeckList({ decks, open, add }: { decks: Deck[]; open: (m: 'edit' | 'stu
           <h3 class="muted small" style="margin-bottom:6px">{name(g) || 'No subject'}</h3>
           <ul class="list">
             {shown.filter((d) => d.subject === g).map((d) => {
-              const n = parseCards(d.cards).length;
+              const cards = parseCards(d.cards), n = cards.length;
+              const { due, next } = dueCards(cards, reviews[d.id]);
               return (
-                <li>
-                  <span class="grow">{d.name}<small>{n} card{n === 1 ? '' : 's'}</small></span>
+                <li class="deck-row">
+                  <span class="grow">{d.name}<small>{n} card{n === 1 ? '' : 's'}{due.length > 0 ? <> · <b class="acc">{due.length} due today</b></> : next && ` · next review ${relDays(daysUntil(next))}`}</small></span>
                   <button class="btn sm primary" disabled={!n} onClick={() => open('learn', d.id)}><Icon name="play" size={15} /> Learn</button>
                   <button class="btn sm" disabled={!n} onClick={() => open('study', d.id)}><Icon name="cards" size={15} /> Browse</button>
                   <button class="btn sm" disabled={!n} onClick={() => open('quiz', d.id)}><Icon name="ok" size={15} /> Quiz</button>
@@ -232,9 +237,15 @@ function Quiz({ deck, cards, back }: { deck: Deck; cards: Card[]; back: () => vo
 }
 
 const SURE = ['', 'No idea', 'Barely', 'Unsure', 'Mostly', 'Know it'];
-/** Full-screen learning: rate each card 1–5; lower ratings come back sooner, and the session ends when every card is a 5. */
+/** Full-screen learning: rate each card 1–5; lower ratings come back sooner, and the session ends when every card is a 5.
+ *  A session takes the cards due today and the new ones, or the whole deck when there's nothing due. */
 function Learn({ deck, cards, back }: { deck: Deck; cards: Card[]; back: () => void }) {
-  const [queue, setQueue] = useState(() => shuffle(cards.map((_, i) => i)));
+  const [reviews, setReviews] = useReviews();
+  const [pick, setPick] = useState(() => {
+    const { due, fresh } = dueCards(cards, reviews[deck.id]);
+    return due.length + fresh.length ? [...due, ...fresh] : cards.map((_, i) => i);
+  });
+  const [queue, setQueue] = useState(() => shuffle(pick));
   const [conf, setConf] = useState<number[]>(() => cards.map(() => 0));
   const [shown, setShown] = useState(false);
   const [reverse] = useSaved('cards-reverse', false);
@@ -243,6 +254,12 @@ function Learn({ deck, cards, back }: { deck: Deck; cards: Card[]; back: () => v
   const i = queue[0];
   const rate = (c: number) => {
     if (!shown || i === undefined) return;
+    // the first answer of a session says how well it stuck. Going over a card early only counts if you'd forgotten it
+    const last = reviews[deck.id]?.[cards[i].front];
+    if (!conf[i] && (!last || last.due <= isoDay() || c <= 2)) {
+      const gap = nextGap(last?.gap ?? 0, c);
+      setReviews((r) => ({ ...r, [deck.id]: { ...r[deck.id], [cards[i].front]: { gap, due: isoDay(gap) } } }));
+    }
     setConf(conf.map((x, k) => (k === i ? c : x)));
     setQueue(relearn(queue, c));
     setSeen(seen + 1);
@@ -257,7 +274,8 @@ function Learn({ deck, cards, back }: { deck: Deck; cards: Card[]; back: () => v
     addEventListener('keydown', key);
     return () => removeEventListener('keydown', key);
   });
-  const mastered = conf.filter((c) => c === 5).length;
+  const mastered = pick.filter((k) => conf[k] === 5).length;
+  const { next } = dueCards(cards, reviews[deck.id]);
   const card = cards[i];
   const [front, answer] = card ? (reverse ? [card.back, card.front] : [card.front, card.back]) : ['', ''];
   return (
@@ -285,17 +303,17 @@ function Learn({ deck, cards, back }: { deck: Deck; cards: Card[]; back: () => v
         </div>
       ) : (
         <div class="stack learn-body" style="text-align:center;justify-items:center">
-          <p class="big">All {cards.length} at 5</p>
-          <p class="muted">{seen} answers in {Math.max(1, Math.round((Date.now() - started) / 60000))} min</p>
+          <p class="big">{pick.length === 1 ? 'Got it' : `All ${pick.length} at 5`}</p>
+          <p class="muted">{seen} answers in {Math.max(1, Math.round((Date.now() - started) / 60000))} min{next && ` · next review ${relDays(daysUntil(next))}`}</p>
           <div class="row">
-            <button class="btn" onClick={() => (setQueue(shuffle(cards.map((_, k) => k))), setConf(cards.map(() => 0)), setSeen(0))}><Icon name="reset" size={15} /> Again</button>
+            <button class="btn" onClick={() => (setPick(cards.map((_, k) => k)), setQueue(shuffle(cards.map((_, k) => k))), setConf(cards.map(() => 0)), setSeen(0))}><Icon name="reset" size={15} /> Whole deck again</button>
             <button class="btn primary" onClick={back}><Icon name="ok" size={15} /> Done</button>
           </div>
         </div>
       )}
       <div class="stack tight">
-        <div class="meter" aria-hidden="true">{conf.map((c) => <i class={`sure-${c}`} />)}</div>
-        <span class="muted small num" style="text-align:center">{mastered} / {cards.length} at 5</span>
+        <div class="meter" aria-hidden="true">{pick.map((k) => <i class={`sure-${conf[k]}`} />)}</div>
+        <span class="muted small num" style="text-align:center">{mastered} / {pick.length} at 5</span>
       </div>
     </div>
   );

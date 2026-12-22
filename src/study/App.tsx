@@ -1,11 +1,11 @@
 // /study: the shell. A sidebar (a top bar on phones) with the tools, the theme picker and your account.
 import type { ComponentType } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { signInWithSteam, signOut, useAuth } from '../lib/auth';
-import { forgetLocal, startSync, useSaved, useSync } from './store';
+import { useAuth } from '../lib/auth';
+import { Account } from './Account';
+import { startSync, useSaved } from './store';
 import { migrateOldGrades } from './profile';
 import { Icon, paintFavicon, Toasts, Wordmark } from './ui';
-import { useProfile } from './profile';
 import { Home } from './tools/Home';
 import { Cite } from './tools/Cite';
 import { Essay } from './tools/Essay';
@@ -42,15 +42,13 @@ export function App() {
   const [tool, setTool] = useState(toolFromHash);
   const [menu, setMenu] = useState(false);
   const [theme, setTheme] = useSaved('theme', 'paper');
-  const { ready, session, profile } = useAuth();
-  const sync = useSync();
+  const { ready, session } = useAuth();
 
   useEffect(() => {
     const on = () => (setTool(toolFromHash()), setMenu(false), scrollTo(0, 0));
     addEventListener('hashchange', on);
     return () => removeEventListener('hashchange', on);
   }, []);
-  const [me] = useProfile();
   useEffect(() => {
     if (RENAMED[theme]) return setTheme(RENAMED[theme]);
     document.documentElement.dataset.theme = theme;
@@ -77,11 +75,6 @@ export function App() {
     if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(go);
     else go();
   };
-  const out = async () => {
-    await signOut();
-    forgetLocal();
-  };
-
   return (
     <div class="app">
       <aside class={menu ? 'open' : ''}>
@@ -114,20 +107,7 @@ export function App() {
                 </div>
               ))}
             </div>
-            <div class="me">
-              {!ready ? <span class="muted">…</span> : session ? (
-                <>
-                  <span class="me-name">{me.name || profile?.persona_name || 'Signed in'}</span>
-                  <span class="muted small">{sync === 'saving' ? 'Saving…' : sync === 'error' ? 'Couldn’t save to the cloud' : 'Saved to the cloud'}</span>
-                  <button class="link out" onClick={out}><Icon name="out" size={14} /> Sign out</button>
-                </>
-              ) : (
-                <>
-                  <span class="muted small">Saved on this device only.</span>
-                  <button class="link" onClick={signInWithSteam}>Sign in with Steam to save everywhere</button>
-                </>
-              )}
-            </div>
+            <Account />
           </div>
         </div>
       </aside>

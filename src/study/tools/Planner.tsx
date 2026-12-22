@@ -1,36 +1,37 @@
-import { useState } from 'preact/hooks';
-import { daysUntil, parseCards, studyPlan } from '../../lib/study';
+import { useEffect, useState } from 'preact/hooks';
+import { daysUntil, isoDay, parseCards, studyPlan } from '../../lib/study';
 import { uid, useSaved } from '../store';
 import { ManageSubjects, SubjectFilter, SubjectSelect, useSubjectName } from '../subjects';
 import { Field, fmtDate, Icon, IconBtn, relDays, Tabs } from '../ui';
+import { Coursework, useWork } from './Coursework';
 import { Timetable } from './Timetable';
 
 export type Deadline = { id: string; title: string; subject: string; due: string; done: boolean };
-export type Exam = { id: string; name: string; subject: string; date: string; topics: string };
+export type Exam = { id: string; name: string; subject: string; date: string; topics: string; from?: string }; // from: the day its study plan starts
 type Link = { id: string; title: string; url: string; subject: string };
-// local date, not UTC: in the evening, UTC is often already tomorrow
-const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
 export function Planner() {
-  const [tab, setTab] = useSaved<'deadlines' | 'exams' | 'timetable' | 'materials'>('plan-tab', 'deadlines');
+  const [tab, setTab] = useSaved<'deadlines' | 'exams' | 'coursework' | 'timetable' | 'materials'>('plan-tab', 'deadlines');
   const [filter, setFilter] = useState('');
   const [deadlines] = useSaved<Deadline[]>('deadlines', []);
   const [exams] = useSaved<Exam[]>('exams', []);
   const [links] = useSaved<Link[]>('links', []);
-  const used = [...deadlines, ...exams, ...links].map((x) => x.subject);
+  const [work] = useWork();
+  const used = [...deadlines, ...exams, ...links, ...work].map((x) => x.subject);
   return (
     <>
       <div class="head">
         <h1>Planner</h1>
-        <p>Deadlines, exam countdowns with a study plan, your weekly timetable, and your links and decks, grouped by subject.</p>
+        <p>Deadlines, exam countdowns with a study plan, coursework with word limits, your weekly timetable, and your links and decks, grouped by subject.</p>
       </div>
       <div class="stack" style="gap:16px">
-        <Tabs label="Planner" value={tab} onChange={setTab} options={[['deadlines', 'Deadlines'], ['exams', 'Exams'], ['timetable', 'Timetable'], ['materials', 'Materials']]} />
+        <Tabs label="Planner" value={tab} onChange={setTab} options={[['deadlines', 'Deadlines'], ['exams', 'Exams'], ['coursework', 'Coursework'], ['timetable', 'Timetable'], ['materials', 'Materials']]} />
         {tab !== 'timetable' && <SubjectFilter value={filter} onChange={setFilter} used={used} />}
       </div>
       <div style="margin-top:20px">
         {tab === 'deadlines' && <Deadlines filter={filter} />}
         {tab === 'exams' && <Exams filter={filter} />}
+        {tab === 'coursework' && <Coursework filter={filter} />}
         {tab === 'timetable' && <Timetable />}
         {tab === 'materials' && <Materials filter={filter} />}
       </div>
@@ -54,7 +55,7 @@ export function Deadlines({ filter }: { filter: string }) {
       }}>
         <input value={draft.title} onInput={(e) => setDraft({ ...draft, title: e.currentTarget.value })} placeholder="Assignment, e.g. History essay" aria-label="Assignment" />
         <SubjectSelect value={draft.subject} onChange={(subject) => setDraft({ ...draft, subject })} />
-        <input type="date" value={draft.due} min={today()} onInput={(e) => setDraft({ ...draft, due: e.currentTarget.value })} aria-label="Due date" />
+        <input type="date" value={draft.due} min={isoDay()} onInput={(e) => setDraft({ ...draft, due: e.currentTarget.value })} aria-label="Due date" />
         <IconBtn icon="plus" label="Add deadline" primary disabled={!draft.title.trim() || !draft.due} />
       </form>
       {shown.length === 0 ? <p class="empty">Nothing due. Add an assignment above.</p> : (
@@ -86,13 +87,17 @@ function Exams({ filter }: { filter: string }) {
   const shown = list.filter((e) => !filter || e.subject === filter).sort((a, b) => a.date.localeCompare(b.date));
   const upcoming = shown.filter((e) => daysUntil(e.date) >= 0), past = shown.filter((e) => daysUntil(e.date) < 0);
   const edit = (id: string, p: Partial<Exam>) => setList(list.map((x) => (x.id === id ? { ...x, ...p } : x)));
+  // exams from before plans had a start date begin today
+  useEffect(() => {
+    if (list.some((x) => !x.from)) setList(list.map((x) => ({ ...x, from: x.from ?? isoDay() })));
+  }, []);
   return (
     <>
       {!adding ? <button class="btn" onClick={() => setAdding(true)}><Icon name="plus" size={15} /> Add exam</button> : (
       <form class="box stack" onSubmit={(e) => {
         e.preventDefault();
         if (!draft.name.trim() || !draft.date) return;
-        const ex = { id: uid(), ...draft, name: draft.name.trim() };
+        const ex = { id: uid(), ...draft, name: draft.name.trim(), from: isoDay() };
         setList([...list, ex]);
         setDraft({ name: '', subject: filter, date: '', topics: '' });
         setOpen(ex.id);
@@ -101,7 +106,7 @@ function Exams({ filter }: { filter: string }) {
         <div class="fields">
           <Field label="Exam"><input value={draft.name} onInput={(e) => setDraft({ ...draft, name: e.currentTarget.value })} placeholder="Biology paper 1" /></Field>
           <Field label="Subject"><SubjectSelect value={draft.subject} onChange={(subject) => setDraft({ ...draft, subject })} /></Field>
-          <Field label="Date"><input type="date" min={today()} value={draft.date} onInput={(e) => setDraft({ ...draft, date: e.currentTarget.value })} /></Field>
+          <Field label="Date"><input type="date" min={isoDay()} value={draft.date} onInput={(e) => setDraft({ ...draft, date: e.currentTarget.value })} /></Field>
         </div>
         <Field label="Topics to revise, one per line (for your study plan)">
           <textarea rows={3} value={draft.topics} onInput={(e) => setDraft({ ...draft, topics: e.currentTarget.value })} placeholder={'Cells\nEnzymes\nGenetics'} />
@@ -117,7 +122,7 @@ function Exams({ filter }: { filter: string }) {
         {upcoming.map((ex) => {
           const n = daysUntil(ex.date);
           const topics = ex.topics.split('\n').map((t) => t.trim()).filter(Boolean);
-          const plan = studyPlan(topics, ex.date);
+          const plan = studyPlan(topics, ex.date, new Date(`${ex.from ?? isoDay()}T12:00:00`)).filter((p) => p.date >= isoDay());
           return (
             <li style="display:block">
               <div class="row nowrap">
@@ -134,9 +139,10 @@ function Exams({ filter }: { filter: string }) {
                   <Field label="Topics, one per line">
                     <textarea rows={6} value={ex.topics} onInput={(e) => edit(ex.id, { topics: e.currentTarget.value })} />
                   </Field>
-                  <div>
+                  <div style="max-height:440px;overflow-y:auto">
+                    {plan.length > 0 && <div class="spread small muted"><span>Each topic comes back after 1, 3, 7, then every 14 days.</span>{ex.from !== isoDay() && <IconBtn icon="reset" label="Start the plan again from today" onClick={() => edit(ex.id, { from: isoDay() })} />}</div>}
                     {plan.length === 0 ? <p class="empty">{n === 0 ? 'It’s today. Good luck!' : 'Add topics to get a day-by-day plan.'}</p> : plan.map((p) => (
-                      <div class="plan-day"><span class="muted">{daysUntil(p.date) === 0 ? 'Today' : fmtDate(p.date)}</span><span>{p.topics.join(', ')}</span></div>
+                      <div class="plan-day"><span class="muted">{daysUntil(p.date) === 0 ? 'Today' : fmtDate(p.date)}</span><span>{p.topics.length > 0 && <b>{p.topics.join(', ')}</b>}{p.again.length > 0 && <span class="muted">{p.topics.length ? ' · again: ' : 'Again: '}{p.again.join(', ')}</span>}</span></div>
                     ))}
                   </div>
                 </div>

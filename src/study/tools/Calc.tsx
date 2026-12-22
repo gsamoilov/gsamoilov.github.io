@@ -1,20 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { calc, fmt } from '../math';
-import { firstGraph, LOGO_ID, logoRows, minded, plotRows, toHtml, type GraphRow, type GraphState, type Group, type Parsed, type Plot, type Row } from '../graph';
+import { firstGraph, keyPoints, LOGO_ID, logoRows, minded, plotRows, toHtml, type GraphRow, type GraphState, type Group, type Parsed, type Plot, type Row } from '../graph';
 import { get, uid, useSaved } from '../store';
 import { Icon, IconBtn, Tabs, toast } from '../ui';
+import { Stats } from './Stats';
 import { DumpTruck, EGGS, loadTruck } from './DumpTruck';
 
 export function Calc() {
-  const [tab, setTab] = useSaved<'sci' | 'graph'>('calc-tab', 'sci');
+  const [tab, setTab] = useSaved<'sci' | 'graph' | 'stats'>('calc-tab', 'sci');
   return (
     <>
       <div class="head">
         <h1>Calculator</h1>
-        <p>A scientific calculator and a graphing calculator. Type maths the way you'd write it: <span class="mono">2sin(x)^2</span>, <span class="mono">√16</span>, <span class="mono">5!</span></p>
+        <p>A scientific calculator, a graphing calculator and statistics. Type maths the way you'd write it: <span class="mono">2sin(x)^2</span>, <span class="mono">√16</span>, <span class="mono">5!</span></p>
       </div>
-      <Tabs label="Calculator" value={tab} onChange={setTab} options={[['sci', 'Scientific'], ['graph', 'Graphing']]} />
-      <div style="margin-top:20px">{tab === 'sci' ? <Scientific /> : <Graph />}</div>
+      <Tabs label="Calculator" value={tab} onChange={setTab} options={[['sci', 'Scientific'], ['graph', 'Graphing'], ['stats', 'Statistics']]} />
+      <div style="margin-top:20px">{tab === 'sci' ? <Scientific /> : tab === 'graph' ? <Graph /> : <Stats />}</div>
     </>
   );
 }
@@ -24,8 +25,20 @@ const KEYS: [string, string, string?][] = [
   ['asin(', 'sin⁻¹'], ['acos(', 'cos⁻¹'], ['atan(', 'tan⁻¹'], ['7', '7'], ['8', '8'], ['9', '9'],
   ['ln(', 'ln'], ['log(', 'log'], ['^', 'xʸ', 'op'], ['4', '4'], ['5', '5'], ['6', '6'],
   ['sqrt(', '√'], ['^2', 'x²', 'op'], ['!', 'n!', 'op'], ['1', '1'], ['2', '2'], ['3', '3'],
+  [' nCr ', 'nCr', 'op'], [' nPr ', 'nPr', 'op'], [', ', ',', 'op'], ['mean(', 'mean'], ['median(', 'med'], ['stdev(', 'sd'],
   ['pi', 'π'], ['e', 'e'], ['ans', 'ans'], ['0', '0'], ['.', '.'], ['/', '÷', 'op'],
   ['C', 'C', 'op'], ['%', 'mod', 'op'], ['-', '−', 'op'], ['+', '+', 'op'], ['*', '×', 'op'], ['=', '=', 'eq'],
+];
+
+// functions without a key; tapping one types it
+const MORE: [string, string][] = [
+  ['normcdf(', 'normcdf(low, high, mean, sd): the area under a normal curve'],
+  ['invnorm(', 'invnorm(area, mean, sd): the value with that area to its left'],
+  ['binompdf(', 'binompdf(n, p, k): the chance of exactly k successes'],
+  ['binomcdf(', 'binomcdf(n, p, k): the chance of k successes or fewer'],
+  ['stdevp(', 'stdevp(1, 2, 3): standard deviation of a whole population; stdev is for a sample'],
+  ['var(', 'var(1, 2, 3): variance of a sample; varp for a whole population'],
+  ['sum(', 'sum(1, 2, 3)'], ['log2(', 'log2(8): log with any base'],
 ];
 
 function Scientific() {
@@ -59,7 +72,7 @@ function Scientific() {
     if (k === 'C') return setExpr('');
     if (k === '⌫') return setExpr(expr.slice(0, -1));
     // a fresh sum straight after "=" starting with an operator continues from the answer
-    setExpr((!expr && /^[-+*/^!%]/.test(k) ? 'ans' : '') + expr + k);
+    setExpr((!expr && /^( n|[-+*/^!%])/.test(k) ? 'ans' : '') + expr + k);
     input.current?.focus();
   };
   return (
@@ -76,6 +89,12 @@ function Scientific() {
         <div class="keys">
           {KEYS.map(([k, label, cls]) => <button class={cls ?? ''} onClick={() => press(k)} aria-label={label === '⌫' ? 'Backspace' : undefined}>{label}</button>)}
         </div>
+        <details>
+          <summary class="small muted" style="cursor:pointer">More functions</summary>
+          <ul class="list" style="margin-top:8px">
+            {MORE.map(([k, help]) => <li><button class="grow small" style="text-align:left" onClick={() => press(k)}><b class="mono">{help.split(')')[0]})</b>{help.slice(help.indexOf(')') + 1)}</button></li>)}
+          </ul>
+        </details>
       </div>
       <div class="stack tight">
         <div class="spread"><h2>History</h2>{hist.length > 0 && <IconBtn icon="erase" label="Clear history" onClick={() => setHist([])} />}</div>
@@ -258,10 +277,16 @@ function Graph() {
   const [theme] = useSaved('theme', 'paper');
   const [view, setView] = useState<View>({ cx: 0, cy: 0, scale: 40 });
   const [hover, setHover] = useState<{ px: number; py: number } | null>(null);
+  const [marked, setMarked] = useSaved('graph-points', true); // roots and intersections
   const canvas = useRef<HTMLCanvasElement>(null);
   const plots = useMemo(() => plotRows(rows), [rows]);
   const off = new Set(groups.filter((g) => g.hidden).map((g) => g.id));
   const shown = (r: GraphRow) => !r.hidden && !off.has(r.group ?? '');
+  const points = useMemo(() => {
+    const w = (canvas.current?.clientWidth || 800) / 2 / view.scale, h = (canvas.current?.clientHeight || 440) / 2 / view.scale;
+    const curves = plots.filter((p, i): p is Plot => !!p && 'fn' in p && shown(rows[i]) && rows[i].group !== LOGO_ID);
+    return marked ? keyPoints(curves, [view.cx - w, view.cx + w], [view.cy - h, view.cy + h]) : [];
+  }, [plots, state, view, marked]);
 
   useEffect(() => {
     const c = canvas.current!;
@@ -346,6 +371,22 @@ function Graph() {
       g.lineWidth = rows[i].group === LOGO_ID ? 3.2 : 2.25; // the logo's strokes are as bold as its letters
       draw(p, col(COLORS[rows[i].c % COLORS.length]));
     });
+    // roots and intersections, labelled where the label fits; the one under the pointer always is
+    const boxes: number[][] = [];
+    const nearby = hover && points.find((p) => Math.hypot(X(p.x) - hover.px, Y(p.y) - hover.py) < 14);
+    const spots = nearby ? [nearby, ...points.filter((p) => p !== nearby)] : points;
+    for (const p of spots) {
+      const px = X(p.x), py = Y(p.y), text = `(${fmt(+p.x.toFixed(3) + 0)}, ${fmt(+p.y.toFixed(3) + 0)})`, tw = g.measureText(text).width;
+      g.beginPath(), g.arc(px, py, p === nearby ? 5 : 3.5, 0, 7);
+      g.fillStyle = col(p.root ? '--bg' : '--ink'), g.fill();
+      g.strokeStyle = col('--ink'), (g.lineWidth = 1.5), g.stroke();
+      const spot = [[8, -8], [8, 18], [-tw - 8, -8], [-tw - 8, 18]].map(([dx, dy]) => [px + dx - 2, py + dy - 11, tw + 4, 15])
+        .find(([x, y, bw, bh]) => x > 0 && x + bw < w && y > 0 && y + bh < h && !boxes.some(([a, b, c, d]) => x < a + c && a < x + bw && y < b + d && b < y + bh));
+      if (!spot) continue;
+      boxes.push(spot);
+      g.fillStyle = col('--bg'), g.fillRect(spot[0], spot[1], spot[2], spot[3]);
+      g.fillStyle = col('--ink'), g.fillText(text, spot[0] + 2, spot[1] + 11);
+    }
     // under the pointer: where it is, and the point on each y-curve
     if (hover) {
       const x = x0 + hover.px / view.scale, y = y1 - hover.py / view.scale;
@@ -356,7 +397,7 @@ function Graph() {
       const label = `(${fmt(+x.toFixed(dp))}, ${fmt(+y.toFixed(dp))})`;
       g.fillStyle = col('--muted');
       g.fillText(label, w - g.measureText(label).width - 10, 18);
-      plots.forEach((p, i) => {
+      if (!nearby) plots.forEach((p, i) => {
         if (!p || !('fn' in p) || !shown(rows[i]) || rows[i].group === LOGO_ID || p.across !== 'x' || x < p.lo || x > p.hi) return;
         let v: number;
         try {
@@ -370,7 +411,7 @@ function Graph() {
         g.fillText(`(${fmt(+x.toFixed(3))}, ${fmt(+v.toFixed(3))})`, hover.px + 8, Y(v) - 8);
       });
     }
-  }, [plots, state, view, hover, theme]);
+  }, [plots, state, view, hover, theme, points]);
 
   // drag to move, wheel or buttons to zoom; a tap (no drag) shows the coordinates there, for touch screens
   const drag = useRef<{ x: number; y: number; v: View; moved: boolean } | null>(null);
@@ -458,6 +499,7 @@ function Graph() {
         <IconBtn icon="plus" label="Zoom in" onClick={() => zoom(1.5)} />
         <IconBtn icon="minus" label="Zoom out" onClick={() => zoom(1 / 1.5)} />
         <IconBtn icon="reset" label="Reset view" onClick={() => setView({ cx: 0, cy: 0, scale: 40 })} />
+        <IconBtn icon="points" label={marked ? 'Hide roots and intersections' : 'Show roots and intersections'} on={marked} onClick={() => setMarked(!marked)} />
         <span class="muted small">Drag to move, scroll to zoom. <span class="mono">^</span> types a power, <span class="mono">_</span> a log base, → steps back out. Name a number with <span class="mono">a = 5</span>. Limits go at the end: <span class="mono">{'{0 < x < 2}'}</span></span>
       </div>
       <div class="stack tight" style="max-width:640px">

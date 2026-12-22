@@ -172,7 +172,7 @@ async function handle(req: Request, db: ReturnType<typeof adminClient>, body: an
         return json(req, await saveProfile(db, await userIdFor(db, req), body));
       }
       case 'delete-account':
-        return json(req, await deleteAccount(db, await userIdFor(db, req)));
+        return json(req, await deleteAccount(db, await userIdFor(db, req, true)));
       case 'award-badge':
         return json(req, await awardBadge(db, await userIdFor(db, req), String(body.badge ?? '')));
       case 'my-badges':

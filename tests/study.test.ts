@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { lookup, hideStops, parseNames, searchableSentences, SAMPLE, applyFix, suggest, cite, emptySource, gpa, neededOnFinal, parseCards, segHtml, segText, textStats } from '../src/lib/study';
+import { lookup, hideStops, dueCards, nextGap, parseNames, searchableSentences, SAMPLE, applyFix, suggest, cite, emptySource, gpa, neededOnFinal, parseCards, segHtml, segText, textStats } from '../src/lib/study';
 
 const article = { ...emptySource('article'), authors: 'Jane Q. Smith\nDoe, John', title: 'Sleep and memory', container: 'Journal of Sleep', year: '2020', volume: '12', issue: '3', pages: '45–67', doi: '10.1000/xyz' };
 const book = { ...emptySource('book'), authors: 'Toni Morrison', title: 'Beloved', publisher: 'Knopf', year: '1987' };
@@ -108,11 +108,22 @@ describe('IB and A level', () => {
   it('UCAS', () => expect(ucasPoints([{ kind: 'A level', grade: 'A*' }, { kind: 'A level', grade: 'B' }, { kind: 'EPQ', grade: 'A' }])).toBe(120));
 });
 
-it('study plan spreads topics and keeps a review day', () => {
-  const plan = studyPlan(['a', 'b', 'c', 'd'], '2026-12-25', new Date(2026, 11, 20, 15));
-  expect(plan.map((p) => p.date)).toEqual(['2026-12-20', '2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24']);
-  expect(plan[4].topics).toEqual(['Review everything']);
-  expect(studyPlan(['a', 'b', 'c'], '2026-12-21', new Date(2026, 11, 20))).toEqual([{ date: '2026-12-20', topics: ['a', 'b', 'c'] }]);
+it('study plan learns topics early, repeats them, and keeps a review day', () => {
+  const plan = studyPlan(['a', 'b', 'c'], '2027-02-18', new Date(2026, 11, 20, 15)); // 60 days
+  expect(plan.filter((p) => p.topics.length).map((p) => [p.date, ...p.topics])).toEqual([['2026-12-20', 'a'], ['2026-12-23', 'b'], ['2026-12-26', 'c']]);
+  // a: 1, 3, 7, then 14 days apart, up to the last days
+  expect(plan.filter((p) => p.again.includes('a')).map((p) => p.date)).toEqual(['2026-12-21', '2026-12-24', '2026-12-31', '2027-01-14', '2027-01-28', '2027-02-11']);
+  expect(plan[plan.length - 1]).toEqual({ date: '2027-02-17', topics: [], again: ['Everything'] });
+  // short on time: every topic is still in there
+  expect(studyPlan(['a', 'b', 'c'], '2026-12-21', new Date(2026, 11, 20))).toEqual([{ date: '2026-12-20', topics: ['a', 'b', 'c'], again: [] }]);
+  expect(studyPlan([...'abcdefgh'], '2026-12-25', new Date(2026, 11, 20)).flatMap((p) => p.topics).join('')).toBe('abcdefgh');
+});
+
+it('flashcards come back after longer and longer breaks', () => {
+  let gap = 0;
+  expect([5, 5, 5, 3, 1, 4, 4].map((c) => (gap = nextGap(gap, c)))).toEqual([4, 10, 25, 25, 1, 2, 4]);
+  const cards = [{ front: 'a' }, { front: 'b' }, { front: 'c' }];
+  expect(dueCards(cards, { a: { gap: 1, due: '2026-12-22' }, b: { gap: 4, due: '2026-12-26' } }, '2026-12-22')).toEqual({ due: [0], fresh: [2], next: '2026-12-26' });
 });
 
 it('answers match loosely', () => {

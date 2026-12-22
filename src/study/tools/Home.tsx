@@ -1,10 +1,12 @@
 import { useState } from 'preact/hooks';
-import { daysUntil } from '../../lib/study';
+import { daysUntil, dueCards, parseCards } from '../../lib/study';
 import { useAuth } from '../../lib/auth';
 import { SYSTEMS, useProfile } from '../profile';
 import { set, useSaved } from '../store';
 import { useSubjectName, useSubjects } from '../subjects';
 import { Field, fmtDate, Icon, IconBtn, relDays, Tabs } from '../ui';
+import { useReviews, type Deck } from './Cards';
+import { isDone, useWork } from './Coursework';
 import { Result } from './Grades';
 import type { Deadline, Exam } from './Planner';
 import { Free, LessonBody, lessonsOn, tint, useLessons, useLook, withFree } from './Timetable';
@@ -40,10 +42,14 @@ export function Home() {
   // one row when they fit, else two even rows, like the essay's word kinds
   const cols = { '--one': day.length <= 7 ? day.length : Math.ceil(day.length / 2), '--two': Math.ceil(day.length / 2) };
   const subj = useSubjectName();
-  const due = deadlines.filter((d) => !d.done).sort((a, b) => a.due.localeCompare(b.due)).slice(0, 6);
+  const [work] = useWork();
+  const due = [...deadlines.filter((d) => !d.done), ...work.filter((w) => w.due && !isDone(w)).map((w) => ({ ...w, title: w.title || w.kind }))].sort((a, b) => a.due.localeCompare(b.due)).slice(0, 6);
   const name = p.name || steam?.persona_name || '';
   const term = termProgress(p.termStart, p.termEnd);
   const next = exams.filter((e) => daysUntil(e.date) >= 0).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 4);
+  const [decks] = useSaved<Deck[]>('decks', []);
+  const [reviews] = useReviews();
+  const review = decks.map((d) => ({ d, n: dueCards(parseCards(d.cards), reviews[d.id]).due.length })).filter((x) => x.n);
   const setup = !p.term && !p.year && !p.name;
   // a new board opens with the form; it stays open while you type until you press Done
   const [editing, setEditing] = useState(setup);
@@ -114,6 +120,13 @@ export function Home() {
                 return <li><span class="grow">{e.name}<small>{fmtDate(e.date)}</small></span><span class={`small ${n <= 2 ? 'due-soon' : 'muted'}`}>{n === 0 ? 'today' : `${n} day${n === 1 ? '' : 's'}`}</span></li>;
               })}
             </ul>
+          )}
+          {review.length > 0 && (
+            <>
+              <div class="gap-top" />
+              <Title href="#cards">Flashcards to review</Title>
+              <ul class="list">{review.map(({ d, n }) => <li><span class="grow">{d.name}</span><span class="small muted">{n} card{n === 1 ? '' : 's'}</span></li>)}</ul>
+            </>
           )}
         </div>
         <div class="stack">

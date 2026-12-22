@@ -35,6 +35,7 @@ jobs:
           # Public values, stored as repository *variables* (not secrets): Settings > Secrets and variables > Actions > Variables
           VITE_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+          VITE_EMAIL_SIGNIN: ${{ vars.EMAIL_SIGNIN }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

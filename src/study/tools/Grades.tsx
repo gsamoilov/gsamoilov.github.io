@@ -3,6 +3,7 @@ import { overall, SubjectTable, SYSTEMS, useProfile, type System } from '../prof
 import { useSubjects } from '../subjects';
 import { useSaved } from '../store';
 import { Field, Tabs } from '../ui';
+import { IbPapers } from './IbPapers';
 
 export function Grades() {
   const [profile, setProfile] = useProfile();
@@ -20,6 +21,7 @@ export function Grades() {
         </div>
         <Result system={profile.system} />
       </div>
+      {profile.system === 'ib' && <IbPapers />}
       <FinalCalc />
     </>
   );

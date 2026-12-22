@@ -519,23 +519,31 @@ export const UCAS: Record<string, Record<string, number>> = {
 };
 export const ucasPoints = (rows: { kind: string; grade: string }[]) => rows.reduce((n, r) => n + (UCAS[r.kind]?.[r.grade] ?? 0), 0);
 
-// ---------- study planner: spread topics over the days before an exam ----------
+// ---------- study planner: topics learned early, then repeated at growing gaps until the exam ----------
 const DAY = 86_400_000;
 export const daysUntil = (iso: string, now = new Date()) => Math.round((Date.parse(`${iso}T00:00:00`) - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / DAY);
-export function studyPlan(topics: string[], examIso: string, now = new Date()) {
-  const days = daysUntil(examIso, now);
+/** The local date `days` from now as yyyy-mm-dd (not UTC: in the evening, that's often already tomorrow). */
+export function isoDay(days = 0, now = new Date()) {
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + days);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+export type PlanDay = { date: string; topics: string[]; again: string[] };
+const REPEATS = [1, 3, 7, 14]; // days until the next session on a topic; two weeks apart at most
+/** A day-by-day plan starting on `start`: new topics in the first 60% of the time, at most three days apart, each one repeated. */
+export function studyPlan(topics: string[], examIso: string, start = new Date()): PlanDay[] {
+  const days = daysUntil(examIso, start);
   if (days < 1 || topics.length === 0) return [];
-  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const iso = (i: number) => {
-    const d = new Date(start.getTime() + i * DAY + DAY / 2); // midday: daylight-saving changes can't shift the date
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  };
   // the last day before the exam is for going over everything, when there's room for it
   const study = days >= 2 ? days - 1 : days;
-  const plan = Array.from({ length: study }, (_, i) => ({ date: iso(i), topics: [] as string[] }));
-  topics.forEach((t, i) => plan[Math.floor((i * study) / topics.length)].topics.push(t));
-  if (days >= 2) plan.push({ date: iso(days - 1), topics: ['Review everything'] });
-  return plan.filter((p) => p.topics.length);
+  const plan = Array.from({ length: study }, (_, i): PlanDay => ({ date: isoDay(i, start), topics: [], again: [] }));
+  const step = Math.min(3, (study * 0.6) / topics.length);
+  topics.forEach((t, i) => {
+    let d = Math.floor(i * step);
+    plan[d].topics.push(t);
+    for (let k = 0; (d += REPEATS[Math.min(k, REPEATS.length - 1)]) < study; k++) plan[d].again.push(t);
+  });
+  if (days >= 2) plan.push({ date: isoDay(days - 1, start), topics: [], again: ['Everything'] });
+  return plan.filter((p) => p.topics.length || p.again.length);
 }
 
 // ---------- quiz ----------
@@ -567,6 +575,25 @@ export function relearn(queue: number[], confidence: number) {
   const [card, ...rest] = queue;
   if (confidence < 5) rest.splice(Math.min(GAP[confidence], rest.length), 0, card);
   return rest;
+}
+
+// ---------- spaced repetition: a card you know comes back after a longer and longer break ----------
+/** A card's next review: `gap` days after its last one. */
+export type Review = { gap: number; due: string };
+/** Days until the next review, from the last gap (0: a new card) and how sure you were, 1–5. */
+export const nextGap = (gap: number, confidence: number) =>
+  Math.min(180, confidence <= 2 ? 1 : confidence === 3 ? Math.max(1, gap) : confidence === 4 ? Math.max(2, Math.round(gap * 1.8)) : Math.max(4, Math.round(gap * 2.5)));
+/** A deck's cards by what they need today (reviews are kept by the card's front), and the next date something's due. */
+export function dueCards(cards: { front: string }[], seen: Record<string, Review> = {}, today = isoDay()) {
+  const due: number[] = [], fresh: number[] = [];
+  let next = '';
+  cards.forEach((c, i) => {
+    const r = seen[c.front];
+    if (!r) fresh.push(i);
+    else if (r.due <= today) due.push(i);
+    else if (!next || r.due < next) next = r.due;
+  });
+  return { due, fresh, next };
 }
 
 // ---------- timetable: weekly lessons, and importing them from a calendar (.ics) ----------

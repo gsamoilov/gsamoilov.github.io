@@ -19,9 +19,77 @@ const FNS: Record<string, (deg: boolean) => (...a: number[]) => number> = {
   log: () => (x, b = 10) => (!(x > 0) || !(b > 0) || b === 1 ? NaN : b === 10 ? Math.log10(x) : b === 2 ? Math.log2(x) : Math.log(x) / Math.log(b)),
   floor: () => Math.floor, ceil: () => Math.ceil, round: () => Math.round,
   min: () => Math.min, max: () => Math.max,
-  nCr: () => (n, r) => fact(n) / (fact(r) * fact(n - r)),
-  nPr: () => (n, r) => fact(n) / fact(n - r),
+  nCr: () => choose, ncr: () => choose, nPr: () => arrange, npr: () => arrange,
+  sum: () => (...a) => a.reduce((x, y) => x + y, 0),
+  mean: () => (...a) => describe(a)?.mean ?? NaN,
+  median: () => (...a) => describe(a)?.median ?? NaN,
+  stdev: () => (...a) => describe(a)?.sd ?? NaN,
+  stdevp: () => (...a) => describe(a)?.sdp ?? NaN,
+  var: () => (...a) => (describe(a)?.sd ?? NaN) ** 2,
+  varp: () => (...a) => (describe(a)?.sdp ?? NaN) ** 2,
+  normcdf: () => (lo, hi, m = 0, s = 1) => (s > 0 ? phi((hi - m) / s) - phi((lo - m) / s) : NaN),
+  invnorm: () => (p, m = 0, s = 1) => (p > 0 && p < 1 && s > 0 ? m + s * invPhi(p) : NaN),
+  binompdf: () => (n, p, k) => (p >= 0 && p <= 1 ? choose(n, k) * p ** k * (1 - p) ** (n - k) : NaN),
+  binomcdf: () => (n, p, k) => {
+    let t = 0;
+    for (let i = 0; i <= k; i++) t += FNS.binompdf(false)(n, p, i);
+    return t;
+  },
 };
+
+// ---------- statistics ----------
+const whole = (...a: number[]) => a.every((x) => Number.isInteger(x) && x >= 0);
+/** n choose r, multiplied up so 200 choose 2 doesn't overflow on 200! */
+function choose(n: number, r: number) {
+  if (!whole(n, r)) return NaN;
+  if (r > n) return 0;
+  let c = 1;
+  for (let i = 1, k = Math.min(r, n - r); i <= k; i++) c = (c * (n - Math.min(r, n - r) + i)) / i;
+  return c < 2 ** 53 ? Math.round(c) : c;
+}
+function arrange(n: number, r: number) {
+  if (!whole(n, r)) return NaN;
+  let c = 1;
+  for (let i = 0; i < r && c; i++) c *= n - i;
+  return c;
+}
+/** The standard normal's area to the left of z (Marsaglia's series, good to about 15 decimals). */
+function phi(z: number) {
+  if (z < -8) return 0;
+  if (z > 8) return 1;
+  let s = z, t = z;
+  for (let i = 3; s + t !== s; i += 2) s += t = (t * z * z) / i;
+  return 0.5 + (s * Math.exp((-z * z) / 2)) / Math.sqrt(2 * Math.PI);
+}
+function invPhi(p: number) {
+  let lo = -8, hi = 8;
+  for (let i = 0; i < 60; i++) phi((lo + hi) / 2) < p ? (lo = (lo + hi) / 2) : (hi = (lo + hi) / 2);
+  return (lo + hi) / 2;
+}
+/** One list of numbers, summed up; quartiles are the medians of the lower and upper half, as on school calculators. */
+export function describe(list: number[]) {
+  const n = list.length;
+  if (!n) return null;
+  const a = [...list].sort((x, y) => x - y);
+  const mid = (l: number[]) => (l.length ? (l[(l.length - 1) >> 1] + l[l.length >> 1]) / 2 : NaN);
+  const sum = a.reduce((x, y) => x + y, 0), mean = sum / n;
+  const ss = a.reduce((t, x) => t + (x - mean) ** 2, 0);
+  const count = new Map<number, number>();
+  for (const x of a) count.set(x, (count.get(x) ?? 0) + 1);
+  const most = Math.max(...count.values());
+  const q1 = n > 1 ? mid(a.slice(0, n >> 1)) : a[0], q3 = n > 1 ? mid(a.slice(Math.ceil(n / 2))) : a[0];
+  return { n, sum, mean, median: mid(a), mode: most > 1 ? [...count].filter(([, c]) => c === most).map(([x]) => x) : [], sd: n > 1 ? Math.sqrt(ss / (n - 1)) : NaN, sdp: Math.sqrt(ss / n), min: a[0], max: a[n - 1], q1, q3 };
+}
+/** The line of best fit y = mx + b through pairs, and how well it fits (r). */
+export function fitLine(xs: number[], ys: number[]) {
+  const n = xs.length;
+  if (n < 2 || n !== ys.length) return null;
+  const mx = xs.reduce((a, b) => a + b, 0) / n, my = ys.reduce((a, b) => a + b, 0) / n;
+  let sxy = 0, sxx = 0, syy = 0;
+  xs.forEach((x, i) => ((sxy += (x - mx) * (ys[i] - my)), (sxx += (x - mx) ** 2), (syy += (ys[i] - my) ** 2)));
+  if (!sxx) return null; // all at the same x
+  return { m: sxy / sxx, b: my - (sxy / sxx) * mx, r: syy ? sxy / Math.sqrt(sxx * syy) : NaN };
+}
 const CONSTS: Record<string, number> = { pi: Math.PI, π: Math.PI, e: Math.E, tau: 2 * Math.PI };
 
 /** Dividing by zero has no answer, where JavaScript says ∞. */
@@ -125,14 +193,31 @@ export function compile(src: string, deg = false, user: UserFns = {}): Fn {
       return b === 0 && n < 0 ? NaN : Math.pow(b, n);
     };
   }
+  /** Is there a bracket at token i with a comma of its own in it? */
+  function twoArgs(i: number) {
+    for (let depth = 0, k = i; k < toks.length; k++) {
+      const v = toks[k].t === 'op' ? toks[k].v : '';
+      if (v === '(') depth++;
+      if (v === ')') depth--;
+      if (depth === 0) return false;
+      if (v === ',' && depth === 1) return true;
+    }
+    return false;
+  }
   function postfix(): Fn {
     let a = primary();
-    while (isOp('!')) {
-      p++;
-      const b = a;
-      a = (v) => fact(b(v));
+    for (;;) {
+      const b = a, t = peek();
+      if (isOp('!')) {
+        p++;
+        a = (v) => fact(b(v));
+      } else if (t?.t === 'id' && /^n[cp]r$/i.test(t.v) && !twoArgs(p + 1)) {
+        // "5 nCr 2", the way calculators write it; 2nCr(5,2) is still 2 × nCr(5,2)
+        p++;
+        const c = primary(), f = FNS[t.v](deg);
+        a = (v) => f(b(v), c(v));
+      } else return a;
     }
-    return a;
   }
   let absDepth = 0;
   function primary(): Fn {

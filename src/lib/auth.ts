@@ -3,6 +3,8 @@ import { useEffect, useState } from 'preact/hooks';
 import { debugGuest } from './debug';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
+import { EMAIL_SIGNIN, SUPABASE_ANON_KEY, SUPABASE_URL } from '../config';
+import { isSteamEmail } from '../../supabase/functions/_shared/steamUser';
 import { markSeen } from '../platform/steamClient';
 import { buildSteamLoginUrl } from '../../supabase/functions/_shared/openid';
 
@@ -110,6 +112,39 @@ async function doCompleteSteamSignIn(query: string): Promise<void> {
   invalidateProfile();
 }
 
+// ---- /study: Google and email ----
+const onStudy = () => location.pathname.startsWith('/study');
+export type Providers = { google: boolean; email: boolean };
+/** What Supabase has switched on, so a button only shows once it works. */
+export async function signInOptions(): Promise<Providers> {
+  const none = { google: false, email: false };
+  if (!supabase) return none;
+  try {
+    const s = await (await fetch(`${SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: SUPABASE_ANON_KEY } })).json();
+    return s.disable_signup ? none : { google: s.external?.google === true, email: EMAIL_SIGNIN && s.external?.email === true };
+  } catch {
+    return none;
+  }
+}
+const studyUrl = () => `${location.origin}/study`;
+export async function signInWithGoogle() {
+  const { error } = (await supabase?.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: studyUrl() } })) ?? {};
+  if (error) throw error;
+}
+export async function sendSignInLink(email: string) {
+  const { error } = (await supabase?.auth.signInWithOtp({ email, options: { emailRedirectTo: studyUrl() } })) ?? {};
+  if (error) throw error;
+}
+/** Back from Google or an emailed link: swap the code in the address for a session. Returns what went wrong, if anything. */
+export async function finishSignIn(): Promise<string | null> {
+  const query = new URLSearchParams(location.search), hash = new URLSearchParams(location.hash.slice(1));
+  const code = query.get('code'), failed = query.has('error') || hash.has('error');
+  if (!supabase || (!code && !failed)) return null;
+  history.replaceState(null, '', location.pathname + (hash.has('error') ? '' : location.hash));
+  const error = failed || (await supabase.auth.exchangeCodeForSession(code!)).error;
+  return error ? 'That didn’t sign you in. Try again, and open an emailed link in the same browser.' : null;
+}
+
 export async function signOut() {
   lastSeen.clear(); // a shared computer shouldn't keep showing your games
   await supabase?.auth.signOut();
@@ -125,6 +160,8 @@ const emit = (next: Partial<AuthState>) => {
 
 let profileFor: string | null = null;
 async function loadProfile(session: Session | null) {
+  // the rest of the site is about your Steam games: someone signed in to /study with Google or email is a guest there
+  if (session && !isSteamEmail(session.user.email) && !onStudy()) session = null;
   if (!session || !supabase) {
     profileFor = null;
     return emit({ ready: true, session: null, profile: null });
