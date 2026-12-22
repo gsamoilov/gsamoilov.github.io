@@ -507,6 +507,16 @@ export function weekHours(list: Lesson[], group: (l: Lesson) => string) {
 }
 /** "1 h 30 min", "45 min", "2 h". */
 export const fmtMinutes = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`);
+/** Gaps of half an hour or more between one day's lessons (shorter ones are just getting to the next room). */
+export function freePeriods(day: Lesson[]): { start: string; end: string; min: number }[] {
+  const out: { start: string; end: string; min: number }[] = [];
+  let end = '';
+  for (const l of [...day].sort((a, b) => a.start.localeCompare(b.start))) {
+    if (end && mins(l.start) - mins(end) >= 30) out.push({ start: end, end: l.start, min: mins(l.start) - mins(end) });
+    if (l.end > end) end = l.end; // lessons can overlap
+  }
+  return out;
+}
 const DAYS_ICS = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
 /** Weekly repeating events of an iCalendar file (Google Calendar, Outlook, Apple) as lessons; day 0 is Monday. */
 export function parseIcs(ics: string, now = new Date()): Omit<Lesson, 'id'>[] {

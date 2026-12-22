@@ -115,7 +115,8 @@ describe('focusSummary', () => {
 
 describe('graph rows', () => {
   it('reads the left side, limits, named functions and subscript bases', async () => {
-    const { parseRow, plotRows } = await import('../src/study/graph');
+    const { plotRows } = await import('../src/study/graph');
+    const parseRow = (r: { l: string; r: string }) => plotRows([r])[0];
     const p = parseRow({ l: 'h(t)', r: 't^2 {0 < t < 3}' }) as any;
     expect([p.across, p.v, p.name, p.lo, p.hi, p.fn({ t: 2 })]).toEqual(['x', 't', 'h', 0, 3, 4]);
     expect((parseRow({ l: 'x', r: '2y {y > 1}' }) as any)).toMatchObject({ across: 'y', v: 'y', lo: 1, hi: Infinity });
@@ -137,5 +138,25 @@ describe('graph rows', () => {
     const plots = plotRows(LOGO);
     expect(plots.every((p) => p && 'fn' in p)).toBe(true);
     expect(LOGO.length).toBe(21);
+  });
+  it('variables work from any row, in limits too, and unknown ones are offered as sliders', async () => {
+    const { plotRows } = await import('../src/study/graph');
+    const [line, a, b] = plotRows([{ l: 'y', r: 'ax+b {0<x<a}' }, { l: 'a', r: '2b' }, { l: 'b', r: '3' }]) as any[];
+    expect([line.fn({ x: 1 }), line.lo, line.hi, a.value, b.value]).toEqual([9, 0, 6, 6, 3]);
+    expect(plotRows([{ l: 'y', r: 'mx+c' }])[0]).toMatchObject({ missing: ['m', 'c'] });
+    expect(plotRows([{ l: 'y', r: 'y+m' }])[0]).not.toHaveProperty('missing'); // a slider for y makes no sense
+    expect((plotRows([{ l: 'f(a)', r: 'a^2' }, { l: 'a', r: '5' }])[0] as any).fn({ a: 3 })).toBe(9);
+    expect((plotRows([{ l: 'a', r: 'f(2)' }, { l: 'f(x)', r: 'cx' }, { l: 'c', r: '4' }])[0] as any).value).toBe(8);
+    const bad = plotRows([{ l: 'a', r: 'b' }, { l: 'b', r: 'a' }, { l: 'e', r: '1' }, { l: 'k', r: '1' }, { l: 'k', r: '2' }, { l: 'q', r: 'x' }]) as any[];
+    expect(bad.map((p) => !!p.error)).toEqual([true, true, true, false, true, true]);
+  });
+  it('hides the logo when something new is typed and brings it back when the graph is empty', async () => {
+    const { firstGraph, minded, LOGO_ID } = await import('../src/study/graph');
+    const type = (s: any, r: string) => minded(s, { ...s, rows: s.rows.map((x: any) => (x.id === 'r0' ? { ...x, r } : x)) });
+    const logo = (s: any) => s.groups.find((g: any) => g.id === LOGO_ID).hidden;
+    const s0 = firstGraph([]), s1 = type(s0, 'x');
+    const shown = { ...s1, groups: s1.groups.map((g: any) => ({ ...g, hidden: false })) }; // the eye was pressed
+    expect([logo(s0), logo(s1), logo(type(shown, 'x+1')), logo(type(s1, ''))]).toEqual([false, true, false, false]);
+    expect(logo(firstGraph([{ l: 'y', r: 'x' }]))).toBe(true);
   });
 });

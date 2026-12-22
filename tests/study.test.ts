@@ -171,6 +171,14 @@ describe('timetable helpers', () => {
     expect(splitRoom('(Free)')).toEqual({ title: '(Free)', room: '' });
     expect(splitRoom('Bio ()')).toEqual({ title: 'Bio ()', room: '' });
   });
+  it('finds free periods between lessons, not short breaks or overlaps', async () => {
+    const { freePeriods } = await import('../src/lib/study');
+    const l = (start: string, end: string) => ({ id: start, day: 0, title: 'x', room: '', start, end });
+    expect(freePeriods([l('11:00', '12:00'), l('09:00', '10:00'), l('12:10', '13:00'), l('13:00', '15:00'), l('13:30', '14:00'), l('15:30', '16:00')])).toEqual([
+      { start: '10:00', end: '11:00', min: 60 }, { start: '15:00', end: '15:30', min: 30 },
+    ]);
+    expect(freePeriods([])).toEqual([]);
+  });
   it('adds up minutes a week per group', async () => {
     const { weekHours, fmtMinutes } = await import('../src/lib/study');
     const l = (title: string, start: string, end: string) => ({ id: title + start, day: 0, title, room: '', start, end });

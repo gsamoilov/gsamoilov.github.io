@@ -7,7 +7,7 @@ import { useSubjectName, useSubjects } from '../subjects';
 import { Field, fmtDate, Icon, IconBtn, relDays, Tabs } from '../ui';
 import { Result } from './Grades';
 import type { Deadline, Exam } from './Planner';
-import { LessonBody, lessonsOn, tint, useLessons, useLook } from './Timetable';
+import { Free, LessonBody, lessonsOn, tint, useLessons, useLook, withFree } from './Timetable';
 
 /** A section title that opens the page where its info is edited. */
 const Title = ({ href, tab, children }: { href: string; tab?: string; children: string }) => (
@@ -35,8 +35,10 @@ export function Home() {
   const look = useLook();
   const upcoming = todays.find((l) => l.start > nowHm);
   const inMin = upcoming && +upcoming.start.slice(0, 2) * 60 + +upcoming.start.slice(3) - (new Date().getHours() * 60 + new Date().getMinutes());
+  const day = withFree(todays);
+  const when = (x: { start: string; end: string }) => (x.end <= nowHm ? ' past' : x.start <= nowHm ? ' now' : '');
   // one row when they fit, else two even rows, like the essay's word kinds
-  const cols = { '--one': todays.length <= 7 ? todays.length : Math.ceil(todays.length / 2), '--two': Math.ceil(todays.length / 2) };
+  const cols = { '--one': day.length <= 7 ? day.length : Math.ceil(day.length / 2), '--two': Math.ceil(day.length / 2) };
   const subj = useSubjectName();
   const due = deadlines.filter((d) => !d.done).sort((a, b) => a.due.localeCompare(b.due)).slice(0, 6);
   const name = p.name || steam?.persona_name || '';
@@ -84,8 +86,8 @@ export function Home() {
           <div class="spread"><Title href="#plan" tab="timetable">Today</Title>{upcoming && <span class="small muted">{upcoming.title} in {inMin! >= 60 ? `${Math.floor(inMin! / 60)} h ${inMin! % 60} min` : `${inMin} min`}</span>}</div>
           {todays.length === 0 ? <p class="empty">No lessons today.</p> : (
             <div class="today-row" style={cols}>
-              {todays.map((l) => (
-                <div class={`lesson${l.end <= nowHm ? ' past' : l.start <= nowHm ? ' now' : ''}`} style={tint(look.of(l.title).hue)}><LessonBody l={l} /></div>
+              {day.map((l) => 'min' in l ? <Free f={l} cls={when(l)} /> : (
+                <div class={`lesson${when(l)}`} style={tint(look.of(l.title).hue)}><LessonBody l={l} /></div>
               ))}
             </div>
           )}

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { calc, fmt } from '../math';
-import { LOGO, plotRows, toHtml, type Plot, type Row } from '../graph';
-import { get, useSaved } from '../store';
+import { firstGraph, LOGO_ID, logoRows, minded, plotRows, toHtml, type GraphRow, type GraphState, type Group, type Parsed, type Plot, type Row } from '../graph';
+import { get, uid, useSaved } from '../store';
 import { Icon, IconBtn, Tabs, toast } from '../ui';
 import { DumpTruck, EGGS, loadTruck } from './DumpTruck';
 
@@ -92,7 +92,7 @@ function Scientific() {
 
 // ---------- graphing ----------
 const COLORS = ['--acc', '--bad', '--good', '--ink', '--muted'];
-const MAX_ROWS = 8;
+const MAX_ROWS = 40; // the logo's own rows not counted
 type View = { cx: number; cy: number; scale: number }; // centre, and pixels per unit
 
 function niceStep(pxPerUnit: number) {
@@ -110,14 +110,21 @@ const serialize = (n: Node): string => [...n.childNodes].map((c) => {
   return c.nodeName === 'BR' ? '' : inner;
 }).join('');
 
-/** One line of maths: "^" and "_" move the caret up into a power or down into a subscript; → at its end comes back out. */
-function MathInput({ value, onChange, label, placeholder }: { value: string; onChange: (v: string) => void; label: string; placeholder: string }) {
+/** One line of maths: "^" and "_" move the caret up into a power or down into a subscript; → at its end, or the small arrow
+ *  that shows beside it, comes back out. */
+function MathInput({ value, onChange, label, placeholder, focus }: { value: string; onChange: (v: string) => void; label: string; placeholder: string; focus?: boolean }) {
   const el = useRef<HTMLDivElement>(null);
+  // the power or subscript the caret is in, and where its way out goes
+  const inside = useRef<Element | null>(null);
+  const [exit, setExit] = useState<{ left: number; top: number } | null>(null);
   // only a change from outside redraws the box, never while you type in it: that would throw the caret to the start
   const sent = useRef<string | null>(null);
   useEffect(() => {
     if (value !== sent.current && document.activeElement !== el.current) el.current!.innerHTML = toHtml((sent.current = value));
   }, [value]);
+  useEffect(() => {
+    if (focus) el.current!.focus();
+  }, []);
   const emit = () => onChange((sent.current = serialize(el.current!)));
   const caret = (node: Node, offset: number) => {
     const r = document.createRange();
@@ -125,56 +132,135 @@ function MathInput({ value, onChange, label, placeholder }: { value: string; onC
     getSelection()!.removeAllRanges();
     getSelection()!.addRange(r);
   };
+  const around = () => {
+    const at = getSelection()?.anchorNode;
+    const box = at && (at.nodeType === 3 ? at.parentElement : (at as Element))?.closest('sup, sub');
+    return box && el.current!.contains(box) && document.activeElement === el.current ? box : null;
+  };
+  const look = () => {
+    const box = around();
+    // the box being typed in makes room for the arrow
+    if (box !== inside.current) inside.current?.classList.remove('in'), box?.classList.add('in');
+    inside.current = box;
+    if (!box) return setExit(null);
+    const b = box.getBoundingClientRect(), w = el.current!.getBoundingClientRect();
+    setExit({ left: Math.min(b.right, w.right - 3) - w.left - 18, top: Math.max(2, Math.min(w.height - 20, b.top - w.top + (b.height - 18) / 2)) });
+  };
+  useEffect(() => {
+    document.addEventListener('selectionchange', look);
+    return () => document.removeEventListener('selectionchange', look);
+  }, []);
+  const leave = (box: Element) => {
+    // step out to just after it, making a spot to type there if there's none
+    let next = box.nextSibling;
+    if (!next || next.nodeType !== 3) box.after((next = document.createTextNode('')));
+    if (!next.textContent) next.textContent = '\u200b'; // an empty text node can't hold the caret
+    if (!serialize(box)) box.remove();
+    el.current!.focus();
+    caret(next, next.textContent!.startsWith('\u200b') ? 1 : 0);
+  };
   return (
-    <div ref={el} class="math-in mono" contentEditable role="textbox" aria-label={label} data-placeholder={placeholder} spellcheck={false}
-      onInput={emit}
-      onPaste={(e) => (e.preventDefault(), document.execCommand('insertText', false, e.clipboardData?.getData('text/plain').replace(/\s+/g, ' ') ?? ''))}
-      onKeyDown={(e) => {
-        const sel = getSelection();
-        if (!sel?.rangeCount) return;
-        if (e.key === 'Enter') return e.preventDefault();
-        if (e.key === '^' || e.key === '_') {
+    <div class="math-wrap">
+      <div ref={el} class="math-in mono" contentEditable role="textbox" aria-label={label} data-placeholder={placeholder} spellcheck={false} autocapitalize="off"
+        onInput={() => (emit(), look())}
+        onScroll={look}
+        onBlur={look}
+        onPaste={(e) => (e.preventDefault(), document.execCommand('insertText', false, e.clipboardData?.getData('text/plain').replace(/\s+/g, ' ') ?? ''))}
+        // not keydown: phone keyboards don't say which key it was
+        onBeforeInput={(e) => {
+          const { data, inputType } = e as InputEvent;
+          if (inputType !== 'insertText' || (data !== '^' && data !== '_')) return;
           e.preventDefault();
-          const r = sel.getRangeAt(0);
+          const r = getSelection()!.getRangeAt(0);
           r.deleteContents();
-          const box = document.createElement(e.key === '^' ? 'sup' : 'sub');
+          const box = document.createElement(data === '^' ? 'sup' : 'sub');
           box.textContent = '\u200b';
           r.insertNode(box);
           caret(box.firstChild!, 1);
-          return emit();
-        }
-        if (e.key === 'ArrowRight' && sel.isCollapsed) {
-          const at = sel.anchorNode!;
-          const box = (at.nodeType === 3 ? at.parentElement : (at as Element))?.closest('sup, sub');
-          if (!box || !el.current!.contains(box)) return;
+          emit();
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') return e.preventDefault();
+          const sel = getSelection(), box = around();
+          if (e.key !== 'ArrowRight' || !box || !sel?.isCollapsed) return;
           const rest = document.createRange();
-          rest.setStart(at, sel.anchorOffset);
+          rest.setStart(sel.anchorNode!, sel.anchorOffset);
           rest.setEndAfter(box.lastChild ?? box);
           if (rest.toString().replace(/\u200b/g, '')) return;
           e.preventDefault();
-          // step out to just after the power, making a spot to type there if there's none
-          let next = box.nextSibling;
-          if (!next || next.nodeType !== 3) box.after((next = document.createTextNode('')));
-          if (!next.textContent) next.textContent = '\u200b'; // an empty text node can't hold the caret
-          caret(next, next.textContent!.startsWith('\u200b') ? 1 : 0);
-        }
-      }} />
+          leave(box);
+        }} />
+      {exit && (
+        // pressing it mustn't take the caret away first
+        <button type="button" class="math-exit" style={{ left: `${exit.left}px`, top: `${exit.top}px` }} tabIndex={-1} title="Step back out (→)" aria-label="Step back out"
+          onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()} onClick={() => inside.current && leave(inside.current)}><Icon name="next" size={12} /></button>
+      )}
+    </div>
   );
 }
 
-const LOGO_PLOTS = plotRows(LOGO);
+const isNumber = (r: string) => /^\s*[-−]?(\d+\.?\d*|\.\d+)\s*$/.test(r);
+
+/** One equation: its eye (in the curve's colour), both sides, its group, and a slider when it's a variable that wants one. */
+function EquationRow({ row, parsed, groups, dim, focus, put, move, remove, slide }: {
+  row: GraphRow; parsed: Parsed; groups: Group[]; dim: boolean; focus: boolean;
+  put: (patch: Partial<GraphRow>) => void; move: (to: string) => void; remove: () => void; slide: (names: string[]) => void;
+}) {
+  const what = `${row.l || 'y'} = ${row.r}`;
+  const variable = parsed && 'value' in parsed;
+  const missing = parsed && 'error' in parsed ? parsed.missing : undefined;
+  return (
+    <div class={`fn-row${row.hidden || dim ? ' off' : ''}`}>
+      {variable ? (
+        <button class={`icon-btn fn-eye${row.slider ? ' on' : ''}`} aria-pressed={!!row.slider} disabled={!isNumber(row.r)} title={!isNumber(row.r) ? 'Worked out from the others' : row.slider ? 'Hide slider' : 'Show slider'} aria-label={`Slider for ${row.l}`} onClick={() => put({ slider: !row.slider })}><Icon name="slider" /></button>
+      ) : (
+        <button class="icon-btn fn-eye" style={row.hidden ? undefined : { color: `var(${COLORS[row.c % COLORS.length]})` }} aria-pressed={!row.hidden} title={row.hidden ? 'Show' : 'Hide'} aria-label={`${row.hidden ? 'Show' : 'Hide'} ${what}`} onClick={() => put({ hidden: !row.hidden })}><Icon name={row.hidden ? 'eyeoff' : 'eye'} /></button>
+      )}
+      <input class="mono fn-left" value={row.l} placeholder="y" aria-label="Left side" autocapitalize="off" onInput={(e) => put({ l: e.currentTarget.value })} />
+      <span class="mono">=</span>
+      <MathInput value={row.r} label={`Right side of ${row.l || 'y'}`} placeholder="2x + 1" focus={focus} onChange={(r) => put({ r })} />
+      <label class="icon-btn fn-move" title="Move to a group">
+        <Icon name="folder" />
+        <select value={row.group ?? ''} aria-label={`Group of ${what}`} onChange={(e) => {
+          const to = e.currentTarget.value;
+          e.currentTarget.value = row.group ?? ''; // the row moves; if it can't, the menu shows where it still is
+          move(to);
+        }}>
+          <option value="">No group</option>
+          {groups.map((g) => <option value={g.id}>{g.name || 'Untitled'}</option>)}
+          <option value="+">+ New group…</option>
+        </select>
+      </label>
+      <button class="icon-btn" title="Remove" aria-label={`Remove ${what}`} onClick={remove}><Icon name="trash" /></button>
+      {variable && row.slider && isNumber(row.r) && (
+        <label class="fn-slider small num">
+          <span>−10</span>
+          <input type="range" min="-10" max="10" step="0.1" value={parsed.value} aria-label={row.l} onInput={(e) => put({ r: String(+(+e.currentTarget.value).toFixed(1)) })} />
+          <span>10</span>
+        </label>
+      )}
+      {missing ? (
+        <span class="fn-err fn-missing small muted">
+          Add a slider for
+          {missing.map((n) => <button class="chip mono" onClick={() => slide([n])}>{n}</button>)}
+          {missing.length > 1 && <button class="chip" onClick={() => slide(missing)}>all</button>}
+        </span>
+      ) : parsed && 'error' in parsed && <span class="small bad fn-err">{parsed.error}</span>}
+    </div>
+  );
+}
 
 function Graph() {
-  const [rows, setRows] = useSaved<Row[]>('graph-rows', (() => {
-    const old = get<string[]>('graph-fns', []).filter(Boolean).map((r) => ({ l: 'y', r }));
-    return old.length ? old : [{ l: 'y', r: '' }];
-  })());
+  const [state, setState] = useSaved<GraphState>('graph', firstGraph(get<Row[]>('graph-rows', get<string[]>('graph-fns', []).filter(Boolean).map((r) => ({ l: 'y', r })))));
+  const { rows, groups } = state;
+  const change = (f: (s: GraphState) => GraphState) => setState((s) => minded(s, f(s)));
   const [theme] = useSaved('theme', 'paper');
   const [view, setView] = useState<View>({ cx: 0, cy: 0, scale: 40 });
   const [hover, setHover] = useState<{ px: number; py: number } | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const plots = useMemo(() => plotRows(rows), [rows]);
-  const empty = rows.every((r) => !r.r.trim());
+  const off = new Set(groups.filter((g) => g.hidden).map((g) => g.id));
+  const shown = (r: GraphRow) => !r.hidden && !off.has(r.group ?? '');
 
   useEffect(() => {
     const c = canvas.current!;
@@ -209,7 +295,6 @@ function Graph() {
     g.lineWidth = 1.25;
     g.beginPath(), g.moveTo(X(0), 0), g.lineTo(X(0), h), g.moveTo(0, Y(0)), g.lineTo(w, Y(0)), g.stroke();
     // curves: one point per pixel across their limits (ends included); a jump off the screen (like tan at 90°) breaks the line
-    g.lineWidth = 2.25;
     g.lineCap = 'round';
     const draw = (p: Plot, color: string) => {
       const side = p.across === 'x';
@@ -217,29 +302,49 @@ function Graph() {
       if (from > to) return;
       g.strokeStyle = color;
       g.beginPath();
-      let pen = false, last = 0;
-      for (let t = from; ; t = Math.min(to, t + 1 / view.scale)) {
-        let u: number;
+      const at = (t: number) => {
         try {
-          u = p.fn({ [p.v]: t });
+          return p.fn({ [p.v]: t });
         } catch {
-          u = NaN;
+          return NaN;
         }
+      };
+      const put = (t: number, u: number, line: boolean) => {
         const [px, py] = side ? [X(t), Y(u)] : [X(u), Y(t)];
-        const move = side ? py : px;
-        if (!Number.isFinite(move) || (pen && Math.abs(move - last) > h * 2)) pen = false;
-        else {
-          pen ? g.lineTo(px, py) : g.moveTo(px, py);
+        line ? g.lineTo(px, py) : g.moveTo(px, py);
+      };
+      let pen = false, last = 0, was = from;
+      for (let t = from; ; t = Math.min(to, t + 1 / view.scale)) {
+        const u = at(t), move = side ? Y(u) : X(u), ok = Number.isFinite(move);
+        if (ok !== pen && t > from) {
+          // the curve starts or stops between two pixels: close in on where, or a circle's sides would have gaps
+          let [yes, no] = ok ? [t, was] : [was, t];
+          for (let i = 0; i < 14; i++) {
+            const mid = (yes + no) / 2;
+            Number.isFinite(at(mid)) ? (yes = mid) : (no = mid);
+          }
+          const edge = at(yes);
+          if (Math.abs(edge * view.scale) < 1e5) put(yes, edge, pen);
+          if (ok && Math.abs(edge * view.scale) < 1e5) (pen = true), (last = side ? Y(edge) : X(edge));
+        }
+        if (!ok || (pen && Math.abs(move - last) > h * 2)) {
+          pen = false;
+          if (ok) put(t, u, false), (pen = true), (last = move);
+        } else {
+          put(t, u, pen);
           pen = true;
           last = move;
         }
+        was = t;
         if (t >= to) break;
       }
       g.stroke();
     };
-    g.lineWidth = empty ? 3.2 : 2.25; // the logo's strokes are as bold as its letters
-    if (empty) LOGO_PLOTS.forEach((p, i) => p && 'fn' in p && draw(p, col(LOGO[i].accent ? '--acc' : '--ink')));
-    plots.forEach((p, i) => p && 'fn' in p && draw(p, col(COLORS[i % COLORS.length])));
+    plots.forEach((p, i) => {
+      if (!p || !('fn' in p) || !shown(rows[i])) return;
+      g.lineWidth = rows[i].group === LOGO_ID ? 3.2 : 2.25; // the logo's strokes are as bold as its letters
+      draw(p, col(COLORS[rows[i].c % COLORS.length]));
+    });
     // under the pointer: where it is, and the point on each y-curve
     if (hover) {
       const x = x0 + hover.px / view.scale, y = y1 - hover.py / view.scale;
@@ -251,7 +356,7 @@ function Graph() {
       g.fillStyle = col('--muted');
       g.fillText(label, w - g.measureText(label).width - 10, 18);
       plots.forEach((p, i) => {
-        if (!p || !('fn' in p) || p.across !== 'x' || x < p.lo || x > p.hi) return;
+        if (!p || !('fn' in p) || !shown(rows[i]) || rows[i].group === LOGO_ID || p.across !== 'x' || x < p.lo || x > p.hi) return;
         let v: number;
         try {
           v = p.fn({ [p.v]: x });
@@ -259,12 +364,12 @@ function Graph() {
           return;
         }
         if (!Number.isFinite(v) || Y(v) < -10 || Y(v) > h + 10) return;
-        g.fillStyle = col(COLORS[i % COLORS.length]);
+        g.fillStyle = col(COLORS[rows[i].c % COLORS.length]);
         g.beginPath(), g.arc(hover.px, Y(v), 4, 0, 7), g.fill();
         g.fillText(`(${fmt(+x.toFixed(3))}, ${fmt(+v.toFixed(3))})`, hover.px + 8, Y(v) - 8);
       });
     }
-  }, [plots, view, hover, theme, empty]);
+  }, [plots, state, view, hover, theme]);
 
   // drag to move, wheel or buttons to zoom; a tap (no drag) shows the coordinates there, for touch screens
   const drag = useRef<{ x: number; y: number; v: View; moved: boolean } | null>(null);
@@ -292,13 +397,44 @@ function Graph() {
     return { px: e.clientX - r.left, py: e.clientY - r.top };
   };
 
+  // ---------- the list ----------
+  const fresh = useRef(''); // the row just added, which takes the caret
+  const mine = rows.filter((r) => r.group !== LOGO_ID).length;
+  const free = (rs: GraphRow[]) => [0, 1, 2, 3, 4].map((c) => [rs.filter((r) => r.group !== LOGO_ID && r.c === c).length, c]).sort((a, b) => a[0] - b[0] || a[1] - b[1])[0][1]; // the colour used least
+  const add = (group?: string) => {
+    const id = (fresh.current = uid());
+    change((s) => ({ ...s, rows: [...s.rows, { id, l: 'y', r: '', c: free(s.rows), group }] }));
+  };
+  const addGroup = (id = uid()) => {
+    change((s) => ({ ...s, groups: [...s.groups, { id, name: `Group ${s.groups.length}`, folded: false, hidden: false }] }));
+    return id;
+  };
+  const putGroup = (id: string, patch: Partial<Group>) => change((s) => ({ ...s, groups: s.groups.map((g) => (g.id === id ? { ...g, ...patch } : g)) }));
+  const list = (group?: string) => rows.map((row, i) => row.group === group && (
+    <EquationRow key={row.id} row={row} parsed={plots[i]} groups={groups} dim={off.has(row.group ?? '')} focus={fresh.current === row.id}
+      put={(patch) => change((s) => ({ ...s, rows: s.rows.map((x) => (x.id === row.id ? { ...x, ...patch } : x)) }))}
+      move={(to) => {
+        const target = to === '+' ? addGroup() : to || undefined;
+        change((s) => ({ ...s, rows: [...s.rows.filter((x) => x.id !== row.id), { ...row, group: target }] }));
+      }}
+      remove={() => change((s) => {
+        const left = s.rows.filter((x) => x.id !== row.id);
+        return { ...s, rows: left.some((x) => x.group !== LOGO_ID) ? left : [{ id: uid(), l: 'y', r: '', c: 0 }, ...left] };
+      })}
+      slide={(names) => change((s) => {
+        // the new variables go right under the equation that needs them
+        const at = s.rows.findIndex((x) => x.id === row.id) + 1;
+        return { ...s, rows: [...s.rows.slice(0, at), ...names.map((l) => ({ id: uid(), l, r: '1', c: 0, group: row.group, slider: true })), ...s.rows.slice(at)] };
+      })} />
+  ));
+
   return (
     <div class="stack">
       <canvas
         ref={canvas}
         class="graph"
         role="img"
-        aria-label={empty ? 'Empty graph showing the /study. logo' : `Graph of ${rows.filter((r) => r.r.trim()).map((r) => `${r.l || 'y'} = ${r.r}`).join(', ')}`}
+        aria-label={`Graph of ${[...rows.filter((r, i) => r.group !== LOGO_ID && shown(r) && plots[i] && 'fn' in plots[i]!).map((r) => `${r.l || 'y'} = ${r.r}`), ...(rows.some((r) => r.group === LOGO_ID && shown(r)) ? ['the /study. logo'] : [])].join(', ') || 'nothing yet'}`}
         onPointerDown={(e) => {
           drag.current = { x: e.clientX, y: e.clientY, v: view, moved: false };
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -321,24 +457,39 @@ function Graph() {
         <IconBtn icon="plus" label="Zoom in" onClick={() => zoom(1.5)} />
         <IconBtn icon="minus" label="Zoom out" onClick={() => zoom(1 / 1.5)} />
         <IconBtn icon="reset" label="Reset view" onClick={() => setView({ cx: 0, cy: 0, scale: 40 })} />
-        <span class="muted small">Drag to move, scroll to zoom. <span class="mono">^</span> types a power, <span class="mono">_</span> a log base, → steps back out. Limits go at the end: <span class="mono">{'{0 < x < 2}'}</span></span>
+        <span class="muted small">Drag to move, scroll to zoom. <span class="mono">^</span> types a power, <span class="mono">_</span> a log base, → steps back out. Name a number with <span class="mono">a = 5</span>. Limits go at the end: <span class="mono">{'{0 < x < 2}'}</span></span>
       </div>
       <div class="stack tight" style="max-width:640px">
-        {rows.map((row, i) => {
-          const p = plots[i];
-          const put = (patch: Partial<Row>) => setRows((rs) => rs.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+        {list()}
+        {[...groups.filter((g) => g.id !== LOGO_ID), ...groups.filter((g) => g.id === LOGO_ID)].map((g) => {
+          const n = rows.filter((r) => r.group === g.id).length, logo = g.id === LOGO_ID, name = g.name || 'Untitled';
           return (
-            <div class="fn-row">
-              <span class="fn-dot" style={{ background: `var(${COLORS[i % COLORS.length]})` }} />
-              <input class="mono fn-left" value={row.l} placeholder="y" aria-label={`Left side of function ${i + 1}`} onInput={(e) => put({ l: e.currentTarget.value })} />
-              <span class="mono">=</span>
-              <MathInput value={row.r} label={`Right side of function ${i + 1}`} placeholder="2x + 1" onChange={(r) => put({ r })} />
-              <button class="icon-btn" aria-label={`Remove function ${i + 1}`} onClick={() => setRows(rows.length > 1 ? rows.filter((_, j) => j !== i) : [{ l: 'y', r: '' }])}><Icon name="trash" /></button>
-              {p && 'error' in p && <span class="small bad fn-err">{p.error}</span>}
-            </div>
+            <section key={g.id} class={`fn-group${g.hidden ? ' off' : ''}`}>
+              <div class="fn-group-head">
+                <button class="icon-btn fn-fold" aria-expanded={!g.folded} title={g.folded ? 'Unfold' : 'Fold'} aria-label={`${g.folded ? 'Unfold' : 'Fold'} ${name}`} onClick={() => putGroup(g.id, { folded: !g.folded })}><Icon name="down" /></button>
+                {logo ? <button class="fn-group-name" onClick={() => putGroup(g.id, { folded: !g.folded })}>{g.name}</button> : <input class="fn-group-name" value={g.name} placeholder="Group name" aria-label="Group name" onInput={(e) => putGroup(g.id, { name: e.currentTarget.value })} />}
+                <span class="small muted num">{n}</span>
+                <IconBtn icon={g.hidden ? 'eyeoff' : 'eye'} label={`${g.hidden ? 'Show' : 'Hide'} ${name}`} onClick={() => putGroup(g.id, { hidden: !g.hidden })} />
+                {logo ? (
+                  JSON.stringify(rows.filter((r) => r.group === LOGO_ID)) !== JSON.stringify(logoRows()) && <IconBtn icon="reset" label="Restore the logo" onClick={() => change((s) => ({ ...s, rows: [...s.rows.filter((r) => r.group !== LOGO_ID), ...logoRows()] }))} />
+                ) : (
+                  <>
+                    {mine < MAX_ROWS && <IconBtn icon="plus" label={`Add an equation to ${name}`} onClick={() => (g.folded && putGroup(g.id, { folded: false }), add(g.id))} />}
+                    <IconBtn icon="trash" label={`Remove ${name}`} onClick={() => (!n || confirm(`Remove “${name}” and its ${n} equation${n === 1 ? '' : 's'}?`)) && change((s) => {
+                      const left = s.rows.filter((r) => r.group !== g.id);
+                      return { groups: s.groups.filter((x) => x.id !== g.id), rows: left.some((x) => x.group !== LOGO_ID) ? left : [{ id: uid(), l: 'y', r: '', c: 0 }, ...left] };
+                    })} />
+                  </>
+                )}
+              </div>
+              <div class={`fold${g.folded ? '' : ' open'}`} inert={g.folded}><div class="stack tight">{n ? list(g.id) : <p class="small muted">Nothing here yet. Use + above, or the folder button on an equation.</p>}</div></div>
+            </section>
           );
         })}
-        {rows.length < MAX_ROWS && <div><button class="btn sm" onClick={() => setRows([...rows, { l: 'y', r: '' }])}><Icon name="plus" size={15} /> Add function</button></div>}
+        <div class="row">
+          {mine < MAX_ROWS && <button class="btn sm" onClick={() => add()}><Icon name="plus" size={15} /> Add equation</button>}
+          <button class="btn sm" onClick={() => addGroup()}><Icon name="folder" size={15} /> Add group</button>
+        </div>
       </div>
     </div>
   );

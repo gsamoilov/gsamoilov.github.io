@@ -58,6 +58,10 @@ function tokenize(src: string): Tok[] {
   return out;
 }
 
+/** The names an expression leaves open: not a known function or constant, so x, y, or somebody's a or f. */
+export const names = (src: string) => [...new Set(tokenize(src).flatMap((t) => (t.t === 'id' && !FNS[t.v] && !(t.v in CONSTS) ? [t.v] : [])))];
+export const isConst = (name: string) => name in CONSTS;
+
 /** User functions from the graph's other rows, like f in "f(x) = x^2". */
 export type UserFns = Record<string, (x: number) => number>;
 export function compile(src: string, deg = false, user: UserFns = {}): Fn {
@@ -175,10 +179,10 @@ export function compile(src: string, deg = false, user: UserFns = {}): Fn {
 }
 
 /** A graph row's limits, the "{0 < x < 2}" at its end: the lowest and highest value of its variable. */
-export function parseDomain(cond: string, v: string): { lo: number; hi: number } {
+export function parseDomain(cond: string, v: string, vars: Record<string, number> = {}): { lo: number; hi: number } {
   const parts = cond.replace(/\s/g, '').split(/(<=|>=|<|>)/);
   const num = (s: string) => {
-    const r = calc(s);
+    const r = calc(s, vars);
     if ('error' in r || !Number.isFinite(r.value)) throw new Error(`Limits need numbers, like {0 < ${v} < 2}`);
     return r.value;
   };

@@ -1,52 +1,96 @@
-// Graph rows: "left = right", where left is y, x, or a named function like f(x); right may end with limits, "{0 < x < 2}".
-import { compile, parseDomain, type Fn, type UserFns } from './math';
+// Graph rows: "left = right". Left is y, x, a named function like f(x), or a variable like a; right may end with limits,
+// "{0 < x < 2}". Rows can sit in groups, and rows or whole groups can be hidden without losing them.
+import { compile, isConst, names, parseDomain, type Fn, type UserFns } from './math';
 
 export type Row = { l: string; r: string };
 export type Plot = { across: 'x' | 'y'; v: string; name?: string; fn: Fn; lo: number; hi: number };
+/** missing: variables nobody has defined yet, which a slider could be. */
+export type Parsed = Plot | { name: string; value: number } | { error: string; missing?: string[] } | null;
 
-/** What a row draws: y as a function of x (y, f(x)), or x as a function of y (x = …). */
-export function parseRow({ l, r }: Row, user: UserFns = {}): Plot | { error: string } | null {
-  const left = l.replace(/\s/g, '') || 'y';
-  const named = left.match(/^([a-z])\(([a-z])\)$/i);
-  if (!named && left !== 'y' && left !== 'x') return { error: 'Left side: y, x, or a name like f(x)' };
-  const v = named ? named[2] : left === 'x' ? 'y' : 'x';
-  const lim = r.match(/\{([^{}]*)\}\s*$/);
-  const body = lim ? r.slice(0, lim.index) : r;
-  if (!body.trim()) return null;
-  try {
-    const fn = compile(body, false, user);
-    fn({ [v]: 1 }); // catches unknown names now, not on every point
-    const { lo, hi } = lim ? parseDomain(lim[1], v) : { lo: -Infinity, hi: Infinity };
-    return { across: left === 'x' ? 'y' : 'x', v, name: named?.[1], fn, lo, hi };
-  } catch (e) {
-    return { error: (e as Error).message };
-  }
-}
+const squash = (l: string) => l.replace(/\s/g, '') || 'y';
+const asFunction = (l: string) => squash(l).match(/^([a-z])\(([a-z])\)$/i);
+const asVariable = (l: string) => squash(l).match(/^(?![xy]$)[a-z]$/i)?.[0];
 
-/** Every row, with the named ones callable from the others; a loop (f uses g, g uses f) stops instead of hanging. */
-export function plotRows(rows: Row[]) {
-  const ready: Record<string, Plot> = {};
+/** What every row draws or defines. Functions and variables work from any row, above or below, hidden or not. */
+export function plotRows(rows: Row[]): Parsed[] {
   const user: UserFns = {};
+  const vars: Record<string, number> = {};
+  const defined = new Set(rows.flatMap(({ l, r }) => (r.trim() && asVariable(l)) || []));
+  const out: Parsed[] = rows.map(() => null);
   let depth = 0;
   // names exist before any row compiles, so rows can use functions defined further down
-  for (const { l } of rows) {
-    const name = l.replace(/\s/g, '').match(/^([a-z])\([a-z]\)$/i)?.[1];
+  rows.forEach(({ l }, i) => {
+    const name = asFunction(l)?.[1];
     if (name) user[name] = (x) => {
-      const p = ready[name];
-      if (!p) return NaN;
-      if (++depth > 40) throw (depth = 0), new Error('A function uses itself');
+      const p = out[i];
+      if (!p || !('fn' in p)) return NaN;
+      if (++depth > 40) throw (depth = 0), new Error('A function uses itself'); // stops a loop instead of hanging
       try {
         return p.fn({ [p.v]: x });
       } finally {
         depth = Math.max(0, depth - 1);
       }
     };
-  }
-  return rows.map((row) => {
-    const p = parseRow(row, user);
-    if (p && 'fn' in p && p.name) ready[p.name] = p;
-    return p;
   });
+  const open = (src: string, own?: string) => names(src).filter((n) => n !== own && !user[n] && !defined.has(n));
+  const unknown = (list: string[]): Parsed => {
+    const missing = list.filter((n) => !/^[xy]$/i.test(n));
+    return { error: `Unknown “${list[0]}”`, ...(missing.length === list.length ? { missing } : {}) };
+  };
+  const waiting: { i: number; name: string; fn: Fn }[] = [];
+  const limits: { i: number; text: string }[] = [];
+  const seen = new Set<string>();
+  rows.forEach(({ l, r }, i) => {
+    if (!r.trim()) return;
+    const left = squash(l), named = asFunction(l), name = asVariable(l);
+    try {
+      if (name) {
+        if (isConst(name)) throw new Error(`“${name}” already has a value`);
+        if (seen.has(name)) throw new Error(`“${name}” is already defined above`);
+        seen.add(name);
+        const loose = open(r);
+        if (loose.length) return void (out[i] = unknown(loose));
+        waiting.push({ i, name, fn: compile(r, false, user) });
+        return;
+      }
+      if (!named && left !== 'y' && left !== 'x') throw new Error('Left side: y, x, a letter like a, or a name like f(x)');
+      const v = named ? named[2] : left === 'x' ? 'y' : 'x';
+      const lim = r.match(/\{([^{}]*)\}\s*$/);
+      const body = lim ? r.slice(0, lim.index) : r;
+      if (!body.trim()) return;
+      const raw = compile(body, false, user);
+      const loose = [...new Set([...open(body, v), ...(lim ? open(lim[1].replace(/[<>=]/g, ' '), v) : [])])];
+      if (loose.length) return void (out[i] = unknown(loose));
+      // variables are looked up behind the row's own x, so f(a) = a^2 keeps its own a
+      const scope: Record<string, number> = Object.create(vars);
+      out[i] = { across: left === 'x' ? 'y' : 'x', v, name: named?.[1], fn: (at) => ((scope[v] = at[v]), raw(scope)), lo: -Infinity, hi: Infinity };
+      if (lim) limits.push({ i, text: lim[1] });
+    } catch (e) {
+      out[i] = { error: (e as Error).message };
+    }
+  });
+  // a variable may need others first: keep going round until nothing new can be worked out
+  for (let left = waiting, before = Infinity; left.length && left.length < before; ) {
+    before = left.length;
+    left = left.filter(({ i, name, fn }) => {
+      try {
+        out[i] = { name, value: (vars[name] = fn(vars)) };
+        return false;
+      } catch {
+        out[i] = { error: 'These variables need each other' };
+        return true;
+      }
+    });
+  }
+  for (const { i, text } of limits) {
+    const p = out[i] as Plot;
+    try {
+      Object.assign(p, parseDomain(text, p.v, vars));
+    } catch (e) {
+      out[i] = { error: (e as Error).message };
+    }
+  }
+  return out;
 }
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -79,32 +123,73 @@ export function toHtml(src: string): string {
   return out;
 }
 
-// ---------- the empty graph's placeholder: the /study. logo, drawn with equations ----------
-// each stroke in letter units (x-height 1, baseline 0): T is x for "y" strokes and y for "x" strokes, between lo and hi
-type Stroke = [across: 'y' | 'x', expr: string, lo: number, hi: number];
-const arc = (cx: number, cy: number, r: number, sign: '+' | '-', across: 'y' | 'x' = 'y') => `${across === 'y' ? cy : cx}${sign}sqrt(max(0,${r * r}-(T-${across === 'y' ? cx : cy})^2))`;
+// ---------- the /study. logo, drawn with equations: a group of its own that shows while the graph is empty ----------
+// each stroke in letter units (x-height 1, baseline 0). across is what the stroke gives: y from x, or x from y; lo to hi is the other one.
+// line: slope and start; arc: an oval's centre and radii, and which half
+type Stroke =
+  | { across: 'y' | 'x'; line: [slope: number, at: number]; lo: number; hi: number }
+  | { across: 'y' | 'x'; arc: [cx: number, cy: number, rx: number, ry: number, half: 1 | -1]; lo: number; hi: number };
+const up = (x: number, lo: number, hi: number): Stroke => ({ across: 'x', line: [0, x], lo, hi });
+const flat = (y: number, lo: number, hi: number): Stroke => ({ across: 'y', line: [0, y], lo, hi });
+const arc = (across: 'y' | 'x', cx: number, cy: number, r: number, half: 1 | -1, lo: number, hi: number): Stroke => ({ across, arc: [cx, cy, r, r, half], lo, hi });
 const GLYPHS: [width: number, accent: boolean, strokes: Stroke[]][] = [
-  [0.55, true, [['y', '-0.25+3.09T', 0, 0.55]]], // /
-  [0.5, false, [['y', arc(0.25, 0.75, 0.25, '+'), 0, 0.47], ['x', arc(0.25, 0.75, 0.25, '-', 'x'), 0.5, 0.75], ['x', arc(0.25, 0.25, 0.25, '+', 'x'), 0.25, 0.5], ['y', arc(0.25, 0.25, 0.25, '-'), 0.03, 0.5]]], // s
-  [0.45, false, [['x', '0.15', 0.2, 1.35], ['y', '1', 0, 0.45], ['y', arc(0.35, 0.2, 0.2, '-'), 0.15, 0.45]]], // t
-  [0.6, false, [['x', '0', 0.3, 1], ['y', arc(0.3, 0.3, 0.3, '-'), 0, 0.6], ['x', '0.6', 0, 1]]], // u
-  [0.6, false, [['y', '0.5+0.5sqrt(max(0,1-((T-0.3)/0.3)^2))', 0, 0.6], ['y', '0.5-0.5sqrt(max(0,1-((T-0.3)/0.3)^2))', 0, 0.6], ['x', '0.6', 0, 1.45]]], // d
-  [0.6, false, [['x', '0', 0.3, 1], ['y', arc(0.3, 0.3, 0.3, '-'), 0, 0.6], ['x', '0.6', -0.15, 1], ['y', arc(0.3, -0.15, 0.3, '-'), 0.05, 0.6]]], // y
-  [0.12, true, [['y', arc(0.06, 0.06, 0.03, '+'), 0.03, 0.09], ['y', arc(0.06, 0.06, 0.03, '-'), 0.03, 0.09], ['y', '0.06', 0.035, 0.085]]], // . (a ring with a line across fills in)
+  [0.55, true, [{ across: 'y', line: [3.09, -0.25], lo: 0, hi: 0.55 }]], // /
+  [0.5, false, [arc('y', 0.25, 0.75, 0.25, 1, 0, 0.47), arc('x', 0.25, 0.75, 0.25, -1, 0.5, 0.75), arc('x', 0.25, 0.25, 0.25, 1, 0.25, 0.5), arc('y', 0.25, 0.25, 0.25, -1, 0.03, 0.5)]], // s
+  [0.45, false, [up(0.15, 0.2, 1.35), flat(1, 0, 0.45), arc('y', 0.35, 0.2, 0.2, -1, 0.15, 0.45)]], // t
+  [0.6, false, [up(0, 0.3, 1), arc('y', 0.3, 0.3, 0.3, -1, 0, 0.6), up(0.6, 0, 1)]], // u
+  [0.6, false, [{ across: 'y', arc: [0.3, 0.5, 0.3, 0.5, 1], lo: 0, hi: 0.6 }, { across: 'y', arc: [0.3, 0.5, 0.3, 0.5, -1], lo: 0, hi: 0.6 }, up(0.6, 0, 1.45)]], // d
+  [0.6, false, [up(0, 0.3, 1), arc('y', 0.3, 0.3, 0.3, -1, 0, 0.6), up(0.6, -0.15, 1), arc('y', 0.3, -0.15, 0.3, -1, 0.05, 0.6)]], // y
+  [0.12, true, [arc('y', 0.06, 0.06, 0.03, 1, 0.03, 0.09), arc('y', 0.06, 0.06, 0.03, -1, 0.03, 0.09), flat(0.06, 0.035, 0.085)]], // . (a ring with a line across fills in)
 ];
-/** The logo as graph rows, centred on the origin; accent marks the "/" and the ".". */
+/** The logo as graph rows, centred on the origin and written the way you'd type them; accent marks the "/" and the ".". */
 export const LOGO: (Row & { accent: boolean })[] = (() => {
   const k = 2.5, gap = 0.2, oy = -1.2; // letter size in graph units, letter gap, baseline
   const width = GLYPHS.reduce((t, [w]) => t + w + gap, -gap);
   let ox = (-width * k) / 2;
+  const n = (x: number) => String(+x.toFixed(3));
+  const plus = (x: number) => (+n(x) === 0 ? '' : +n(x) < 0 ? n(x) : `+${n(x)}`);
   const rows: (Row & { accent: boolean })[] = [];
-  const n = (x: number) => +x.toFixed(4);
   for (const [w, accent, strokes] of GLYPHS) {
-    for (const [across, expr, lo, hi] of strokes) {
-      if (across === 'y') rows.push({ accent, l: 'y', r: `${n(oy)}+${k}(${expr.replace(/T/g, `((x-${n(ox)})/${k})`)}) {${n(ox + k * lo)}<x<${n(ox + k * hi)}}` });
-      else rows.push({ accent, l: 'x', r: `${n(ox)}+${k}(${expr.replace(/T/g, `((y-${n(oy)})/${k})`)}) {${n(oy + k * lo)}<y<${n(oy + k * hi)}}` });
+    for (const s of strokes) {
+      const v = s.across === 'y' ? 'x' : 'y';
+      // where the letter's zero lands, along what's given and along what comes out
+      const [o, out] = s.across === 'y' ? [ox, oy] : [oy, ox];
+      let r: string;
+      if ('line' in s) {
+        const [m, at] = s.line;
+        r = m ? `${m}${v}${plus(out + k * at - m * o)}` : n(out + k * at);
+      } else {
+        const [cx, cy, rx, ry, half] = s.arc;
+        const [c, mid, along, high] = s.across === 'y' ? [o + k * cx, out + k * cy, k * rx, k * ry] : [o + k * cy, out + k * cx, k * ry, k * rx];
+        const x = plus(-c) ? `(${v}${plus(-c)})` : v, sign = half > 0 ? '+' : '-';
+        r = along === high ? `${n(mid)}${sign}sqrt(${n(along * along)}-${x}^2)` : `${n(mid)}${sign}${n(high)}sqrt(1-${x}^2/${n(along * along)})`;
+        r = r.replace(/^0(?=[+-])\+?/, '');
+      }
+      rows.push({ accent, l: s.across, r: `${r} {${n(o + k * s.lo)}<${v}<${n(o + k * s.hi)}}` });
     }
     ox += (w + gap) * k;
   }
   return rows;
 })();
+
+// ---------- what's saved: rows, and the groups they sit in ----------
+/** c: its colour's place in the calculator's list, kept for good so deleting a row never repaints the others. */
+export type GraphRow = Row & { id: string; c: number; group?: string; hidden?: boolean; slider?: boolean };
+export type Group = { id: string; name: string; folded: boolean; hidden: boolean };
+export type GraphState = { rows: GraphRow[]; groups: Group[] };
+export const LOGO_ID = 'logo';
+export const logoRows = (): GraphRow[] => LOGO.map(({ l, r, accent }, i) => ({ id: `logo${i}`, l, r, c: accent ? 0 : 3, group: LOGO_ID }));
+
+/** The first graph: whatever was there before groups existed, and the logo folded away at the end. */
+export function firstGraph(old: Row[]): GraphState {
+  const rows: GraphRow[] = (old.length ? old : [{ l: 'y', r: '' }]).map(({ l, r }, i) => ({ id: `r${i}`, l, r, c: i % 5 }));
+  return { rows: [...rows, ...logoRows()], groups: [{ id: LOGO_ID, name: '/study.', folded: true, hidden: rows.some((r) => r.r.trim()) }] };
+}
+
+/** The logo steps aside when something new is typed, and comes back once the graph is empty again. */
+export function minded(prev: GraphState, next: GraphState): GraphState {
+  const filled = (s: GraphState) => s.rows.filter((r) => r.group !== LOGO_ID && r.r.trim());
+  const before = new Set(prev.rows.filter((r) => r.r.trim()).map((r) => r.id)), now = filled(next);
+  const hidden = now.some((r) => !before.has(r.id)) ? true : !now.length && filled(prev).length ? false : null;
+  return hidden === null ? next : { ...next, groups: next.groups.map((g) => (g.id === LOGO_ID ? { ...g, hidden } : g)) };
+}

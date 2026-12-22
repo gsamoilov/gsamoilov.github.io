@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { fmtMinutes, parseIcs, splitRoom, weekHours, type Lesson } from '../../lib/study';
+import { fmtMinutes, freePeriods, parseIcs, splitRoom, weekHours, type Lesson } from '../../lib/study';
 import { callSteam } from '../../platform/steamClient';
 import { uid, useSaved } from '../store';
 import { useSubjects } from '../subjects';
@@ -41,7 +41,7 @@ export function Timetable() {
   return (
     <div class="stack" style="gap:24px">
       <div class="spread">
-        <span class="small muted">{editing ? 'Click a lesson to change it. Colours and subjects apply to every lesson with that name.' : ''}</span>
+        <span class="small muted">{editing ? 'Click a lesson to change it, or a free period to fill it. Colours and subjects apply to every lesson with that name.' : ''}</span>
         <IconBtn icon={editing ? 'ok' : 'pencil'} label={editing ? 'Done' : 'Edit timetable'} primary={editing} onClick={() => (setEditing(!editing), setDraft(null))} />
       </div>
 
@@ -50,7 +50,8 @@ export function Timetable() {
           {DAY_NAMES.slice(0, days).map((name, d) => (
             <div class={`day${d === today ? ' today' : ''}`}>
               <h3>{name.slice(0, 3)}</h3>
-              {lessons.filter((l) => l.day === d).sort((a, b) => a.start.localeCompare(b.start)).map((l) => {
+              {withFree(lessons.filter((l) => l.day === d)).map((l) => {
+                if ('min' in l) return <Free f={l} onClick={editing ? () => setDraft({ ...blank(), day: d, start: l.start, end: l.end }) : undefined} />;
                 const body = <LessonBody l={l} />;
                 return editing ? (
                   <div class={`lesson editable${draft?.id === l.id ? ' on' : ''}`} style={tint(look.of(l.title).hue)}>
@@ -67,7 +68,7 @@ export function Timetable() {
 
       {editing ? (
         <>
-          <LessonForm key={draft?.id || 'new'} lesson={draft ?? blank()} onCancel={draft ? () => setDraft(null) : undefined} onSave={(l) => {
+          <LessonForm key={draft ? draft.id || `${draft.day}${draft.start}` : 'new'} lesson={draft ?? blank()} onCancel={draft ? () => setDraft(null) : undefined} onSave={(l) => {
             setLessons(l.id ? lessons.map((x) => (x.id === l.id ? l : x)) : [...lessons, { ...l, id: uid() }]);
             setDraft(null);
           }} />
@@ -76,6 +77,15 @@ export function Timetable() {
       ) : lessons.length > 0 && <Summary lessons={lessons} />}
     </div>
   );
+}
+
+type FreePeriod = ReturnType<typeof freePeriods>[number];
+/** One day's lessons with the free periods between them, in order. */
+export const withFree = (day: Lesson[]): (Lesson | FreePeriod)[] => [...day, ...freePeriods(day)].sort((a, b) => a.start.localeCompare(b.start));
+/** A free period; in edit mode it's a button that starts a lesson there. */
+export function Free({ f, onClick, cls = '' }: { f: FreePeriod; onClick?: () => void; cls?: string }) {
+  const body = <><span class="num small">{f.start}–{f.end}</span><b>Free</b><span class="small">{fmtMinutes(f.min)}</span></>;
+  return onClick ? <button class="lesson free" aria-label={`Add a lesson from ${f.start} to ${f.end}`} onClick={onClick}>{body}</button> : <div class={`lesson free${cls}`}>{body}</div>;
 }
 
 /** The time, the name, and the room under it. */
@@ -136,6 +146,7 @@ function Summary({ lessons }: { lessons: Lesson[] }) {
   const perDay = weekHours(lessons, (l) => DAY_NAMES[l.day]);
   const [busiest, busy] = perDay.groups[0];
   const finishes = lessons.map((l) => l.end).sort();
+  const gaps = DAY_NAMES.flatMap((_, d) => freePeriods(lessons.filter((l) => l.day === d)));
   const hueOf = (name: string) => look.of(lessons.find((l) => named(l) === name)!.title).hue;
   return (
     <div class="stack">
@@ -150,6 +161,7 @@ function Summary({ lessons }: { lessons: Lesson[] }) {
           const n = lessons.filter((l) => named(l) === name).length;
           return <li><span class="dot" style={tint(hueOf(name))} /><span class="grow"><b class="num">{fmtMinutes(m)}</b> of {name} this week</span><span class="small muted">{n} lesson{n === 1 ? '' : 's'}</span></li>;
         })}
+        {gaps.length > 0 && <li><span class="dot free" /><span class="grow"><b class="num">{fmtMinutes(gaps.reduce((t, g) => t + g.min, 0))}</b> free between lessons this week</span><span class="small muted">{gaps.length} free period{gaps.length === 1 ? '' : 's'}</span></li>}
       </ul>
     </div>
   );
