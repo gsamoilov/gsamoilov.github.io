@@ -3,7 +3,7 @@ import { calc, fmt } from '../math';
 import { LOGO, plotRows, toHtml, type Plot, type Row } from '../graph';
 import { get, useSaved } from '../store';
 import { Icon, IconBtn, Tabs, toast } from '../ui';
-import { DumpTruck, EGGS } from './DumpTruck';
+import { DumpTruck, EGGS, loadTruck } from './DumpTruck';
 
 export function Calc() {
   const [tab, setTab] = useSaved<'sci' | 'graph'>('calc-tab', 'sci');
@@ -36,14 +36,19 @@ function Scientific() {
   const input = useRef<HTMLInputElement>(null);
   const live = expr.trim() ? calc(expr, { ans }, deg) : null;
   const [egg, setEgg] = useState(0);
+  const isEgg = EGGS.includes(expr.trim());
+  const dump = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? toast('😂😂😂') : setEgg(Date.now()));
   useEffect(() => {
-    if (!EGGS.includes(expr.replace(/\s/g, ''))) return;
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) toast('😂😂😂');
-    else setEgg(Date.now());
+    if (!isEgg) return;
+    loadTruck().catch(() => {}); // ready by the time it's needed
+    // wait a second: "67" may just be the start of "678*4"
+    const t = setTimeout(dump, 1000);
+    return () => clearTimeout(t);
   }, [expr]);
   const run = () => {
     if (!live) return;
     if ('error' in live) return;
+    if (isEgg) dump(); // "=" says they're done typing
     setHist([{ e: expr, r: fmt(live.value) }, ...hist].slice(0, 30));
     setAns(live.value);
     setExpr('');
