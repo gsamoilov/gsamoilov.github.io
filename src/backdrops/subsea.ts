@@ -111,115 +111,36 @@ function drawFish(ctx: CanvasRenderingContext2D, f: Fish, t: number) {
   ctx.restore();
 }
 
-/** A far-off giant, facing right with its nose at (0, 0): a long armoured body that thins to a whip, a heavy jaw
- *  with hooked feelers, sail fins with ribs. Drawn solid and small on its own canvas; the caller lays that down
- *  see-through, so overlapping parts stay one even shade and the deep water softens it. */
-function paintLeviathan(g: CanvasRenderingContext2D, len: number, t: number): [number, number, number][] {
-  const N = 44, top: [number, number][] = [], bot: [number, number][] = [], mid: [number, number, number][] = [];
-  for (let i = 0; i <= N; i++) {
-    const f = i / N; // 0 = nose, 1 = tail tip
-    const y = Math.sin(t * 0.6 - f * 5) * len * 0.045 * f + Math.sin(f * 3) * len * 0.02;
-    // a wedge of a head, a neck, a deep chest, then a long taper
-    const wd = len * (f < 0.1 ? 0.004 + Math.sqrt(f / 0.1) * 0.044 : f < 0.16 ? 0.048 - Math.sin(((f - 0.1) / 0.06) * Math.PI) * 0.007 : 0.05 * Math.sin(Math.min(1, 0.72 + (f - 0.16) * 2) * (Math.PI / 2)) * (1 - Math.max(0, f - 0.3) / 0.7) ** 1.25 + 0.003);
-    top.push([-f * len, y - wd]);
-    bot.push([-f * len, y + wd * 0.85]);
-    mid.push([-f * len, y, wd]);
-  }
-  const fin = (i: number, up: number, L: number, back: number, ph: number) => {
-    // a sail: a leading spine, three ribs behind it, the web scalloped between their tips
-    const [x, y] = up > 0 ? top[i] : bot[i], sw = Math.sin(t * 0.9 + ph) * 0.16, tips: [number, number][] = [];
-    for (let q = 0; q < 4; q++) {
-      const a = 0.95 + q * 0.3 + sw, r = L * (1 - q * 0.17);
-      tips.push([x - Math.cos(1.62 - a) * r * back, y - up * Math.abs(Math.sin(1.62 - a + 0.55)) * r]);
-    }
-    g.beginPath();
-    g.moveTo(x + L * 0.12, y + up * len * 0.012);
-    g.quadraticCurveTo(x - L * 0.05, y - up * L * 0.5, ...tips[0]);
-    for (let q = 1; q < 4; q++) g.quadraticCurveTo((tips[q - 1][0] + tips[q][0]) / 2 + L * 0.1, (tips[q - 1][1] + tips[q][1]) / 2 + up * L * 0.06, ...tips[q]);
-    g.quadraticCurveTo(x - L * 0.3, y, x - L * 0.42, y + up * len * 0.012);
-    g.fillStyle = '#0a4250';
-    g.fill();
-    g.strokeStyle = '#1b6f7c';
-    g.lineWidth = len * 0.0022;
-    g.beginPath();
-    for (const [tx, ty] of tips) g.moveTo(x, y), g.quadraticCurveTo((x + tx) / 2 + L * 0.08, (y + ty) / 2, tx, ty);
-    g.stroke();
+/** Something enormous, far off in the murk, facing right with its front at (0, 0): only a broad dark mass, built from
+ *  soft overlapping blots so nothing has an edge. No face, no lights; vast limbs that may or may not be there. */
+function paintLeviathan(g: CanvasRenderingContext2D, len: number, t: number) {
+  const blot = (x: number, y: number, rx: number, ry: number, a: number) => {
+    g.save();
+    g.translate(x, y);
+    g.scale(rx, ry);
+    const r = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+    r.addColorStop(0, `rgba(3,30,42,${a})`);
+    r.addColorStop(0.55, `rgba(3,30,42,${a * 0.7})`);
+    r.addColorStop(1, 'rgba(3,30,42,0)');
+    g.fillStyle = r;
+    g.fillRect(-1, -1, 2, 2);
+    g.restore();
   };
-  fin(9, 1, len * 0.12, 1, 0);
-  fin(21, 1, len * 0.075, 1, 1.4);
-  fin(31, 1, len * 0.045, 1, 2.6);
-  // the tail's fluke
-  const [tx, ty] = mid[N], fl = Math.sin(t * 0.6 - 5) * len * 0.02;
-  g.fillStyle = '#0a4250';
-  g.beginPath();
-  g.moveTo(tx + len * 0.03, ty);
-  g.quadraticCurveTo(tx - len * 0.01, ty - len * 0.012, tx - len * 0.06, ty - len * 0.055 + fl);
-  g.quadraticCurveTo(tx - len * 0.028, ty, tx - len * 0.055, ty + len * 0.045 + fl);
-  g.quadraticCurveTo(tx - len * 0.01, ty + len * 0.01, tx + len * 0.03, ty);
-  g.fill();
-  // the lower jaw, working slowly, and the feelers round it
-  const jaw = 0.1 + Math.max(0, Math.sin(t * 0.5)) * 0.16, [jx, jy] = bot[4];
-  g.save();
-  g.translate(jx, jy - len * 0.012);
-  g.rotate(jaw);
-  g.fillStyle = '#062a34';
-  g.beginPath();
-  g.moveTo(-len * 0.012, -len * 0.01);
-  g.quadraticCurveTo(len * 0.05, len * 0.004, len * 0.088, -len * 0.006);
-  g.quadraticCurveTo(len * 0.05, len * 0.024, -len * 0.012, len * 0.016);
-  g.fill();
-  g.restore();
-  g.strokeStyle = '#0a4250';
-  g.lineCap = 'round';
-  for (const [q, sp] of [[0, 0.055], [1, 0.075], [2, 0.09]]) {
-    const wv = Math.sin(t * 1.1 + q) * 0.012;
-    g.lineWidth = len * (0.006 - q * 0.0012);
-    g.beginPath();
-    g.moveTo(-len * 0.055, len * 0.02);
-    g.bezierCurveTo(-len * 0.02, len * (0.05 + sp * 0.4), len * 0.02, len * (sp + wv), len * (0.05 - q * 0.018), len * (0.03 + sp * 0.35 + wv));
-    g.stroke();
+  const spine = (f: number) => Math.sin(t * 0.22 - f * 3.4) * len * 0.03 * (0.3 + f);
+  // a blunt front, a back like a hill, a second swell, then a tail that goes on longer than it should
+  const girth = (f: number) => len * (0.085 * Math.min(1, Math.sqrt(f / 0.09)) * Math.exp(-(((f - 0.24) / 0.27) ** 2)) + 0.03 * Math.exp(-(((f - 0.56) / 0.16) ** 2)) + 0.011 * (1 - f));
+  // limbs trailing under and over it, slower than breathing
+  for (const [f, side, L, ph] of [[0.2, 1, 0.2, 0], [0.33, 1, 0.15, 1.3], [0.3, -1, 0.12, 2.1], [0.55, 1, 0.1, 3]]) {
+    const a = 0.75 + Math.sin(t * 0.3 + ph) * 0.18, x0 = -f * len, y0 = spine(f) + side * girth(f) * 0.6;
+    for (let q = 0; q < 14; q++) {
+      const u = q / 13, r = len * L * u;
+      blot(x0 - Math.cos(a - u * 0.5) * r, y0 + side * Math.sin(a - u * 0.5) * r * 0.75, len * 0.045 * (1.1 - u * 0.6), len * 0.034 * (1.1 - u * 0.75), 0.3 * (1 - u * 0.6));
+    }
   }
-  // the body: dark above, the faint light of the deep along its belly
-  g.beginPath();
-  g.moveTo(...top[0]);
-  for (const p of top) g.lineTo(...p);
-  for (let i = N; i >= 0; i--) g.lineTo(...bot[i]);
-  g.closePath();
-  g.fillStyle = '#062c37';
-  g.fill();
-  g.save();
-  g.clip();
-  g.fillStyle = '#12525f';
-  g.beginPath();
-  g.moveTo(0, len);
-  mid.forEach(([x, y, d]) => g.lineTo(x, y + d * 0.42));
-  g.lineTo(-len, len);
-  g.fill();
-  // plates down its flank
-  g.strokeStyle = '#02181f';
-  g.lineWidth = len * 0.0024;
-  g.beginPath();
-  for (let i = 6; i < N - 3; i++) g.moveTo(mid[i][0], mid[i][1] - mid[i][2]), g.quadraticCurveTo(mid[i][0] - mid[i][2] * 0.55, mid[i][1], mid[i][0], mid[i][1] + mid[i][2]);
-  g.stroke();
-  g.restore();
-  // the last sunlight, along its back, and a row of spines
-  g.fillStyle = '#062c37';
-  for (let i = 11; i < N - 6; i++) {
-    const [x, y] = top[i], q = len * 0.022 * (1 - i / N);
-    g.beginPath();
-    g.moveTo(x + q * 0.5, y + 1);
-    g.lineTo(x - q * 0.9, y - q);
-    g.lineTo(x - q * 0.35, y + 1);
-    g.fill();
+  for (let q = 0; q <= 64; q++) {
+    const f = q / 64, r = girth(f);
+    blot(-f * len, spine(f), r * 1.1 + len * 0.02, r * 1.25, 0.5);
   }
-  g.strokeStyle = '#3d9aa4';
-  g.lineWidth = len * 0.003;
-  g.beginPath();
-  top.forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p)));
-  g.stroke();
-  // the near flipper, over the body
-  fin(12, -1, len * 0.13, 1, 0.7);
-  return mid;
 }
 
 /** The wreck: a crashed starship half buried in the sand, its sleek hull broken in two, a tall fin, big engine
@@ -680,39 +601,38 @@ export default function subsea(colors: string[]): Effect {
         }
         ctx.globalAlpha = 1;
       }
-      // the giant in the deep: every couple of minutes, a dark shape a screen long drifts across, far off
+      // the giant in the deep: every couple of minutes, a shadow far longer than the screen
+      // slides by, far off, and the water goes dim while it does
       nextGiant -= 1 / 60;
       if (!giant && nextGiant <= 0) {
-        const dir = Math.random() < 0.5 ? 1 : -1, len = Math.max(w, h) * rand(0.7, 0.95);
-        giant = { x: dir > 0 ? -60 : w + 60, y: rand(h * 0.3, h * 0.5), dir, len };
+        const dir = Math.random() < 0.5 ? 1 : -1, len = Math.max(w * 2.1, h * 2.4) * rand(0.95, 1.1);
+        giant = { x: dir > 0 ? -len * 0.05 : w + len * 0.05, y: rand(h * 0.38, h * 0.48), dir, len };
       }
       if (giant) {
-        giant.x += giant.dir * 0.45;
-        // drawn small and solid on its own canvas, then laid down large and see-through
-        const L = giant.len, GW = L * 1.2, GH = L * 0.46, d = giant.dir;
-        giantLayer ??= layer(GW, GH, () => {}, 0.6);
+        giant.x += (giant.dir * giant.len) / 3600; // a minute to pass, whatever the screen
+        const L = giant.len, GW = L * 1.25, GH = L * 0.5, d = giant.dir;
+        giantLayer ??= layer(GW, GH, () => {}, 0.08); // tiny, then stretched: it's all blur anyway
         if (paint) {
           const gg = giantLayer.getContext('2d')!;
           gg.clearRect(0, 0, GW, GH);
           gg.save();
-          gg.translate(L * 1.08, GH / 2);
-          const spine = paintLeviathan(gg, L, t);
+          gg.translate(L * 1.1, GH / 2);
+          paintLeviathan(gg, L, t);
           gg.restore();
+          // how much of the view it's over: the daylight goes with it
+          const over = Math.max(0, Math.min(1, (d > 0 ? giant.x : w - giant.x) / (w * 0.7), (d > 0 ? L * 0.8 - giant.x + w : L * 0.8 + giant.x) / (w * 0.7)));
+          ctx.fillStyle = '#03202c';
+          ctx.globalAlpha = over * 0.2;
+          ctx.fillRect(0, 0, w, h);
           ctx.save();
           ctx.translate(giant.x, giant.y);
           ctx.scale(d, 1);
           ctx.globalAlpha = 0.5;
-          put(ctx, giantLayer, -L * 1.08, -GH / 2);
-          // lights along its flank: a pulse of glow runs from its head to its tail
-          for (let i = 5; i < spine.length - 4; i += 2) {
-            const [px, py, wd] = spine[i], beat = Math.max(0, Math.sin(t * 1.5 - i * 0.22)) ** 4;
-            drawGlow(ctx, px, py + wd * 0.18, (0.0016 + wd / L * 0.024) * L, '#5ff5dc', 0.16 + beat * 0.6);
-          }
-          drawGlow(ctx, -L * 0.047, -L * 0.004, L * 0.0034, '#d8fff4', 0.75 + Math.sin(t * 0.8) * 0.15);
+          ctx.drawImage(giantLayer, -L * 1.1, -GH / 2, GW, GH);
           ctx.restore();
           ctx.globalAlpha = 1;
         }
-        if ((giant.dir > 0 && giant.x - giant.len > w + 60) || (giant.dir < 0 && giant.x + giant.len < -60)) {
+        if ((giant.dir > 0 && giant.x - giant.len * 1.1 > w) || (giant.dir < 0 && giant.x + giant.len * 1.1 < 0)) {
           giant = null;
           giantLayer = null;
           nextGiant = rand(90, 150);

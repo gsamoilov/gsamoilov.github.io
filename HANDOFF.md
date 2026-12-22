@@ -1179,3 +1179,15 @@ actions are unchanged. Rule used throughout: paint still scenery once into a `La
 - **Lag** (headless, no GPU, 1440×900, avg ms a frame, before → after): Crimson 21 → 10, Cyberpunk 31 → 18, Realm 21 → 16;
   the rest are within a few ms of before. Rapid clicking is heaviest on Frostfell, Realm (~23) and Alien Sea (~20).
   Not measured on a real GPU or phone.
+
+## Round 70: leviathan, draugr, bottles, Undercity click, lens flare
+
+- **Leviathan** (`subsea.ts`): only a vast blurred shadow now, over twice the screen's length, a minute to pass, and the
+  water dims under it. No eye, lights, jaw or plates: the owner wants it unidentifiable. Don't add detail back.
+- **Draugr death** (`norse.ts`, `freeze`/`drawDeath`): the axe's frost spreads over him, he cracks from inside, shatters
+  when the axe pulls free, and the fire from his eyes winds upwards. Pieces are cut from a picture of him as he stood.
+- **Western bottles**: no outlines; dark backlit antique glass, three shapes, faded labels.
+- **Undercity click**: back to the original (`hollow.ts` as of 61b1a11). It mirrors an in-game effect: leave it alone.
+- **Neon Coast lens flare**: starburst, iris-shaped ghosts with colour fringing, dust on the glass, an anamorphic streak and
+  a rainbow arc. Costs ~10 ms headless (no GPU) while the cursor is on screen.
+- Open: the owner asked which game could replace Void (suggested: Outer Wilds). Nothing changed there yet.

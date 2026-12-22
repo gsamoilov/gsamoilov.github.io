@@ -5,7 +5,7 @@
  * - thorny vines curling up from the corners; a small bench on the left with a soft light: a place to rest
  * - click: pale soul wisps rush in to the spot and burst outwards
  */
-import { badgeEvent, rand, type Effect, drawGlow, drawRing, drawStreak, drawHaze, haze, layer, put, type Layer } from './kit';
+import { badgeEvent, rand, type Effect, drawGlow, drawHaze, haze, layer, put, type Layer } from './kit';
 
 export default function hollow(colors: string[]): Effect {
   const [soul, pale] = colors;
@@ -16,7 +16,6 @@ export default function hollow(colors: string[]): Effect {
   let lamps: { x: number; y: number; seed: number }[] = [];
   let bugs: { x: number; y: number; vx: number; vy: number; home: number; seed: number }[] = [];
   let motes: { x: number; y: number; s: number }[] = [];
-  let focus: { x: number; y: number; age: number }[] = []; // where a click's wisps are gathering
   let wisps: { x: number; y: number; tx: number; ty: number; vx: number; vy: number; life: number; phase: 'in' | 'out' }[] = [];
   const ground = () => h - Math.max(40, h * 0.07);
 
@@ -396,7 +395,6 @@ export default function hollow(colors: string[]): Effect {
         const a = rand(0, Math.PI * 2), r = rand(80, 160);
         wisps.push({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, tx: x, ty: y, vx: 0, vy: 0, life: 1, phase: 'in' });
       }
-      focus.push({ x, y, age: 0 });
     },
     frame({ ctx, t, mouse: m }) {
       put(ctx, city);
@@ -475,24 +473,7 @@ export default function hollow(colors: string[]): Effect {
       vine(ctx, -10, 1, t);
       vine(ctx, w + 10, -1, t + 2);
 
-      // soul wisps: rush in, then burst. The spot gathers light while they come, then lets it all go
-      for (const f of focus) {
-        f.age += 1 / 60;
-        const k = f.age / 0.42;
-        if (k < 1) {
-          drawRing(ctx, f.x, f.y, 20 + (1 - k) ** 2 * 120, soul, k * 0.6);
-          drawGlow(ctx, f.x, f.y, 2 + k * 7, soul, k * 0.7);
-          drawGlow(ctx, f.x, f.y, 1 + k * 3, '#ffffff', k);
-        } else {
-          const q = Math.min(1, (f.age - 0.42) / 0.7), l = 1 - q;
-          drawGlow(ctx, f.x, f.y, 9 + q * 14, soul, l * l * 0.7);
-          drawGlow(ctx, f.x, f.y, 6 * l + 0.5, '#ffffff', l);
-          drawRing(ctx, f.x, f.y, 14 + (1 - l * l * l) * 128, pale, l * l * 0.5);
-          // a cross of light
-          for (const [ux, uy, L] of [[1, 0, 120], [-1, 0, 120], [0, 1, 60], [0, -1, 60]]) drawStreak(ctx, f.x + ux * L * l, f.y + uy * L * l, ux, uy, L * l, 1.5, '#ffffff', l * 0.8);
-        }
-      }
-      focus = focus.filter((f) => f.age < 1.12);
+      // soul wisps: rush in, then burst
       for (let i = wisps.length - 1; i >= 0; i--) {
         const s = wisps[i];
         if (s.phase === 'in') {
@@ -516,9 +497,14 @@ export default function hollow(colors: string[]): Effect {
           wisps.splice(i, 1);
           continue;
         }
-        const v = Math.hypot(s.vx, s.vy);
-        if (v > 0.6) drawStreak(ctx, s.x, s.y, s.vx, s.vy, 8 + v * 6, 2.2, soul, s.life * 0.8);
-        drawGlow(ctx, s.x, s.y, 1.9, pale, s.life * 0.95);
+        ctx.globalAlpha = s.life * 0.9;
+        ctx.fillStyle = pale;
+        ctx.shadowColor = soul;
+        ctx.shadowBlur = 14;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, 2.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
       }
       ctx.globalAlpha = 1;
     },

@@ -5,16 +5,18 @@
  *   look around and slip back; get close with the cursor and they duck away fast
  * - snow falls (the cursor stirs it); runestones glow frost blue
  * - click: a frost axe spins in, bites into the spot with frost cracks and flies back to the thrower's hand;
- *   hit a lurking draugr and it bursts into ash
+ *   hit a lurking draugr and the axe's frost takes it
  */
 import { badgeCount, bit, drawGlow, drawRing, drawStreak, drawHaze, haze, layer, pick, put, rand, stepBits, type Bit, type Effect, type Layer, spruce } from './kit';
 
 const RUNES = 'ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ';
 
 interface Trunk { x: number; w: number; layer: number }
-/** the draugr's top and bottom (local px from its head), for crumbling it away */
-const CRUMBLE_TOP = -50, CRUMBLE_BOT = 160;
-interface Draugr { trunk: Trunk; side: number; t: number; out: number; state: 'in' | 'peek' | 'back' | 'flee'; hold: number; dead: boolean; startle: number; /** 0 alive; then 0 → 1 as it crumbles to ash */ die: number }
+/** a struck draugr: seconds until the ice has him, until he shatters (as the axe pulls free), and until it's over */
+const FROZEN = 0.55, SHATTER = 1.12, GONE = 3.2;
+/** him, caught in ice: his picture and the same iced over (top left at x, y), where he was hit, and the pieces */
+interface Statue { img: Layer; ice: Layer; x: number; y: number; hx: number; hy: number; cracks: [number, number][][]; bits: { pts: [number, number][]; cx: number; cy: number; x: number; y: number; vx: number; vy: number; rot: number; vr: number; rest: boolean }[] }
+interface Draugr { trunk: Trunk; side: number; t: number; out: number; state: 'in' | 'peek' | 'back' | 'flee'; hold: number; dead: boolean; startle: number; /** 0 alive; then seconds since he was struck */ die: number; statue?: Statue }
 
 export default function norse(colors: string[]): Effect {
   const [, frost] = colors; // colors[0] (blood red) is the page accent
@@ -214,7 +216,7 @@ export default function norse(colors: string[]): Effect {
     const tr = d.trunk;
     const s = Math.max(0.8, Math.min(1.5, h / 650)) * (tr.layer ? 1.1 : 0.85);
     const edge = tr.x + d.side * tr.w / 2;
-    const x = edge + d.side * (easeOut(d.out) * 68 - 52) * s + (d.die ? Math.sin(d.die * 90) * 2 * (1 - d.die) : 0); // starts wholly hidden behind the trunk (its sword reaches 45 px out)
+    const x = edge + d.side * (easeOut(d.out) * 68 - 52) * s; // starts wholly hidden behind the trunk (its sword reaches 45 px out)
     const y = ground() - 150 * s;
     const dark = '#0a0e11', mid = '#151d22', rim = 'rgba(170,215,240,.6)';
     ctx.save();
@@ -226,12 +228,6 @@ export default function norse(colors: string[]): Effect {
     ctx.translate(x, y);
     ctx.scale(d.side, 1);
     ctx.scale(s, s);
-    // crumbling: everything above the line is already ash
-    if (d.die) {
-      ctx.beginPath();
-      ctx.rect(-120, CRUMBLE_TOP + d.die * (CRUMBLE_BOT - CRUMBLE_TOP), 260, 400);
-      ctx.clip();
-    }
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     const breathe = Math.sin(t * 1.6) * 1.2;
@@ -417,6 +413,150 @@ export default function norse(colors: string[]): Effect {
     ctx.restore();
   };
 
+  /** Catch him mid-lean: his picture, the same turned to ice, and the pieces it will break into. */
+  const freeze = (d: Draugr, hx: number, hy: number, t: number): Statue => {
+    const { x: X, y: Y, s } = draugrHead(d), x = X - 75 * s, y = Y - 55 * s, W = 150 * s, H = 215 * s;
+    const img = layer(W, H, (g) => (g.translate(-x, -y), drawDraugr(g, d, t)));
+    const ice = layer(W, H, (g) => {
+      g.drawImage(img, 0, 0, W, H);
+      g.globalCompositeOperation = 'source-atop';
+      const b = g.createLinearGradient(0, 0, W, H);
+      b.addColorStop(0, 'rgba(236,250,255,.95)');
+      b.addColorStop(0.45, 'rgba(140,208,238,.9)');
+      b.addColorStop(1, 'rgba(74,140,182,.92)');
+      g.fillStyle = b;
+      g.fillRect(0, 0, W, H);
+      // facets: flat planes catching the light differently
+      for (let i = 0; i < 46; i++) {
+        const fx = rand(0, W), fy = rand(0, H), r = rand(8, 24) * s;
+        g.fillStyle = Math.random() < 0.5 ? `rgba(240,252,255,${rand(0.08, 0.35)})` : `rgba(14,48,74,${rand(0.08, 0.3)})`;
+        g.beginPath();
+        for (let q = 0; q < 3; q++) g.lineTo(fx + rand(-r, r), fy + rand(-r, r));
+        g.fill();
+      }
+      // and he's still in there
+      g.globalAlpha = 0.24;
+      g.drawImage(img, 0, 0, W, H);
+    });
+    // a jittered grid of corners, so neighbouring pieces share their broken edges
+    const C = 5, R = 9, P = Array.from({ length: (C + 1) * (R + 1) }, (_, i): [number, number] => [((i % (C + 1)) + rand(-0.32, 0.32)) * (W / C), (Math.floor(i / (C + 1)) + rand(-0.32, 0.32)) * (H / R)]);
+    const px = ice.getContext('2d')!.getImageData(0, 0, ice.width, ice.height).data, k = ice.width / W, bits: Statue['bits'] = [];
+    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+      const i = r * (C + 1) + c, q = [P[i], P[i + 1], P[i + C + 2], P[i + C + 1]];
+      for (const pts of (r + c) % 2 ? [[q[0], q[1], q[2]], [q[0], q[2], q[3]]] : [[q[0], q[1], q[3]], [q[1], q[2], q[3]]]) {
+        const cx = (pts[0][0] + pts[1][0] + pts[2][0]) / 3, cy = (pts[0][1] + pts[1][1] + pts[2][1]) / 3;
+        const solid = [[cx, cy], ...pts.map(([u, v]) => [(u + cx) / 2, (v + cy) / 2])].filter(([u, v]) => px[(Math.round(v * k) * ice.width + Math.round(u * k)) * 4 + 3] > 60).length > 2;
+        if (!solid) continue;
+        const dx = x + cx - hx, dy = y + cy - hy, dd = Math.hypot(dx, dy) || 1, sp = (2.2 + 240 / (dd + 45)) * rand(0.5, 1);
+        bits.push({ pts, cx, cy, x: x + cx, y: y + cy, vx: (dx / dd) * sp + rand(-0.6, 0.6), vy: (dy / dd) * sp * 0.6 - rand(0.5, 2.6), rot: 0, vr: rand(-0.14, 0.14), rest: false });
+      }
+    }
+    return { img, ice, x, y, hx, hy, cracks: cracks(hx, hy).concat(cracks(hx, hy + 30 * s)), bits };
+  };
+
+  /** The end of a draugr: ice races over him from the wound, he strains against it, the axe pulls free and he bursts;
+   *  the fire that was in his eyes is let out, and climbs away. */
+  const drawDeath = (ctx: CanvasRenderingContext2D, d: Draugr, t: number) => {
+    const q = d.statue!, hd = draugrHead(d), T = d.die, s = hd.s, W = q.img.lw, H = q.img.lh;
+    const eyes = [-5, 8].map((ex) => [hd.x + d.side * ex * s, hd.y + 4.5 * s]);
+    if (T < SHATTER) {
+      const k = Math.min(1, T / FROZEN), strain = T > FROZEN ? ((T - FROZEN) / (SHATTER - FROZEN)) ** 2 : 0;
+      const jx = Math.sin(T * 95) * (strain * 2.2 + (1 - k) * 1.4) * s;
+      ctx.drawImage(q.img, q.x + jx, q.y, W, H);
+      // the ice's edge is ragged: a ring of spikes, growing
+      const R = 14 * s + k ** 1.4 * 250 * s;
+      const edge = Array.from({ length: 40 }, (_, i) => {
+        const a = (i / 40) * Math.PI * 2, r = R * (i % 2 ? 0.8 + 0.1 * Math.sin(i * 7.3) : 1);
+        return [q.hx + Math.cos(a) * r, q.hy + Math.sin(a) * r];
+      });
+      ctx.save();
+      ctx.beginPath();
+      edge.forEach(([ex, ey]) => ctx.lineTo(ex, ey));
+      ctx.clip();
+      ctx.drawImage(q.ice, q.x + jx, q.y, W, H);
+      ctx.restore();
+      if (k < 1) for (let i = 0; i < 3; i++) {
+        const a = rand(0, Math.PI * 2), bx = q.hx + Math.cos(a) * R, by = q.hy + Math.sin(a) * R;
+        if (Math.abs(bx - hd.x) < 34 * s && by > hd.y - 20 * s && by < ground()) bits.push(bit({ x: bx, y: by, vx: rand(-0.4, 0.4), vy: rand(-0.7, 0.1), decay: rand(0.02, 0.04), r: rand(0.7, 1.8), c: '#e9fbff' }));
+      }
+      // cracks run through him, the fire inside showing at the seams
+      if (strain) {
+        for (const [c, wd, a] of [['#ff8a1e', 3.4, 0.35 * strain], ['#fff1d6', 1.1, 0.4 + strain * 0.6]] as const) {
+          ctx.strokeStyle = c;
+          ctx.lineWidth = wd * s;
+          ctx.globalAlpha = a;
+          ctx.beginPath();
+          for (const line of q.cracks) line.slice(0, 1 + Math.ceil(strain * (line.length - 1))).forEach(([lx, ly], i) => {
+            if (i && Math.abs(lx - hd.x) < 30 * s && ly > hd.y - 12 * s) ctx.lineTo(lx, ly); // they stay on him
+            else ctx.moveTo(lx, ly);
+          });
+          ctx.stroke();
+        }
+      }
+      // his eyes blaze behind the ice, straining brighter
+      for (const [ex, ey] of eyes) drawGlow(ctx, ex + jx, ey, (1.3 + strain * 2.6) * s, '#ff8a1e', 0.7 + strain * 0.3);
+      ctx.globalAlpha = 1;
+      return;
+    }
+    const a = T - SHATTER;
+    // the burst: a flash, a ring, a breath of cold rolling out along the snow
+    if (a < 0.6) {
+      const l = 1 - a / 0.6;
+      drawGlow(ctx, q.hx, q.hy, (10 + (1 - l) * 16) * s, '#dff6ff', l * l);
+      drawRing(ctx, q.hx, q.hy, (20 + (1 - l ** 3) * 150) * s, '#dff6ff', l * l * 0.8);
+    }
+    for (let i = 0; i < 9; i++) {
+      const u = Math.min(1, a / 1.6), side = i % 2 ? 1 : -1;
+      drawGlow(ctx, hd.x + side * (1 - (1 - u) ** 3) * (20 + i * 17) * s, ground() - 6 - u * 8 - (i % 3) * 4, (4 + u * 9) * s, '#cfe9f5', (1 - u) * Math.min(1, a * 8) * 0.22);
+    }
+    ctx.globalAlpha = 1;
+    // the pieces: thrown, tumbling, landing in the snow, then melting into it
+    const floor = ground() + 4;
+    for (const p of q.bits) {
+      if (!p.rest) {
+        p.vy += 0.21;
+        p.vx *= 0.99;
+        p.x += p.vx;
+        p.y += p.vy;
+        p.rot += p.vr;
+        if (p.y > floor) {
+          p.y = floor;
+          if (p.vy > 2.4) {
+            p.vy *= -0.28;
+            p.vx *= 0.55;
+            p.vr *= 0.5;
+            bits.push(bit({ x: p.x, y: floor - 2, vx: rand(-0.8, 0.8), vy: rand(-1.6, -0.5), decay: rand(0.03, 0.05), r: rand(0.8, 1.8), c: '#eef7fc' }));
+          } else p.rest = true;
+        }
+      }
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, (GONE - SHATTER - 0.1 - a) * 1.5));
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.beginPath();
+      for (const [u, v] of p.pts) ctx.lineTo(u - p.cx, v - p.cy);
+      ctx.closePath();
+      ctx.save();
+      ctx.clip();
+      ctx.drawImage(q.ice, -p.cx, -p.cy, W, H);
+      ctx.restore();
+      ctx.strokeStyle = 'rgba(240,252,255,.38)'; // light in the broken edge
+      ctx.lineWidth = 0.9;
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+    // what burned in him: the two eyes drift together into one flame that winds up into the dark and goes out
+    const u = Math.min(1, a / 1.9), l = 1 - u;
+    const path = (v: number) => [hd.x + d.side * 1.5 * s + Math.sin(v * 9) * 16 * v * s, hd.y + 4 * s - v ** 1.3 * 190 * s];
+    const [fx, fy] = path(u), [bx, by] = path(Math.max(0, u - 0.05));
+    drawStreak(ctx, fx, fy, fx - bx, fy - by - 0.01, (20 + 40 * u) * s, 3.4 * s, '#ff8a1e', l * 0.8);
+    for (const e of [-1, 1]) drawGlow(ctx, fx + e * 6.5 * s * Math.max(0, 1 - u * 3), fy, (2.2 + l) * s, '#ff8a1e', l);
+    drawGlow(ctx, fx, fy, 1.4 * s, '#fff1d6', l);
+    ctx.globalAlpha = 1;
+    if (Math.random() < l * 0.8) bits.push(bit({ x: fx + rand(-4, 4), y: fy, vx: rand(-0.5, 0.5), vy: rand(-0.8, 0.3), decay: rand(0.015, 0.03), r: rand(0.7, 1.6), c: Math.random() < 0.6 ? '#ff8a1e' : '#ffd08a' }));
+  };
+
   /** Jagged crack lines out from a hit: a few long ones with a side branch each, and short ones between. */
   const cracks = (x: number, y: number) => {
     const out: [number, number][][] = [];
@@ -566,21 +706,17 @@ export default function norse(colors: string[]): Effect {
         d.t += 1 / 60;
         const hd = draugrHead(d);
         if (d.die) {
-          // struck: it stiffens, then crumbles from the helm down, ash falling and embers rising off the line;
-          // the eyes hang in the air a moment after the head has gone
-          d.die = Math.min(1, d.die + 1 / 60 / 1.4);
-          const cy = hd.y + (CRUMBLE_TOP + d.die * (CRUMBLE_BOT - CRUMBLE_TOP)) * hd.s;
-          for (let i = 0; i < 5; i++) {
-            const ember = Math.random() < 0.3;
-            bits.push(bit({ x: hd.x + rand(-26, 26) * hd.s, y: cy + rand(-3, 3), vx: rand(-0.6, 0.9), vy: ember ? rand(-1.6, -0.6) : rand(-0.4, 0.6), decay: rand(0.008, 0.02), r: rand(1, 2.6), c: ember ? '#ff8a1e' : pick(['#3a3f3c', '#565c58', '#7d8480']) }));
+          const was = d.die;
+          d.die += 1 / 60;
+          if (was < SHATTER && d.die >= SHATTER) {
+            const { hx, hy } = d.statue!;
+            for (let i = 0; i < 46; i++) {
+              const an = rand(0, Math.PI * 2), sp = rand(1, 7);
+              bits.push(bit({ x: hx + rand(-14, 14), y: hy + rand(-30, 40), vx: Math.cos(an) * sp, vy: Math.sin(an) * sp - 1.4, decay: rand(0.012, 0.03), r: rand(0.7, 2.2), c: pick(['#ffffff', frost, '#bfe6f7', '#ff8a1e']) }));
+            }
           }
-          const eyes = Math.max(0, 1 - Math.max(0, d.die - 0.25) * 2.2);
-          if (eyes > 0 && d.die > 0.12) {
-            ctx.fillStyle = `rgba(255,140,40,${eyes})`;
-            for (const ex of [-5, 8]) ctx.fillRect(hd.x + d.side * ex * hd.s - 1.5 * hd.s, hd.y + 4.5 * hd.s - hd.s - (d.die - 0.12) * 14, 3 * hd.s, 1.8 * hd.s);
-          }
-          drawDraugr(ctx, d, t);
-          if (d.die >= 1) draugr = null;
+          drawDeath(ctx, d, t);
+          if (d.die >= GONE) draugr = null;
         } else {
         // the cursor startles him, but he's slow: he freezes for a moment, then shuffles back,
         // which leaves time for an axe throw (0.45 s in the air) to land
@@ -695,16 +831,15 @@ export default function norse(colors: string[]): Effect {
               const an = rand(0, Math.PI * 2), sp = rand(1, 5.5);
               bits.push(bit({ x: a.hx, y: a.hy, vx: Math.cos(an) * sp + a.spin * 1.5, vy: Math.sin(an) * sp - 1.5, decay: rand(0.018, 0.035), r: rand(0.8, 2.2), c: Math.random() < 0.3 ? '#ffffff' : frost }));
             }
-            // a hit on a lurking draugr: it bursts into ash
+            // a hit on a lurking draugr: the axe's frost takes it
             if (draugr && draugr.out > 0.2 && !draugr.die) {
               const hd = draugrHead(draugr);
               if (Math.hypot(hd.x - a.hx, hd.y + 40 * hd.s - a.hy) < 95 * hd.s) {
-                // a puff of frost where it hit, then it crumbles (see the frame)
-                for (let i = 0; i < 16; i++) {
-                  const an = rand(0, Math.PI * 2), sp = rand(0.5, 2.5);
-                  bits.push(bit({ x: hd.x + rand(-12, 12), y: hd.y + rand(0, 40), vx: Math.cos(an) * sp, vy: Math.sin(an) * sp - 0.5, decay: rand(0.02, 0.04), r: rand(1, 2.2), c: frost }));
-                }
+                // the axe's frost takes him (see drawDeath); the wound is on him even if the throw only grazed
+                const at = { x: Math.max(hd.x - 18 * hd.s, Math.min(hd.x + 22 * hd.s, a.hx)), y: Math.max(hd.y, Math.min(hd.y + 110 * hd.s, a.hy)) };
+                draugr.statue = freeze(draugr, at.x, at.y, t);
                 draugr.die = 0.001;
+                frostMarks.pop(); // the frost goes into him, not the air
                 draugr.state = 'peek';
                 badgeCount('draugr-slayer', 3);
               }

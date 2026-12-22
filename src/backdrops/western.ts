@@ -40,8 +40,8 @@ function makeTwigs(): Twig[] {
   return out.sort((p, q) => p.z - q.z);
 }
 
-/** bottle glass: only colours that stand clear of golden wheat (no browns or olives) */
-const GLASS = ['#1f9e68', '#2f74c8', '#c8343c', '#8fe6e0', '#7a4fc0'];
+/** old bottle glass: bottle green, cobalt, oxblood, aqua, sun-purpled (no browns or olives: they sink into the wheat) */
+const GLASS = ['#1c5a40', '#1d4776', '#6d1a22', '#5f9791', '#4a3162'];
 
 export default function western(colors: string[]): Effect {
   const [gold, orange, rust] = colors;
@@ -346,64 +346,103 @@ export default function western(colors: string[]): Effect {
     }
   };
 
-  // each colour of bottle is painted once: a dark outline so it's never lost against the wheat, the low sun
-  // through the glass on one side, a paper label
+  // each colour of bottle is painted once, and each has its own shape. Lit from behind by the low sun, as glass is:
+  // nearly black at the edges where it's thick, glowing through the middle, a hard glint down the sun's side
   const bottles = new Map<string, Layer>();
   const drawBottle = (c: CanvasRenderingContext2D, x: number, y: number, col: string, s: number) => {
     let img = bottles.get(col);
     if (!img) {
-      img = layer(18, 36, (g) => {
-        g.translate(9, 34);
+      const kind = GLASS.indexOf(col) % 3; // whiskey, wine, a squat rum bottle
+      const [R, sh, neck, H, nr] = [[4.7, 17, 22, 32, 1.55], [4, 18, 25, 34, 1.35], [5.6, 12, 18, 27, 1.6]][kind];
+      img = layer(18, 40, (g) => {
+        g.translate(9, 38);
         const shape = () => {
           g.beginPath();
-          g.moveTo(-5.5, -1.5);
-          g.lineTo(-5.5, -15);
-          g.bezierCurveTo(-5.5, -20, -2.2, -19.5, -2.2, -24);
-          g.lineTo(-2.2, -30);
-          g.lineTo(2.2, -30);
-          g.lineTo(2.2, -24);
-          g.bezierCurveTo(2.2, -19.5, 5.5, -20, 5.5, -15);
-          g.lineTo(5.5, -1.5);
-          g.quadraticCurveTo(5.5, 0, 4, 0);
-          g.lineTo(-4, 0);
-          g.quadraticCurveTo(-5.5, 0, -5.5, -1.5);
+          g.moveTo(-R + 0.8, 0);
+          g.quadraticCurveTo(-R, 0, -R, -1);
+          g.lineTo(-R, -sh);
+          g.bezierCurveTo(-R, -sh - 3.4, -nr, -neck + 2.6, -nr, -neck);
+          g.lineTo(-nr * 0.92, -H);
+          g.lineTo(nr * 0.92, -H);
+          g.lineTo(nr, -neck);
+          g.bezierCurveTo(nr, -neck + 2.6, R, -sh - 3.4, R, -sh);
+          g.lineTo(R, -1);
+          g.quadraticCurveTo(R, 0, R - 0.8, 0);
           g.closePath();
         };
         shape();
-        g.strokeStyle = 'rgba(28,10,4,.9)';
-        g.lineWidth = 2.4;
-        g.stroke();
-        g.fillStyle = col;
-        g.fill();
         g.save();
         g.clip();
-        const lit = g.createLinearGradient(-6, 0, 6, 0);
-        lit.addColorStop(0, 'rgba(10,4,12,.55)');
-        lit.addColorStop(0.45, 'rgba(0,0,0,0)');
-        lit.addColorStop(0.8, 'rgba(255,240,190,.55)');
-        lit.addColorStop(1, 'rgba(255,226,160,.9)');
-        g.fillStyle = lit;
-        g.fillRect(-6, -32, 12, 32);
-        g.fillStyle = '#f4e3bd'; // the label
-        g.fillRect(-6, -13, 12, 7);
-        g.fillStyle = 'rgba(90,40,16,.75)';
-        g.fillRect(-3, -11.4, 6, 1.1);
-        g.fillRect(-2, -9, 4, 0.9);
-        g.fillStyle = 'rgba(90,40,16,.3)';
-        g.fillRect(-6, -13, 3, 7);
+        g.fillStyle = col;
+        g.fillRect(-9, -40, 18, 40);
+        // sunlight coming through the middle, warmest low down
+        const thru = g.createRadialGradient(0.8, -sh * 0.55, 0, 0.8, -sh * 0.55, sh * 0.85);
+        thru.addColorStop(0, 'rgba(255,214,140,.5)');
+        thru.addColorStop(0.6, 'rgba(255,190,110,.2)');
+        thru.addColorStop(1, 'rgba(255,190,110,0)');
+        g.fillStyle = thru;
+        g.fillRect(-9, -40, 18, 40);
+        // what's left in it
+        const fill = sh * (0.35 + kind * 0.16);
+        g.fillStyle = 'rgba(24,8,4,.42)';
+        g.fillRect(-9, -fill, 18, fill);
+        g.fillStyle = 'rgba(255,225,170,.35)';
+        g.fillRect(-9, -fill - 0.25, 18, 0.35);
+        // thick glass at the edges (following the neck in), and in the foot
+        shape();
+        g.strokeStyle = 'rgba(12,5,6,.5)';
+        g.lineWidth = 2.6;
+        g.stroke();
+        g.strokeStyle = 'rgba(12,5,6,.55)';
+        g.lineWidth = 1.1;
+        g.stroke();
+        g.fillStyle = 'rgba(12,5,6,.5)';
+        g.beginPath(), g.ellipse(0, 0, R, 1.5, 0, 0, Math.PI * 2), g.fill();
+        // a paper label, sun-bleached and peeling, only on two of them
+        if (kind < 2) {
+          const ly = -sh * 0.78, lh = sh * 0.42, pg = g.createLinearGradient(-R, 0, R, 0);
+          pg.addColorStop(0, '#3d2a1c');
+          pg.addColorStop(0.35, '#94795a');
+          pg.addColorStop(0.8, '#cdb088');
+          pg.addColorStop(1, '#7d6044');
+          g.fillStyle = pg;
+          g.beginPath();
+          g.moveTo(-R, ly), g.lineTo(R - 0.5, ly + 0.2), g.lineTo(R - 0.4, ly + lh - 0.9), g.lineTo(R - 1.6, ly + lh), g.lineTo(-R, ly + lh - 0.2);
+          g.fill();
+          g.fillStyle = 'rgba(50,26,14,.55)';
+          g.fillRect(-R * 0.5, ly + lh * 0.24, R * 1.05, 0.7);
+          for (let i = 0; i < 3; i++) g.fillRect(-R * 0.36, ly + lh * (0.46 + i * 0.15), R * (0.78 - i * 0.14), 0.25);
+        }
+        // the sun's side: one hard glint down the body, a finer one on the neck; cool sky on the other
+        g.lineCap = 'round';
+        g.strokeStyle = 'rgba(255,236,196,.95)';
+        g.lineWidth = 0.5;
+        g.beginPath(), g.moveTo(R - 0.75, -1.8), g.lineTo(R - 0.75, -sh + 0.4), g.quadraticCurveTo(R - 0.9, -sh - 2, R - 2.2, -sh - 3), g.stroke();
+        g.lineWidth = 0.35;
+        g.beginPath(), g.moveTo(nr - 0.45, -neck - 0.8), g.lineTo(nr - 0.5, -H + 1.8), g.stroke();
+        g.strokeStyle = 'rgba(220,170,190,.35)';
+        g.lineWidth = 0.6;
+        g.beginPath(), g.moveTo(-R + 1.3, -3), g.lineTo(-R + 1.3, -sh), g.stroke();
         g.restore();
-        g.fillStyle = 'rgba(255,255,255,.9)';
-        g.fillRect(-3.8, -17, 1.2, 3);
-        g.fillRect(-1.3, -28, 0.9, 6);
-        g.fillStyle = '#8a4a20'; // cork
-        g.fillRect(-1.7, -32.6, 3.4, 3);
-        g.strokeStyle = 'rgba(28,10,4,.8)';
-        g.lineWidth = 0.8;
-        g.strokeRect(-1.7, -32.6, 3.4, 3);
-      }, 4);
+        // the lip, and a cork pushed back in
+        const lip = g.createLinearGradient(-nr - 0.5, 0, nr + 0.5, 0);
+        lip.addColorStop(0, '#0e0708');
+        lip.addColorStop(0.6, col);
+        lip.addColorStop(1, '#ffdca0');
+        g.fillStyle = lip;
+        g.beginPath(), g.roundRect(-nr - 0.45, -H - 0.2, nr * 2 + 0.9, 1.7, 0.5), g.fill();
+        const cork = g.createLinearGradient(-nr, 0, nr, 0);
+        cork.addColorStop(0, '#33200f');
+        cork.addColorStop(1, '#b98a58');
+        g.fillStyle = cork;
+        g.beginPath(), g.roundRect(-nr * 0.72, -H - 1.7, nr * 1.44, 1.7, 0.3), g.fill();
+      }, 5);
       bottles.set(col, img);
     }
-    c.drawImage(img, x - 9 * s, y - 34 * s, 18 * s, 36 * s);
+    // where it stands on the post
+    c.fillStyle = 'rgba(20,8,4,.5)';
+    c.beginPath(), c.ellipse(x - 1.5 * s, y, 6 * s, 1.1 * s, 0, 0, Math.PI * 2), c.fill();
+    c.drawImage(img, x - 9 * s, y - 38 * s, 18 * s, 40 * s);
   };
 
   /** The hawk: broad wings with splayed fingertips, gliding, a few slow beats now and then. face: which way it's circling. */

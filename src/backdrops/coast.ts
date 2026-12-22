@@ -31,64 +31,138 @@ export default function coast(colors: string[]): Effect {
   let stars: { x: number; y: number; life: number; delay: number }[] = [];
   const horizon = () => h * 0.6;
   const flare = { x: 0, y: 0, a: 0 };
-  // [distance along sun→cursor (1 = at the cursor), radius × sun, colour, strength, shape]
-  const GHOSTS: [number, number, string, number, 'hex' | 'ring' | 'dot'][] = [
-    [0.22, 0.1, '255,214,150', 0.5, 'dot'],
-    [0.45, 0.34, '255,120,190', 0.16, 'hex'],
-    [0.62, 0.12, '110,235,225', 0.35, 'dot'],
-    [0.85, 0.55, '255,170,110', 0.1, 'ring'],
-    [1.12, 0.26, '120,200,255', 0.2, 'hex'],
-    [1.45, 0.07, '255,240,210', 0.55, 'dot'],
-    [1.7, 0.75, '255,90,170', 0.07, 'ring'],
+  // A real lens has many panes of glass: each bounces the sun back as a ghost in the shape of the iris, its colours
+  // pulled slightly apart. [distance along sun→cursor (1 = at the cursor), radius × sun, colour, strength, edge-lit?]
+  const GHOSTS: [number, number, [number, number, number], number, boolean][] = [
+    [-0.35, 0.42, [120, 90, 255], 0.2, false],
+    [0.28, 0.1, [255, 225, 170], 0.75, false],
+    [0.42, 0.3, [255, 130, 90], 0.3, false],
+    [0.55, 0.17, [120, 255, 215], 0.42, true],
+    [0.78, 0.62, [255, 110, 170], 0.2, true],
+    [1.05, 0.13, [255, 200, 120], 0.6, false],
+    [1.2, 0.4, [90, 190, 255], 0.3, true],
+    [1.5, 0.95, [150, 110, 255], 0.2, true],
+    [1.62, 0.09, [255, 250, 235], 0.8, false],
+    [1.95, 0.55, [255, 120, 80], 0.2, false],
   ];
-  const hexPath = (g: CanvasRenderingContext2D, x: number, y: number, r: number) => {
-    g.beginPath();
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
-      g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
-    }
-    g.closePath();
+  // everything in it is painted once, then only laid over the scene
+  let lens: { ghosts: Layer[]; burst: Layer; streak: Layer; dust: Layer } | null = null;
+  const paintLens = () => {
+    const iris = (g: CanvasRenderingContext2D, r: number) => {
+      g.beginPath();
+      for (let i = 0; i < 8; i++) { // eight blades, their sides bowed a little
+        const a = (i / 8) * Math.PI * 2 + 0.2, b = a + Math.PI / 8, e = a + Math.PI / 4;
+        if (!i) g.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+        g.quadraticCurveTo(Math.cos(b) * r * 1.01, Math.sin(b) * r * 1.01, Math.cos(e) * r, Math.sin(e) * r);
+      }
+      g.closePath();
+    };
+    const ghosts = GHOSTS.map(([, , col, , edge]) => layer(200, 200, (g) => {
+      g.translate(100, 100);
+      g.globalCompositeOperation = 'lighter';
+      col.forEach((v, ch) => { // red, green and blue each focus at their own size: a rainbow fringe
+        const r = 94 - ch * 5, c = [0, 0, 0];
+        c[ch] = v;
+        const rg = g.createRadialGradient(0, 0, 0, 0, 0, r);
+        rg.addColorStop(0, `rgba(${c},${edge ? 0.12 : 0.75})`);
+        rg.addColorStop(0.72, `rgba(${c},${edge ? 0.3 : 0.55})`);
+        rg.addColorStop(0.95, `rgba(${c},${edge ? 1 : 0.4})`);
+        rg.addColorStop(1, `rgba(${c},${edge ? 0.7 : 0.15})`);
+        g.fillStyle = rg;
+        iris(g, r);
+        g.fill();
+      });
+    }, 1));
+    const burst = layer(512, 512, (g) => {
+      g.translate(256, 256);
+      g.globalCompositeOperation = 'lighter';
+      const n = 72;
+      for (let i = 0; i < n; i++) {
+        const main = i % 9 === 0, L = main ? rand(225, 256) : rand(60, 170), a = (i / n) * Math.PI * 2 + (main ? 0 : rand(-0.04, 0.04)), wd = main ? 5 : rand(1.5, 4);
+        const rg = g.createLinearGradient(0, 0, L, 0);
+        rg.addColorStop(0, `rgba(255,244,220,${main ? 0.75 : 0.3})`);
+        rg.addColorStop(0.35, `rgba(255,205,150,${main ? 0.3 : 0.12})`);
+        rg.addColorStop(1, 'rgba(255,120,150,0)');
+        g.save();
+        g.rotate(a);
+        g.fillStyle = rg;
+        g.beginPath(), g.moveTo(0, -wd), g.lineTo(L, 0), g.lineTo(0, wd), g.fill();
+        g.restore();
+      }
+      const core = g.createRadialGradient(0, 0, 0, 0, 0, 150);
+      core.addColorStop(0, 'rgba(255,250,235,.95)');
+      core.addColorStop(0.18, 'rgba(255,232,190,.5)');
+      core.addColorStop(0.5, 'rgba(255,170,130,.14)');
+      core.addColorStop(1, 'rgba(255,120,140,0)');
+      g.fillStyle = core;
+      g.fillRect(-150, -150, 300, 300);
+    }, 1);
+    const streak = layer(512, 32, (g) => {
+      for (const [H, a] of [[14, 0.28], [4, 0.6], [1.4, 1]]) {
+        g.save();
+        g.translate(256, 16);
+        g.scale(256, H);
+        const rg = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+        rg.addColorStop(0, `rgba(255,240,235,${a})`);
+        rg.addColorStop(0.25, `rgba(255,150,200,${a * 0.6})`);
+        rg.addColorStop(0.6, `rgba(120,150,255,${a * 0.3})`);
+        rg.addColorStop(1, 'rgba(90,120,255,0)');
+        g.fillStyle = rg;
+        g.fillRect(-1, -1, 2, 2);
+        g.restore();
+      }
+    }, 1);
+    // specks and smears on the front of the glass, only seen where the sun rakes across them
+    const dust = layer(512, 512, (g) => {
+      for (let i = 0; i < 90; i++) {
+        const a = rand(0, 7), d = rand(0.1, 1) ** 0.7 * 250, x = 256 + Math.cos(a) * d, y = 256 + Math.sin(a) * d, r = rand(1, 3) + rand(0, 1) ** 5 * 15, al = (1 - d / 256) * rand(0.15, 0.55);
+        const rg = g.createRadialGradient(x, y, 0, x, y, r);
+        rg.addColorStop(0, `rgba(255,215,180,${al * 0.5})`);
+        rg.addColorStop(0.8, `rgba(255,200,170,${al})`);
+        rg.addColorStop(1, 'rgba(255,190,170,0)');
+        g.fillStyle = rg;
+        g.fillRect(x - r, y - r, r * 2, r * 2);
+      }
+    }, 1);
+    return { ghosts, burst, streak, dust };
   };
   const drawFlare = (g: CanvasRenderingContext2D, lx: number, ly: number, cx: number, cy: number, a: number, sr: number) => {
+    lens ??= paintLens();
+    const dx = cx - lx, dy = cy - ly, turn = Math.atan2(dy, dx);
+    const at = (img: Layer, x: number, y: number, rw: number, rh: number, al: number, rot = 0) => {
+      g.save();
+      g.translate(x, y);
+      if (rot) g.rotate(rot);
+      g.globalAlpha = Math.min(1, al);
+      g.drawImage(img, -rw, -rh, rw * 2, rh * 2);
+      g.restore();
+    };
     g.save();
     g.globalCompositeOperation = 'lighter';
-    // the anamorphic streak through the sun: a thin teal-pink line, wider as the camera nears it
-    const sw = sr * (2.5 + a * 3);
-    const st = g.createLinearGradient(lx - sw, 0, lx + sw, 0);
-    st.addColorStop(0, 'rgba(110,235,225,0)');
-    st.addColorStop(0.5, `rgba(255,225,240,${0.5 * a})`);
-    st.addColorStop(1, 'rgba(255,90,170,0)');
-    g.fillStyle = st;
-    g.fillRect(lx - sw, ly - 1.5, sw * 2, 3);
-    const core = g.createRadialGradient(lx, ly, 0, lx, ly, sr * 0.9);
-    core.addColorStop(0, `rgba(255,236,200,${0.35 * a})`);
-    core.addColorStop(1, 'rgba(255,236,200,0)');
-    g.fillStyle = core;
-    g.fillRect(lx - sr, ly - sr, sr * 2, sr * 2);
-    for (const [f, rk, col, k, shape] of GHOSTS) {
-      const x = lx + (cx - lx) * f, y = ly + (cy - ly) * f, r = sr * rk;
-      const al = k * a;
-      if (shape === 'ring') {
-        g.strokeStyle = `rgba(${col},${al})`;
-        g.lineWidth = Math.max(1.5, r * 0.06);
-        g.beginPath();
-        g.arc(x, y, r, 0, Math.PI * 2);
-        g.stroke();
-        continue;
-      }
-      const rg = g.createRadialGradient(x, y, 0, x, y, r);
-      rg.addColorStop(0, `rgba(${col},${shape === 'dot' ? al : al * 0.4})`);
-      rg.addColorStop(shape === 'dot' ? 0.35 : 0.8, `rgba(${col},${al * 0.6})`);
-      rg.addColorStop(1, `rgba(${col},0)`);
-      g.fillStyle = rg;
-      if (shape === 'hex') {
-        hexPath(g, x, y, r);
-        g.fill();
-        g.strokeStyle = `rgba(${col},${al * 0.8})`;
-        g.lineWidth = 1;
-        g.stroke();
-      } else g.fillRect(x - r, y - r, r * 2, r * 2);
+    at(lens.dust, lx, ly, sr * 2.9, sr * 2.9, a * a * 0.9);
+    // the starburst turns slightly as the camera moves
+    const R = sr * (1.4 + a * 1.1);
+    at(lens.burst, lx, ly, R, R, a, dx * 0.0007 - dy * 0.0005 + 0.1);
+    // a thin rainbow round the sun, only on the side away from where the camera looks (stroked: a picture this big,
+    // mostly empty, costs far more)
+    const ux = -Math.cos(turn), uy = -Math.sin(turn), H = sr * 2.55;
+    g.lineWidth = sr * 0.037;
+    g.globalAlpha = a * a * 0.42;
+    for (const [q, col] of [[-2, '110,80,255'], [-1, '70,170,255'], [0, '90,255,190'], [1, '255,225,110'], [2, '255,130,70'], [3, '255,60,90']] as const) {
+      const lg = g.createLinearGradient(lx + ux * H, ly + uy * H, lx - ux * H * 0.3, ly - uy * H * 0.3);
+      lg.addColorStop(0, `rgba(${col},${Math.abs(q - 0.5) > 2 ? 0.45 : 0.9})`);
+      lg.addColorStop(1, `rgba(${col},0)`);
+      g.strokeStyle = lg;
+      g.beginPath();
+      g.arc(lx, ly, H + q * sr * 0.036, turn + Math.PI - 1.9, turn + Math.PI + 1.9);
+      g.stroke();
     }
+    at(lens.streak, lx, ly, sr * (3.5 + a * 4.5), sr * 0.16, a * 0.9);
+    // the ghosts: further out they stretch towards the edge of the frame and dim
+    GHOSTS.forEach(([f, rk, , k], i) => {
+      const r = sr * rk, far = Math.min(1, (Math.hypot(dx, dy) * Math.abs(f)) / (sr * 7));
+      at(lens!.ghosts[i], lx + dx * f, ly + dy * f, r * (1 + far * 0.25), r * (1 - far * 0.1), k * a * (1 - far * 0.45), turn);
+    });
     g.restore();
   };
   const roadY = () => h - Math.max(36, h * 0.07);
