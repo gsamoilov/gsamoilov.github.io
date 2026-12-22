@@ -321,6 +321,16 @@ export default function summit(_colors: string[]): Effect {
     g.fillRect(0, Math.round(height * 0.7), width, height);
     g.fillStyle = cols[0];
     for (const p of puffs) circle(p.x - p.r * 0.2, p.y - p.r * 0.25, p.r * 0.55);
+    // a thin bright rim along the very tops, where the low sun catches them
+    g.globalCompositeOperation = 'source-atop';
+    const top = new Array<number>(width).fill(height);
+    for (const p of puffs) for (let x = -p.r; x <= p.r; x++) {
+      const at = ((Math.round(p.x + x) % width) + width) % width;
+      top[at] = Math.min(top[at], Math.round(p.y - Math.sqrt(Math.max(0, p.r * p.r * 0.88 - x * x))));
+    }
+    g.fillStyle = 'rgba(255,240,236,.5)';
+    top.forEach((y, x) => g.fillRect(x, y, 1, 1));
+    g.globalCompositeOperation = 'source-over';
     // every shape above is hard-edged (pixelDisc, whole-pixel rects), so it stays pixel art when scaled up
     return c;
   }
@@ -345,6 +355,11 @@ export default function summit(_colors: string[]): Effect {
     }
     // a big low sun behind the far ranges, in dithered rings
     const sunX = Math.round(lw * 0.86), sunY = Math.round(lh * 0.66), sunR = Math.round(lh * 0.1);
+    // its glow, spreading through the haze in dithered rings
+    for (let y = -sunR * 4; y < sunR * 3; y++) for (let x = -sunR * 5; x < sunR * 5; x++) {
+      const v = 1 - Math.hypot(x / 1.4, y) / (sunR * 3.4), d = ((x + y * 2) & 3) / 4;
+      if (v > 0 && v * 1.5 > d + 0.2) (g.fillStyle = 'rgba(255,170,175,.22)'), g.fillRect(sunX + x, sunY + y, 1, 1);
+    }
     const rings = ['#ffe6d6', '#ffcdc4', '#ffb1b8'];
     for (let y = -sunR - 4; y <= sunR + 4; y++)
       for (let x = -sunR - 4; x <= sunR + 4; x++) {

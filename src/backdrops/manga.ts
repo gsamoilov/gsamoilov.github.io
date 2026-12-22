@@ -27,6 +27,8 @@ export default function manga(_colors: string[]): Effect {
   let trail: { x: number; y: number; vx: number; vy: number; life: number }[] = [];
   let birds: { x: number; y: number; dir: number; flap: number; n: number } | null = null;
   let nextBirds = rand(10, 20);
+  let caws: { x: number; y: number; age: number; tilt: number }[] = []; // a startled crow says so, in print
+  let feathers: { x: number; y: number; vx: number; vy: number; rot: number; life: number }[] = [];
   // a crow sits on a wire (span between two poles, which of the wires, how far along), or flies
   type Crow = { span: number; wire: number; u: number; state: 'perch' | 'fly' | 'land'; x: number; y: number; vx: number; vy: number; flap: number; back: number; bob: number };
   let crows: Crow[] = [];
@@ -55,26 +57,46 @@ export default function manga(_colors: string[]): Effect {
     ctx.fillStyle = INK;
     ctx.globalAlpha = 0.85;
     if (flying) {
-      const f = Math.sin(flap) * 6;
+      // body, wedge tail and beak, with a wing swinging either side of it: fingers spread on the way down
+      const f = Math.sin(flap), up = f * 11;
       ctx.beginPath();
-      ctx.moveTo(-9, -f);
-      ctx.quadraticCurveTo(-3, -2, 0, 0);
-      ctx.quadraticCurveTo(3, -2, 9, -f);
-      ctx.lineTo(0, 2);
+      ctx.ellipse(0, 0, 7, 2.9, -0.08, 0, Math.PI * 2);
       ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-5, -1.4), ctx.lineTo(-14, -2.2), ctx.lineTo(-13, 0.4), ctx.lineTo(-14, 2.6), ctx.lineTo(-5, 1.6);
+      ctx.moveTo(5.5, -3), ctx.quadraticCurveTo(9.6, -3.6, 10, -1.2), ctx.lineTo(14, -0.4), ctx.lineTo(9.6, 0.8), ctx.lineTo(5, 1.6);
+      ctx.fill();
+      for (const [k, a] of [[0.82, 0.5], [1, 0.95]]) {
+        ctx.globalAlpha = a;
+        ctx.beginPath();
+        ctx.moveTo(4, -1);
+        ctx.quadraticCurveTo(4 + 2 * k, -up * 0.7 * k, -1, -up * 1.35 * k);
+        for (let q = 0; q < 4; q++) ctx.lineTo(-4 - q * 2.6, -up * (1.32 - q * 0.2) * k), ctx.lineTo(-3 - q * 2, -up * (1.02 - q * 0.2) * k);
+        ctx.lineTo(-5, 0);
+        ctx.fill();
+      }
     } else {
+      // hunched on the wire: a heavy beak, a ragged tail hanging below, feet on the line
+      ctx.globalAlpha = 0.95;
       ctx.beginPath();
-      ctx.ellipse(0, -6, 4, 6, 0.2, 0, Math.PI * 2); // body
-      ctx.arc(2.5, -12, 2.6, 0, Math.PI * 2); // head
+      ctx.moveTo(-10, 5);
+      ctx.lineTo(-6.4, 4.4);
+      ctx.quadraticCurveTo(1.5, 1, 4.6, -4);
+      ctx.quadraticCurveTo(6.6, -8, 6, -11.4);
+      ctx.lineTo(11.4, -11.6);
+      ctx.quadraticCurveTo(9, -14.6, 5.6, -14.8);
+      ctx.quadraticCurveTo(2, -17, -0.8, -14);
+      ctx.quadraticCurveTo(-3, -10, -5.4, -4);
+      ctx.closePath();
       ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(4.5, -12.5);
-      ctx.lineTo(8, -11.5);
-      ctx.lineTo(4.5, -11); // beak
-      ctx.moveTo(-3, -2);
-      ctx.lineTo(-8, 1);
-      ctx.lineTo(-2, 0); // tail
-      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1;
+      ctx.beginPath(), ctx.moveTo(0, 0), ctx.lineTo(0, 2.4), ctx.moveTo(2.4, -1), ctx.lineTo(2.6, 2), ctx.stroke();
+      ctx.fillStyle = '#fbf8f1'; // an eye, and the light on its wing
+      ctx.beginPath(), ctx.arc(4, -12.4, 0.9, 0, Math.PI * 2), ctx.fill();
+      ctx.strokeStyle = '#fbf8f1';
+      ctx.lineWidth = 0.7;
+      ctx.beginPath(), ctx.moveTo(-3.6, -3), ctx.quadraticCurveTo(-1.6, -7, 0.4, -9), ctx.moveTo(-1.4, -2.4), ctx.quadraticCurveTo(0.6, -5, 2, -7), ctx.stroke();
     }
     ctx.restore();
   };
@@ -105,6 +127,7 @@ export default function manga(_colors: string[]): Effect {
       g.fillStyle = tone(g, 7, 0.08 + k * 0.28);
       g.fillRect(0, y0, w, y1 - y0 + 1);
     }
+    const shade = tone(g, 5, 0.3);
     const base = h - Math.min(70, h * 0.09) + 6; // buildings stand just behind the rooftop railing
     // a big sun, toned, with faint rays like a manga sunburst
     const sx = w * (w > h ? 0.8 : 0.78), sy = h * 0.2, sr = Math.min(w, h) * 0.11;
@@ -133,6 +156,41 @@ export default function manga(_colors: string[]): Effect {
     g.beginPath();
     g.arc(sx, sy, sr, 0, Math.PI * 2);
     g.stroke();
+    // towering summer clouds behind the city: white, inked along the top, toned and hatched underneath
+    for (const [fx, W0, H0] of [[0.2, 0.46, 0.44], [0.62, 0.34, 0.26], [0.98, 0.36, 0.36]]) {
+      const cw = Math.max(260, w * W0), ch = h * H0, cx = w * fx, foot = base - h * 0.1;
+      // columns of puffs heaped up, highest in the middle
+      const puffs: { x: number; y: number; r: number }[] = [], n = 13;
+      for (let i = 0; i <= n; i++) {
+        const u = i / n, top = ch * Math.sin(u * Math.PI) ** 1.3 * rand(0.6, 1), r0 = cw * 0.075;
+        for (let y = 0; y <= top; y += r0 * 0.9) puffs.push({ x: cx + (u - 0.5) * cw * (1 - (y / ch) * 0.4) + rand(-6, 6), y: foot - y, r: r0 * rand(0.75, 1.25) });
+      }
+      const all = (grow: number, c: string) => {
+        g.fillStyle = c;
+        g.beginPath();
+        for (const p of puffs) g.moveTo(p.x + p.r, p.y), g.arc(p.x, p.y, p.r + grow, 0, Math.PI * 2);
+        g.fill();
+      };
+      g.globalAlpha = 1;
+      all(1.3, '#8d877c'); // the inked outline is what's left showing of a slightly bigger, darker cloud
+      all(0, '#f8f4eb');
+      g.save();
+      g.beginPath();
+      for (const p of puffs) g.moveTo(p.x + p.r, p.y), g.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      g.clip();
+      g.fillStyle = shade; // tone, heavier towards the foot
+      for (const [k, a] of [[0.5, 0.1], [0.25, 0.14]]) (g.globalAlpha = a), g.fillRect(cx - cw, foot - ch * k, cw * 2, ch);
+      g.strokeStyle = INK;
+      g.lineWidth = 1.3;
+      for (const p of puffs) { // inner curls, here and there
+        if (Math.random() > 0.4) continue;
+        g.globalAlpha = 0.38;
+        g.beginPath();
+        g.arc(p.x, p.y, p.r * 0.95, Math.PI * rand(1, 1.2), Math.PI * rand(1.5, 1.85));
+        g.stroke();
+      }
+      g.restore();
+    }
     // the far city: taller blocks in light screentone, no ink lines, so it reads as distance
     const far = tone(g, 4, 0.24);
     let fx = -20;
@@ -210,6 +268,12 @@ export default function manga(_colors: string[]): Effect {
       g.lineTo(x + bw, top);
       g.lineTo(x + bw, base);
       g.stroke();
+      if (Math.random() < 0.4) { // spot blacks: a side wall deep in shadow
+        g.globalAlpha = 0.8;
+        g.fillStyle = INK;
+        g.fillRect(x + bw * 0.86, top, bw * 0.14, bh);
+        g.globalAlpha = 0.6;
+      }
       // a parapet along the roof
       g.lineWidth = 1;
       g.beginPath();
@@ -218,7 +282,10 @@ export default function manga(_colors: string[]): Effect {
       g.stroke();
       // windows as simple ink rectangles
       for (let wy = top + 12; wy < base - 14; wy += 18) {
-        for (let wx = x + 8; wx < x + bw * 0.66 - 8; wx += 16) if (Math.random() < 0.45) g.strokeRect(wx + 0.5, wy + 0.5, 7, 9);
+        for (let wx = x + 8; wx < x + bw * 0.66 - 8; wx += 16) if (Math.random() < 0.45) {
+          if (Math.random() < 0.4) (g.fillStyle = INK), g.fillRect(wx, wy, 8, 10); // a dark room
+          else g.strokeRect(wx + 0.5, wy + 0.5, 7, 9);
+        }
       }
       // rooftop details: a water tank on legs, an aerial, or a stairwell hut with its door
       const r = Math.random();
@@ -420,17 +487,7 @@ export default function manga(_colors: string[]): Effect {
         const b = birds;
         b.x += b.dir * 1.2;
         b.flap += 0.14;
-        ctx.strokeStyle = INK;
-        ctx.lineWidth = 1.6;
-        ctx.globalAlpha = 0.8;
-        for (let i = 0; i < b.n; i++) {
-          const bx = b.x - b.dir * i * 26, by = b.y + (i % 2) * 12 + i * 4, f = Math.sin(b.flap + i) * 4;
-          ctx.beginPath();
-          ctx.moveTo(bx - 7, by - f);
-          ctx.quadraticCurveTo(bx - 2, by - 2, bx, by);
-          ctx.quadraticCurveTo(bx + 2, by - 2, bx + 7, by - f);
-          ctx.stroke();
-        }
+        for (let i = 0; i < b.n; i++) drawCrow(ctx, b.x - b.dir * i * 38, b.y + (i % 2) * 18 + i * 5 + Math.sin(b.flap * 0.5 + i) * 3, true, b.flap + i * 1.3, b.dir);
         if (b.x < -200 || b.x > w + 200) birds = null;
       }
 
@@ -463,6 +520,8 @@ export default function manga(_colors: string[]): Effect {
             c.vx = (c.x < m.x ? -1 : 1) * rand(2, 3);
             c.vy = -rand(1.8, 2.6);
             c.back = rand(5, 10);
+            if (caws.length < 4) caws.push({ x: c.x + rand(-6, 6), y: c.y - 24, age: 0, tilt: rand(-0.3, 0.3) });
+            for (let q = 0; q < 2; q++) feathers.push({ x: c.x, y: c.y - 6, vx: rand(-1, 1), vy: rand(-0.6, 0.2), rot: rand(0, 6), life: 1 });
           }
           drawCrow(ctx, c.x, c.y + Math.sin(c.bob * 9) * c.bob * 3, false, 0, c.u > 0.5 ? -1 : 1);
           continue;
@@ -491,6 +550,44 @@ export default function manga(_colors: string[]): Effect {
         }
         if (c.x > -30 && c.x < w + 30 && c.y > -30) drawCrow(ctx, c.x, c.y, true, c.flap, Math.sign(c.vx) || 1);
       }
+
+      ctx.fillStyle = INK;
+      for (const f of feathers) {
+        f.life -= 1 / 170;
+        f.x += f.vx + Math.sin(t * 2.6 + f.rot) * 0.9;
+        f.y += f.vy;
+        f.vy = Math.min(0.8, f.vy + 0.03);
+        f.vx = f.vx * 0.97 + gustAt(f.x) * 0.6;
+        ctx.save();
+        ctx.translate(f.x, f.y);
+        ctx.rotate(f.rot + Math.sin(t * 2.6 + f.rot) * 0.7);
+        ctx.globalAlpha = Math.min(1, f.life * 4) * 0.85;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 5, 1.4, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      feathers = feathers.filter((f) => f.life > 0);
+      ctx.font = '900 17px "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.lineJoin = 'round';
+      for (const k of caws) {
+        k.age += 1 / 60;
+        const p = Math.min(1, k.age * 9);
+        ctx.save();
+        ctx.translate(k.x, k.y - k.age * 14);
+        ctx.rotate(k.tilt);
+        ctx.scale(0.5 + p * 0.5, 0.5 + p * 0.5);
+        ctx.globalAlpha = Math.min(1, (1 - k.age) * 4);
+        ctx.strokeStyle = '#fbf8f1';
+        ctx.lineWidth = 5;
+        ctx.strokeText('カァ', 0, 0);
+        ctx.fillStyle = INK;
+        ctx.fillText('カァ', 0, 0);
+        ctx.restore();
+      }
+      caws = caws.filter((k) => k.age < 1);
+      ctx.globalAlpha = 1;
 
       // every crow up in the air at once
       if (home && crows.length >= 3 && crows.every((c) => c.state === 'fly')) badgeEvent('scatter');

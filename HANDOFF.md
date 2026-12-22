@@ -1143,3 +1143,59 @@ animated background in `src/backdrops/<kind>.ts` (loaded on demand by `src/lib/b
   m = 0.35.
 - **Firestorm icon** redrawn as a straight-rayed firework burst: the old four curved arms read as a swastika. Avoid
   rotationally-symmetric bent-arm shapes in icons.
+
+## Round 68
+**The remaster:** every theme's scenery repainted (the owner gave free rein on visuals). Clicks, secrets, badges and dev
+actions are unchanged. Rule used throughout: paint still scenery once into a `Layer`, draw only what moves per frame.
+- **`kit.ts` painting helpers:** `layer`/`put` (cached picture at device sharpness; `put`'s `from` skips empty top rows),
+  `haze`/`drawHaze` (small stretched, scrolling noise for smoke, fog and cloud; fades at top and bottom, or its edge shows as
+  a hard line), `cumulus`, `mountain`, `spruce`.
+- **Repainted:** Crimson (fire glow, drifting smoke), Void (nebula, ringed planet), Terminal (glyph sprites with depth),
+  Cyberpunk (three tower depths, wet street), Anime (cumulus, flooded paddies, blossom tree), Realm (mountains, meadow,
+  soft rays), Ragnarök (spruces, bark, snowdrifts), Undercity (gothic towers, fog, wet shine), Underground (hall of arches),
+  Frostfell (continuous aurora, snowfield, near pines), Western (whole wheat field, shadows, cliff detail), Afterglow
+  (skyline with reflection, swell, finer palms), Alien Sea (far reefs, light net, soft rays, shoal).
+- **Touched up:** Summit, Overworld, Astral, Phosphor, Manga.
+- **Astral's load freeze:** nebula noise took a sine per lookup; now a precomputed 256×256 lattice, and only computed where
+  the nebula is. Build about 494 → 155 ms (headless CPU).
+- Hero small print has a halo in the page colour (`pages.css`), it was lost on the brighter scenes.
+- Per-frame cost on the headless *CPU* renderer rose for some (Realm ~9 ms, Cyberpunk ~7, Crimson/Ragnarök ~5): large image
+  draws. Not measured on a real GPU or phone. If one lags, drop its haze passes first.
+
+## Round 69: every click, hold, event and creature redrawn, and a lag pass
+
+- **kit.ts**: `drawStreak` (a glowing tail ending at a point) and `drawRing` (soft shockwave; past r≈70 it hands over to
+  stroked outlines, because a stretched sprite blended the whole screen). `put` snaps wide layers to whole device pixels
+  (a plain copy instead of a resample: this alone was most of Cyberpunk's cost).
+- **The three asks**: Western bottles have no browns (green, blue, red, aqua, violet, dark outline, label);
+  Underground is a brick wall again, no tunnel; Terminal's click popup is one strip that always contains its block cursor.
+- **Clicks / holds**: Crimson fire burst + charge corona, Void nova, Alien Sea sonar with fish glints, Cyberpunk
+  hex lock + circuit traces, Undercity souls gather then nova, Ragnarok ice crystals, Neon Coast stars land with flashes,
+  Realm sun flash + leaves, Frostfell shout with driven snow, Lightbulb thread of light + echoes, Overworld falling
+  stars (tail, landing ring, beam), Anime blossoms, Manga crows caw in print and drop feathers. Summit was left as is.
+- **Things that move**, painted once and drawn small: Western train and hawk, Anime train/cars/houses, leviathan, big fish,
+  UFO and ships, flying cars, Coast car/police car/boats, axe, dragon (breathes fire when a shout hits it), eye dash trails.
+- No per-frame `shadowBlur` in Norse or Undercity any more.
+- **Lag** (headless, no GPU, 1440×900, avg ms a frame, before → after): Crimson 21 → 10, Cyberpunk 31 → 18, Realm 21 → 16;
+  the rest are within a few ms of before. Rapid clicking is heaviest on Frostfell, Realm (~23) and Alien Sea (~20).
+  Not measured on a real GPU or phone.
+
+## Round 70: leviathan, draugr, bottles, Undercity click, lens flare
+
+- **Leviathan** (`subsea.ts`): only a vast blurred shadow now, over twice the screen's length, a minute to pass, and the
+  water dims under it. No eye, lights, jaw or plates: the owner wants it unidentifiable. Don't add detail back.
+- **Draugr death** (`norse.ts`, `freeze`/`drawDeath`): the axe's frost spreads over him, he cracks from inside, shatters
+  when the axe pulls free, and the fire from his eyes winds upwards. Pieces are cut from a picture of him as he stood.
+- **Western bottles**: no outlines; dark backlit antique glass, three shapes, faded labels.
+- **Undercity click**: back to the original (`hollow.ts` as of 61b1a11). It mirrors an in-game effect: leave it alone.
+- **Neon Coast lens flare**: starburst, iris-shaped ghosts with colour fringing, dust on the glass, an anamorphic streak and
+  a rainbow arc. Costs ~10 ms headless (no GPU) while the cursor is on screen.
+- Open: the owner asked which game could replace Void (suggested: Outer Wilds). Nothing changed there yet.
+
+## Round 71: lost machines in Void, a calmer flare
+
+- **Void** (`space.ts`, `STRAYS`): four original little machines tumble by now and then: Pip (radio, 40%), Brisk (lantern, 25%),
+  Mumble (sleeping buoy, 18%), Tally (tape deck, 10%). Each rolls separately every 60 to 110 s (first roll at 20 to 40 s).
+  They watch the cursor; a click near one startles it and knocks it away. Debug panel: Void, Strays. Void itself is staying.
+- **Neon Coast flare**: only the ghosts that follow the cursor. No starburst, streak, dust or rainbow on the sun: the owner
+  found those overwhelming. The ghosts fade out as the cursor reaches the sun.

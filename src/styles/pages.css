@@ -23,7 +23,9 @@
 @keyframes eyebrow-pulse { 50% { opacity: .35; transform: scale(.7); } }
 .grad { background: var(--acc); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .hero-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 26px; }
-.hero-cta-note { font-size: .8rem; color: var(--muted); }
+.hero-cta-note { font-size: .8rem; color: var(--ink-soft); }
+/* small print straight on the scene: a tight halo in the page colour keeps it readable over the bright ones */
+.hero-cta-note, .hero-tag, .hero-more span { text-shadow: 0 0 3px rgba(var(--bg-rgb), .9), 0 0 8px rgba(var(--bg-rgb), .85), 0 1px 14px rgba(var(--bg-rgb), .7); }
 .hero-signin { display: inline-flex; align-items: center; gap: 8px; }
 /* the lock next to Sign in: a round button that says "hover me", the safety note in its popup */
 .hero-lock { position: relative; display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 50%; border: 1px dashed rgba(var(--acc-rgb), .55); color: var(--acc-solid); background: rgba(var(--acc-rgb), .08); cursor: help; transition: background .2s, border-color .2s; }
@@ -31,8 +33,8 @@
 .hero-lock .ic { width: 17px; height: 17px; }
 .hero-lock .tip { width: min(300px, 80vw); text-align: left; font-size: .8rem; line-height: 1.45; }
 .hero-lock .tip a { color: var(--acc-solid); text-decoration: underline; text-underline-offset: 3px; }
-.hero-tag { margin-top: 14px; font-size: .84rem; color: var(--ink-soft); }
-.hero-tag a { color: var(--muted); text-decoration: underline; text-underline-offset: 3px; margin-left: 4px; }
+.hero-tag { margin-top: 14px; font-size: .84rem; color: var(--ink); }
+.hero-tag a { color: var(--ink-soft); text-decoration: underline; text-underline-offset: 3px; margin-left: 4px; }
 .section-sub { margin-top: 2px; font-size: .84rem; color: var(--muted); }
 
 /* signed out: a blurred example of what signing in gets you, the button over it */

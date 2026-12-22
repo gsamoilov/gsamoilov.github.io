@@ -11,7 +11,7 @@
  *   and the words build (FUS… RO… DAH!), the last one a real blast that shakes the view. Shout at the dragon and
  *   it's knocked off course and flees
  */
-import { badgeEvent, clamp, drawGlow, rand, type Effect } from './kit';
+import { badgeEvent, bit, clamp, drawGlow, drawRing, drawStreak, rand, stepBits, type Bit, type Effect, spruce } from './kit';
 
 const hash = (n: number) => {
   const s = Math.sin(n * 127.1) * 43758.5453;
@@ -123,7 +123,9 @@ export default function tundra(colors: string[]): Effect {
       x += (90 + hash(seed + i * 5.1) * 180) * clamp(w / 1100, 0.4, 1); // narrower screens: smaller, closer peaks
     }
     const rough = ridge(w + 1, 0, 14, seed + 5);
-    const snowLine = (x: number) => base - tall * 0.5 + Math.abs(((x * 0.05 + seed) % 2) - 1) * 14 + Math.sin(x * 0.013 + seed) * tall * 0.06 + Math.sin(x * 0.21 + seed) * 2;
+    // the snow's torn lower edge, and a wander for the ridge between each peak's lit and shaded face
+    const torn = ridge(w + 1, 0, tall * 0.55, seed + 9), wander = ridge(w + 1, 0, tall * 0.16, seed + 13);
+    const snowLine = (x: number) => base - tall * 0.34 + torn[x] * 0.6 + (Math.sin(x * 0.07 + torn[x] * 0.1) * 0.5 + Math.sin(x * 0.19 + seed) * 0.35 + Math.sin(x * 0.43 + torn[x] * 0.3) * 0.3) * tall * 0.05;
     const col = (x: number, y0: number, y1: number, fill: string) => {
       if (y1 > y0) {
         g.fillStyle = fill;
@@ -145,6 +147,8 @@ export default function tundra(colors: string[]): Effect {
       if (pk.off > 0 && x > pk.x) litA = pk.top + ((x - pk.x) * span) / pk.off;
       else if (pk.off <= 0 && x >= pk.x) litB = -1;
       else if (pk.off < 0) litB = Math.min(base, pk.top + ((x - pk.x) * span) / pk.off);
+      if (litA > y) litA += wander[x];
+      else if (litB > 0 && litB < base) litB += wander[x];
       litA = Math.max(litA, y);
       col(x, y, h, rockSh);
       col(x, litA, litB, rock);
@@ -153,8 +157,27 @@ export default function tundra(colors: string[]): Effect {
       col(x, y, capTo, snowSh);
       col(x, Math.max(y, litA), Math.min(capTo, litB), snow);
     }
-    // mist pools at the foot of the range and evens out the faces
     g.globalCompositeOperation = 'source-atop';
+    // ribs and gullies running down from the summits, and bare rock breaking through the snow
+    for (const p of peaks) {
+      const H = base - p.top;
+      for (let i = 0; i < 26; i++) {
+        const dir = i % 2 ? 1 : -1, u = hash(seed + p.x + i) ** 0.8 * 0.7, y0 = p.top + H * u, x0 = p.x + dir * (y0 - p.top) * hash(i * 3.3 + p.x) * 0.9 / p.k, len = H * (0.08 + hash(i * 1.9 + p.x) * 0.24);
+        g.fillStyle = i % 5 === 0 ? 'rgba(235,248,244,.13)' : i % 3 ? 'rgba(10,22,26,.2)' : 'rgba(10,20,24,.42)';
+        g.beginPath();
+        g.moveTo(x0, y0);
+        g.lineTo(x0 + (dir * len * 0.55) / p.k, y0 + len);
+        g.lineTo(x0 + (dir * len * 0.3) / p.k, y0 + len * 0.9);
+        g.fill();
+      }
+    }
+    // the aurora's light lying on the snow
+    const lit = g.createLinearGradient(0, base - tall, 0, base - tall * 0.2);
+    lit.addColorStop(0, 'rgba(94,224,180,.26)');
+    lit.addColorStop(1, 'rgba(94,224,180,.05)');
+    g.fillStyle = lit;
+    g.fillRect(0, 0, w, h);
+    // mist pools at the foot of the range and evens out the faces
     const mist = g.createLinearGradient(0, base - tall * 0.45, 0, base + 10);
     mist.addColorStop(0, 'rgba(0,0,0,0)');
     mist.addColorStop(1, rockSh);
@@ -277,36 +300,39 @@ export default function tundra(colors: string[]): Effect {
     const s = clamp(h / 900, 0.6, 1.4);
     // flatten a little ledge for it to stand on
     for (let x = best - 30 * s; x < best + 30 * s; x++) if (x >= 0 && x <= w) ridgeNear[Math.round(x)] = Math.min(ridgeNear[Math.round(x)], ridgeNear[best] + 2);
+    // a snowfield under the night: moonlit along its brow, sinking into blue-green shadow
+    const field = g.createLinearGradient(0, h * 0.76, 0, h);
+    field.addColorStop(0, '#5b7676');
+    field.addColorStop(0.3, '#35494b');
+    field.addColorStop(1, '#101a1d');
     for (let x = 0; x < w; x++) {
       const y = ridgeNear[x];
-      g.fillStyle = '#0a1012';
+      g.fillStyle = field;
       g.fillRect(x, y, 1, h - y);
       // a dusting of snow on the near ridge
       g.fillStyle = 'rgba(200,215,212,.55)';
       g.fillRect(x, y, 1, 1 + Math.round(hash(x * 0.71) * 2));
     }
+    // wind-carved drifts across it
+    for (let i = 0; i < 26; i++) {
+      const y0 = h * (0.83 + hash(i * 2.9) * 0.17), x0 = hash(i * 5.3) * w, len = w * (0.12 + hash(i * 1.7) * 0.25), dy = 6 + hash(i) * 14;
+      if (y0 < ridgeNear[clamp(Math.round(x0 + len / 2), 0, w)] + 16) continue;
+      const dg = g.createLinearGradient(0, y0 - dy, 0, y0 + dy);
+      dg.addColorStop(0, `rgba(190,226,216,${0.1 + hash(i * 3) * 0.12})`);
+      dg.addColorStop(1, 'rgba(190,226,216,0)');
+      g.fillStyle = dg;
+      g.beginPath();
+      g.moveTo(x0, y0);
+      g.quadraticCurveTo(x0 + len * 0.4, y0 - dy * 1.6, x0 + len, y0);
+      g.quadraticCurveTo(x0 + len * 0.5, y0 + dy * 1.2, x0, y0);
+      g.fill();
+    }
     // pines along the ridge (not on the tower's ledge)
     g.fillStyle = '#081012';
     for (let x = 4; x < w; x += 7 + hash(x) * 18) {
       if (Math.abs(x - best) < 40 * s) continue;
-      const ph = (16 + hash(x * 3.3) * 34) * s, pw = ph * 0.32;
-      const y = ridgeNear[Math.round(x)] + 3;
-      g.beginPath();
-      g.moveTo(x, y - ph);
-      for (let i = 1; i <= 4; i++) {
-        const yy = y - ph + (ph * i) / 4;
-        g.lineTo(x + (pw * i) / 4 + 2, yy);
-        g.lineTo(x + (pw * i) / 8, yy - 2);
-      }
-      g.lineTo(x + 1, y);
-      g.lineTo(x - 1, y);
-      for (let i = 4; i >= 1; i--) {
-        const yy = y - ph + (ph * i) / 4;
-        g.lineTo(x - (pw * i) / 8, yy - 2);
-        g.lineTo(x - (pw * i) / 4 - 2, yy);
-      }
-      g.closePath();
-      g.fill();
+      const ph = (20 + hash(x * 3.3) * 46) * s;
+      spruce(g, x, ridgeNear[Math.round(x)] + 3, ph, '#0b1517', 0.35, '#86a5a2');
     }
     // the watchtower: a round stone tower, wider at the base, crenellated top, one lit window
     const tx = best, ty = ridgeNear[best] + 2, th = 120 * s, tw = 30 * s;
@@ -339,6 +365,8 @@ export default function tundra(colors: string[]): Effect {
     g.fillStyle = '#2a1a0c';
     g.fillRect(tx - 3 * s, ty - th * 0.8, 6 * s, 10 * s);
     paintVillage(g, s);
+    // big snowy pines close by, framing the view
+    for (const [fx, ph] of [[-0.005, 0.44], [0.045, 0.3], [0.1, 0.17], [0.9, 0.2], [0.955, 0.34], [1.005, 0.5]]) spruce(g, w * fx, h * 1.03, h * ph, '#071012', 0.75, '#8fb3ae');
   }
 
   /** a village in a dip of the near ridge: a mead hall, longhouses and huts with crossed gable beams and
@@ -490,8 +518,8 @@ export default function tundra(colors: string[]): Effect {
     }
     acc.fill(0);
     const bands = [
-      { base: 0.3, amp: 0.07, len: 0.22, ph: 0, a: 0.55 },
-      { base: 0.4, amp: 0.05, len: 0.16, ph: 2.1, a: 0.4 },
+      { base: 0.31, amp: 0.075, len: 0.3, ph: 0, a: 0.6 },
+      { base: 0.4, amp: 0.05, len: 0.2, ph: 2.1, a: 0.36 },
       { base: 0.22, amp: 0.04, len: 0.12, ph: 4.4, a: 0.25 },
     ];
     for (let i = 0; i < aw; i++) {
@@ -510,10 +538,10 @@ export default function tundra(colors: string[]): Effect {
       for (const b of bands) {
         const foot = (b.base * h + Math.sin(X * 0.0042 + t * 0.12 + b.ph) * b.amp * h + Math.sin(X * 0.013 - t * 0.21 + b.ph * 2) * b.amp * h * 0.35 - push[i] + ripple) / AS;
         // folds: brightness varies along the curtain and drifts sideways
-        const fold = Math.max(0, Math.sin(X * 0.011 + t * 0.35 + b.ph) * 0.7 + Math.sin(X * 0.031 - t * 0.5 + b.ph * 3) * 0.4 - 0.1) ** 1.5;
+        const fold = Math.max(0, Math.sin(X * 0.011 + t * 0.35 + b.ph) * 0.7 + Math.sin(X * 0.031 - t * 0.5 + b.ph * 3) * 0.3 + 0.38) ** 1.4;
         if (fold < 0.01) continue; // gaps between the curtains
         // fine vertical rays
-        const ray = 0.55 + 0.45 * Math.sin(X * 0.09 + t * 0.9 + b.ph) * Math.sin(X * 0.037 - t * 0.4);
+        const ray = 0.62 + 0.2 * Math.sin(X * 0.09 + t * 0.9 + b.ph) + 0.18 * Math.sin(X * 0.23 - t * 0.7 + b.ph * 5);
         const k = clamp(b.a * fold * ray * 1.4 * (1 + flare * 1.2 + glowAt[i] * 1.1), 0, 1); // brighter under the cursor
         const len = (b.len * h * (0.6 + fold * 0.5 + ray * 0.3)) / AS;
         // a faint haze just under the foot, so the bright edge doesn't leave a dark shape below it
@@ -554,61 +582,89 @@ export default function tundra(colors: string[]): Effect {
   }
 
   function drawDragon(ctx: CanvasRenderingContext2D, d: NonNullable<typeof dragon>, t: number) {
-    const dir = d.vx >= 0 ? 1 : -1;
-    const flap = Math.sin(d.ph);
-    const s = d.s;
+    const dir = d.vx >= 0 ? 1 : -1, s = d.s * 1.75, hide = '#1d2f33', rim = 'rgba(170,255,226,.95)'; // the aurora on its back
+    // the downstroke is quicker than the lift
+    const flap = Math.sin(d.ph + Math.sin(d.ph) * 0.35);
     ctx.save();
-    ctx.translate(d.x, d.y);
+    ctx.translate(d.x, d.y - flap * 3 * s); // its body rides the beat
     ctx.scale(dir * s, s);
-    ctx.rotate(d.vy * 0.004);
-    ctx.fillStyle = 'rgba(6,10,12,.88)';
-    // tail: a long tapering S
-    ctx.beginPath();
-    ctx.moveTo(-10, -2);
-    const tw = Math.sin(t * 2 + d.ph * 0.3) * 4;
-    ctx.quadraticCurveTo(-30, 4 + tw, -52, 1 - tw);
-    ctx.quadraticCurveTo(-62, -2 - tw, -70, 2);
-    ctx.lineTo(-66, -1);
-    ctx.quadraticCurveTo(-56, -4 - tw, -48, -2 - tw * 0.5);
-    ctx.quadraticCurveTo(-28, 0 + tw, -10, 3);
-    ctx.fill();
-    // body
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 14, 5, 0, 0, Math.PI * 2);
-    ctx.fill();
-    // neck and head, with horns
-    ctx.beginPath();
-    ctx.moveTo(10, -3);
-    ctx.quadraticCurveTo(20, -7, 26, -6);
-    ctx.lineTo(33, -5);
-    ctx.lineTo(34, -3);
-    ctx.lineTo(27, -2);
-    ctx.quadraticCurveTo(20, -1, 11, 3);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(26, -7);
-    ctx.lineTo(22, -12);
-    ctx.lineTo(28, -7);
-    ctx.fill();
-    // wings: a membrane between finger bones; the far wing a little behind and darker
+    ctx.rotate(clamp(d.vy * 0.004, -0.5, 0.5));
+    // a wing: arm out to the wrist, four long fingers fanned behind it, the skin sagging between their tips
     const wing = (far: boolean) => {
-      const up = flap * (far ? 0.8 : 1);
+      const a = flap * (far ? 0.85 : 1) * 0.9 + 0.2, ox = far ? 5 : 0, wr = [13 + ox, -5 - 17 * a];
+      const tips = [[-1 + ox, -8 - 40 * a], [-17 + ox, -5 - 32 * a], [-29 + ox, -2 - 19 * a], [-33 + ox, 1 - 5 * a]];
       ctx.beginPath();
-      ctx.moveTo(-4, -2);
-      ctx.lineTo(4, -2);
-      ctx.lineTo(12 + up * 2, -14 - up * 22);
-      ctx.lineTo(-2 + up * 2, -34 - up * 26 + (far ? 4 : 0));
-      ctx.quadraticCurveTo(-6, -22 - up * 14, -10, -18 - up * 10);
-      ctx.quadraticCurveTo(-14, -12 - up * 6, -20, -10 - up * 6);
-      ctx.quadraticCurveTo(-14, -6, -4, -2);
+      ctx.moveTo(8 + ox, -2);
+      ctx.lineTo(wr[0], wr[1]);
+      ctx.quadraticCurveTo(wr[0] - 3, (wr[1] + tips[0][1]) / 2, tips[0][0], tips[0][1]);
+      for (let i = 1; i < 4; i++) ctx.quadraticCurveTo((tips[i - 1][0] + tips[i][0]) / 2 + 5, (tips[i - 1][1] + tips[i][1]) / 2 + 5 * a, tips[i][0], tips[i][1]);
+      ctx.quadraticCurveTo(-18, -1, -9, 1);
+      ctx.closePath();
+      ctx.fillStyle = far ? '#26413f' : '#34565a';
       ctx.fill();
+      ctx.strokeStyle = far ? '#182a2a' : hide;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (const [x, y] of tips) ctx.moveTo(wr[0], wr[1]), ctx.quadraticCurveTo((wr[0] + x) / 2 + 3, (wr[1] + y) / 2 - 2 * a, x, y);
+      ctx.stroke();
+      ctx.lineWidth = 2.6;
+      ctx.beginPath(), ctx.moveTo(6 + ox, -1), ctx.lineTo(wr[0], wr[1]), ctx.stroke();
+      if (far) return;
+      ctx.strokeStyle = rim;
+      ctx.lineWidth = 0.8;
+      ctx.beginPath(), ctx.moveTo(9, -4), ctx.lineTo(wr[0] + 0.8, wr[1] - 0.6), ctx.quadraticCurveTo(wr[0] - 2, (wr[1] + tips[0][1]) / 2 - 1, tips[0][0], tips[0][1]), ctx.stroke();
     };
-    ctx.fillStyle = 'rgba(4,7,9,.7)';
     wing(true);
-    ctx.fillStyle = 'rgba(6,10,12,.9)';
+    const tw = Math.sin(t * 2 + d.ph * 0.3) * 4, nod = Math.sin(d.ph - 0.8) * 1.6;
+    ctx.fillStyle = hide;
+    // one line from the nose down the neck and chest to a tail that ends in a blade
+    ctx.beginPath();
+    ctx.moveTo(41, -6 + nod);
+    ctx.lineTo(34, -8.6 + nod);
+    ctx.lineTo(29, -8.4 + nod);
+    ctx.quadraticCurveTo(21, -9, 14, -5);
+    ctx.quadraticCurveTo(2, -7, -12, -3);
+    ctx.quadraticCurveTo(-30, -2 + tw, -50, -2 - tw);
+    ctx.quadraticCurveTo(-60, -3 - tw, -68, 0);
+    ctx.lineTo(-76, -4);
+    ctx.lineTo(-73, 1.4);
+    ctx.lineTo(-77, 6);
+    ctx.lineTo(-67, 2);
+    ctx.quadraticCurveTo(-58, 0 - tw, -49, 1 - tw);
+    ctx.quadraticCurveTo(-30, 4 + tw, -13, 5);
+    ctx.quadraticCurveTo(4, 9, 15, 2);
+    ctx.quadraticCurveTo(22, -3, 29, -3.6 + nod);
+    ctx.lineTo(36, -2.8 + nod);
+    ctx.closePath();
+    ctx.fill();
+    // horns swept back, legs tucked under, spines along the neck and tail
+    ctx.beginPath();
+    ctx.moveTo(31, -8 + nod), ctx.quadraticCurveTo(25, -11 + nod, 20, -15 + nod), ctx.quadraticCurveTo(24, -9 + nod, 28, -7 + nod);
+    ctx.moveTo(33, -8 + nod), ctx.quadraticCurveTo(29, -13 + nod, 25, -17 + nod), ctx.quadraticCurveTo(28, -10 + nod, 31, -7 + nod);
+    ctx.moveTo(-6, 5), ctx.lineTo(-18, 10), ctx.lineTo(-25, 9), ctx.lineTo(-15, 5.6), ctx.lineTo(-12, 3);
+    ctx.moveTo(9, 5), ctx.lineTo(4, 10), ctx.lineTo(-2, 10.6), ctx.lineTo(3, 6.4);
+    for (let i = 0; i < 12; i++) {
+      const x = 22 - i * 6.4, y = i < 2 ? -7.4 : i < 6 ? -5 : -2.6 + (tw * (i - 5) * -0.1);
+      ctx.moveTo(x, y + 1), ctx.lineTo(x - 4, y - 3 + i * 0.14), ctx.lineTo(x - 3.4, y + 1);
+    }
+    ctx.fill();
+    ctx.strokeStyle = rim;
+    ctx.lineWidth = 0.8;
+    ctx.beginPath(), ctx.moveTo(40, -6.4 + nod), ctx.lineTo(34, -9 + nod), ctx.lineTo(29, -8.8 + nod), ctx.quadraticCurveTo(21, -9.4, 14, -5.4), ctx.quadraticCurveTo(2, -7.4, -12, -3.4), ctx.stroke();
+    ctx.fillStyle = '#ffb45a'; // the eye
+    ctx.fillRect(32.6, -7.4 + nod, 1.6, 1);
     wing(false);
     ctx.restore();
+    // hit by a shout, it answers with fire
+    if (d.hit > 0.35) {
+      const mx = d.x + dir * 41 * s, my = d.y - 4 * s;
+      drawGlow(ctx, mx, my, 5 * s, '#ff9a3a', 0.7);
+      for (let i = 0; i < 4; i++) fires.push(bit({ x: mx, y: my, vx: dir * rand(5, 9) * s + d.vx / 60, vy: rand(-0.6, 1.8) * s, decay: rand(0.02, 0.035), r: rand(1.6, 3) * s, c: pickFire() }));
+      ctx.globalAlpha = 1;
+    }
   }
+  let fires: Bit[] = [];
+  const pickFire = () => (Math.random() < 0.35 ? '#ffe2a0' : Math.random() < 0.6 ? '#ff9a3a' : '#e8481f');
 
   return {
     dev: { Dragon: () => (nextDragon = 0) },
@@ -704,7 +760,7 @@ export default function tundra(colors: string[]): Effect {
       if (!dragon && nextDragon <= 0) {
         const dir = Math.random() < 0.5 ? 1 : -1;
         const s = clamp(h / 900, 0.6, 1.3) * rand(0.8, 1.15);
-        dragon = { x: dir > 0 ? -120 : w + 120, y: rand(0.16, 0.32) * h, vx: dir * rand(55, 75) * s, vy: 0, s, ph: 0, hit: 0 };
+        dragon = { x: dir > 0 ? -170 : w + 170, y: rand(0.16, 0.32) * h, vx: dir * rand(55, 75) * s, vy: 0, s, ph: 0, hit: 0 };
       }
       if (dragon) {
         const d = dragon;
@@ -719,6 +775,9 @@ export default function tundra(colors: string[]): Effect {
           nextDragon = rand(40, 80);
         }
       }
+      fires = stepBits(fires, 0.02, 0.965);
+      for (const f of fires) drawGlow(ctx, f.x, f.y, f.r * (1.7 - f.life), f.life > 0.35 ? f.c : '#5a4038', f.life * 0.75);
+      ctx.globalAlpha = 1;
       ctx.drawImage(near, offNear, 0); // the mid range with the near ridge on it
       ctx.save();
       ctx.translate(offNear, 0);
@@ -782,21 +841,17 @@ export default function tundra(colors: string[]): Effect {
       }
       ctx.globalAlpha = 1;
 
-      // the shout: rings rolling out, and the words
+      // the shout: a wall of air rolling out, streaked with driven snow, and the words
       for (const s of shouts) {
-        const age = t - s.t0;
-        for (let i = 0; i < 3; i++) {
-          const a = age - i * 0.08;
-          if (a <= 0) continue;
-          const r = a * 700 * (0.85 + i * 0.08);
-          const alpha = Math.max(0, 1 - a / 1.1) * (0.35 - i * 0.08) * Math.min(1.6, s.power);
-          if (alpha <= 0) continue;
-          ctx.strokeStyle = i ? jade : bone;
-          ctx.globalAlpha = alpha;
-          ctx.lineWidth = (i ? 2 : 5) * s.power;
-          ctx.beginPath();
-          ctx.arc(s.x, s.y, r, 0, Math.PI * 2);
-          ctx.stroke();
+        const age = t - s.t0, reach = 420 * Math.min(1.7, s.power), k = Math.min(1, age / 0.85), R = reach * (1 - (1 - k) ** 2.2), a = 1 - k;
+        if (a <= 0) continue;
+        drawGlow(ctx, s.x, s.y, (5 + k * 20) * Math.min(1.6, s.power), jade, a * a * 0.55);
+        drawRing(ctx, s.x, s.y, R, bone, a * a * 0.8);
+        drawRing(ctx, s.x, s.y, R * 0.78, jade, a * a * 0.7);
+        const n = s.power > 1 ? 34 : 20;
+        for (let i = 0; i < n; i++) {
+          const an = (i / n) * Math.PI * 2 + hash(i * 3.1 + s.t0) * 0.3, r = R * (0.62 + hash(i * 7.7 + s.t0) * 0.5);
+          drawStreak(ctx, s.x + Math.cos(an) * r, s.y + Math.sin(an) * r, Math.cos(an), Math.sin(an), 26 + 60 * a, 1.1, '#f2fbf8', a * 0.85);
         }
       }
       ctx.globalAlpha = 1;

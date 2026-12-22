@@ -7,9 +7,9 @@
  * - slanted rain with splashes on the street
  * - busy sky traffic: flying cars (AVs) in lanes at different depths
  * - a holographic scanner follows the cursor and glitches the slices around it
- * - click: a glitch burst with data packets streaking out
+ * - click: a holo-reticle locks on, circuit traces run out from it with data at their heads, the air glitches
  */
-import { badgeEvent, bit, pick, rand, stepBits, type Bit, type Effect } from './kit';
+import { badgeEvent, bit, drawGlow, drawRing, drawStreak, drawHaze, haze, hexA, layer, put, type Layer, pick, rand, stepBits, type Bit, type Effect } from './kit';
 
 interface Ad { w: number; h: number; y: number; words: string[]; c1: string; c2: string; seed: number; side: number }
 interface Building {
@@ -17,6 +17,7 @@ interface Building {
   windows: { x: number; y: number; on: boolean; c: string }[];
   sign?: { text: string; c: string; y: number; side: number };
   ad?: Ad;
+  blink?: number[]; // a few windows that go on and off
 }
 
 /** Neon signs: Japanese only. */
@@ -36,10 +37,15 @@ export default function cyberpunk(colors: string[]): Effect {
   let buildings: Building[] = [];
   let rain: { x: number; y: number; l: number; s: number }[] = [];
   let splashes: Bit[] = [];
-  let packets: Bit[] = [];
   let glitch: { x: number; y: number; w: number; h: number; c: string; life: number }[] = [];
   let cars: { x: number; y: number; vx: number; layer: number; c: string }[] = [];
   const [yellow, cyan, magenta] = colors;
+  let sky: Layer | null = null;
+  let towers: Layer[] = []; // each depth's buildings, painted once
+  let street: Layer | null = null;
+  let fog: HTMLCanvasElement | null = null;
+  const EDGE = 30; // spare width each side of a layer, for the parallax
+  const signs = new Map<string, Layer>();
   let moon: HTMLCanvasElement | null = null;
   let moonAt = { x: 0, y: 0, r: 0 };
   // the rocket: launched at t0 from x0; its contrail is a list of puffs
@@ -47,6 +53,41 @@ export default function cyberpunk(colors: string[]): Effect {
   let nextLaunch = -1;
   let trail: { x: number; y: number; vx: number; vy: number; t: number; k: number }[] = [];
   let lastT = 0;
+  // a click: circuit traces [points, how long], drawn out from the spot, and the reticle around it
+  let hacks: { x: number; y: number; age: number; c: string; lines: { p: [number, number][]; len: number }[]; tag: string }[] = [];
+  /** a flying car (facing right), painted once per colour: a low wedge with a lit canopy and a strip of light under it */
+  const avs = new Map<string, Layer>();
+  const avArt = (c: string) => {
+    let img = avs.get(c);
+    if (!img) avs.set(c, (img = layer(60, 26, (g) => {
+      const b = g.createLinearGradient(0, 4, 0, 18);
+      b.addColorStop(0, '#6a5f96');
+      b.addColorStop(0.45, '#2b2548');
+      b.addColorStop(1, '#0c0918');
+      g.fillStyle = b;
+      g.beginPath();
+      g.moveTo(3, 9); g.lineTo(14, 8); g.quadraticCurveTo(22, 2.5, 33, 3); g.quadraticCurveTo(42, 4, 47, 9); g.lineTo(57, 12.5); g.lineTo(54, 16.5); g.lineTo(9, 17); g.lineTo(3, 14); g.closePath();
+      g.fill();
+      const win = g.createLinearGradient(18, 3, 44, 10);
+      win.addColorStop(0, '#1b1436');
+      win.addColorStop(1, c);
+      g.fillStyle = win;
+      g.beginPath();
+      g.moveTo(18, 8.6); g.quadraticCurveTo(24, 4.3, 32, 4.6); g.quadraticCurveTo(39, 5.2, 43.6, 9.4); g.closePath();
+      g.fill();
+      g.fillStyle = '#0c0918'; // thruster pods
+      g.beginPath(), g.roundRect(6, 14, 14, 6, 2), g.fill();
+      g.beginPath(), g.roundRect(38, 14, 13, 6, 2), g.fill();
+      g.fillStyle = c;
+      g.fillRect(8, 19.4, 10, 1.4), g.fillRect(40, 19.4, 9, 1.4);
+      g.fillRect(10, 12, 40, 0.9);
+      g.fillStyle = '#ff3b5c';
+      g.fillRect(2.6, 9.6, 2, 3.6);
+      g.fillStyle = '#fff';
+      g.fillRect(52.4, 11.6, 3.6, 1.8);
+    }, 3)));
+    return img;
+  };
 
   /** the moon on its own canvas: soft neon haze, a pale disc, darker seas and a few craters */
   const paintMoon = () => {
@@ -134,13 +175,11 @@ export default function cyberpunk(colors: string[]): Effect {
       p.y += p.vy * dt;
     }
     trail = trail.filter((p) => t - p.t < 7);
-    ctx.fillStyle = '#d6cfe6';
+    // near the engines the smoke glows; behind, it cools to violet
     for (const p of trail) {
-      const age = t - p.t;
-      ctx.globalAlpha = Math.max(0, 0.05 * p.k * (1 - age / 7) * Math.min(1, age * 4));
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, (1.2 + age * 2) * p.k + 0.6, 0, Math.PI * 2);
-      ctx.fill();
+      const age = t - p.t, r = (1.2 + age * 2) * p.k + 0.6, a = Math.max(0, p.k * (1 - age / 7));
+      drawGlow(ctx, p.x, p.y, r * 0.42, '#cdbfe0', 0.13 * a * Math.min(1, age * 4));
+      if (age < 0.9) drawGlow(ctx, p.x, p.y, r * 0.55, '#ff9a5a', (1 - age / 0.9) * 0.4 * Math.min(1, a));
     }
     ctx.globalAlpha = 1;
     if (!rocket) return;
@@ -226,10 +265,103 @@ export default function cyberpunk(colors: string[]): Effect {
           const aw = Math.min(bw * 0.85, 120), ah = aw * rand(0.5, 0.65);
           b.ad = { w: aw, h: ah, y: rand(bh * 0.12, Math.max(bh * 0.13, bh * 0.5 - ah)), words: pick(ADS), c1: pick([magenta, cyan, '#7b2cff']), c2: pick([yellow, cyan, magenta]), seed: rand(0, 100), side: 0 };
         }
+        if (windows.length) b.blink = [0, 1, 2].map(() => Math.floor(rand(0, windows.length)));
         buildings.push(b);
         x += bw + (layer === 0 ? rand(4, 30) : rand(30, 110) * (1 + layer * 0.3));
       }
     }
+  };
+
+  /** The city, painted once: smoggy neon sky, the towers with lit edges and haze between the depths, the wet street. */
+  const paintCity = () => {
+    sky = layer(w, h, (g) => {
+      const s = g.createLinearGradient(0, 0, 0, h);
+      s.addColorStop(0, '#06050f');
+      s.addColorStop(0.5, '#120a2a');
+      s.addColorStop(0.8, '#331048');
+      s.addColorStop(1, '#571650');
+      g.fillStyle = s;
+      g.fillRect(0, 0, w, h);
+      for (const [x, c, a] of [[0.2, cyan, 0.2], [0.55, magenta, 0.26], [0.92, '#7b2cff', 0.3]] as [number, string, number][]) {
+        const R = Math.max(w, h) * 0.42, gr = g.createRadialGradient(w * x, h * 0.95, 0, w * x, h * 0.95, R);
+        gr.addColorStop(0, hexA(c, a));
+        gr.addColorStop(1, hexA(c, 0));
+        g.fillStyle = gr;
+        g.fillRect(0, 0, w, h);
+      }
+      g.globalAlpha = 0.5;
+      g.drawImage(haze(200, 100, 4, '#1c1140', 0.45, 0.8), 0, 0, w, h * 0.8);
+    }, 0.5);
+    const face = [['#2a1a52', '#3b1a55'], ['#171034', '#2a1244'], ['#0b0819', '#160b28']], edge = ['rgba(255,110,190,.2)', 'rgba(125,249,255,.28)', 'rgba(255,60,150,.4)'];
+    towers = [0, 1, 2].map((L) => layer(w + EDGE * 2, h, (g) => {
+      g.translate(EDGE, 0);
+      for (const b of buildings) {
+        if (b.layer !== L) continue;
+        const by = h - b.h, f = g.createLinearGradient(0, by, 0, h);
+        f.addColorStop(0, face[L][0]);
+        f.addColorStop(1, face[L][1]);
+        g.fillStyle = f;
+        g.fillRect(b.x, by, b.w, b.h);
+        // rooftop clutter: a setback, tanks, ducts
+        const sw = b.w * rand(0.35, 0.6), sx = b.x + rand(0, b.w - sw), sh = rand(5, 16);
+        g.fillRect(sx, by - sh, sw, sh + 1);
+        for (let k = 0; k < 2; k++) g.fillRect(b.x + rand(2, b.w - 12), by - rand(3, 8), rand(5, 11), 9);
+        // a side in shade, floor lines, a lit edge facing the glow
+        g.fillStyle = 'rgba(0,0,0,.26)';
+        g.fillRect(b.x + b.w * 0.72, by, b.w * 0.28, b.h);
+        g.fillStyle = 'rgba(255,255,255,.028)';
+        for (let y = by + 18; y < h; y += 24) g.fillRect(b.x, y, b.w, 1);
+        g.fillStyle = edge[L];
+        g.fillRect(b.x, by, b.w, 1.2);
+        g.fillRect(L === 1 ? b.x + b.w - 1.2 : b.x, by, 1.2, b.h);
+        if (b.antenna) g.fillRect(b.x + b.w / 2 - 0.8, by - 26, 1.6, 26);
+        for (const win of b.windows) {
+          g.fillStyle = win.c;
+          g.globalAlpha = win.on ? 0.34 + L * 0.16 : 0.07;
+          g.fillRect(b.x + win.x, by + win.y, 5, 4);
+        }
+        g.globalAlpha = 1;
+        if (b.sign || b.ad) { // the light a sign throws on its own wall
+          const c = b.ad ? b.ad.c1 : b.sign!.c, cx = b.ad ? b.x + b.w / 2 : b.sign!.side < 0 ? b.x : b.x + b.w, cy = by + (b.ad ? b.ad.y + b.ad.h / 2 : b.sign!.y + 40);
+          const R = 90, gl = g.createRadialGradient(cx, cy, 0, cx, cy, R);
+          gl.addColorStop(0, hexA(c, 0.34));
+          gl.addColorStop(1, hexA(c, 0));
+          g.fillStyle = gl;
+          g.fillRect(cx - R, cy - R, R * 2, R * 2);
+        }
+      }
+      // haze pooling at the foot of the far towers
+      if (L < 2) {
+        g.globalCompositeOperation = 'source-atop';
+        const hz = g.createLinearGradient(0, h * 0.62, 0, h);
+        hz.addColorStop(0, 'rgba(120,40,130,0)');
+        hz.addColorStop(1, L ? 'rgba(150,40,130,.42)' : 'rgba(190,60,150,.6)');
+        g.fillStyle = hz;
+        g.fillRect(-EDGE, 0, w + EDGE * 2, h);
+      }
+    }));
+    // the street: wet asphalt smeared with the signs' colours
+    const sh = h * 0.07;
+    street = layer(w, sh, (g) => {
+      g.fillStyle = '#07050f';
+      g.fillRect(0, 0, w, sh);
+      const smear = layer(w, sh, (q) => {
+      for (let i = 0; i < w / 14; i++) {
+        const x = rand(0, w), ww = rand(8, 46), gr = q.createLinearGradient(0, 0, 0, sh);
+        const c = pick([cyan, magenta, magenta, yellow, '#7b2cff']);
+        gr.addColorStop(0, hexA(c, rand(0.12, 0.42)));
+        gr.addColorStop(1, hexA(c, 0));
+        q.fillStyle = gr;
+        q.fillRect(x, 0, ww, sh);
+      }
+      }, 0.08); // tiny, then stretched: soft edges
+      put(g, smear);
+      g.fillStyle = 'rgba(7,5,15,.5)';
+      for (let y = 2; y < sh; y += rand(3, 7)) g.fillRect(0, y, w, 1.4); // ripples break the reflections up
+      g.fillStyle = 'rgba(255,140,220,.35)';
+      g.fillRect(0, 0, w, 1);
+    });
+    fog = haze(256, 80, 4, '#a03a98', 0.42, 0.85);
   };
 
   const drawSign = (ctx: CanvasRenderingContext2D, b: Building, bx: number, by: number, t: number) => {
@@ -241,22 +373,27 @@ export default function cyberpunk(colors: string[]): Effect {
     const sx = sg.side < 0 ? bx - size * 0.9 : bx + b.w + size * 0.1;
     const top = by + sg.y;
     const bh = chars.length * (size + 2) + 8;
-    ctx.globalAlpha = 0.85;
-    ctx.fillStyle = '#05040b';
-    ctx.fillRect(sx - 3, top - 4, size + 6, bh);
-    ctx.globalAlpha = flick ? 0.95 : 0.2;
-    ctx.strokeStyle = sg.c;
-    ctx.lineWidth = 1;
-    ctx.strokeRect(sx - 3, top - 4, size + 6, bh);
-    ctx.font = `700 ${size}px "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'top';
-    ctx.fillStyle = sg.c;
-    ctx.shadowColor = sg.c;
-    ctx.shadowBlur = 12;
-    chars.forEach((ch, i) => ctx.fillText(ch, sx + size / 2, top + i * (size + 2)));
-    ctx.shadowBlur = 0;
-    ctx.textBaseline = 'alphabetic';
+    const key = sg.text + sg.c + size;
+    let img = signs.get(key);
+    if (!img) {
+      img = layer(size + 46, bh + 40, (g) => {
+        g.translate(23, 24);
+        g.fillStyle = '#05040b';
+        g.fillRect(-3, -4, size + 6, bh);
+        g.shadowColor = sg.c;
+        g.shadowBlur = 14;
+        g.strokeStyle = g.fillStyle = sg.c;
+        g.lineWidth = 1.2;
+        g.strokeRect(-3, -4, size + 6, bh);
+        g.font = `700 ${size}px "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif`;
+        g.textAlign = 'center';
+        g.textBaseline = 'top';
+        chars.forEach((ch, i) => g.fillText(ch, size / 2, i * (size + 2)));
+      });
+      signs.set(key, img);
+    }
+    ctx.globalAlpha = flick ? 0.95 : 0.35;
+    put(ctx, img, sx - 23, top - 24);
   };
 
   const drawAd = (ctx: CanvasRenderingContext2D, b: Building, bx: number, by: number, t: number) => {
@@ -284,8 +421,6 @@ export default function cyberpunk(colors: string[]): Effect {
     ctx.globalAlpha = flick ? 0.9 : 0.2;
     const pulse = 1 + Math.sin(t * 3 + ad.seed) * 0.08;
     ctx.fillStyle = ad.c2;
-    ctx.shadowColor = ad.c2;
-    ctx.shadowBlur = 10;
     ctx.beginPath();
     ctx.arc(ax + ad.h * 0.32, ay + ad.h * 0.45, ad.h * 0.2 * pulse, 0, Math.PI * 2);
     ctx.fill();
@@ -300,9 +435,7 @@ export default function cyberpunk(colors: string[]): Effect {
     }
     ctx.textAlign = 'left';
     ctx.fillStyle = '#fff';
-    ctx.shadowColor = ad.c1;
     ctx.fillText(word, ax + ad.h * 0.6, ay + ad.h * 0.45 + fs * 0.35);
-    ctx.shadowBlur = 0;
     // ticker bar along the bottom
     ctx.globalAlpha = 0.7;
     ctx.fillStyle = ad.c2;
@@ -320,6 +453,7 @@ export default function cyberpunk(colors: string[]): Effect {
       w = nw;
       h = nh;
       build();
+      paintCity();
       paintMoon();
       trail = [];
       rocket = null;
@@ -331,43 +465,48 @@ export default function cyberpunk(colors: string[]): Effect {
         const p = rocketAt(rocket.x0, f.t - rocket.t0);
         if (!p.done && Math.hypot(x - p.x, y - p.y) < 14 + 26 * p.size) badgeEvent('liftoff');
       }
-      for (let i = 0; i < 14; i++) glitch.push({ x: x + rand(-120, 120), y: y + rand(-60, 60), w: rand(20, 140), h: rand(2, 12), c: pick([yellow, cyan, magenta]), life: 1 });
-      for (let i = 0; i < 18; i++) {
-        const a = rand(0, Math.PI * 2), s = rand(4, 9);
-        packets.push(bit({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, decay: rand(0.02, 0.04), r: rand(2, 4), c: pick([cyan, yellow]) }));
-      }
+      for (let i = 0; i < 9; i++) glitch.push({ x: x + rand(-130, 90), y: y + rand(-60, 60), w: rand(20, 120), h: rand(1, 6), c: pick([yellow, cyan, magenta]), life: rand(0.6, 1) });
+      // traces: a bus of lines leaving left and right, stepping up or down as they go, like a circuit board's
+      const lines = Array.from({ length: 12 }, (_, i) => {
+        const side = i % 2 ? 1 : -1, row = Math.floor(i / 2) - 2.5;
+        let px = x + side * (34 - Math.abs(row) * 4), py = y + row * 9, len = 0;
+        const p: [number, number][] = [[px, py]];
+        for (const [dx, dy] of [[rand(14, 40), 0], [Math.abs(row) * rand(8, 14), row * rand(8, 14)], [rand(24, 110), 0]]) {
+          px += side * dx;
+          py += Math.sign(dy) * Math.min(Math.abs(dy), dx); // never steeper than 45°
+          len += Math.hypot(dx, Math.min(Math.abs(dy), dx));
+          p.push([px, py]);
+        }
+        return { p, len };
+      });
+      hacks.push({ x, y, age: 0, c: pick([yellow, cyan, magenta]), lines, tag: Array.from({ length: 4 }, () => Math.floor(rand(0, 256)).toString(16).padStart(2, '0')).join(' ').toUpperCase() });
     },
     frame({ ctx, t, mouse: m }) {
       // the moon, barely moving with the cursor, then the rocket (both behind every tower)
+      put(ctx, sky);
       if (moon) ctx.drawImage(moon, moonAt.x - moon.width / 2 - (m.active ? m.nx : 0) * 3, moonAt.y - moon.height / 2);
       drawRocket(ctx, t);
       // skyline layers (back to front), parallax with the cursor
-      for (const b of buildings) {
-        const par = (b.layer + 1) * 8;
-        const bx = b.x - (m.active ? m.nx : 0) * par;
-        const by = h - b.h;
-        ctx.globalAlpha = 0.55 + b.layer * 0.15;
-        ctx.fillStyle = ['#0d0b1e', '#0a0917', '#07060f'][b.layer];
-        ctx.fillRect(bx, by, b.w, b.h);
-        // windows
-        for (const win of b.windows) {
-          if (Math.random() < 0.0008) win.on = !win.on;
-          if (!win.on) continue;
-          ctx.globalAlpha = 0.25 + b.layer * 0.15;
-          ctx.fillStyle = win.c;
-          ctx.fillRect(bx + win.x, by + win.y, 4, 5);
+      const nx = m.active ? m.nx : 0;
+      for (let L = 0; L < 3; L++) {
+        ctx.globalAlpha = 1;
+        put(ctx, towers[L], -EDGE - nx * (L + 1) * 8);
+        for (const b of buildings) {
+          if (b.layer !== L) continue;
+          const bx = b.x - nx * (L + 1) * 8, by = h - b.h;
+          // someone turns a light on or off now and then
+          if (b.blink) {
+            ctx.globalAlpha = 0.5 + L * 0.15;
+            for (const k of b.blink) if (Math.sin(t * 0.35 + k * 1.7) > 0) (ctx.fillStyle = b.windows[k].c), ctx.fillRect(bx + b.windows[k].x, by + b.windows[k].y, 5, 4);
+          }
+          if (b.antenna && Math.sin(t * 3 + b.x) > 0.3) drawGlow(ctx, bx + b.w / 2, by - 27, 1.6, magenta, 0.9);
+          if (b.ad) drawAd(ctx, b, bx, by, t);
+          if (b.sign) drawSign(ctx, b, bx, by, t);
         }
-        if (b.antenna) {
-          ctx.globalAlpha = 0.7;
-          ctx.fillStyle = ['#0d0b1e', '#0a0917', '#07060f'][b.layer];
-          ctx.fillRect(bx + b.w / 2 - 1, by - 26, 2, 26);
-          ctx.globalAlpha = Math.sin(t * 3 + b.x) > 0.6 ? 0.9 : 0.15;
-          ctx.fillStyle = magenta;
-          ctx.fillRect(bx + b.w / 2 - 1.5, by - 28, 3, 3);
-        }
-        if (b.ad) drawAd(ctx, b, bx, by, t);
-        if (b.sign) drawSign(ctx, b, bx, by, t);
+        drawHaze(ctx, fog, t * (5 + L * 5) + L * 300, h * 0.6, w * 1.4, h * 0.42, 0.3 - L * 0.07);
       }
+      ctx.globalAlpha = 1;
+      put(ctx, street, 0, h - h * 0.07);
 
       // flying cars / drones
       // sky traffic in lanes: each depth has its own lanes and speed
@@ -382,19 +521,18 @@ export default function cyberpunk(colors: string[]): Effect {
         const c = cars[i];
         c.x += c.vx;
         c.y += Math.sin(t * 2 + i) * 0.2;
-        const s = 3 + c.layer * 2;
-        ctx.globalAlpha = 0.9;
-        ctx.fillStyle = '#1b1930';
-        ctx.fillRect(c.x - s * 2, c.y - s * 0.5, s * 4, s);
-        ctx.fillStyle = c.c;
-        ctx.shadowColor = c.c;
-        ctx.shadowBlur = 10;
-        ctx.fillRect(c.vx > 0 ? c.x + s * 2 : c.x - s * 2 - 3, c.y - 1, 3, 2);
-        ctx.shadowBlur = 0;
-        // light trail
-        ctx.globalAlpha = 0.25;
-        ctx.fillRect(c.vx > 0 ? c.x - s * 2 - 40 : c.x + s * 2, c.y, 40, 1);
-        if (c.x < -80 || c.x > w + 80) cars.splice(i, 1);
+        const s = 0.34 + c.layer * 0.23, d = Math.sign(c.vx);
+        drawStreak(ctx, c.x - d * 20 * s, c.y - 1, d, 0, 90 * s + 30, 1.5 * s + 0.4, '#ff3b5c', 0.55);
+        drawGlow(ctx, c.x, c.y + 8 * s, 5 * s, c.c, 0.4);
+        ctx.save();
+        ctx.translate(c.x, c.y);
+        ctx.scale(d * s, s);
+        ctx.globalAlpha = 0.8 + c.layer * 0.1;
+        ctx.drawImage(avArt(c.c), -30, -12, 60, 26);
+        ctx.restore();
+        drawStreak(ctx, c.x + d * (26 + 50) * s, c.y + 1, d, 0.05, 56 * s, 1.6 * s, '#e8f6ff', 0.4);
+        drawGlow(ctx, c.x + d * 25 * s, c.y, 1.9 * s, '#ffffff', 0.9);
+        if (c.x < -120 || c.x > w + 120) cars.splice(i, 1);
       }
 
       // rain
@@ -447,14 +585,54 @@ export default function cyberpunk(colors: string[]): Effect {
         ctx.fillRect(g.x, g.y, g.w, g.h);
         if (g.life <= 0) glitch.splice(i, 1);
       }
-      packets = stepBits(packets, 0, 0.97);
-      for (const p of packets) {
-        ctx.globalAlpha = p.life;
-        ctx.fillStyle = p.c;
-        ctx.fillRect(p.x, p.y, p.r * 2, p.r);
-        ctx.globalAlpha = p.life * 0.3;
-        ctx.fillRect(p.x - p.vx * 4, p.y, p.vx * 4, 1);
+      // the click's hack: traces run out, a data packet at each head leaving a node where it stops; the reticle snaps shut
+      for (const k of hacks) {
+        k.age += 1 / 60;
+        const run = Math.min(1, k.age / 0.38), e = 1 - (1 - run) ** 3, fade = Math.max(0, Math.min(1, (0.95 - k.age) / 0.4));
+        ctx.strokeStyle = k.c;
+        ctx.lineWidth = 1.4;
+        ctx.globalAlpha = fade * 0.9;
+        ctx.beginPath();
+        const heads: [number, number][] = [];
+        for (const l of k.lines) {
+          let left = l.len * e;
+          ctx.moveTo(l.p[0][0], l.p[0][1]);
+          for (let q = 1; q < l.p.length && left > 0; q++) {
+            const [x0, y0] = l.p[q - 1], [x1, y1] = l.p[q], d = Math.hypot(x1 - x0, y1 - y0), f = Math.min(1, left / d);
+            ctx.lineTo(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f);
+            if (left <= d || q === l.p.length - 1) heads.push([x0 + (x1 - x0) * f, y0 + (y1 - y0) * f]);
+            left -= d;
+          }
+        }
+        ctx.stroke();
+        for (const [hx, hy] of heads) {
+          drawGlow(ctx, hx, hy, run < 1 ? 2.6 : 1.6, k.c, fade);
+          ctx.globalAlpha = fade;
+          ctx.fillStyle = '#fff';
+          ctx.fillRect(hx - 1.5, hy - 1.5, 3, 3);
+        }
+        drawRing(ctx, k.x, k.y, 20 + (1 - (1 - Math.min(1, k.age / 0.6)) ** 3) * 120, k.c, Math.max(0, 1 - k.age / 0.6) * 0.5);
+        // a hexagon turning into place, and brackets
+        const q = Math.min(1, k.age / 0.2), R = 58 - 34 * (1 - (1 - q) ** 3), rot = (1 - q) * 1.4;
+        for (const [ox, col] of [[-2, cyan], [2, magenta], [0, '#ffffff']] as const) {
+          if (ox && k.age > 0.3) continue; // colours split apart as it lands, then join
+          ctx.globalAlpha = fade * (ox ? 0.7 : 1);
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          for (let i = 0; i < 6; i++) {
+            const a = rot + (i / 6) * Math.PI * 2, a1 = a + Math.PI / 3;
+            ctx.moveTo(k.x + ox + Math.cos(a) * R, k.y + Math.sin(a) * R);
+            ctx.lineTo(k.x + ox + Math.cos(a1) * R, k.y + Math.sin(a1) * R);
+          }
+          ctx.stroke();
+        }
+        ctx.fillStyle = k.c;
+        ctx.font = '600 10px ui-monospace, Menlo, monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText(k.tag.slice(0, Math.floor(k.age * 40)), k.x - 33, k.y - 46);
       }
+      hacks = hacks.filter((k) => k.age < 0.95);
       ctx.globalAlpha = 1;
     },
   };

@@ -154,6 +154,49 @@ export function drawGlow(ctx: CanvasRenderingContext2D, x: number, y: number, r:
   ctx.drawImage(glowSprite(c), x - R, y - R, R * 2, R * 2);
 }
 
+/** Draw a glowing streak ending at (x, y), pointing along (vx, vy): a spark or comet with its tail. r: core radius. */
+export function drawStreak(ctx: CanvasRenderingContext2D, x: number, y: number, vx: number, vy: number, len: number, r: number, c: string, a = 1) {
+  const v = Math.hypot(vx, vy) || 1, R = r * 6;
+  ctx.save();
+  ctx.transform(vx / v, vy / v, -vy / v, vx / v, x, y);
+  ctx.globalAlpha = a;
+  ctx.drawImage(glowSprite(c), -len - R * 0.4, -R * 0.5, len + R * 0.8, R);
+  ctx.restore();
+}
+
+const ringSprites = new Map<string, HTMLCanvasElement>();
+/** Draw a soft ring of light, bright at radius r and trailing off inwards (a shockwave). Cached per colour. */
+export function drawRing(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, c: string, a = 1) {
+  // a big ring keeps a thin edge instead of swelling into a tube: the soft sprite hands over to outlines
+  // (which only touch the pixels of the edge: a stretched sprite would blend the whole screen)
+  const thin = Math.max(0, Math.min(1, (r - 70) / 90));
+  if (thin > 0) {
+    ctx.strokeStyle = c;
+    for (const [wd, al] of [[0.09, 0.1], [0.05, 0.16], [0.025, 0.26], [0.01, 0.4]]) {
+      ctx.globalAlpha = Math.max(0, a * thin * al);
+      ctx.lineWidth = Math.min(r * wd, wd * 420) + 0.6;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+  if (thin >= 1) return;
+  a *= 1 - thin;
+  let s = ringSprites.get(c);
+  if (!s) {
+    s = document.createElement('canvas');
+    s.width = s.height = 256;
+    const g = s.getContext('2d')!, gr = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+    for (const [k, v] of [[0.55, 0], [0.82, 0.12], [0.93, 1], [0.95, 0.85], [1, 0]]) gr.addColorStop(k, hexA(c, v));
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 256, 256);
+    ringSprites.set(c, s);
+  }
+  const R = r / 0.93;
+  ctx.globalAlpha = Math.max(0, a);
+  ctx.drawImage(s, x - R, y - R, R * 2, R * 2);
+}
+
 /**
  * Is the page drawn on top of this point (the save point, the home hero's text/buttons, the bars)?
  * Backgrounds use it to put things people should see or click (bottles, strawberries) in the open.
@@ -238,4 +281,196 @@ export function bossTitle(lines: string[], [top, bottom]: [string, string]) {
   requestAnimationFrame(() => (c.style.opacity = '1'));
   setTimeout(() => (c.style.opacity = '0'), 2800);
   setTimeout(() => c.remove(), 3400);
+}
+
+// ---------- painted scenery (built once per resize, then only ever drawn as an image) ----------
+
+export type Layer = HTMLCanvasElement & { lw: number; lh: number };
+/** An offscreen picture lw × lh CSS px, at the screen's sharpness (or `scale`); draw it with put(). */
+export function layer(lw: number, lh: number, paint: (g: CanvasRenderingContext2D) => void, scale = Math.min(devicePixelRatio || 1, 1.5)): Layer {
+  const c = document.createElement('canvas') as Layer;
+  c.lw = lw;
+  c.lh = lh;
+  c.width = Math.max(1, Math.round(lw * scale));
+  c.height = Math.max(1, Math.round(lh * scale));
+  const g = c.getContext('2d')!;
+  g.scale(c.width / lw, c.height / lh);
+  paint(g);
+  return c;
+}
+/** Draw a layer; `from`: skip its (empty) rows above that y, which are paid for like any others. */
+export function put(ctx: CanvasRenderingContext2D, l: Layer | null, x = 0, y = 0, from = 0) {
+  if (!l) return;
+  // a full-screen layer lands on whole device pixels: a plain copy, where a fraction would re-filter all of it
+  if (l.lw >= innerWidth) x = (Math.round((x * l.width) / l.lw) * l.lw) / l.width;
+  const sy = Math.round((from * l.height) / l.lh), top = (sy * l.lh) / l.height;
+  ctx.drawImage(l, 0, sy, l.width, l.height - sy, x, y + top, l.lw, l.lh - top);
+}
+
+const smooth = (t: number) => t * t * (3 - 2 * t);
+/**
+ * Soft cloudy noise in one colour (smoke, fog, nebulae), fading out at the top and bottom. It's small and meant to be stretched: W × H are its own
+ * pixels, `cells` how many blobs across. It repeats left to right, so it can scroll for ever.
+ */
+export function haze(W: number, H: number, cells: number, c: string, lo = 0.4, hi = 0.8, octaves = 4): HTMLCanvasElement {
+  const n = parseInt(c.slice(1), 16), out = document.createElement('canvas');
+  out.width = W;
+  out.height = H;
+  const g = out.getContext('2d')!, img = g.createImageData(W, H);
+  const grids = Array.from({ length: octaves }, (_, o) => {
+    const gw = cells << o, gh = Math.ceil((gw * H) / W) + 2;
+    return { gw, v: Float32Array.from({ length: gw * gh }, () => Math.random()) };
+  });
+  for (let y = 0, i = 0; y < H; y++) {
+    for (let x = 0; x < W; x++, i += 4) {
+      let v = 0, amp = 0.5, sum = 0;
+      for (const { gw, v: G } of grids) {
+        const fx = (x / W) * gw, fy = (y / W) * gw, x0 = Math.floor(fx), y0 = Math.floor(fy);
+        const u = smooth(fx - x0), k = smooth(fy - y0), x1 = (x0 + 1) % gw, r0 = y0 * gw, r1 = r0 + gw;
+        v += amp * ((G[r0 + x0] * (1 - u) + G[r0 + x1] * u) * (1 - k) + (G[r1 + x0] * (1 - u) + G[r1 + x1] * u) * k);
+        sum += amp;
+        amp *= 0.5;
+      }
+      const a = smooth(clamp((v / sum - lo) / (hi - lo), 0, 1)) * Math.min(1, Math.sin((Math.PI * (y + 0.5)) / H) * 1.6);
+      img.data[i] = n >> 16;
+      img.data[i + 1] = (n >> 8) & 255;
+      img.data[i + 2] = n & 255;
+      img.data[i + 3] = a * 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  return out;
+}
+/** Draw a haze stretched over x, y, W × H, scrolled sideways by `shift` px (it wraps). */
+export function drawHaze(ctx: CanvasRenderingContext2D, z: HTMLCanvasElement | null, shift: number, y: number, W: number, H: number, a: number) {
+  if (!z) return;
+  const x = -(((shift % W) + W) % W);
+  ctx.globalAlpha = a;
+  ctx.drawImage(z, x, y, W + 1, H);
+  if (x + W < innerWidth) ctx.drawImage(z, x + W, y, W + 1, H);
+  ctx.globalAlpha = 1;
+}
+
+/**
+ * A painted cumulus: heaps of small puffs, each lit from the (lx, ly) side, on a flat base that melts away.
+ * Colours: light, middle, shade.
+ */
+export function cumulus(W: number, H: number, [light, mid, shade]: [string, string, string], lx: number, ly: number): Layer {
+  return layer(W, H, (g) => {
+    const lumps = Array.from({ length: 5 }, (_, i) => ({ x: 0.2 + i * 0.15 + rand(-0.05, 0.05), h: rand(0.35, 0.65) * (1 - Math.abs(i - 2) * 0.17) }));
+    lumps[1 + Math.floor(rand(0, 3))].h = 0.8; // one tower
+    const top = (x: number) => Math.max(0.06, ...lumps.map((l) => l.h * Math.sqrt(Math.max(0, 1 - ((x - l.x) / 0.17) ** 2)))) * clamp(Math.min(x, 1 - x) * 7, 0, 1);
+    const puffs: [number, number, number][] = [];
+    for (let i = 0; i < 230; i++) {
+      const u = rand(0.05, 0.95), t = top(u), v = rand(0, 1), r = H * (0.05 + 0.1 * t) * rand(0.6, 1.15) * (0.75 + v * 0.5);
+      puffs.push([u * W, H * (0.86 - t * (1 - v) * 0.8) + r * 0.3, r]);
+    }
+    puffs.sort((a, b) => a[1] - b[1]); // back (high) to front (low)
+    for (const [x, y, r] of puffs) {
+      const gr = g.createRadialGradient(x + lx * r * 0.6, y + ly * r * 0.6, r * 0.1, x, y, r);
+      gr.addColorStop(0, light);
+      gr.addColorStop(0.55, mid);
+      gr.addColorStop(1, hexA(mid, 0));
+      g.fillStyle = gr;
+      g.beginPath();
+      g.arc(x, y, r, 0, Math.PI * 2);
+      g.fill();
+    }
+    // shade gathers in the belly, then the base melts into the sky
+    g.globalCompositeOperation = 'source-atop';
+    const sh = g.createLinearGradient(0, H * 0.25, 0, H * 0.9);
+    sh.addColorStop(0, hexA(shade, 0));
+    sh.addColorStop(1, hexA(shade, 0.85));
+    g.fillStyle = sh;
+    g.fillRect(0, 0, W, H);
+    g.globalCompositeOperation = 'destination-out';
+    const base = g.createLinearGradient(0, H * 0.78, 0, H * 0.97);
+    base.addColorStop(0, 'rgba(0,0,0,0)');
+    base.addColorStop(1, '#000');
+    g.fillStyle = base;
+    g.fillRect(0, H * 0.7, W, H * 0.3);
+  });
+}
+
+/**
+ * One painted mountain: a ragged outline, a wandering ridge that splits it into a lit and a shaded side, ribs
+ * running down both, snow with a torn lower edge, and haze swallowing its foot.
+ */
+export function mountain(g: CanvasRenderingContext2D, x: number, base: number, half: number, H: number, c: { lit: string; dark: string; snow?: string; haze: string }, sunLeft = true) {
+  const N = 14, side = (dir: number) => Array.from({ length: N + 1 }, (_, i) => {
+    const k = i / N; // 0 at the top
+    return [x + dir * half * k ** 1.12 + (i && i < N ? rand(-1, 1) * half * 0.035 : 0), base - H * (1 - k) + (i && i < N ? rand(-1, 1) * H * 0.02 : 0)] as [number, number];
+  });
+  const L = side(-1), R = side(1);
+  let rx = 0;
+  const ridge = L.map(([, y], i) => [x + (rx += i ? rand(-0.55, 0.6) * half * 0.09 : 0), y] as [number, number]);
+  const trace = (pts: [number, number][]) => {
+    g.beginPath();
+    pts.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
+    g.closePath();
+  };
+  g.save();
+  trace([...L.slice().reverse(), ...R]);
+  g.clip();
+  g.fillStyle = c.lit;
+  g.fillRect(x - half * 1.1, base - H * 1.05, half * 2.2, H * 1.1);
+  if (c.snow) {
+    g.fillStyle = c.snow;
+    g.beginPath();
+    g.moveTo(x - half, base - H * 1.1);
+    // its lower edge wanders, with tongues of snow lying in the gullies
+    let low = rand(0.5, 0.6);
+    for (let u = 0; u < 1; u += rand(0.012, 0.05)) {
+      low = clamp(low + rand(-0.09, 0.09), 0.42, 0.7);
+      g.lineTo(x - half * 0.62 + u * half * 1.24, base - H * (low - (Math.random() < 0.18 ? rand(0.05, 0.16) : 0)));
+    }
+    g.lineTo(x + half, base - H * 1.1);
+    g.fill();
+  }
+  // ribs: thin wedges falling away from the ridge
+  for (let i = 0; i < 16; i++) {
+    const s = ridge[1 + Math.floor(rand(0, N - 3))], dir = i % 2 ? 1 : -1, len = rand(0.2, 0.5) * H;
+    g.fillStyle = hexA(c.dark, rand(0.12, 0.3));
+    trace([[s[0], s[1]], [s[0] + dir * len * 0.62 * (half / H), s[1] + len], [s[0] + dir * len * 0.32 * (half / H), s[1] + len * 1.05]]);
+    g.fill();
+  }
+  g.fillStyle = hexA(c.dark, 0.62);
+  trace([...ridge, ...(sunLeft ? R : L).slice().reverse()]);
+  g.fill();
+  const hz = g.createLinearGradient(0, base - H * 0.75, 0, base);
+  hz.addColorStop(0, hexA(c.haze, 0));
+  hz.addColorStop(1, c.haze);
+  g.fillStyle = hz;
+  g.fillRect(x - half * 1.1, base - H, half * 2.2, H * 1.1);
+  g.restore();
+}
+
+/** A spruce: ragged, drooping tiers of boughs, clumps of snow lying along them (`snow`: how much, 0–1). */
+export function spruce(g: CanvasRenderingContext2D, x: number, base: number, ph: number, color: string, snow: number, snowCol = '#e4eff8') {
+  const tiers = Math.round(rand(12, 17)), lean = rand(-0.03, 0.03) * ph, fat = rand(0.16, 0.23), up = (ph / tiers) * 1.9;
+  g.fillStyle = color;
+  g.fillRect(x - ph * 0.012, base - ph * 0.12, ph * 0.024, ph * 0.13);
+  for (let i = 0; i < tiers; i++) {
+    const k = i / tiers, y = base - ph * 0.05 - k * ph * 0.87, tw = ph * fat * (1 - k) ** 0.8 + ph * 0.01, cx = x + lean * k;
+    for (const dir of [-1, 1]) {
+      const W = tw * rand(0.7, 1.15), at = (u: number) => [cx + dir * W * u, y - up * (1 - u) ** 2 * 0.8 + u * u * ph * 0.012] as const; // along the bough
+      g.fillStyle = color;
+      g.beginPath();
+      g.moveTo(cx, y - up);
+      for (let q = 1; q <= 5; q++) g.lineTo(...at(q / 5));
+      for (let q = 9; q >= 0; q--) g.lineTo(cx + dir * W * (q / 10), y + (q % 2 ? rand(0.018, 0.034) : 0) * ph * (0.5 + q / 12));
+      g.fill();
+      if (!snow) continue;
+      g.fillStyle = snowCol;
+      for (let u = rand(0.15, 0.3); u < 1; u += rand(0.06, 0.13)) {
+        if (Math.random() > snow) continue;
+        const [px, py] = at(u), r = W * rand(0.05, 0.11);
+        g.globalAlpha = rand(0.55, 0.95);
+        g.beginPath();
+        g.ellipse(px, py + r * 0.1, r, r * 0.36, dir * (0.75 - u * 0.5), 0, Math.PI * 2);
+        g.fill();
+      }
+      g.globalAlpha = 1;
+    }
+  }
 }

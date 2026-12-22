@@ -37,6 +37,7 @@ export default function ruins(colors: string[]): Effect {
   const [gold] = colors;
   let w = 0, h = 0;
   let wall: HTMLCanvasElement | null = null;
+  let pops: { x: number; y: number; age: number }[] = [];
   let vines: { x: number; len: number; seed: number; sway: number }[] = [];
   let leaves: { x: number; y: number; vx: number; vy: number; c: string; spin: number }[] = [];
   let dust: { x: number; y: number; s: number; a: number }[] = [];
@@ -89,30 +90,54 @@ export default function ruins(colors: string[]): Effect {
         g.fillRect(px - 1, y, pillarW + 2, 2); // stone rings
       }
     }
-    // a big arch over the middle
-    g.strokeStyle = '#4a2668';
-    g.lineWidth = 6;
-    g.beginPath();
-    g.arc(lw / 2, lh * 0.62, Math.min(lw * 0.42, lh * 0.55), Math.PI, 0);
-    g.stroke();
-    g.strokeStyle = '#5d3383';
-    g.lineWidth = 2;
-    g.beginPath();
-    g.arc(lw / 2, lh * 0.62, Math.min(lw * 0.42, lh * 0.55) - 3, Math.PI, 0);
-    g.stroke();
+    // capitals and bases on the pillars
+    for (const fx of cols) {
+      const px = Math.round(lw * fx - pillarW / 2), fy = Math.floor((h - 26) / PX);
+      for (const [y, grow, c] of [[fy - 3, 5, '#5d3383'], [fy - 7, 3, '#4a2668'], [18, 4, '#5d3383'], [22, 2, '#4a2668']] as [number, number, string][]) {
+        g.fillStyle = c;
+        g.fillRect(px - grow, y, pillarW + grow * 2, 4);
+        g.fillStyle = '#8455b0';
+        g.fillRect(px - grow, y, pillarW + grow * 2, 1);
+      }
+    }
+    // light falling from a gap high above onto the middle of the wall, in dithered steps
+    const cx = Math.round(lw / 2), fy = Math.floor((h - 26) / PX);
+    const spill = ['#5d3383', '#6b3d94', '#7d4ca8'];
+    for (let y = 0; y < fy; y++) {
+      if (y % 6 === 5) continue; // the mortar stays dark
+      const half = lh * (0.1 + (y / fy) * 0.3);
+      for (let x = Math.max(0, Math.round(cx - half)); x < Math.min(lw, cx + half); x++) {
+        const v = (1 - Math.abs(x - cx) / half) * (0.35 + 0.65 * (y / fy)) * 2.4, d = (((x & 1) * 2 + (y & 1) * 3) % 4) / 4;
+        const lv = Math.floor(v + d - 0.35);
+        if (lv > 0 && (x + ((y / 6) | 0) * 6) % 13 !== 12) (g.fillStyle = spill[Math.min(2, lv - 1)]), g.globalAlpha = 0.5, g.fillRect(x, y, 1, 1);
+      }
+    }
+    g.globalAlpha = 1;
+    // moss and little ferns in the joints
+    for (let i = 0; i < lw / 2.2; i++) {
+      const x = Math.round(rand(0, lw)), y = Math.random() < 0.6 ? fy - 1 : Math.floor(rand(0, lh / 6)) * 6 - 1;
+      g.fillStyle = pick(['#3f7d3a', '#2f5f33', '#5fa04e']);
+      g.fillRect(x, y, Math.ceil(rand(1, 5)), 1);
+      if (Math.random() < 0.4) g.fillRect(x + 1, y - 1, 2, 1);
+    }
     // floor stones
-    const fy = Math.floor((h - 26) / PX);
     g.fillStyle = '#211033';
     g.fillRect(0, fy, lw, lh - fy);
-    g.fillStyle = '#2e1745';
-    for (let x = 0; x < lw; x += 10) g.fillRect(x, fy, 9, 1);
-    // red leaf pile in the middle of the floor
-    const cx = lw / 2;
-    for (let i = 0; i < 260; i++) {
-      const a = Math.random() * Math.PI, r = Math.sqrt(Math.random());
-      const lx = cx + Math.cos(a) * r * 34, ly = fy - Math.sin(a) * r * 9;
-      g.fillStyle = pick(['#b52a25', '#d23b2f', '#e8573f', '#9c211f']);
-      g.fillRect(Math.round(lx), Math.round(ly), 2, 1);
+    for (let x = 0; x < lw; x += 10) {
+      g.fillStyle = Math.abs(x - cx) < lh * 0.3 ? '#6b4283' : '#3a1f55';
+      g.fillRect(x, fy, 9, 1);
+      g.fillStyle = '#2a1541';
+      g.fillRect(x, fy + 1, 9, 5);
+    }
+    // the heap of red leaves, lit from behind along its top, more scattered about
+    for (let i = 0; i < 900; i++) {
+      const a = Math.random() * Math.PI, r = Math.sqrt(Math.random()), W = Math.min(62, lw * 0.3), yy = Math.sin(a) * r * 15;
+      g.fillStyle = yy > 11 ? '#ff8a5c' : pick(yy > 6 ? ['#d23b2f', '#e8573f'] : ['#b52a25', '#8a1a1c', '#9c211f', '#d23b2f']);
+      g.fillRect(Math.round(cx + Math.cos(a) * r * W), Math.round(fy - yy), 2, 1);
+    }
+    for (let i = 0; i < 46; i++) {
+      g.fillStyle = pick(['#9c211f', '#d23b2f', '#7a181a']);
+      g.fillRect(Math.round(rand(0, lw)), fy + Math.floor(rand(-1, 6)), 2, 1);
     }
     wall = document.createElement('canvas');
     wall.width = w;
@@ -134,8 +159,9 @@ export default function ruins(colors: string[]): Effect {
     click(x, y) {
       for (let i = 0; i < 10; i++) {
         const a = rand(0, Math.PI * 2), s = rand(1, 3.5);
-        sparks.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 1, r: rand(4, 8) });
+        sparks.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 1, r: rand(5, 11) });
       }
+      pops.push({ x, y, age: 0 });
       const bw = Math.min(360, w - 24);
       box = { text: nextLine(), shown: 0, life: 1, x: Math.max(12, Math.min(w - bw - 12, x - bw / 2)), y: Math.min(h - 120, y + 20) };
     },
@@ -204,6 +230,20 @@ export default function ruins(colors: string[]): Effect {
         ctx.fillRect(snap(s.x - r), snap(s.y) - 1, snap(r * 2), PX);
         ctx.fillRect(snap(s.x) - 1, snap(s.y - r), PX, snap(r * 2));
       }
+      // …out of a big star that pops at the spot, with a ring of pixels racing away from it
+      for (const p of pops) {
+        p.age += 1 / 30;
+        const k = 1 - (1 - Math.min(1, p.age)) ** 3, R = 10 + k * 54, n = 24, big = Math.round((1 - p.age) * 5);
+        ctx.globalAlpha = 1 - p.age * p.age;
+        ctx.fillStyle = '#ffe9a0';
+        for (let i = 0; i < n; i++) if (p.age < 0.5 || i % 2) ctx.fillRect(snap(p.x + Math.cos((i / n) * Math.PI * 2) * R), snap(p.y + Math.sin((i / n) * Math.PI * 2) * R), PX, PX);
+        ctx.fillStyle = '#ffffff';
+        for (let i = -big; i <= big; i++) {
+          const half = i === 0 ? big : Math.abs(i) === 1 ? 1 : 0;
+          ctx.fillRect(snap(p.x) - half * PX, snap(p.y) + i * PX, (half * 2 + 1) * PX, PX);
+        }
+      }
+      pops = pops.filter((p) => p.age < 1);
       ctx.globalAlpha = 1;
 
       // text box: black with a white border, typed out. Wrapped into lines up front (never squeezed to fit).
