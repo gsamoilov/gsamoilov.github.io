@@ -234,13 +234,22 @@ export default function space(colors: string[]): Effect {
   const CELL = 208, SIZE = 84;
   let sheet: HTMLImageElement | null = null; // fetched the first time any turn up
   let strays: { k: number; x: number; y: number; vx: number; vy: number; rot: number; vr: number; s: number; wait: number; awe: number }[] = [];
-  let nextStrays = rand(20, 40);
+  let nextStrays = rand(1, 2.5), firstStrays = true; // early: people don't stay on the home page long
   /** Each one rolls its own dice; `all`: the debug button, no dice. */
-  const sendStrays = (all = false) => STRAYS.forEach((q, k) => {
-    if (strays.some((v) => v.k === k) || (!all && Math.random() > q.odds)) return;
-    const dir = Math.random() < 0.5 ? 1 : -1;
-    strays.push({ k, x: dir > 0 ? -60 : w + 60, y: rand(h * 0.12, h * 0.8), vx: dir * rand(0.35, 0.8), vy: rand(-0.12, 0.12), rot: rand(0, 6), vr: q.spin * rand(0.6, 1.2) * (Math.random() < 0.5 ? 1 : -1), s: rand(0.55, 0.95), wait: all ? 0 : rand(0, 25), awe: 0 });
-  });
+  const sendStrays = (all = false) => {
+    // the first time, one is certain to come (which one still goes by the odds), and it comes at once
+    let sure = -1;
+    if (firstStrays && !all) {
+      let r = Math.random() * STRAYS.reduce((n, q) => n + q.odds, 0);
+      sure = STRAYS.findIndex((q) => (r -= q.odds) < 0);
+    }
+    firstStrays = false;
+    STRAYS.forEach((q, k) => {
+      if (strays.some((v) => v.k === k) || (!all && k !== sure && Math.random() > q.odds)) return;
+      const dir = Math.random() < 0.5 ? 1 : -1;
+      strays.push({ k, x: dir > 0 ? -60 : w + 60, y: rand(h * 0.12, h * 0.8), vx: dir * rand(0.35, 0.8), vy: rand(-0.12, 0.12), rot: rand(0, 6), vr: q.spin * rand(0.6, 1.2) * (Math.random() < 0.5 ? 1 : -1), s: rand(0.55, 0.95), wait: all || k === sure ? 0 : rand(1, 10), awe: 0 });
+    });
+  };
   const drawStray = (ctx: CanvasRenderingContext2D, v: (typeof strays)[number], t: number) => {
     const q = STRAYS[v.k];
     if (!sheet) (sheet = new Image()).src = '/images/strays.webp';
@@ -402,7 +411,7 @@ export default function space(colors: string[]): Effect {
       nextStrays -= 1 / 60;
       if (nextStrays <= 0) {
         sendStrays();
-        nextStrays = rand(60, 110);
+        nextStrays = rand(20, 35);
       }
       strays = strays.filter((v) => {
         if ((v.wait -= 1 / 60) > 0) return true;

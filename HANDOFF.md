@@ -1210,3 +1210,8 @@ actions are unchanged. Rule used throughout: paint still scenery once into a `La
 - `public/images/strays.webp`: four 208 px squares, cut out of a picture the owner supplied, tinted violet and shaded. It
   replaces the drawn strays (rounds 71 and 72). Loaded only when one first turns up. Glow, drift, odds and click are code.
 - The eyes are part of the picture, so they don't follow the cursor. Credited on the About page.
+
+## Round 74: strays turn up sooner
+
+- One is certain within the first few seconds (which one goes by the odds), the others may follow within ten; then a roll every
+  20 to 35 s. Rule of thumb from the owner: people don't stay on the home page long, so scene events must start early.
