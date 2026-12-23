@@ -1215,3 +1215,9 @@ actions are unchanged. Rule used throughout: paint still scenery once into a `La
 
 - One is certain within the first few seconds (which one goes by the odds), the others may follow within ten; then a roll every
   20 to 35 s. Rule of thumb from the owner: people don't stay on the home page long, so scene events must start early.
+
+## Round 75: the strays can be grabbed, bump, and get towed
+
+- `space.ts`, `moveStrays`: pick one up and throw it (mouse or finger; a plain click nudges it), they knock into each other,
+  and the UFO's beam tows one it passes over for up to 7 s. Same physics for all four: no character acting.
+- Void now has `touch: true` only so fingers can grab strays. Taps elsewhere still do nothing on phones.

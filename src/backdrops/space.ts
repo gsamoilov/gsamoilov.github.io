@@ -6,8 +6,8 @@
  * - shooting stars; a ringed planet drifting in the corner
  * - click: a supernova shockwave that shoves stars outward (they drift back)
  * - rarely, far in the background: a small dark UFO wobbling past in a wave, or a spaceship (sometimes a convoy) cruising by
- * - now and then, the strays tumble by: four cores from pictures the owner supplied, each with its own odds. Click one
- *   to startle it
+ * - now and then, the strays tumble by: four cores from pictures the owner supplied, each with its own odds. They
+ *   knock into each other, can be picked up and thrown (fingers too), and the UFO's beam tows one it passes over
  */
 import { badgeEvent, bit, drawGlow, drawRing, drawStreak, haze, layer, put, rand, pick, stepBits, type Bit, type Effect, type Layer } from './kit';
 
@@ -233,7 +233,7 @@ export default function space(colors: string[]): Effect {
   ];
   const CELL = 208, SIZE = 84;
   let sheet: HTMLImageElement | null = null; // fetched the first time any turn up
-  let strays: { k: number; x: number; y: number; vx: number; vy: number; rot: number; vr: number; s: number; wait: number; awe: number }[] = [];
+  let strays: { k: number; x: number; y: number; vx: number; vy: number; rot: number; vr: number; s: number; wait: number; awe: number; tow: number }[] = [];
   let nextStrays = rand(1, 2.5), firstStrays = true; // early: people don't stay on the home page long
   /** Each one rolls its own dice; `all`: the debug button, no dice. */
   const sendStrays = (all = false) => {
@@ -247,9 +247,82 @@ export default function space(colors: string[]): Effect {
     STRAYS.forEach((q, k) => {
       if (strays.some((v) => v.k === k) || (!all && k !== sure && Math.random() > q.odds)) return;
       const dir = Math.random() < 0.5 ? 1 : -1;
-      strays.push({ k, x: dir > 0 ? -60 : w + 60, y: rand(h * 0.12, h * 0.8), vx: dir * rand(0.35, 0.8), vy: rand(-0.12, 0.12), rot: rand(0, 6), vr: q.spin * rand(0.6, 1.2) * (Math.random() < 0.5 ? 1 : -1), s: rand(0.55, 0.95), wait: all || k === sure ? 0 : rand(1, 10), awe: 0 });
+      strays.push({ k, x: dir > 0 ? -60 : w + 60, y: rand(h * 0.12, h * 0.8), vx: dir * rand(0.35, 0.8), vy: rand(-0.12, 0.12), rot: rand(0, 6), vr: q.spin * rand(0.6, 1.2) * (Math.random() < 0.5 ? 1 : -1), s: rand(0.55, 0.95), wait: all || k === sure ? 0 : rand(1, 10), awe: 0, tow: 0 });
     });
   };
+  // the one being held: where on it it was picked up, how fast the hand is moving, and how far it has gone
+  let held: { v: (typeof strays)[number]; gx: number; gy: number; vx: number; vy: number; far: number } | null = null;
+  const size = (v: { s: number }) => 29 * v.s;
+  const sparks = (x: number, y: number, n: number, c: string) => {
+    for (let i = 0; i < n; i++) dust.push(bit({ x, y, vx: rand(-2.4, 2.4), vy: rand(-2.4, 2.4), decay: rand(0.025, 0.05), r: rand(0.5, 1.1), c: i % 2 ? '#ffffff' : c }));
+  };
+  /** Holding, throwing, knocking together, and the UFO's beam. */
+  const moveStrays = (t: number, m: { x: number; y: number; down: boolean; active: boolean }) => {
+    if (held) {
+      const g = held, v = g.v;
+      if (m.down && m.active) {
+        // it follows the hand with a little weight, swinging as it goes
+        const nx = v.x + (m.x + g.gx - v.x) * 0.35, ny = v.y + (m.y + g.gy - v.y) * 0.35;
+        g.vx += (nx - v.x - g.vx) * 0.4;
+        g.vy += (ny - v.y - g.vy) * 0.4;
+        g.far += Math.hypot(nx - v.x, ny - v.y);
+        [v.x, v.y] = [nx, ny];
+        v.vr = v.vr * 0.9 + g.vx * 0.06;
+        getSelection()?.removeAllRanges(); // a drag over the page would highlight its text
+      } else {
+        // let go: thrown at the speed of the hand; only tapped, it gets a nudge
+        const still = g.far < 6, a = rand(0, Math.PI * 2), k = Math.min(1, 15 / (Math.hypot(g.vx, g.vy) || 1));
+        v.vx = still ? Math.cos(a) * 2.4 : g.vx * k;
+        v.vy = still ? Math.sin(a) * 2.4 : g.vy * k;
+        v.vr = still ? rand(2, 4) : v.vx * 0.5;
+        v.awe = 1;
+        held = null;
+      }
+    }
+    const out = strays.filter((v) => v.wait <= 0);
+    for (let i = 0; i < out.length; i++) for (let j = i + 1; j < out.length; j++) {
+      const a = out[i], b = out[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, lap = size(a) + size(b) - d;
+      if (lap <= 0) continue;
+      // the bigger one gives way less; one in the hand doesn't at all
+      const ia = held?.v === a ? 0 : 1 / a.s ** 2, ib = held?.v === b ? 0 : 1 / b.s ** 2, ux = dx / d, uy = dy / d, sum = ia + ib;
+      a.x -= ux * lap * (ia / sum), a.y -= uy * lap * (ia / sum);
+      b.x += ux * lap * (ib / sum), b.y += uy * lap * (ib / sum);
+      const va = held?.v === a ? held : a, vb = held?.v === b ? held : b;
+      const hit = (va.vx - vb.vx) * ux + (va.vy - vb.vy) * uy;
+      if (hit <= 0) continue;
+      const push = (hit * 1.85) / sum;
+      if (ia) a.vx -= push * ia * ux, a.vy -= push * ia * uy;
+      if (ib) b.vx += push * ib * ux, b.vy += push * ib * uy;
+      a.vr -= hit * 0.7, b.vr += hit * 0.7;
+      a.awe = Math.max(a.awe, Math.min(1, 0.4 + hit * 0.2)), b.awe = Math.max(b.awe, Math.min(1, 0.4 + hit * 0.2));
+      sparks(a.x + ux * size(a), a.y + uy * size(a), 6 + Math.min(14, Math.round(hit * 4)), STRAYS[a.k].glow);
+    }
+    const u = visitor?.kind === 'ufo' && visitor.speed < 5 && visitor.x > 40 && visitor.x < w - 40 ? visitor : null;
+    let busy = out.some((v) => v.tow > 0);
+    for (const v of out) {
+      if (held?.v === v) { v.tow = Math.min(v.tow, 0); continue; }
+      if (v.tow > 0) {
+        // hanging in the beam, swaying with it; dropped when time's up, or the UFO bolts or leaves
+        v.tow -= 1 / 60;
+        if (!u || v.tow <= 0) {
+          v.tow = -12; // seconds before it can be caught again
+          v.awe = 1;
+          v.vy += 0.8;
+          continue;
+        }
+        v.vx += (u.x + Math.sin(t * 0.9) * 16 - v.x) * 0.012 - v.vx * 0.1 + u.dir * u.speed * 0.1;
+        v.vy += (u.y + 56 - v.y) * 0.012 - v.vy * 0.1;
+        v.awe = Math.max(v.awe, 0.4);
+      } else if (v.tow < 0) v.tow = Math.min(0, v.tow + 1 / 60);
+      else if (u && !busy && Math.abs(v.x - u.x) < 48 && v.y > u.y + 14 && v.y < u.y + 135) {
+        v.tow = 7;
+        busy = true;
+        sparks(v.x, v.y, 12, '#9fffd0');
+      }
+    }
+  };
+  const coarse = typeof matchMedia === 'function' && matchMedia('(hover: none)').matches;
+  const NOBODY = { x: -9999, y: -9999, vx: 0, vy: 0, down: false, active: false, nx: 0, ny: 0 };
   const drawStray = (ctx: CanvasRenderingContext2D, v: (typeof strays)[number], t: number) => {
     const q = STRAYS[v.k];
     if (!sheet) (sheet = new Image()).src = '/images/strays.webp';
@@ -268,6 +341,8 @@ export default function space(colors: string[]): Effect {
   };
 
   return {
+    touch: true, // to pick up the strays; fingers do nothing else here
+    capturing: () => held !== null,
     dev: { Visitor: () => (nextVisitor = 0), Strays: () => sendStrays(true) },
     resize(nw, nh) {
       w = nw;
@@ -280,6 +355,14 @@ export default function space(colors: string[]): Effect {
       });
     },
     click(x, y) {
+      const ufo = visitor?.kind === 'ufo' && Math.hypot(x - visitor.x, y - visitor.y) < 32;
+      const grab = ufo ? undefined : [...strays].reverse().find((v) => v.wait <= 0 && Math.hypot(v.x - x, v.y - y) < size(v) + (coarse ? 16 : 6));
+      if (grab) {
+        held = { v: grab, gx: grab.x - x, gy: grab.y - y, vx: 0, vy: 0, far: 0 };
+        grab.awe = 1;
+        return;
+      }
+      if (coarse) return;
       waves.push({ x, y, r: 0 });
       novae.push({ x, y, life: 1, rot: rand(-0.3, 0.3) });
       for (let i = 0; i < 22; i++) {
@@ -297,12 +380,13 @@ export default function space(colors: string[]): Effect {
         v.awe = 1;
       }
       // tag the UFO and it bolts
-      if (visitor?.kind === 'ufo' && Math.hypot(x - visitor.x, y - visitor.y) < 32) {
+      if (ufo && visitor) {
         visitor.speed = 9;
         badgeEvent('close-encounter');
       }
     },
-    frame({ ctx, t, mouse: m }) {
+    frame({ ctx, t, mouse }) {
+      const m = coarse ? { ...(held ? mouse : NOBODY), nx: 0, ny: 0 } : mouse; // a finger only counts while it's holding one
       put(ctx, sky, -20 - m.nx * 14, -20 - m.ny * 10);
       ctx.globalAlpha = 0.9;
       put(ctx, planet, w * 0.86 - 130 - m.nx * 22, h * 0.2 - 90 - m.ny * 18);
@@ -413,18 +497,22 @@ export default function space(colors: string[]): Effect {
         sendStrays();
         nextStrays = rand(20, 35);
       }
+      moveStrays(t, mouse);
       strays = strays.filter((v) => {
         if ((v.wait -= 1 / 60) > 0) return true;
         // a knock wears off: back to an idle drift
         if (Math.abs(v.vx) > 0.8) v.vx *= 0.985;
         if (Math.abs(v.vy) > 0.15) v.vy *= 0.985;
         if (Math.abs(v.vr) > STRAYS[v.k].spin * 1.2) v.vr *= 0.985;
-        v.x += v.vx;
-        v.y += v.vy;
+        if (held?.v !== v) {
+          if (Math.abs(v.vx) < 0.35 && v.tow <= 0) v.vx += (v.vx < 0 ? -1 : 1) * 0.004; // never left hanging
+          v.x += v.vx;
+          v.y += v.vy;
+        }
         v.rot += v.vr / 60;
         v.awe = Math.max(0, v.awe - 1 / 150);
         drawStray(ctx, v, t);
-        return v.x > -90 && v.x < w + 90 && v.y > -90 && v.y < h + 90;
+        return held?.v === v || v.x > -90 && v.x < w + 90 && v.y > -90 && v.y < h + 90;
       });
 
       // shooting stars

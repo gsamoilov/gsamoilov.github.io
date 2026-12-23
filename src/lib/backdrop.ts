@@ -204,6 +204,7 @@ export function startBackdrop(canvas: HTMLCanvasElement, kind: BackdropKind, col
   const onTouchMove = (e: TouchEvent) => effect?.capturing?.() && e.cancelable && e.preventDefault();
   addEventListener('touchmove', onTouchMove, { passive: false });
   addEventListener('pointerup', onUp, { passive: true });
+  addEventListener('pointercancel', onUp, { passive: true }); // the system took the touch over: let go
   const onKey = (e: KeyboardEvent) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     if ((e.target as HTMLElement)?.closest?.('input, textarea, select, [contenteditable]')) return;
@@ -242,6 +243,7 @@ export function startBackdrop(canvas: HTMLCanvasElement, kind: BackdropKind, col
     removeEventListener('pointerdown', onDown);
     removeEventListener('touchmove', onTouchMove);
     removeEventListener('pointerup', onUp);
+    removeEventListener('pointercancel', onUp);
     removeEventListener('keydown', onKey);
     document.removeEventListener('input', onInput);
     document.removeEventListener('pointerleave', onLeave);
