@@ -172,6 +172,17 @@ mark.bad { background: color-mix(in srgb, var(--bad) 22%, transparent); }
 .bib .note { margin-top: 6px; text-indent: 0; }
 .bib textarea { min-height: 60px; font-size: .9rem; }
 
+/* ---------- converter ---------- */
+.drop { display: grid; justify-items: center; gap: 6px; width: 100%; padding: 40px 16px; border: 1px dashed var(--muted); border-radius: 4px; color: var(--muted); }
+.drop:hover, .drop.over { border-color: var(--acc); color: var(--ink); background: var(--panel); }
+.conv select { width: 96px; }
+.conv-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conv .progress { display: block; margin: 8px 0 7px; }
+.conv-gap { width: 32px; text-align: center; }
+.list .conv small.bad { color: var(--bad); }
+.conv > svg { color: var(--muted); flex: none; }
+@media (max-width: 560px) { .list > li.conv { flex-wrap: wrap; } .conv > .grow { flex-basis: 100%; } .conv select { flex: 1; } }
+
 /* ---------- word count / checker ---------- */
 .essay { min-height: 280px; }
 .review { white-space: pre-wrap; line-height: 1.75; max-height: 520px; overflow-y: auto; }

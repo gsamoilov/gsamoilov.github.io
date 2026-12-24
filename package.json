@@ -10,6 +10,8 @@
     "wikis": "node scripts/build-wiki-map.mjs"
   },
   "dependencies": {
+    "@ffmpeg/core": "^0.13.0",
+    "@ffmpeg/ffmpeg": "^0.13.0",
     "@supabase/supabase-js": "^2.119.2",
     "dompurify": "^3.5.0",
     "harper.js": "^3.2.0",

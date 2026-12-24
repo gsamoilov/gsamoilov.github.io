@@ -14,13 +14,14 @@ import { Cards } from './tools/Cards';
 import { Planner } from './tools/Planner';
 import { Grades } from './tools/Grades';
 import { Calc } from './tools/Calc';
+import { Convert } from './tools/Convert';
 import { Focus } from './tools/Focus';
 
 const TOOLS: { group: string; items: { id: string; label: string; C: ComponentType<any> }[] }[] = [
   { group: '', items: [{ id: 'home', label: 'Home', C: Home }] },
   { group: 'Write', items: [{ id: 'cite', label: 'Citations', C: Cite }, { id: 'essay', label: 'Essay', C: Essay }] },
   { group: 'Learn', items: [{ id: 'cards', label: 'Flashcards', C: Cards }, { id: 'plan', label: 'Planner', C: Planner }, { id: 'books', label: 'Books', C: Books }] },
-  { group: 'Tools', items: [{ id: 'grades', label: 'Grades', C: Grades }, { id: 'calc', label: 'Calculator', C: Calc }, { id: 'focus', label: 'Focus', C: Focus }] },
+  { group: 'Tools', items: [{ id: 'grades', label: 'Grades', C: Grades }, { id: 'calc', label: 'Calculator', C: Calc }, { id: 'convert', label: 'Converter', C: Convert }, { id: 'focus', label: 'Focus', C: Focus }] },
 ];
 const ALL = TOOLS.flatMap((g) => g.items);
 
@@ -114,7 +115,9 @@ export function App() {
       </aside>
       <div class="stage" ref={stage}>
         <main id="main">
-          {tool !== 'focus' && <div key={tool}><current.C /></div>}
+          {/* these two keep running while another tool is open */}
+          {tool !== 'focus' && tool !== 'convert' && <div key={tool}><current.C /></div>}
+          <div hidden={tool !== 'convert'}><Convert /></div>
           <div hidden={tool !== 'focus'}><Focus visible={tool === 'focus'} /></div>
         </main>
       </div>

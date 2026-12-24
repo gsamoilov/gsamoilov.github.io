@@ -30,6 +30,8 @@ export const ICONS: Record<string, ComponentChildren> = {
   grades: <><path d="M3 9.5 12 5l9 4.5-9 4.5Z" /><path d="M7 11.5V16c3 2 7 2 10 0v-4.5" /></>,
   calc: <><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M8.5 7h7M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01" /></>,
   focus: <><circle cx="12" cy="13" r="7.5" /><path d="M12 9v4l2.5 2M10 3h4" /></>,
+  convert: <path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4" />,
+  save: <path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" />,
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
   close: <path d="M6 6l12 12M18 6 6 18" />,
   trash: <path d="M5 7h14M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />,
