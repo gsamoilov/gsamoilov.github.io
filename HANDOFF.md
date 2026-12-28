@@ -1221,3 +1221,8 @@ actions are unchanged. Rule used throughout: paint still scenery once into a `La
 - `space.ts`, `moveStrays`: pick one up and throw it (mouse or finger; a plain click nudges it), they knock into each other,
   and the UFO's beam tows one it passes over for up to 7 s. Same physics for all four: no character acting.
 - Void now has `touch: true` only so fingers can grab strays. Taps elsewhere still do nothing on phones.
+
+## Round 76: /wishlist
+
+- `public/wishlist.html`: a hidden page (linked nowhere, noindex) that is only bicycle emojis, light or dark with the device.
+  Standalone on purpose: no app, no theme. GitHub Pages serves it at `/wishlist`; the dev server only at `/wishlist.html`.
